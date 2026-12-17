@@ -151,7 +151,6 @@ export function resolveAppleCatalogLinks(track = {}, songAssets = {}, songMetada
   const artistName = clean(attributes.artistName || track.artist || 'Unknown artist', 180);
   const albumName = clean(attributes.albumName || track.album || '', 180);
   const artistUrl = artistResourceUrl ||
-    (artistId ? 'https://music.apple.com/us/artist/' + encodeURIComponent(artistId) : '') ||
     'https://music.apple.com/us/search?term=' + encodeURIComponent(artistName);
   const albumUrl = albumResourceUrl || albumFromSongUrl ||
     (albumName
@@ -280,14 +279,15 @@ export class RichPresenceService {
   }
 
   async fetchJson(url, options = {}) {
+    const { timeoutMs = 18000, ...fetchOptions } = options;
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       headers: {
         accept: 'application/json',
         'user-agent': 'BitChord-Discord-Bot/1.0',
-        ...(options.headers || {}),
+        ...(fetchOptions.headers || {}),
       },
-      signal: AbortSignal.timeout(options.timeoutMs || 18000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) throw new Error('Mus-API returned HTTP ' + response.status + '.');
     return response.json();
