@@ -540,49 +540,76 @@ export class RichPresenceService {
   }
 
   async resolveArtworkAndLinks(track) {
-    let songAssets = {};
+    let appleArtwork = null;
+    const appleLookup = new URL(this.apiUrl('/api/apple/animated'));
+    appleLookup.searchParams.set('title', cleanMotionTitle(track.title));
+    appleLookup.searchParams.set('artist', clean(track.artist, 180));
+    if (track.album) appleLookup.searchParams.set('album', clean(track.album, 180));
+    const suppliedAppleUrl = safeHttpUrl(track.appleUrl || track.appleMusicUrl || track.trackUrl);
+    if (suppliedAppleUrl) appleLookup.searchParams.set('appleUrl', suppliedAppleUrl);
+    const suppliedTrackId = extractAppleTrackId(track.appleUrl || track.appleMusicUrl);
+    if (suppliedTrackId) appleLookup.searchParams.set('trackId', suppliedTrackId);
+    if (track.isrc) appleLookup.searchParams.set('isrc', clean(track.isrc, 32));
+    const storefront = this.storefrontFromAppleUrl(suppliedAppleUrl);
+    if (storefront) appleLookup.searchParams.set('storefront', storefront);
+    // Request motion artwork as well as the matching high-resolution static cover.
+    appleLookup.searchParams.set('retryMotion', '1');
+
     try {
-      songAssets = await this.fetchJson(this.apiUrl('/api/song-assets'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          metadata: {
-            title: cleanMotionTitle(track.title),
-            artist: clean(track.artist, 180),
-            album: clean(track.album, 180),
-            durationMs: Math.max(0, Math.round((Number(track.duration) || 0) * 1000)),
-          },
-        }),
-      });
+      const result = await this.fetchJson(appleLookup.toString(), { timeoutMs: 24000 });
+      if (result?.ok && canvasArtworkMatches({
+        title: result.title,
+        artist: result.artist,
+        album: result.album,
+      }, track)) {
+        appleArtwork = result;
+      } else if (result?.ok) {
+        console.warn('[presence] Rejected Apple artwork that did not match the playing track.');
+      }
     } catch (error) {
-      console.warn('[presence] Mus-API song-assets lookup failed: ' + error.message);
+      console.warn('[presence] Apple artwork lookup failed: ' + error.message);
     }
 
-    const apple = songAssets?.assets?.appleMusic || {};
-    const trackId = extractAppleTrackId(apple.trackId) || extractAppleTrackId(apple.appleUrl) ||
-      extractAppleTrackId(track.appleUrl);
+    const apple = appleArtwork || {};
+    const appleTrackId = extractAppleTrackId(apple.trackId) ||
+      extractAppleTrackId(apple.appleUrl) ||
+      suppliedTrackId;
     let songMetadata = {};
-    if (trackId) {
+    if (appleTrackId) {
       try {
         const metadataUrl = new URL(this.apiUrl('/api/apple/song-metadata'));
-        metadataUrl.searchParams.set('id', trackId);
+        metadataUrl.searchParams.set('id', appleTrackId);
+        if (storefront) metadataUrl.searchParams.set('storefront', storefront);
         songMetadata = await this.fetchJson(metadataUrl.toString());
       } catch (error) {
         console.warn('[presence] Apple catalog relationship lookup failed: ' + error.message);
       }
     }
 
-    const links = resolveAppleCatalogLinks(track, songAssets, songMetadata);
-    const musApiCover = safeHttpUrl(songAssets?.assets?.hiResAlbumCoverUrl);
+    const appleAssets = {
+      assets: {
+        appleMusic: {
+          trackId: apple.trackId || appleTrackId || null,
+          albumId: apple.albumId || null,
+          appleUrl: apple.appleUrl || suppliedAppleUrl || null,
+        },
+      },
+    };
+    const links = resolveAppleCatalogLinks(track, appleAssets, songMetadata);
+    const musApiCover = safeHttpUrl(apple.coverUrl || apple.posterUrl);
     const bitChordCover = await this.resolveBitChordStaticArtwork(track);
     const sourceIsYouTube = isYouTubeThumbnailUrl(track.artwork || track.thumbnailUrl || '');
     // Prefer BitChord's exact source thumbnail for YouTube-origin tracks; otherwise
-    // prefer Mus-API's high-resolution Apple/Spotify catalog artwork.
-    const coverUrl = sourceIsYouTube
-      ? (bitChordCover || musApiCover || buildMusCoverUrl(this.config.musApiBaseUrl, track))
-      : (musApiCover || bitChordCover || buildMusCoverUrl(this.config.musApiBaseUrl, track));
-    return { links, coverUrl, songAssets };
+    // prefer Mus-API's matched high-resolution Apple catalog artwork.
+    let coverUrl = sourceIsYouTube
+      ? (bitChordCover || musApiCover)
+      : (musApiCover || bitChordCover);
+    // The generic Spotify/Apple redirect is deliberately last: /api/cover can be
+    // broader than the stricter Apple artwork resolver and may return a placeholder.
+    if (!coverUrl && !bitChordCover) coverUrl = buildMusCoverUrl(this.config.musApiBaseUrl, track);
+    return { links, coverUrl, appleArtwork };
   }
+
 
   async fetchMotionBuffer(url, { allowedOrigin = '', allowedHosts = [], headers = {} } = {}) {
     const safe = safeHttpsUrl(url);
@@ -607,83 +634,72 @@ export class RichPresenceService {
   async fetchAppleMotion(track, artwork) {
     const base = safeHttpUrl(this.config.musApiBaseUrl);
     if (!base) return null;
-    const assets = artwork?.songAssets?.assets || {};
-    const apple = assets.appleMusic || {};
-    const albumMotion = assets.animatedAlbumCover || {};
-    const url = new URL('/api/apple/animated', base);
-    url.searchParams.set('title', cleanMotionTitle(track.title));
-    url.searchParams.set('artist', clean(track.artist, 180));
-    if (track.album) url.searchParams.set('album', clean(track.album, 180));
-    const appleUrl = safeHttpUrl(apple.appleUrl || track.appleUrl || track.appleMusicUrl);
-    if (appleUrl) url.searchParams.set('appleUrl', appleUrl);
-    const appleTrackId = extractAppleTrackId(apple.trackId) || extractAppleTrackId(track.appleUrl);
-    if (appleTrackId) url.searchParams.set('trackId', appleTrackId);
-    if (apple.albumId) url.searchParams.set('albumId', clean(apple.albumId, 64));
-    if (track.isrc) url.searchParams.set('isrc', clean(track.isrc, 32));
-    const storefront = this.storefrontFromAppleUrl(appleUrl);
-    if (storefront) url.searchParams.set('storefront', storefront);
-    url.searchParams.set('retryMotion', '1');
-
-    let metadata = null;
-    try {
-      metadata = await this.fetchJson(url.toString(), { timeoutMs: 24000 });
-    } catch (error) {
-      console.info('[presence] Apple motion-art lookup failed: ' + error.message);
-    }
-
-    if (metadata?.ok &&
-        canvasArtworkMatches({ title: metadata.title, artist: metadata.artist, album: metadata.album }, track)) {
-      const directCandidates = [
-        metadata.animatedVideoUrlSquare,
-        metadata.animatedVideoUrl1080,
-        metadata.animatedVideoUrl,
-        metadata.videoUrl1080,
-        metadata.videoUrl,
-        metadata.animatedUrl,
-      ];
-      for (const candidate of directCandidates) {
-        const fileUrl = allowedAppleMediaUrl(candidate);
-        if (!fileUrl) continue;
-        const proxy = new URL('/api/apple/animated-media', base);
-        proxy.searchParams.set('mediaUrl', fileUrl);
-        return { url: proxy.toString(), source: 'Apple Music', allowedOrigin: new URL(base).origin };
-      }
-
-      const hlsCandidates = [
-        metadata.animatedHlsSquare,
-        metadata.animatedHls,
-        metadata.animatedHlsTall,
-      ];
-      for (const candidate of hlsCandidates) {
-        const hlsUrl = allowedAppleMediaUrl(candidate, true);
-        if (hlsUrl) {
-          return {
-            url: hlsUrl,
-            kind: 'hls',
-            source: 'Apple Music',
-            headers: { referer: 'https://music.apple.com/', origin: 'https://music.apple.com' },
-          };
-        }
+    let metadata = artwork?.appleArtwork || null;
+    // Normally resolveArtworkAndLinks has already asked Mus-API for this data.
+    // Retry only when that lookup failed, keeping Apple ahead of the other sources.
+    if (!metadata) {
+      const url = new URL('/api/apple/animated', base);
+      url.searchParams.set('title', cleanMotionTitle(track.title));
+      url.searchParams.set('artist', clean(track.artist, 180));
+      if (track.album) url.searchParams.set('album', clean(track.album, 180));
+      const appleUrl = safeHttpUrl(track.appleUrl || track.appleMusicUrl);
+      if (appleUrl) url.searchParams.set('appleUrl', appleUrl);
+      const trackId = extractAppleTrackId(appleUrl);
+      if (trackId) url.searchParams.set('trackId', trackId);
+      if (track.isrc) url.searchParams.set('isrc', clean(track.isrc, 32));
+      const storefront = this.storefrontFromAppleUrl(appleUrl);
+      if (storefront) url.searchParams.set('storefront', storefront);
+      url.searchParams.set('retryMotion', '1');
+      try {
+        metadata = await this.fetchJson(url.toString(), { timeoutMs: 24000 });
+      } catch (error) {
+        console.info('[presence] Apple motion-art retry failed: ' + error.message);
+        return null;
       }
     }
 
-    // /api/song-assets already resolves the same Apple catalogue record. Keep
-    // its video fields as a fallback if the dedicated retry route is unavailable.
-    const cachedAppleUrl = safeHttpsUrl(albumMotion.squareUrl || albumMotion.videoUrl);
-    if (apple.appleUrl && Number(apple.matchScore || 0) > 0 && cachedAppleUrl) {
-      const directUrl = allowedAppleMediaUrl(cachedAppleUrl);
-      if (directUrl) {
-        const proxy = new URL('/api/apple/animated-media', base);
-        proxy.searchParams.set('mediaUrl', directUrl);
-        return { url: proxy.toString(), source: 'Apple Music', allowedOrigin: new URL(base).origin };
-      }
-      const hlsUrl = allowedAppleMediaUrl(albumMotion.hlsUrl, true);
+    if (!metadata?.ok || !canvasArtworkMatches({
+      title: metadata.title,
+      artist: metadata.artist,
+      album: metadata.album,
+    }, track)) return null;
+
+    const baseOrigin = new URL(base).origin;
+    const directCandidates = [
+      metadata.animatedVideoUrlSquare,
+      metadata.animatedVideoUrl1080,
+      metadata.animatedVideoUrl,
+      metadata.videoUrl1080,
+      metadata.videoUrl,
+      metadata.animatedUrl,
+    ];
+    for (const candidate of directCandidates) {
+      const fileUrl = allowedAppleMediaUrl(candidate);
+      if (!fileUrl) continue;
+      const proxy = new URL('/api/apple/animated-media', base);
+      proxy.searchParams.set('mediaUrl', fileUrl);
+      return { url: proxy.toString(), source: 'Apple Music', allowedOrigin: baseOrigin };
+    }
+
+    const hlsCandidates = [
+      metadata.animatedHlsSquare,
+      metadata.animatedHls,
+      metadata.animatedHlsTall,
+    ];
+    for (const candidate of hlsCandidates) {
+      const hlsUrl = allowedAppleMediaUrl(candidate, true);
       if (hlsUrl) {
-        return { url: hlsUrl, kind: 'hls', source: 'Apple Music' };
+        return {
+          url: hlsUrl,
+          kind: 'hls',
+          source: 'Apple Music',
+          headers: { Referer: 'https://music.apple.com/', Origin: 'https://music.apple.com' },
+        };
       }
     }
     return null;
   }
+
 
   storefrontFromAppleUrl(value) {
     try {
@@ -760,23 +776,22 @@ export class RichPresenceService {
     return hit ? { url: hit.url, source: 'Community Canvas' } : null;
   }
 
-  async fetchSpotifyMotion(track, artwork) {
+  async fetchSpotifyMotion(track) {
     const base = safeHttpUrl(this.config.musApiBaseUrl);
     if (!base) return null;
-    let mediaUrl = clean(artwork?.songAssets?.assets?.spotifyCanvas?.mediaUrl, 4096);
-    if (!mediaUrl) {
-      const lookup = new URL('/api/spotify/canvas', base);
-      lookup.searchParams.set('title', cleanMotionTitle(track.title));
-      lookup.searchParams.set('artist', clean(track.artist, 180));
-      if (track.album) lookup.searchParams.set('album', clean(track.album, 180));
-      if (track.isrc) lookup.searchParams.set('isrc', clean(track.isrc, 32));
-      if (track.duration) lookup.searchParams.set('durationMs', String(Math.round(Number(track.duration) * 1000)));
-      try {
-        const payload = await this.fetchJson(lookup.toString(), { timeoutMs: 26000 });
-        mediaUrl = clean(payload?.canvasMediaUrl, 4096);
-      } catch (error) {
-        console.info('[presence] Spotify Canvas lookup failed: ' + error.message);
-      }
+    const lookup = new URL('/api/spotify/canvas', base);
+    lookup.searchParams.set('title', cleanMotionTitle(track.title));
+    lookup.searchParams.set('artist', clean(track.artist, 180));
+    if (track.album) lookup.searchParams.set('album', clean(track.album, 180));
+    if (track.isrc) lookup.searchParams.set('isrc', clean(track.isrc, 32));
+    if (track.duration) lookup.searchParams.set('durationMs', String(Math.round(Number(track.duration) * 1000)));
+
+    let mediaUrl = '';
+    try {
+      const payload = await this.fetchJson(lookup.toString(), { timeoutMs: 26000 });
+      mediaUrl = clean(payload?.canvasMediaUrl, 4096);
+    } catch (error) {
+      console.info('[presence] Spotify Canvas lookup failed: ' + error.message);
     }
     if (!mediaUrl) return null;
     try {
@@ -787,6 +802,7 @@ export class RichPresenceService {
       return null;
     }
   }
+
 
   async transcodeResolvedMotion(motion) {
     const executable = this.config.ffmpegPath || ffmpegStatic || 'ffmpeg';
@@ -808,7 +824,7 @@ export class RichPresenceService {
       () => this.fetchAppleMotion(track, artwork),
       () => this.fetchTidalMotion(track),
       () => this.fetchCommunityMotion(track),
-      () => this.fetchSpotifyMotion(track, artwork),
+      () => this.fetchSpotifyMotion(track),
     ];
     for (const lookup of sources) {
       let motion = null;
@@ -909,7 +925,7 @@ export class RichPresenceService {
       let artwork = {
         links: resolveAppleCatalogLinks(track),
         coverUrl: buildMusCoverUrl(this.config.musApiBaseUrl, track),
-        songAssets: {},
+        appleArtwork: null,
       };
       try {
         artwork = await this.resolveArtworkAndLinks(track);
