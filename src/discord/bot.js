@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits, REST, Routes } from 'discord.js';
 import { commandData } from './commands.js';
 import { CommandHandler } from './command-handler.js';
-import { AddonClient } from '../services/addon-client.js';
+import { AddonChain } from '../services/addon-client.js';
 import { StateStore } from '../services/state-store.js';
 import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
@@ -18,7 +18,8 @@ export async function startBot(config) {
     GatewayIntentBits.MessageContent,
   ] });
 
-  const addon = new AddonClient(config.addonManifestUrl);
+  const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])]);
+  console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
