@@ -13,6 +13,7 @@ const DEFAULT_STATE = () => ({
     voiceCommandsEnabled: ['1', 'true', 'yes', 'on'].includes((process.env.VOICE_COMMANDS_ENABLED || '').toLowerCase()),
   },
   party: null,
+  nowPlayingMessageId: null,
 });
 
 export class StateStore {
