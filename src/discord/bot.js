@@ -19,7 +19,7 @@ export async function startBot(config) {
 
   const addon = new AddonClient(config.addonManifestUrl);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
-  const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, maxMembers: config.partyMaxMembers });
+  const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
   const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
