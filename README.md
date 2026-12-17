@@ -13,6 +13,17 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
 - Optional local Vosk ONNX voice commands (powered by sherpa-onnx-node) with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
 - Offline spoken replies through bundled `text2wav` (eSpeak NG compiled to JavaScript/WebAssembly). FadeHost does not need a separately installed TTS executable; WAV audio is converted directly to Discord-ready 48 kHz stereo PCM.
+- Bot activity follows the currently playing song and artist. An optional auto-updating Now Playing card provides Apple Music song/artist/album links, Mus-API static album art, a short animated GIF preview when Apple's motion artwork is available, and the `Play in BitChord` / `song.link` buttons.
+
+## Discord activity and Now Playing card
+
+Discord's Gateway API only permits bot accounts to set activity `name`, `state`, `type`, and `url`; custom Rich Presence assets, details links, and profile buttons are not available to bot users. The bot therefore sets its supported `Listening to <song>` activity with the artist as its state, and can publish the requested artwork and links in one auto-updating message in a dedicated text channel. See the [Discord activity object documentation](https://discord.com/developers/docs/events/gateway-events#activity-object).
+
+Set `DISCORD_NOW_PLAYING_CHANNEL_ID` to the ID of the text channel where the card should live. This is optional: the bot profile activity updates without it. The bot needs View Channel, Send Messages, Embed Links, Read Message History, and Attach Files in that channel. The message is edited in place as songs change; its ID is saved in `data/state.json`.
+
+`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. The bot uses `POST /api/song-assets` and `GET /api/apple/song-metadata?id=...` for artwork and Apple Music catalog links. Static cover art falls back to `GET /api/cover?title=...&artist=...`. Apple motion artwork is requested through `/api/apple/animated-media` and converted to a small, three-second GIF attachment with FFmpeg. Animated art is omitted when Apple has no motion asset, the source is too large, or conversion fails; the static cover and links still work.
+
+The `Play in BitChord` link uses a YouTube Music watch URL when the addon exposes a YouTube video ID. Otherwise it opens the matching YouTube Music search inside BitChord, using BitChord's supported music.youtube.com search-link handling. The `song.link` button uses the Apple Music track ID when available.
 
 ## Commands
 
@@ -59,7 +70,7 @@ The bot registers slash commands automatically to the one fixed server (`DISCORD
 
 ## Bot invite
 
-Use your application ID from `.env` to generate an OAuth2 install link with scopes `bot` and `applications.commands`. Required bot permissions: View Channel, Send Messages, Embed Links, Read Message History, Connect, Speak. Avoid Administrator permission.
+Use your application ID from `.env` to generate an OAuth2 install link with scopes `bot` and `applications.commands`. Required bot permissions: View Channel, Send Messages, Embed Links, Read Message History, Attach Files, Connect, Speak. Avoid Administrator permission.
 
 ## Voice commands
 
