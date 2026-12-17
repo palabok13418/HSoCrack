@@ -2,11 +2,10 @@ import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
 export class BitChordPartyClient {
-  constructor({ server, appId, store, maxMembers = 10 }) {
+  constructor({ server, appId, store }) {
     this.server = server.replace(/\/$/, '');
     this.appId = appId;
     this.store = store;
-    this.maxMembers = maxMembers;
     this.socket = null;
     this.pingTimer = null;
     this.reconnectTimer = null;
