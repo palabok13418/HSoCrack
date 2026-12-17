@@ -25,6 +25,8 @@ export const config = {
   commandPrefix: process.env.COMMAND_PREFIX?.trim() || '!b',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
+  nowPlayingChannelId: process.env.DISCORD_NOW_PLAYING_CHANNEL_ID?.trim() || '',
+  musApiBaseUrl: (process.env.MUS_API_BASE_URL?.trim() || 'https://mus-api.palabokmagtiis.workers.dev').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
   maxQueueLength: int(process.env.MAX_QUEUE_LENGTH, 100, 1, 500),
