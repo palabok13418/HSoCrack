@@ -192,36 +192,48 @@ export class AudioService {
     });
     const mixer = new PcmMixer();
     this.mixer = mixer;
-    process.stdout.pipe(mixer);
     const resource = createAudioResource(mixer, {
       inputType: StreamType.Raw,
       metadata: track,
     });
-    this.player.play(resource);
 
-    // Do not report a track as playing until FFmpeg has emitted actual PCM.
-    // This catches failed stream URLs/decoders before the queue appears stuck.
-    await new Promise((resolve, reject) => {
+    // Wait for FFmpeg's first decoded PCM chunk before declaring playback ready.
+    // The stdout listener is installed before piping, so no first chunk is lost.
+    const firstChunk = await new Promise((resolve, reject) => {
       let settled = false;
-      const finish = (error) => {
-        if (settled) return;
-        settled = true;
+      let timer;
+      const cleanup = () => {
         clearTimeout(timer);
         process.stdout.removeListener('data', onData);
         process.removeListener('error', onError);
         process.removeListener('close', onClose);
-        error ? reject(error) : resolve();
       };
-      const onData = (chunk) => { if (chunk?.length) finish(); };
+      const finish = (error, chunk) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve(chunk);
+      };
+      const onData = (chunk) => {
+        if (chunk?.length) {
+          process.stdout.pause();
+          finish(null, chunk);
+        }
+      };
       const onError = (error) => finish(new Error(`FFmpeg could not start: ${error.message}`));
       const onClose = (code) => finish(new Error(code === 0
         ? 'The addon stream ended before FFmpeg produced audio.'
         : `FFmpeg exited before producing audio (code ${code}).`));
-      const timer = setTimeout(() => finish(new Error('Timed out waiting for audio from FFmpeg.')), 12000);
+      timer = setTimeout(() => finish(new Error('Timed out waiting for audio from FFmpeg.')), 12000);
       process.stdout.once('data', onData);
       process.once('error', onError);
       process.once('close', onClose);
     });
+
+    mixer.write(firstChunk);
+    process.stdout.pipe(mixer);
+    this.player.play(resource);
     console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}).`);
   }
 
