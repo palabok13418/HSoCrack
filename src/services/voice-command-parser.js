@@ -1,7 +1,7 @@
 const WAKE_PATTERNS = [
   { name: 'clanker', regex: /^hey\s+clanker\b[\s,.:;-]*/i },
-  // Speech-to-text engines sometimes split the product name into two words.
-  { name: 'bitchord', regex: /^(?:hey\s+)?(?:bitchord|bitch\s+chord)\b[\s,.:;-]*/i },
+  // Speech-to-text engines may spell the product name as “Bitch Chord”.
+  { name: 'bitchord', regex: /^(?:hey\s+)?(?:bitchord|bit\s+chord|bitch\s+chord)\b[\s,.:;-]*/i },
 ];
 
 export function stripWakePhrase(transcript) {
