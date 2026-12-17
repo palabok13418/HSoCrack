@@ -24,6 +24,7 @@ export const config = {
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   commandPrefix: process.env.COMMAND_PREFIX?.trim() || '!b',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
+  addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   nowPlayingChannelId: process.env.DISCORD_NOW_PLAYING_CHANNEL_ID?.trim() || '',
   musApiBaseUrl: (process.env.MUS_API_BASE_URL?.trim() || 'https://mus-api.palabokmagtiis.workers.dev').replace(/\/$/, ''),
