@@ -15,26 +15,22 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 
 ## Commands
 
-| Command | Purpose |
+| Command menu | Purpose |
 |---|---|
-| `/party create` | Create a new party hosted by this bot |
-| `/party end` | End the party this bot created |
-| `/party status` | Show the bot-created party |
-| `/play <song>` | Search and play/queue the first result |
-| `/playnow <song>` | Play a result immediately |
-| `/search <query>` | Display search results |
-| `/pause`, `/resume` | Playback controls |
-| `/skip`, `/previous` | Track navigation |
-| `/stop` | Stop and clear queue |
-| `/seek <time>` | Seek, e.g. `1:25` |
-| `/replay`, `/shuffle`, `/loop <mode>` | Playback options |
-| `/queue`, `/queuenext <song>` | Queue viewing and adding |
-| `/remove <position>`, `/clear`, `/move <from> <to>` | Queue editing |
-| `/nowplaying`, `/status`, `/help` | Information |
+| `/music play song:` | Search and add a track to the queue (with track autocomplete) |
+| `/music playnow song:` | Interrupt the current track and play a result now |
+| `/music search query:` | Search the Ephemera addon |
+| `/music pause`, `/music resume` | Playback controls |
+| `/music skip`, `/music previous`, `/music stop` | Track navigation and stop |
+| `/music seek time:`, `/music replay` | Seek or restart the current track |
+| `/music shuffle`, `/music loop`, `/music nowplaying` | Playback options and current track |
+| `/queue show`, `/queue next song:` | View the queue and add a song to play next |
+| `/queue remove`, `/queue clear`, `/queue move` | Queue editing |
+| `/party create`, `/party status`, `/party end` | Create and manage the party hosted by this bot |
 | `/voicecommands enable/disable` | Opt in/out of spoken command listening |
-| `/setup dj-role <role>` | Set the DJ role |
-| `/settings quality <value>` | Select a quality declared by the addon |
-| `/settings permissions <mode>` | Everyone or DJ-only playback controls |
+| `/setup dj-role` | Set the DJ role |
+| `/settings quality`, `/settings permissions` | Addon quality and playback permissions |
+| `/status`, `/help` | Diagnostics and interactive command menu |
 
 Text commands use the prefix from `COMMAND_PREFIX`, default `!b`. Examples: `!b play Blinding Lights`, `!b party create`, `!b pause`, `!b queue`, `!b voice-on`.
 
@@ -85,7 +81,7 @@ See [`deploy/QUAXLY.md`](deploy/QUAXLY.md). Quaxly currently advertises a no-car
 
 ## BitChord party behavior and limitation
 
-The official BitChord Listen Together service's create endpoint issues a party code and host token. The bot maintains its own created membership over the party WebSocket and sends basic playback/queue control frames. There is no endpoint call in this project to join a party created by somebody else. Addon track IDs are passed through as BitChord party `videoId` values, but a BitChord listener's device must be able to resolve that ID through an installed source for synchronized playback to work on that device.
+The configured default party API is https://api.bitchord.kushagrasingh.in. Its create endpoint issues a six-character party code and host token. The bot maintains its own created membership over the party WebSocket and uses the documented `durationMs`, `thumbnailUrl`, `setQueue`, and `queueAdd.tracks` wire fields. There is no endpoint call in this project to join a party created by somebody else. Addon track IDs are passed through as BitChord party `videoId` values, but a BitChord listener's device must be able to resolve that ID through an installed source for synchronized playback to work on that device. The interactive `/help` command includes a category dropdown, while `/music` and `/queue` expose native Discord subcommand menus and autocomplete.
 
 Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0). This is a separate Node.js bot that implements the public BitChord HTTP addon and Listen Together protocols; it does not compile or bundle the Android application. Discord voice output is decoded and re-encoded for Discord, so source quality options do not mean bit-perfect lossless or Atmos playback in Discord.
 
