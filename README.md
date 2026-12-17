@@ -14,7 +14,7 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
 - Optional local Vosk ONNX voice commands (powered by sherpa-onnx-node) with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
 - Offline spoken replies through bundled `text2wav` (eSpeak NG compiled to JavaScript/WebAssembly). FadeHost does not need a separately installed TTS executable; WAV audio is converted directly to Discord-ready 48 kHz stereo PCM.
-- Bot activity follows the currently playing song and artist. An optional auto-updating Now Playing card provides Apple Music song/artist/album links, Mus-API static album art, a short animated GIF preview when Apple's motion artwork is available, and the `Play in BitChord` / `song.link` buttons.
+- The bot retains its basic Listening status, while an optional Windows desktop companion mirrors current playback into the signed-in user's Discord profile with album art, clickable links, and a native timeline.
 
 ## Discord profile Rich Presence
 
@@ -48,7 +48,7 @@ Put that same token in FadeHost's environment variables. Optionally set `DISCORD
 
 The companion scans Discord's Windows IPC pipes, reconnects when Discord restarts, and polls the hosted bot every 2.5 seconds. Keep the companion running while listening; closing it clears the desktop RPC when Discord notices the companion process has exited. The bot itself can remain hosted on FadeHost.
 
-`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. Static artwork lookup uses the Apple-only `GET /api/apple/animated` route and falls back to the addon thumbnail or `GET /api/cover`. Animated Canvas discovery remains available to the optional legacy channel-card renderer, but the profile RPC uses the static external album image because the desktop profile asset itself is what Discord renders.
+`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. The companion first uses the track's addon artwork for immediate display, then upgrades to matched Apple catalog artwork through the Apple-only `GET /api/apple/animated` metadata route, with the Mus-API cover lookup as a fallback. The profile RPC sends an external HTTPS image URL to Discord's media proxy; it does not upload an animated GIF attachment.
 
 ## Commands
 
