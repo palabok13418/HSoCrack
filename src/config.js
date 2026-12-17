@@ -30,7 +30,6 @@ export const config = {
   maxQueueLength: int(process.env.MAX_QUEUE_LENGTH, 100, 1, 500),
   voskModelPath: path.resolve(process.env.VOSK_MODEL_PATH || './models/vosk-model-small-en-us-0.15-onnx-int8'),
   voiceCommandsInitiallyEnabled: bool(process.env.VOICE_COMMANDS_ENABLED, false),
-  ttsCommand: process.env.TTS_COMMAND?.trim() || 'espeak-ng',
   ttsEnabled: bool(process.env.TTS_ENABLED, true),
   stateFile: path.resolve(process.env.STATE_FILE || './data/state.json'),
   logLevel: process.env.LOG_LEVEL?.toLowerCase() || 'info',
