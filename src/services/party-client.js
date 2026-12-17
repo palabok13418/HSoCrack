@@ -24,8 +24,7 @@ export class BitChordPartyClient {
       userId: `discord-app:${this.appId}`,
       deviceId: this.store.state.deviceId || uuid(),
       displayName: 'BitChord Discord Bot',
-      maxMembers: this.maxMembers,
-      autoplayEnabled: false,
+      avatarUrl: '',
     };
     const response = await fetch(`${this.server}/api/parties`, {
       method: 'POST',
@@ -77,6 +76,7 @@ export class BitChordPartyClient {
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', clientMs: Date.now() }));
       }, 20000);
       socket.send(JSON.stringify({ type: 'sync' }));
+      this.syncSnapshot();
       console.info(`[party] Connected to bot-created party ${party.code}.`);
     });
     socket.on('message', (raw) => {
@@ -110,18 +110,37 @@ export class BitChordPartyClient {
     return true;
   }
 
-  syncTrack(track, queueIndex = 0) {
-    // BitChord's party wire model requires videoId. Addon IDs are passed through
-    // as opaque source IDs; whether a member's installed source can resolve one
-    // depends on that source's catalog and is intentionally not assumed here.
-    const wireTrack = {
+  toWireTrack(track) {
+    return {
       videoId: String(track.id || track.videoId || ''),
       title: track.title || 'Unknown title',
       artist: track.artist || 'Unknown artist',
-      album: track.album || '',
-      duration: Math.max(0, Math.floor(Number(track.duration) || 0)),
-      thumbnail: track.artwork || '',
+      thumbnailUrl: track.artwork || track.thumbnailUrl || '',
+      durationMs: Math.max(0, Math.floor((Number(track.duration) || 0) * 1000)),
+      fromAutoplay: false,
     };
+  }
+
+  syncQueue() {
+    const queue = (this.store.state.queue || []).map((track) => this.toWireTrack(track)).filter((track) => track.videoId);
+    return this.control('setQueue', { queue, queueIndex: 0 });
+  }
+
+  syncSnapshot() {
+    const current = this.store.state.current;
+    if (current?.id || current?.videoId) {
+      const elapsedMs = Math.max(0, Date.now() - (Number(this.store.state.currentStartedAt) || Date.now()));
+      this.control('setTrack', {
+        track: this.toWireTrack(current),
+        positionMs: elapsedMs,
+        isPlaying: true,
+      });
+    }
+    this.syncQueue();
+  }
+
+  syncTrack(track, queueIndex = 0) {
+    const wireTrack = this.toWireTrack(track);
     if (!wireTrack.videoId) return false;
     return this.control('setTrack', { track: wireTrack, positionMs: 0, isPlaying: true, queueIndex });
   }
