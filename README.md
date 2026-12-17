@@ -6,7 +6,8 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 
 - Fixed voice channel: joins the configured channel on startup and attempts to reconnect if moved or disconnected. There are deliberately no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
 - Slash commands and `!b` text aliases.
-- Ephemera addon manifest, search, and stream requests (`/manifest.json`, `/search?q=`, `/stream/{id}`).
+- Ordered addon chain: primary Ephemera plus up to two optional fallback addon manifests. Search falls through on errors/no results; stream failures trigger a fresh title-and-artist lookup on each fallback, and only a matching recording is played.
+- Addon manifest, search, and stream requests (`/manifest.json`, `/search?q=`, `/stream/{id}`).
 - FFmpeg decoding to Discord-compatible 48 kHz stereo PCM; Discord voice encodes the output for its voice connection.
 - Ephemera quality selection automatically prefers the highest manifest-declared non-Atmos option (Hi-Res/Lossless where available). Atmos-only options/results are excluded, and the bot never sends an `atmos=auto` request. Discord playback is stereo voice output, not Dolby Atmos passthrough. Use `/settings quality` → `auto` to restore automatic highest-stereo selection after a manual quality override.
 - Persistent queue and settings in `data/state.json`.
@@ -107,4 +108,4 @@ Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0).
 Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, and the external BitChord party service require runtime credentials/network access and are not verified by the source package itself. No bot token is included.
 
 
-**Private configuration:** `ADDON_MANIFEST_URL` is a personal Serein addon URL. Set it only in FadeHost's private environment variables or a local `.env` file. Never commit the URL, `.env`, Discord tokens, or party membership tokens.
+**Private configuration:** `ADDON_MANIFEST_URL` and optional `ADDON_FALLBACK_1_MANIFEST_URL` / `ADDON_FALLBACK_2_MANIFEST_URL` are personal addon URLs. Set them only in FadeHost's private environment variables or a local `.env` file. Never commit these URLs, `.env`, Discord tokens, or party membership tokens.
