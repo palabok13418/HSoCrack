@@ -209,17 +209,6 @@ function normalizeTrackText(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
-function sameTrack(candidate, requested) {
-  const title = normalizeTrackText(candidate.title);
-  const wantedTitle = normalizeTrackText(requested.title);
-  const artists = normalizeTrackText(candidate.artist);
-  const wantedArtists = normalizeTrackText(requested.artist);
-  if (!title || title !== wantedTitle || !artists || !wantedArtists) return false;
-  const candidateCredits = artists.split(/\s*(?:,|&| feat | featuring | x )\s*/);
-  const wantedCredits = wantedArtists.split(/\s*(?:,|&| feat | featuring | x )\s*/);
-  return wantedCredits.every((credit) => candidateCredits.some((item) => item === credit || item.includes(credit) || credit.includes(item)));
-}
-
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
   constructor(manifestUrls = []) {
@@ -237,15 +226,15 @@ export class AddonChain {
     for (let index = 0; index < this.clients.length; index++) {
       try {
         const tracks = await this.clients[index].search(query, limit);
-        if (!tracks.length) { failures.push(\`\${index + 1}: no results\`); continue; }
+        if (!tracks.length) { failures.push((index + 1) + ': no results'); continue; }
         this.lastUsedIndex = index;
         return tracks.map((track) => ({ ...track, _addonIndex: index }));
       } catch (error) {
-        failures.push(\`\${index + 1}: \${sanitizeText(error.message, 160)}\`);
-        console.warn(\`[addon] Source \${index + 1} search failed; trying the next configured source.\`);
+        failures.push((index + 1) + ': ' + sanitizeText(error.message, 160));
+        console.warn('[addon] Source ' + (index + 1) + ' search failed; trying the next configured source.');
       }
     }
-    throw new Error(\`All \${this.clients.length} configured addons failed to find “\${sanitizeText(query, 100)}”. \${failures.join(' | ')}\`);
+    throw new Error('All ' + this.clients.length + ' configured addons failed to find "' + sanitizeText(query, 100) + '". ' + failures.join(' | '));
   }
 
   async stream(track) {
@@ -261,22 +250,23 @@ export class AddonChain {
           return stream;
         }
         // Track IDs are provider-specific; re-search and verify title + artist.
-        const candidates = await client.search(\`\${track.title || ''} \${track.artist || ''}\`.trim(), 8);
+        const query = (track.title || '') + ' ' + (track.artist || '');
+        const candidates = await client.search(query.trim(), 8);
         const wantedTitle = normalizeTrackText(track.title);
         const wantedArtist = normalizeTrackText(track.artist);
         const match = candidates.find((candidate) =>
           normalizeTrackText(candidate.title) === wantedTitle &&
           normalizeTrackText(candidate.artist) === wantedArtist);
-        if (!match) { attempts.push(\`source \${index + 1}: matching track not found\`); continue; }
+        if (!match) { attempts.push('source ' + (index + 1) + ': matching track not found'); continue; }
         const stream = await client.stream(match);
         this.lastUsedIndex = index;
-        console.info(\`[addon] Playback recovered with fallback source \${index + 1}.\`);
+        console.info('[addon] Playback recovered with fallback source ' + (index + 1) + '.');
         return stream;
       } catch (error) {
-        attempts.push(\`source \${index + 1}: \${sanitizeText(error.message, 160)}\`);
-        console.warn(\`[addon] Source \${index + 1} stream failed; trying the next configured source.\`);
+        attempts.push('source ' + (index + 1) + ': ' + sanitizeText(error.message, 160));
+        console.warn('[addon] Source ' + (index + 1) + ' stream failed; trying the next configured source.');
       }
     }
-    throw new Error(\`Playback failed on all \${this.clients.length} configured addons. \${attempts.join(' | ')}\`);
+    throw new Error('Playback failed on all ' + this.clients.length + ' configured addons. ' + attempts.join(' | '));
   }
 }
