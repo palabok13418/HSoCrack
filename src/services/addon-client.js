@@ -87,10 +87,10 @@ export class AddonClient {
     const text = await response.text();
     let json;
     try { json = text ? JSON.parse(text) : {}; }
-    catch { throw new Error(\`Addon returned invalid JSON (HTTP \${response.status}).\`); }
+    catch { throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`); }
     if (!response.ok) {
-      const message = json?.message || json?.error || \`HTTP \${response.status}\`;
-      throw new Error(\`Addon request failed: \${sanitizeText(message, 220)}\`);
+      const message = json?.message || json?.error || `HTTP ${response.status}`;
+      throw new Error(`Addon request failed: ${sanitizeText(message, 220)}`);
     }
     return json;
   }
@@ -165,7 +165,7 @@ export class AddonClient {
     if (!clean) throw new Error('Enter a song or artist to search for.');
     const params = new URLSearchParams(await this.defaultSettings());
     params.set('q', clean);
-    const result = await this.requestJson(\`\${this.baseUrl}/search?\${params.toString()}\`, { timeoutMs: 30000 });
+    const result = await this.requestJson(`${this.baseUrl}/search?${params.toString()}`, { timeoutMs: 30000 });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
@@ -189,7 +189,7 @@ export class AddonClient {
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };
     if (!track.id) throw new Error('This search result has no addon track ID.');
     const params = new URLSearchParams(await this.defaultSettings());
-    const url = \`\${this.baseUrl}/stream/\${encodeURIComponent(track.id)}\${params.size ? \`?\${params}\` : ''}\`;
+    const url = `${this.baseUrl}/stream/${encodeURIComponent(track.id)}${params.size ? `?${params}` : ''}`;
     const result = await this.requestJson(url, { timeoutMs: 30000 });
     if (result.error) throw new Error(sanitizeText(result.error, 220));
     if (isDolbyAtmos(result)) throw new Error('The addon returned a Dolby Atmos stream. A stereo rendition is required for Discord.');
