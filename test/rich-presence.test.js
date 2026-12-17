@@ -164,3 +164,20 @@ test('builds a Now Playing payload with artwork, clickable links, buttons, and t
     ['Play in BitChord', 'song.link'],
   );
 });
+
+
+test('tracks elapsed playback time and freezes the timeline while paused', () => {
+  const state = { currentStartedAt: 10000, currentPausedAt: null };
+  const service = new RichPresenceService({
+    client: {},
+    config: {},
+    store: { state },
+    audio: {},
+  });
+  const track = { duration: 120 };
+  assert.equal(service.currentPositionSeconds(track, 45000), 35);
+  state.currentPausedAt = 30000;
+  assert.equal(service.currentPositionSeconds(track, 45000), 20);
+  state.currentPausedAt = null;
+  assert.equal(service.currentPositionSeconds(track, 200000), 120);
+});
