@@ -471,7 +471,7 @@ export function buildTimelineLine(durationSeconds, positionSeconds = 0) {
   const bar = Array.from({ length: 16 }, (_, index) =>
     index < marker ? '━' : index === marker ? '●' : '─'
   ).join('');
-  return '**Progress**\\n`' + formatTimelineTime(position) + '` ' + bar + ' `' + formatTimelineTime(duration) + '`';
+  return '**Progress**\n`' + formatTimelineTime(position) + '` ' + bar + ' `' + formatTimelineTime(duration) + '`';
 }
 
 export class RichPresenceService {
@@ -990,7 +990,7 @@ export class RichPresenceService {
     if (album) parts.push('**EP / Album:** [' + escape(album) + '](' + albumUrl + ')');
     const timeline = buildTimelineLine(track.duration, positionSeconds);
     if (timeline) parts.push(timeline);
-    return parts.join('\\n\\n');
+    return parts.join('\n\n');
   }
 
   buildIdlePayload() {
@@ -1042,45 +1042,26 @@ export class RichPresenceService {
   async renderPanel(track, generation) {
     const channel = await this.getChannel();
     let payload = this.buildIdlePayload();
-    let nextLinks = null;
+    let initialLinks = null;
+    let fallbackCover = '';
 
     if (track) {
-      let artwork = {
-        links: resolveAppleCatalogLinks(track),
-        coverUrl: buildMusCoverUrl(this.config.musApiBaseUrl, track),
-        appleArtwork: null,
-      };
-      try {
-        artwork = await this.resolveArtworkAndLinks(track);
-      } catch (error) {
-        console.warn('[presence] Static artwork / Apple links lookup failed: ' + error.message);
-      }
-
-      let animatedGif = null;
-      if (this.canAttachFiles) {
-        try {
-          animatedGif = await this.fetchAnimatedGif(track, artwork);
-        } catch (error) {
-          console.info('[presence] Animated cover resolution failed: ' + error.message);
-        }
-      }
-      if (generation !== this.renderGeneration) return;
-
-      const position = this.currentPositionSeconds(track);
-      payload = this.buildTrackPayload(track, artwork.links, artwork.coverUrl, animatedGif, position);
-      nextLinks = artwork.links;
-
-      console.info(
-        '[presence] Card content ready: cover=' + Boolean(artwork.coverUrl) +
-        ', songLink=' + Boolean(artwork.links?.songUrl) +
-        ', artistLink=' + Boolean(artwork.links?.artistUrl) +
-        ', albumLink=' + Boolean(artwork.links?.albumUrl || track.album) +
-        ', buttons=2, timeline=' + Boolean(track.duration) + '.'
+      // Publish useful content immediately. Apple catalog and animated-art
+      // providers can be slow or unavailable, so they must never block the card.
+      initialLinks = resolveAppleCatalogLinks(track);
+      fallbackCover = buildMusCoverUrl(this.config.musApiBaseUrl, track) ||
+        artworkAt(track.artwork || track.thumbnailUrl, PLAYER_ART_PX);
+      payload = this.buildTrackPayload(
+        track,
+        initialLinks,
+        fallbackCover,
+        null,
+        this.currentPositionSeconds(track),
       );
     }
 
     if (generation !== this.renderGeneration) return;
-    let message = await this.getMessage(channel);
+    const message = await this.getMessage(channel);
     if (message) {
       try {
         this.panelMessage = await message.edit(payload);
@@ -1099,7 +1080,68 @@ export class RichPresenceService {
     }
 
     this.panelTrack = track;
-    this.panelLinks = nextLinks;
+    this.panelLinks = initialLinks;
+    if (track && generation === this.renderGeneration) {
+      console.info('[presence] Initial Now Playing card published with controls and fallback artwork.');
+      void this.enrichPanel(track, generation, fallbackCover).catch((error) => {
+        console.warn('[presence] Now Playing card enrichment failed: ' + error.message);
+      });
+    }
+  }
+
+  async enrichPanel(track, generation, fallbackCover) {
+    const isCurrent = () => generation === this.renderGeneration &&
+      this.trackKey(this.store.state.current || null) === this.trackKey(track);
+    let artwork;
+    try {
+      artwork = await this.resolveArtworkAndLinks(track);
+    } catch (error) {
+      console.warn('[presence] Static artwork / Apple links enrichment failed: ' + error.message);
+      return;
+    }
+    if (!isCurrent()) return;
+
+    const coverUrl = artwork.coverUrl || fallbackCover;
+    this.panelLinks = artwork.links;
+    await this.updateTrackPresentation(track, artwork.links, coverUrl, null, generation);
+
+    // Motion lookup is intentionally last and asynchronous. If no GIF is found,
+    // the already-published static card, links, buttons, and timeline remain live.
+    if (!this.canAttachFiles || !isCurrent()) return;
+    let animatedGif = null;
+    try {
+      animatedGif = await this.fetchAnimatedGif(track, artwork);
+    } catch (error) {
+      console.info('[presence] Animated cover resolution failed: ' + error.message);
+    }
+    if (animatedGif?.length && isCurrent()) {
+      await this.updateTrackPresentation(track, artwork.links, coverUrl, animatedGif, generation);
+    }
+  }
+
+  async updateTrackPresentation(track, links, coverUrl, animatedGif, generation) {
+    if (generation !== this.renderGeneration ||
+        this.trackKey(this.store.state.current || null) !== this.trackKey(track)) return;
+    const channel = await this.getChannel();
+    const message = this.panelMessage || await this.getMessage(channel);
+    if (!message) return;
+    const payload = this.buildTrackPayload(
+      track,
+      links,
+      coverUrl,
+      animatedGif,
+      this.currentPositionSeconds(track),
+    );
+    this.panelMessage = await message.edit(payload);
+    this.panelTrack = track;
+    this.panelLinks = links;
+    console.info(
+      '[presence] Enriched Now Playing card: cover=' + Boolean(coverUrl) +
+      ', songLink=' + Boolean(links?.songUrl) +
+      ', artistLink=' + Boolean(links?.artistUrl) +
+      ', albumLink=' + Boolean(links?.albumUrl || track.album) +
+      ', animated=' + Boolean(animatedGif?.length) + '.'
+    );
   }
 
 }
