@@ -13,7 +13,6 @@ const DEFAULT_STATE = () => ({
     voiceCommandsEnabled: ['1', 'true', 'yes', 'on'].includes((process.env.VOICE_COMMANDS_ENABLED || '').toLowerCase()),
   },
   party: null,
-  nowPlayingMessageId: null,
 });
 
 export class StateStore {
@@ -42,6 +41,8 @@ export class StateStore {
         settings,
         queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       };
+      // Discard the obsolete message-card ID from older state files.
+      delete this.state.nowPlayingMessageId;
     } catch (error) {
       if (error.code !== 'ENOENT') {
         const backup = `${this.filePath}.corrupt-${Date.now()}`;

@@ -6,8 +6,7 @@ import { StateStore } from '../services/state-store.js';
 import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
-import { RichPresenceService } from '../services/rich-presence.js';
-import { RpcFeedServer } from '../services/rpc-feed.js';
+import { VoiceChannelStatusService } from '../services/voice-channel-status.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -24,24 +23,8 @@ export async function startBot(config) {
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
-  const richPresence = new RichPresenceService({ client, config, store, audio });
-  audio.onPlaybackUpdate = () => richPresence.sync();
-  let rpcFeed = null;
-  if (config.rpcCompanionToken) {
-    rpcFeed = new RpcFeedServer({
-      presence: richPresence,
-      token: config.rpcCompanionToken,
-      port: config.rpcFeedPort,
-    });
-    try {
-      await rpcFeed.start();
-    } catch (error) {
-      console.error('[rpc-feed] Could not start the desktop companion endpoint: ' + error.message);
-      rpcFeed = null;
-    }
-  } else {
-    console.warn('[rpc-feed] Desktop RPC companion feed disabled: set RPC_COMPANION_TOKEN in the host environment.');
-  }
+  const channelStatus = new VoiceChannelStatusService({ client, config, store });
+  audio.onPlaybackUpdate = () => channelStatus.sync();
   const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
 
@@ -76,7 +59,7 @@ export async function startBot(config) {
       await store.update((state) => { state.queue.unshift(interrupted); state.current = null; });
     }
     await audio.playNext();
-    await richPresence.sync();
+    await channelStatus.sync();
     if (store.state.party?.code) await party.reconnectOwnParty();
     if (store.state.settings.voiceCommandsEnabled) {
       try { await speech.enable(audio.connection); }
@@ -102,12 +85,14 @@ export async function startBot(config) {
   client.on('voiceStateUpdate', (oldState, newState) => {
     if (newState.id !== client.user?.id) return;
     const fixedId = config.voiceChannelId();
-    if (newState.channelId !== fixedId) {
-      console.warn('[voice] Bot left its assigned channel; restoring the fixed connection.');
-      audio.connection?.destroy();
-      audio.connection = null;
-      setTimeout(() => { void joinFixedVoice(); }, 2500);
+    if (newState.channelId === fixedId) {
+      void channelStatus.sync();
+      return;
     }
+    console.warn('[voice] Bot left its assigned channel; restoring the fixed connection.');
+    audio.connection?.destroy();
+    audio.connection = null;
+    setTimeout(() => { void joinFixedVoice(); }, 2500);
   });
 
   client.on('error', (error) => console.error(`[discord] Client error: ${error.message}`));
@@ -115,5 +100,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, richPresence, rpcFeed };
+  return { client, store, addon, party, audio, speech, channelStatus };
 }

@@ -14,41 +14,19 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
 - Optional local Vosk ONNX voice commands (powered by sherpa-onnx-node) with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
 - Offline spoken replies through bundled `text2wav` (eSpeak NG compiled to JavaScript/WebAssembly). FadeHost does not need a separately installed TTS executable; WAV audio is converted directly to Discord-ready 48 kHz stereo PCM.
-- The bot retains its basic Listening status, while an optional Windows desktop companion mirrors current playback into the signed-in user's Discord profile with album art, clickable links, and a native timeline.
+- Voice channel status: the bot updates its fixed voice channel to `{Song Name} • {Artist Name}` whenever the current track changes, and clears the status when playback becomes idle.
 
-## Discord profile Rich Presence
+## Voice channel status
 
-The bot account itself cannot display full custom music Rich Presence. Instead, this project includes a Windows desktop companion that connects to the signed-in Discord desktop client through Discord's local IPC RPC protocol. The hosted bot publishes its current playback state through an authenticated HTTPS endpoint; the companion polls that endpoint and updates the user's personal Discord profile. Official references: [Discord RPC over IPC](https://discord.com/developers/docs/topics/rpc) and [Rich Presence Activity fields](https://discord.com/developers/docs/events/gateway-events#activity-object).
+The bot publishes the current track directly in the fixed voice channel's status, using exactly this format:
 
-The profile RPC displays:
-- Listening activity using the Discord application's name, with the song title and artist/album in its activity fields.
-- Dynamic album artwork using the matched Apple cover when available, otherwise the addon thumbnail or Mus-API fallback.
-- Discord's native elapsed/remaining timer using start/end timestamps. Paused playback is held at its current position.
-- Clickable title, artist/state, and artwork links. The hosted feed maps the title to the cross-service song.link URL, the state to the Play in BitChord URL, and the artwork to the Apple album/song URL when available.
-
-**RPC limitation:** Discord's documented desktop `SET_ACTIVITY` IPC payload does not expose the separate two-button array used by other activity surfaces. Therefore this companion cannot create literal `Play in BitChord` and `song.link` buttons on the profile. It uses the documented clickable text and artwork URL fields instead. The former channel-based Now Playing embed is no longer updated by `RichPresenceService.sync()`; delete any old card message manually if one remains.
-
-### FadeHost configuration
-
-Set `RPC_COMPANION_TOKEN` to a private random token of at least 32 characters. Generate one on Windows with:
-
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```text
+{Song Name} • {Artist Name}
 ```
 
-Put that same token in FadeHost's environment variables. Optionally set `DISCORD_RPC_CLIENT_ID` to a dedicated Discord application ID; otherwise the bot's existing `DISCORD_CLIENT_ID` is used. The RPC application name in the Discord Developer Portal is the label shown after “Listening to”, so a dedicated application named “BitChord Music” gives the cleanest profile label. The feed binds to `0.0.0.0` on the host-provided `PORT` (or `RPC_FEED_PORT`, default 3000) and exposes only authenticated `GET /rpc/state`.
+The status is updated when playback changes and cleared when there is no current track. It uses Discord's official `PUT /channels/{channel.id}/voice-status` endpoint with the bot token. No Windows companion, desktop IPC, local polling service, RPC feed, Rich Presence application, or Now Playing message is required.
 
-### Windows companion setup
-
-1. Clone or download this repository onto the Windows PC where the Discord desktop app is installed.
-2. Install the same Node.js 22.12+ runtime used by the bot. The companion itself uses only Node built-in modules; it does not need the bot's npm dependencies.
-3. Copy `companion/.env.example` to `companion/.env`.
-4. Set `RPC_FEED_URL` to `https://YOUR-FADEHOST-DOMAIN/rpc/state` and set `RPC_COMPANION_TOKEN` to the exact same token configured on FadeHost.
-5. Open the Windows Discord desktop app and sign in. Run `npm run companion` from the repository folder.
-
-The companion scans Discord's Windows IPC pipes, reconnects when Discord restarts, and polls the hosted bot every 2.5 seconds. Keep the companion running while listening; closing it clears the desktop RPC when Discord notices the companion process has exited. The bot itself can remain hosted on FadeHost.
-
-`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. The companion first uses the track's addon artwork for immediate display, then upgrades to matched Apple catalog artwork through the Apple-only `GET /api/apple/animated` metadata route, with the Mus-API cover lookup as a fallback. The profile RPC sends an external HTTPS image URL to Discord's media proxy; it does not upload an animated GIF attachment.
+Grant the bot **Set Voice Channel Status** in the configured voice channel. The bot is designed to be connected to that channel; when it is connected, this permission is sufficient. If it is not connected, Discord additionally requires **Manage Channels**. The status is limited to 500 characters by Discord.
 
 ## Commands
 
@@ -95,7 +73,7 @@ The bot registers slash commands automatically to the one fixed server (`DISCORD
 
 ## Bot invite
 
-Use your application ID from `.env` to generate an OAuth2 install link with scopes `bot` and `applications.commands`. Required bot permissions: View Channel, Send Messages, Embed Links, Read Message History, Attach Files, Connect, Speak. Avoid Administrator permission.
+Use your application ID from `.env` to generate an OAuth2 install link with scopes `bot` and `applications.commands`. Required bot permissions: View Channel, Connect, Speak, and Set Voice Channel Status. Other permissions are needed only for the commands/features you use. Avoid Administrator permission.
 
 ## Voice commands
 

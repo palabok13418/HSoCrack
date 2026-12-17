@@ -8,5 +8,3 @@ data/state.json.tmp
 *.log
 .DS_Store
 
-# Local Discord RPC companion credentials
-companion/.env

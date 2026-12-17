@@ -26,13 +26,6 @@ export const config = {
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
-  // Desktop Rich Presence companion feed. The bearer token is only stored in
-  // the host environment and on the user's own Windows machine.
-  rpcCompanionToken: process.env.RPC_COMPANION_TOKEN?.trim() || '',
-  rpcFeedPort: int(process.env.PORT || process.env.RPC_FEED_PORT, 3000, 1, 65535),
-  rpcApplicationId: process.env.DISCORD_RPC_CLIENT_ID?.trim() || process.env.DISCORD_CLIENT_ID?.trim() || '1582977609359294616',
-  nowPlayingChannelId: process.env.DISCORD_NOW_PLAYING_CHANNEL_ID?.trim() || '',
-  musApiBaseUrl: (process.env.MUS_API_BASE_URL?.trim() || 'https://mus-api.palabokmagtiis.workers.dev').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
   maxQueueLength: int(process.env.MAX_QUEUE_LENGTH, 100, 1, 500),
@@ -50,11 +43,5 @@ export function validateConfig() {
   if (!/^\d{15,25}$/.test(config.guildId())) throw new Error('DISCORD_GUILD_ID is not a valid Discord ID.');
   if (!/^\d{15,25}$/.test(config.voiceChannelId())) throw new Error('DISCORD_VOICE_CHANNEL_ID is not a valid Discord ID.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
-  if (config.rpcCompanionToken && config.rpcCompanionToken.length < 32) {
-    throw new Error('RPC_COMPANION_TOKEN must contain at least 32 characters.');
-  }
-  if (!/^\\d{15,25}$/.test(config.rpcApplicationId)) {
-    throw new Error('DISCORD_RPC_CLIENT_ID must be a Discord application ID.');
-  }
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
 }
