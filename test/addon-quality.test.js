@@ -18,6 +18,11 @@ test('chooses the highest listed quality that is not Atmos', () => {
     { value: 'hires', label: 'Hi-Res 24-bit / 192 kHz' },
   ];
   assert.equal(selectBestNonAtmosQuality(options).value, 'hires');
+  assert.equal(selectBestNonAtmosQuality([
+    { value: 'max', label: 'Max Hi-Res; Atmos available only when explicitly requested' },
+    { value: 'atmos', label: 'Dolby Atmos' },
+    { value: 'lossless', label: 'Lossless FLAC' },
+  ]).value, 'max');
 });
 
 test('selects the add-on best non-Atmos quality and omits Atmos request flags', async () => {
