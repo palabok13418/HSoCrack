@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AddonChain } from '../src/services/addon-client.js';
+
+test('addon search falls through when the primary source is unavailable', async () => {
+  const chain = new AddonChain(['https://primary.example/manifest.json', 'https://fallback-one.example/manifest.json', 'https://fallback-two.example/manifest.json']);
+  chain.clients = [
+    { search: async () => { throw new Error('ephemera_storage_unavailable'); } },
+    { search: async () => [{ id: 'fallback-track', title: 'Its Me', artist: 'ILLIT' }] },
+    { search: async () => [] },
+  ];
+  const results = await chain.search("It's Me", 8);
+  assert.equal(results[0].id, 'fallback-track');
+  assert.equal(results[0]._addonIndex, 1);
+});
+
+test('addon stream retries two fallback sources using provider-specific track IDs', async () => {
+  const chain = new AddonChain(['https://primary.example/manifest.json', 'https://fallback-one.example/manifest.json', 'https://fallback-two.example/manifest.json']);
+  const calls = [];
+  chain.clients = [
+    { stream: async () => { throw new Error('ephemera_storage_unavailable'); }, search: async () => [] },
+    { search: async () => [{ id: 'wrong', title: 'Other Song', artist: 'ILLIT' }], stream: async () => { throw new Error('should not stream wrong match'); } },
+    { search: async () => [{ id: 'correct-fallback-id', title: "It's Me", artist: 'ILLIT' }], stream: async (track) => { calls.push(track.id); return { url: 'https://audio.example/stream.mp3' }; } },
+  ];
+  const result = await chain.stream({ id: 'ephemera-id', title: "It's Me", artist: 'ILLIT', _addonIndex: 0 });
+  assert.equal(result.url, 'https://audio.example/stream.mp3');
+  assert.deepEqual(calls, ['correct-fallback-id']);
+  assert.equal(chain.lastUsedIndex, 2);
+});
+
+test('addon chain reports a clear failure when all three sources fail', async () => {
+  const chain = new AddonChain(['https://primary.example/manifest.json', 'https://fallback-one.example/manifest.json', 'https://fallback-two.example/manifest.json']);
+  chain.clients = [0, 1, 2].map(() => ({
+    search: async () => [{ id: 'x', title: 'Song', artist: 'Artist' }],
+    stream: async () => { throw new Error('storage unavailable'); },
+  }));
+  await assert.rejects(
+    chain.stream({ id: 'x', title: 'Song', artist: 'Artist', _addonIndex: 0 }),
+    /all 3 configured addons/i,
+  );
+});
