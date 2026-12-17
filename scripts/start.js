@@ -1,0 +1,50 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const env = { ...process.env };
+
+if (process.platform === 'linux') {
+  const platformPackage = process.arch === 'arm64'
+    ? 'sherpa-onnx-linux-arm64'
+    : process.arch === 'x64'
+      ? 'sherpa-onnx-linux-x64'
+      : null;
+  const libraryDirs = [
+    platformPackage ? path.join(root, 'node_modules', platformPackage) : null,
+    path.join(root, 'node_modules', 'sherpa-onnx-node', 'lib'),
+  ].filter((dir) => dir && fs.existsSync(dir));
+
+  if (libraryDirs.length) {
+    env.LD_LIBRARY_PATH = [...libraryDirs, env.LD_LIBRARY_PATH]
+      .filter(Boolean)
+      .join(path.delimiter);
+  }
+}
+
+const entry = path.join(root, 'src', 'index.js');
+const child = spawn(process.execPath, [entry], { stdio: 'inherit', env });
+
+let stopping = false;
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    child.kill(signal);
+  });
+}
+
+child.on('error', (error) => {
+  console.error(`[runtime] Could not start bot process: ${error.message}`);
+  process.exitCode = 1;
+});
+
+child.on('exit', (code, signal) => {
+  if (signal) {
+    console.error(`[runtime] Bot process exited after ${signal}.`);
+    process.exitCode = 1;
+  } else {
+    process.exitCode = code ?? 1;
+  }
+});
