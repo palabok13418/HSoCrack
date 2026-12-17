@@ -1,7 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import prism from 'prism-media';
 import { EndBehaviorType } from '@discordjs/voice';
+
+export function pcm16ToFloat32(buffer) {
+  const sampleCount = Math.floor(buffer.length / 2);
+  const samples = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    samples[i] = buffer.readInt16LE(i * 2) / 32768;
+  }
+  return samples;
+}
 
 export class SpeechService {
   constructor({ modelPath, onUtterance }) {
@@ -9,80 +16,108 @@ export class SpeechService {
     this.onUtterance = onUtterance;
     this.enabled = false;
     this.model = null;
-    this.vosk = null;
+    this.recognizer = null;
+    this.sherpa = null;
     this.connection = null;
-    this.bound = false;
     this.lastSpeechAt = new Map();
   }
 
   async load() {
-    if (!fs.existsSync(path.join(this.modelPath, 'am', 'final.mdl'))) {
-      throw new Error(`Vosk model is missing at ${this.modelPath}. Run npm run model:download first.`);
+    if (this.recognizer) return;
+
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const modelFile = path.join(this.modelPath, 'am', 'final.int8.onnx');
+    if (!fs.existsSync(modelFile)) {
+      throw new Error(`Vosk ONNX model is missing at ${this.modelPath}. Run npm run model:download first.`);
     }
-    const imported = await import('vosk');
-    this.vosk = imported.default || imported;
-    this.vosk.setLogLevel?.(0);
-    this.model = new this.vosk.Model(this.modelPath);
+
+    const imported = await import('sherpa-onnx-node');
+    this.sherpa = imported.default || imported;
+    if (!this.sherpa.OfflineRecognizer?.createAsync) {
+      throw new Error('sherpa-onnx-node does not expose OfflineRecognizer.createAsync(). Reinstall dependencies.');
+    }
+
+    this.recognizer = await this.sherpa.OfflineRecognizer.createAsync({
+      modelConfig: {
+        kaldi: { modelDir: this.modelPath },
+        numThreads: 1,
+        provider: 'cpu',
+        debug: false,
+      },
+    });
+    console.info('[speech] Local Vosk ONNX model loaded through sherpa-onnx.');
   }
 
   bind(connection) {
     if (!connection || this.connection === connection) return;
     this.connection = connection;
-    this.bound = true;
     connection.receiver.speaking.on('start', (userId) => {
-      if (!this.enabled || !this.model) return;
+      if (!this.enabled || !this.recognizer) return;
       const now = Date.now();
       if (now - (this.lastSpeechAt.get(userId) || 0) < 350) return;
       this.lastSpeechAt.set(userId, now);
-      this.capture(connection, userId).catch((error) => console.warn(`[speech] Capture failed: ${error.message}`));
+      this.capture(connection, userId).catch((error) => {
+        console.warn(`[speech] Capture failed: ${error.message}`);
+      });
     });
   }
 
   async enable(connection) {
-    if (!this.model) await this.load();
+    await this.load();
     if (connection) this.bind(connection);
     this.enabled = true;
+    console.info('[speech] Voice commands enabled; listening for wake phrases.');
   }
 
-  disable() { this.enabled = false; }
+  disable() {
+    this.enabled = false;
+  }
 
   async capture(connection, userId) {
-    if (!this.enabled || !this.model || connection !== this.connection) return;
+    if (!this.enabled || !this.recognizer || connection !== this.connection) return;
+
     const opus = connection.receiver.subscribe(userId, {
       end: { behavior: EndBehaviorType.AfterSilence, duration: 850 },
     });
     const decoder = new prism.opus.Decoder({ rate: 16000, channels: 1, frameSize: 320 });
     const chunks = [];
     let total = 0;
+    const maxBytes = 16000 * 2 * 9;
+
     opus.pipe(decoder);
     await new Promise((resolve) => {
       decoder.on('data', (chunk) => {
-        if (total >= 16000 * 2 * 9) return;
-        const allowed = Math.min(chunk.length, 16000 * 2 * 9 - total);
-        chunks.push(chunk.subarray(0, allowed));
-        total += allowed;
+        if (total >= maxBytes) return;
+        const allowed = Math.min(chunk.length, maxBytes - total);
+        if (allowed > 0) {
+          chunks.push(chunk.subarray(0, allowed));
+          total += allowed;
+        }
       });
       decoder.on('end', resolve);
       decoder.on('close', resolve);
       decoder.on('error', resolve);
       opus.on('error', resolve);
+      opus.on('close', resolve);
     });
+
     if (!this.enabled || total < 6000) return;
-    const recognizer = new this.vosk.Recognizer({ model: this.model, sampleRate: 16000 });
-    try {
-      recognizer.acceptWaveform(Buffer.concat(chunks, total));
-      const result = recognizer.finalResult();
-      const parsed = typeof result === 'string' ? JSON.parse(result) : result;
-      const text = String(parsed?.text || '').trim();
-      if (text) await this.onUtterance(userId, text);
-    } finally {
-      recognizer.free?.();
-    }
+
+    const stream = this.recognizer.createStream();
+    stream.acceptWaveform({
+      sampleRate: 16000,
+      samples: pcm16ToFloat32(Buffer.concat(chunks, total)),
+    });
+    const result = await this.recognizer.decodeAsync(stream);
+    const transcript = String(result?.text || '').trim();
+    if (transcript) await this.onUtterance(userId, transcript);
   }
 
   close() {
     this.disable();
-    this.model?.free?.();
-    this.model = null;
+    this.recognizer = null;
+    this.sherpa = null;
+    this.connection = null;
   }
 }
