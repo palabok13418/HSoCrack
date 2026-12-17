@@ -169,11 +169,15 @@ export class AddonClient {
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
+      videoId: String(track.videoId || track.youtubeId || track.video_id || ''),
+      youtubeUrl: track.youtubeUrl || track.youtubeURL || null,
       title: sanitizeText(track.title || 'Unknown title', 180),
       artist: sanitizeText(track.artist || 'Unknown artist', 180),
       album: sanitizeText(track.album || '', 180),
       duration: Number.isFinite(Number(track.duration)) ? Number(track.duration) : null,
       artwork: track.artworkURL || track.albumArtworkURL || null,
+      isrc: sanitizeText(track.isrc || '', 32),
+      appleUrl: track.appleUrl || track.appleMusicUrl || track.trackUrl || null,
       format: sanitizeText(track.format || '', 50),
       audioQuality: sanitizeText(track.audioQuality || '', 80),
       audioMode: sanitizeText(track.audioMode || '', 50),
