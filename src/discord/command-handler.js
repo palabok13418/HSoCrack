@@ -256,7 +256,7 @@ export class CommandHandler {
       '`/setup dj-role`, `/settings quality`, and `/settings permissions`.',
       `Text aliases: start with **${this.config.commandPrefix}**, e.g. \`${this.config.commandPrefix} play Blinding Lights\`.`,
       'Wake phrases: **Hey BitChord**, **BitChord**, or **Hey Clanker**. Clanker replies begin with **Yes, master.**',
-    ].join('\\n');
+    ].join('\n');
   }
 
 
