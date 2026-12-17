@@ -6,6 +6,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  PermissionFlagsBits,
 } from 'discord.js';
 import ffmpegStatic from 'ffmpeg-static';
 
@@ -451,6 +452,28 @@ function isPrivateLikeHost(hostname) {
     /^172\.(1[6-9]|2\d|3[01])\./.test(host);
 }
 
+
+export function formatTimelineTime(value) {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0
+    ? hours + ':' + String(minutes).padStart(2, '0') + ':' + String(remainder).padStart(2, '0')
+    : minutes + ':' + String(remainder).padStart(2, '0');
+}
+
+export function buildTimelineLine(durationSeconds, positionSeconds = 0) {
+  const duration = Math.max(0, Number(durationSeconds) || 0);
+  if (!duration) return '';
+  const position = Math.min(duration, Math.max(0, Number(positionSeconds) || 0));
+  const marker = Math.min(15, Math.floor((position / duration) * 16));
+  const bar = Array.from({ length: 16 }, (_, index) =>
+    index < marker ? '━' : index === marker ? '●' : '─'
+  ).join('');
+  return '**Progress**\\n`' + formatTimelineTime(position) + '` ' + bar + ' `' + formatTimelineTime(duration) + '`';
+}
+
 export class RichPresenceService {
   constructor({ client, config, store, audio }) {
     this.client = client;
@@ -463,6 +486,12 @@ export class RichPresenceService {
     this.renderQueue = Promise.resolve();
     this.communityEntries = [];
     this.communityFetchedAt = 0;
+    this.progressTimer = null;
+    this.panelTrack = null;
+    this.panelLinks = null;
+    this.channelWarningShown = false;
+    this.attachPermissionWarningShown = false;
+    this.canAttachFiles = true;
   }
 
   apiUrl(pathname) {
@@ -485,19 +514,67 @@ export class RichPresenceService {
     });
   }
 
+  trackKey(track) {
+    return track
+      ? [track.id || '', track.title || '', track.artist || '', track.album || ''].join('|')
+      : 'idle';
+  }
+
+  currentPositionSeconds(track, now = Date.now()) {
+    const duration = Math.max(0, Number(track?.duration) || 0);
+    const startedAt = Number(this.store.state.currentStartedAt) || 0;
+    if (!startedAt) return 0;
+    const pausedAt = Number(this.store.state.currentPausedAt) || 0;
+    const endAt = pausedAt > 0 ? Math.min(pausedAt, now) : now;
+    return Math.min(duration || Number.MAX_SAFE_INTEGER, Math.max(0, (endAt - startedAt) / 1000));
+  }
+
+  startProgressTicker() {
+    if (this.progressTimer || !this.config.nowPlayingChannelId) return;
+    this.progressTimer = setInterval(() => {
+      const currentKey = this.trackKey(this.store.state.current || null);
+      if (currentKey !== this.panelKey) {
+        void this.sync();
+        return;
+      }
+      this.renderQueue = this.renderQueue
+        .then(() => this.updateProgress())
+        .catch((error) => {
+          console.warn('[presence] Timeline update failed: ' + error.message);
+        });
+    }, 15000);
+    this.progressTimer.unref?.();
+  }
+
   sync() {
     const track = this.store.state.current || null;
     this.updateActivity(track);
 
-    if (!this.config.nowPlayingChannelId) return Promise.resolve();
-    const key = track
-      ? [track.id || '', track.title || '', track.artist || '', track.album || ''].join('|')
-      : 'idle';
-    if (key === this.panelKey) return this.renderQueue;
-    this.panelKey = key;
+    if (!this.config.nowPlayingChannelId) {
+      if (!this.channelWarningShown) {
+        console.warn('[presence] Now Playing card is disabled: set DISCORD_NOW_PLAYING_CHANNEL_ID to a text-channel ID.');
+        this.channelWarningShown = true;
+      }
+      return Promise.resolve();
+    }
+
+    this.startProgressTicker();
+    const key = this.trackKey(track);
+    if (key === this.panelKey) {
+      this.renderQueue = this.renderQueue
+        .then(() => this.updateProgress())
+        .catch((error) => {
+          console.warn('[presence] Timeline update failed: ' + error.message);
+        });
+      return this.renderQueue;
+    }
+
     const generation = ++this.renderGeneration;
     this.renderQueue = this.renderQueue
-      .then(() => this.renderPanel(track, generation))
+      .then(async () => {
+        await this.renderPanel(track, generation);
+        if (generation === this.renderGeneration) this.panelKey = key;
+      })
       .catch((error) => {
         console.warn('[presence] Now-playing card update failed: ' + error.message);
       });
@@ -844,11 +921,30 @@ export class RichPresenceService {
 
   async getChannel() {
     const channel = await this.client.channels.fetch(this.config.nowPlayingChannelId);
-    if (!channel?.isTextBased?.() || typeof channel.send !== 'function') {
-      throw new Error('DISCORD_NOW_PLAYING_CHANNEL_ID must point to a text-based channel.');
+    if (!channel?.isTextBased?.() || typeof channel.send !== 'function' || !channel.guild) {
+      throw new Error('DISCORD_NOW_PLAYING_CHANNEL_ID must point to a server text channel.');
     }
     if (channel.guildId && channel.guildId !== this.config.guildId()) {
       throw new Error('The now-playing channel must be inside DISCORD_GUILD_ID.');
+    }
+
+    const permissions = channel.permissionsFor?.(this.client.user);
+    if (!permissions) throw new Error('Could not inspect the bot permissions in the Now Playing channel.');
+    const required = [
+      ['View Channel', PermissionFlagsBits.ViewChannel],
+      ['Send Messages', PermissionFlagsBits.SendMessages],
+      ['Embed Links', PermissionFlagsBits.EmbedLinks],
+      ['Read Message History', PermissionFlagsBits.ReadMessageHistory],
+    ];
+    const missing = required.filter(([, flag]) => !permissions.has(flag)).map(([name]) => name);
+    if (missing.length) {
+      throw new Error('The bot is missing these Now Playing channel permissions: ' + missing.join(', ') + '.');
+    }
+
+    this.canAttachFiles = permissions.has(PermissionFlagsBits.AttachFiles);
+    if (!this.canAttachFiles && !this.attachPermissionWarningShown) {
+      console.warn('[presence] Attach Files is not allowed in the Now Playing channel; animated covers will be skipped, but static covers and controls will still be posted.');
+      this.attachPermissionWarningShown = true;
     }
     return channel;
   }
@@ -866,6 +962,37 @@ export class RichPresenceService {
     return null;
   }
 
+  async updateProgress() {
+    const track = this.store.state.current || null;
+    if (!track || !this.panelTrack || this.trackKey(track) !== this.panelKey) return;
+    const channel = await this.getChannel();
+    const message = this.panelMessage || await this.getMessage(channel);
+    if (!message?.embeds?.length) return;
+
+    const embed = new EmbedBuilder(message.embeds[0].toJSON());
+    embed.setDescription(this.buildTrackDescription(
+      track,
+      this.panelLinks || resolveAppleCatalogLinks(track),
+      this.currentPositionSeconds(track),
+    ));
+    this.panelMessage = await message.edit({ embeds: [embed] });
+  }
+
+  buildTrackDescription(track, links, positionSeconds = 0) {
+    const escape = (value) => clean(value, 180).replace(/([*_~|>])/g, '\\$1');
+    const artist = clean(links.artistName || track.artist || 'Unknown artist', 180);
+    const artistUrl = safeHttpUrl(links.artistUrl) ||
+      'https://music.apple.com/us/search?term=' + encodeURIComponent(artist);
+    const album = clean(links.albumName || track.album, 180);
+    const albumUrl = safeHttpUrl(links.albumUrl) ||
+      (album ? 'https://music.apple.com/us/search?term=' + encodeURIComponent([album, artist].join(' ')) : '');
+    const parts = ['**Artist:** [' + escape(artist) + '](' + artistUrl + ')'];
+    if (album) parts.push('**EP / Album:** [' + escape(album) + '](' + albumUrl + ')');
+    const timeline = buildTimelineLine(track.duration, positionSeconds);
+    if (timeline) parts.push(timeline);
+    return parts.join('\\n\\n');
+  }
+
   buildIdlePayload() {
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
@@ -874,38 +1001,34 @@ export class RichPresenceService {
     return { embeds: [embed], components: [], files: [], attachments: [] };
   }
 
-  buildTrackPayload(track, links, coverUrl, animatedGif) {
+  buildTrackPayload(track, links, coverUrl, animatedGif, positionSeconds = 0) {
     const title = clean(track.title || 'Unknown title', 256);
-    const artist = clean(links.artistName || track.artist || 'Unknown artist', 180);
-    const album = clean(links.albumName || track.album, 180);
-    const description =
-      '**Artist:** [' + artist.replace(/([*_~|>])/g, '\\$1') + '](' + links.artistUrl + ')' +
-      (album && links.albumUrl
-        ? '\n**EP / Album:** [' + album.replace(/([*_~|>])/g, '\\$1') + '](' + links.albumUrl + ')'
-        : '');
+    const songUrl = safeHttpUrl(links.songUrl) ||
+      'https://music.apple.com/us/search?term=' + encodeURIComponent([title, track.artist || ''].filter(Boolean).join(' '));
+    const resolvedCover = safeHttpUrl(coverUrl);
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
       .setAuthor({ name: 'BitChord · Now Playing' })
       .setTitle(title)
-      .setURL(links.songUrl)
-      .setDescription(description);
+      .setURL(songUrl)
+      .setDescription(this.buildTrackDescription(track, links, positionSeconds));
 
     if (animatedGif?.length) {
-      if (coverUrl) embed.setThumbnail(coverUrl);
+      if (resolvedCover) embed.setThumbnail(resolvedCover);
       embed.setImage('attachment://motion-cover.gif');
-    } else if (coverUrl) {
-      embed.setImage(coverUrl);
+    } else if (resolvedCover) {
+      embed.setImage(resolvedCover);
     }
 
-    if (track.duration) {
-      const seconds = Math.max(0, Math.floor(Number(track.duration)));
-      embed.setFooter({ text: 'BitChord · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') });
-    } else {
-      embed.setFooter({ text: 'BitChord · Playing in the voice channel' });
-    }
+    const duration = Math.max(0, Math.floor(Number(track.duration) || 0));
+    embed.setFooter({
+      text: duration
+        ? 'BitChord · ' + formatTimelineTime(duration)
+        : 'BitChord · Playing in the voice channel',
+    });
 
     const playUrl = buildBitChordPlayUrl(track);
-    const songLink = buildSongLinkUrl(links.trackId, links.songUrl);
+    const songLink = buildSongLinkUrl(links.trackId, songUrl);
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setLabel('Play in BitChord').setStyle(ButtonStyle.Link).setURL(playUrl),
       new ButtonBuilder().setLabel('song.link').setStyle(ButtonStyle.Link).setURL(songLink),
@@ -919,6 +1042,8 @@ export class RichPresenceService {
   async renderPanel(track, generation) {
     const channel = await this.getChannel();
     let payload = this.buildIdlePayload();
+    let nextLinks = null;
+
     if (track) {
       let artwork = {
         links: resolveAppleCatalogLinks(track),
@@ -932,29 +1057,51 @@ export class RichPresenceService {
       }
 
       let animatedGif = null;
-      try {
-        animatedGif = await this.fetchAnimatedGif(track, artwork);
-      } catch (error) {
-        console.info('[presence] Animated cover resolution failed: ' + error.message);
+      if (this.canAttachFiles) {
+        try {
+          animatedGif = await this.fetchAnimatedGif(track, artwork);
+        } catch (error) {
+          console.info('[presence] Animated cover resolution failed: ' + error.message);
+        }
       }
       if (generation !== this.renderGeneration) return;
-      payload = this.buildTrackPayload(track, artwork.links, artwork.coverUrl, animatedGif);
-    }
-    if (generation !== this.renderGeneration) return;
 
-    const message = await this.getMessage(channel);
+      const position = this.currentPositionSeconds(track);
+      payload = this.buildTrackPayload(track, artwork.links, artwork.coverUrl, animatedGif, position);
+      nextLinks = artwork.links;
+
+      console.info(
+        '[presence] Card content ready: cover=' + Boolean(artwork.coverUrl) +
+        ', songLink=' + Boolean(artwork.links?.songUrl) +
+        ', artistLink=' + Boolean(artwork.links?.artistUrl) +
+        ', albumLink=' + Boolean(artwork.links?.albumUrl || track.album) +
+        ', buttons=2, timeline=' + Boolean(track.duration) + '.'
+      );
+    }
+
+    if (generation !== this.renderGeneration) return;
+    let message = await this.getMessage(channel);
     if (message) {
       try {
         this.panelMessage = await message.edit(payload);
-      } catch {
-        this.panelMessage = null;
+      } catch (error) {
+        if (Number(error.code) === 10008) {
+          this.panelMessage = null;
+        } else {
+          throw new Error('Could not edit the existing Now Playing message (Discord ' +
+            (error.code || error.status || 'unknown') + '): ' + error.message);
+        }
       }
     }
     if (!this.panelMessage) {
       this.panelMessage = await channel.send(payload);
       await this.store.update((state) => { state.nowPlayingMessageId = this.panelMessage.id; });
     }
+
+    this.panelTrack = track;
+    this.panelLinks = nextLinks;
   }
+
 }
 
 export { transcodeMotionToGif, transcodeMotionUrlToGif };
