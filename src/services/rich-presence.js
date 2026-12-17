@@ -1059,8 +1059,8 @@ export class RichPresenceService {
       // Publish useful content immediately. Apple catalog and animated-art
       // providers can be slow or unavailable, so they must never block the card.
       initialLinks = resolveAppleCatalogLinks(track);
-      fallbackCover = buildMusCoverUrl(this.config.musApiBaseUrl, track) ||
-        artworkAt(track.artwork || track.thumbnailUrl, PLAYER_ART_PX);
+      fallbackCover = safeHttpUrl(track.artwork || track.thumbnailUrl) ||
+        buildMusCoverUrl(this.config.musApiBaseUrl, track);
       payload = this.buildTrackPayload(
         track,
         initialLinks,
