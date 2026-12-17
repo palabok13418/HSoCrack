@@ -54,6 +54,7 @@ export class SpeechService {
     this.connection = connection;
     connection.receiver.speaking.on('start', (userId) => {
       if (!this.enabled || !this.recognizer) return;
+      console.info(`[speech] Voice activity detected from ${userId}; capturing audio.`);
       const now = Date.now();
       if (now - (this.lastSpeechAt.get(userId) || 0) < 350) return;
       this.lastSpeechAt.set(userId, now);
