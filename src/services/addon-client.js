@@ -18,15 +18,15 @@ export function isDolbyAtmos(item = {}) {
     item.audioQuality,
     item.quality,
   ].filter(Boolean).join(' ').toLowerCase();
-  return /dolby[\\s_-]*atmos|\\batmos\\b|e-?ac-?3[\\s_-]*joc|\\bjoc\\b/.test(metadata);
+  return /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3[\s_-]*joc|\bjoc\b/.test(metadata);
 }
 
 function qualityOptionScore(option) {
   const value = String(option?.value ?? '').toLowerCase();
   const label = String(option?.label ?? '').toLowerCase();
-  const text = `${value} ${label}`;
-  if (!value || /dolby[\\s_-]*atmos|\\batmos\\b|e-?ac-?3|\\bjoc\\b/.test(text)) return -Infinity;
-  if (/(^|[\\s_-])(max|maximum|best|highest|ultra)([\\s_-]|$)/.test(text)) return 100;
+  const text = \`\${value} \${label}\`;
+  if (!value || /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(text)) return -Infinity;
+  if (/(^|[\s_-])(max|maximum|best|highest|ultra)([\s_-]|$)/.test(text)) return 100;
   if (/(hi[ -]?res|high[ -]?res|24[ -]?bit|192[ -]?khz)/.test(text)) return 95;
   if (/(lossless|flac|alac|wav)/.test(text)) return 90;
   if (/(320|high|hq|premium)/.test(text)) return 70;
@@ -57,10 +57,10 @@ export class AddonClient {
     const url = new URL(manifestUrl);
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Addon manifest must use HTTP or HTTPS.');
     this.manifestUrl = url.toString();
-    url.pathname = url.pathname.replace(/\\/manifest\\.json\\/?$/i, '').replace(/\\/$/, '');
+    url.pathname = url.pathname.replace(/\/manifest\.json\/?$/i, '').replace(/\/$/, '');
     url.search = '';
     url.hash = '';
-    this.baseUrl = url.toString().replace(/\\/$/, '');
+    this.baseUrl = url.toString().replace(/\/$/, '');
     this._manifestPromise = null;
     this._manifest = null;
     this.selectedQuality = '';
@@ -75,10 +75,10 @@ export class AddonClient {
     const text = await response.text();
     let json;
     try { json = text ? JSON.parse(text) : {}; }
-    catch { throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`); }
+    catch { throw new Error(\`Addon returned invalid JSON (HTTP \${response.status}).\`); }
     if (!response.ok) {
-      const message = json?.message || json?.error || `HTTP ${response.status}`;
-      throw new Error(`Addon request failed: ${sanitizeText(message, 220)}`);
+      const message = json?.message || json?.error || \`HTTP \${response.status}\`;
+      throw new Error(\`Addon request failed: \${sanitizeText(message, 220)}\`);
     }
     return json;
   }
@@ -109,7 +109,7 @@ export class AddonClient {
 
     const qualitySetting = (manifest.settings || []).find((item) => String(item?.key).toLowerCase() === 'quality');
     const options = Array.isArray(qualitySetting?.options) ? qualitySetting.options : [];
-    const selected = options.find((item) => asSettingString(item?.value) === this.selectedQuality && Number.isFinite(qualityOptionScore(item)) )
+    const selected = options.find((item) => asSettingString(item?.value) === this.selectedQuality && Number.isFinite(qualityOptionScore(item)))
       || selectBestNonAtmosQuality(options);
 
     // Prefer the best declared non-Atmos option. If the addon has no custom
@@ -153,7 +153,7 @@ export class AddonClient {
     if (!clean) throw new Error('Enter a song or artist to search for.');
     const params = new URLSearchParams(await this.defaultSettings());
     params.set('q', clean);
-    const result = await this.requestJson(`${this.baseUrl}/search?${params.toString()}`, { timeoutMs: 30000 });
+    const result = await this.requestJson(\`\${this.baseUrl}/search?\${params.toString()}\`, { timeoutMs: 30000 });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
@@ -166,7 +166,7 @@ export class AddonClient {
       audioQuality: sanitizeText(track.audioQuality || '', 80),
       audioMode: sanitizeText(track.audioMode || '', 50),
       audioModes: Array.isArray(track.audioModes) ? track.audioModes : [],
-      atmos: track.atmos === true,
+      atmos: track.atmos === true || track.atmos === 1 || String(track.atmos).toLowerCase() === 'true',
       codec: sanitizeText(track.codec || '', 50),
       streamURL: track.streamURL || null,
     })).filter((track) => (track.id || track.streamURL) && !isDolbyAtmos(track)).slice(0, limit);
@@ -177,7 +177,7 @@ export class AddonClient {
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };
     if (!track.id) throw new Error('This search result has no addon track ID.');
     const params = new URLSearchParams(await this.defaultSettings());
-    const url = `${this.baseUrl}/stream/${encodeURIComponent(track.id)}${params.size ? `?${params}` : ''}`;
+    const url = \`\${this.baseUrl}/stream/\${encodeURIComponent(track.id)}\${params.size ? \`?\${params}\` : ''}\`;
     const result = await this.requestJson(url, { timeoutMs: 30000 });
     if (result.error) throw new Error(sanitizeText(result.error, 220));
     if (isDolbyAtmos(result)) throw new Error('The addon returned a Dolby Atmos stream. A stereo rendition is required for Discord.');
