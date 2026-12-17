@@ -88,6 +88,8 @@ To keep voice recognition enabled automatically after every restart, set `VOICE_
 - `BitChord`
 - `Hey Clanker`
 
+At the start of an utterance, common recognition variants such as `Bit Coin`, `Bitcoin`, `Bit-Cord`, `Bit Core`, and `Bit Chored` are normalized to the BitChord wake phrase. The recognizer still logs the raw transcript (so you may see `bit coin`) and then logs whether it accepted that utterance as BitChord. These aliases improve wake-phrase matching after transcription; they do not change the acoustic model or establish a measured 80–90% speech-recognition accuracy. Actual accuracy depends on the voice sample, microphone, noise, and host audio path and needs testing with real clips.
+
 `Hey Clanker` responses include `Yes, master.` and never say `Okay, master.`. Voice audio is processed in memory only; this app does not write received speech to disk. Discord's voice receive API is undocumented and its stability is not guaranteed by `@discordjs/voice`; treat this feature as experimental. See https://discord.js.org/docs/packages/voice/main.
 
 ## Hosting on Quaxly
