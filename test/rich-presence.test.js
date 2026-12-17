@@ -12,6 +12,7 @@ test('extracts an Apple Music track ID from a numeric ID or Apple URL', () => {
   assert.equal(extractAppleTrackId('123456789'), '123456789');
   assert.equal(extractAppleTrackId('https://music.apple.com/us/album/example/999999999?i=123456789'), '123456789');
   assert.equal(extractAppleTrackId('https://music.apple.com/us/song/example/123456789'), '123456789');
+  assert.equal(extractAppleTrackId('https://music.apple.com/us/album/example/999999999'), '');
   assert.equal(extractAppleTrackId('not-an-apple-link'), '');
 });
 
@@ -60,4 +61,14 @@ test('resolves song, artist, and album links from Apple catalog relationships', 
   assert.equal(links.songUrl, 'https://music.apple.com/us/album/test-ep/987654321?i=123456789');
   assert.equal(links.artistUrl, 'https://music.apple.com/us/artist/test-artist/111222333');
   assert.equal(links.albumUrl, 'https://music.apple.com/us/album/test-ep/987654321');
+});
+
+test('prefers an exact Apple Music URL supplied by the addon', () => {
+  const links = resolveAppleCatalogLinks({
+    title: 'Test Song',
+    artist: 'Test Artist',
+    appleUrl: 'https://music.apple.com/us/song/test-song/123456789',
+  });
+  assert.equal(links.trackId, '123456789');
+  assert.equal(links.songUrl, 'https://music.apple.com/us/song/test-song/123456789');
 });
