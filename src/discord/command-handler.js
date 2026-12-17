@@ -134,12 +134,17 @@ export class CommandHandler {
       }
       case 'quality': {
         await this.requireControl(member, 'settings');
+        if (String(args.value).toLowerCase() === 'auto') {
+          this.addon.setQuality('');
+          await this.store.update((state) => { state.settings.quality = ''; });
+          return 'Audio quality set to Automatic: highest available non-Atmos stereo quality.';
+        }
         const options = await this.addon.qualityOptions();
         const selected = options.find((item) => item.value === args.value);
-        if (!selected) throw new Error('That quality option is not listed by the addon.');
+        if (!selected) throw new Error('That quality option is not listed by the addon, or it is Atmos-only.');
         this.addon.setQuality(selected.value);
         await this.store.update((state) => { state.settings.quality = selected.value; });
-        return `Addon quality set to **${selected.label}**.`;
+        return `Addon quality set to **${selected.label}** (stereo only).`;
       }
       case 'permissions': {
         if (!member?.permissions?.has(PermissionFlagsBits.ManageGuild)) throw new Error('Manage Server permission is required to change permissions.');
@@ -281,7 +286,10 @@ export class CommandHandler {
       try {
         if (name === 'settings' && sub === 'quality') {
           const query = interaction.options.getFocused().toLowerCase();
-          const options = await this.addon.qualityOptions();
+          const options = [
+            { label: 'Automatic — highest non-Atmos stereo quality', value: 'auto' },
+            ...(await this.addon.qualityOptions()),
+          ];
           await interaction.respond(options.filter((item) => `${item.label} ${item.value}`.toLowerCase().includes(query)).slice(0, 25)
             .map((item) => ({ name: item.label.slice(0, 100), value: item.value.slice(0, 100) })));
           return;
