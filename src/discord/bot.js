@@ -43,6 +43,11 @@ export async function startBot(config) {
 
   client.once('ready', async () => {
     console.info(`[discord] Logged in as ${client.user.tag}.`);
+    if (config.nowPlayingChannelId) {
+      console.info('[presence] Now Playing channel configured; checking channel access and permissions.');
+    } else {
+      console.warn('[presence] Now Playing card is disabled because DISCORD_NOW_PLAYING_CHANNEL_ID is empty.');
+    }
     try {
       const rest = new REST({ version: '10' }).setToken(config.token());
       const route = Routes.applicationGuildCommands(config.clientId, config.guildId());
