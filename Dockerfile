@@ -4,9 +4,9 @@ ENV NODE_ENV=production
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 WORKDIR /app
 
-# ffmpeg-static is bundled through npm; espeak-ng provides offline spoken replies.
+# ffmpeg-static is bundled through npm; spoken replies use bundled JavaScript/WebAssembly TTS.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg espeak-ng ca-certificates unzip \
+  && apt-get install -y --no-install-recommends ffmpeg ca-certificates unzip \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
