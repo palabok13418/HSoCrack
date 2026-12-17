@@ -16,17 +16,39 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - Offline spoken replies through bundled `text2wav` (eSpeak NG compiled to JavaScript/WebAssembly). FadeHost does not need a separately installed TTS executable; WAV audio is converted directly to Discord-ready 48 kHz stereo PCM.
 - Bot activity follows the currently playing song and artist. An optional auto-updating Now Playing card provides Apple Music song/artist/album links, Mus-API static album art, a short animated GIF preview when Apple's motion artwork is available, and the `Play in BitChord` / `song.link` buttons.
 
-## Discord activity and Now Playing card
+## Discord profile Rich Presence
 
-Discord's Gateway API only permits bot accounts to set activity `name`, `state`, `type`, and `url`; custom Rich Presence assets, details links, and profile buttons are not available to bot users. The bot therefore sets its supported `Listening to <song>` activity with the artist as its state, and can publish the requested artwork and links in one auto-updating message in a dedicated text channel. See the [Discord activity object documentation](https://discord.com/developers/docs/events/gateway-events#activity-object).
+The bot account itself cannot display full custom music Rich Presence. Instead, this project includes a Windows desktop companion that connects to the signed-in Discord desktop client through Discord's local IPC RPC protocol. The hosted bot publishes its current playback state through an authenticated HTTPS endpoint; the companion polls that endpoint and updates the user's personal Discord profile. Official references: [Discord RPC over IPC](https://discord.com/developers/docs/topics/rpc) and [Rich Presence Activity fields](https://discord.com/developers/docs/events/gateway-events#activity-object).
 
-Set `DISCORD_NOW_PLAYING_CHANNEL_ID` to the ID of the server text channel where the card should live. This setting is required for the artwork, clickable links, buttons, and live timeline; leaving it blank disables the card entirely while the bot profile only shows `Listening to <song>`. The bot needs View Channel, Send Messages, Embed Links, and Read Message History in that channel. Attach Files is additionally required for animated GIF covers; without it, the static cover and controls still work. The message is edited in place as songs change, and the progress bar refreshes every 15 seconds without re-fetching artwork. Its message ID is saved in `data/state.json`.
+The profile RPC displays:
+- Listening activity using the Discord application's name, with the song title and artist/album in its activity fields.
+- Dynamic album artwork using the matched Apple cover when available, otherwise the addon thumbnail or Mus-API fallback.
+- Discord's native elapsed/remaining timer using start/end timestamps. Paused playback is held at its current position.
+- Clickable title, artist/state, and artwork links. The hosted feed maps the title to the cross-service song.link URL, the state to the Play in BitChord URL, and the artwork to the Apple album/song URL when available.
 
-`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. Static cover lookup prefers the matched high-resolution Apple album cover from Mus-API's Apple-only `GET /api/apple/animated?title=...&artist=...&album=...&retryMotion=1` route. That route returns the matched Apple catalog cover and motion metadata without triggering the Spotify Canvas lookup. When Apple has no matching cover, the bot falls back to BitChord's `Song.artworkAt(1200)` handling on the addon thumbnail (Google image sizing, YouTube `maxresdefault`, and the `hqdefault` fallback for unavailable high-resolution thumbnails). `GET /api/cover?title=...&artist=...` is the final static-art fallback.
+**RPC limitation:** Discord's documented desktop `SET_ACTIVITY` IPC payload does not expose the separate two-button array used by other activity surfaces. Therefore this companion cannot create literal `Play in BitChord` and `song.link` buttons on the profile. It uses the documented clickable text and artwork URL fields instead. The former channel-based Now Playing embed is no longer updated by `RichPresenceService.sync()`; delete any old card message manually if one remains.
 
-Animated cover resolution mirrors BitChord's default `CanvasRepository` source order: Apple Music editorial motion artwork, Tidal video covers, the community Canvas index, then Spotify Canvas. Apple uses Mus-API's `GET /api/apple/animated` metadata route and `GET /api/apple/animated-media?mediaUrl=...` direct-file proxy; HLS renditions are handled through FFmpeg with Apple web-player headers. Tidal and Community Canvas follow BitChord's public source formats, and Spotify is requested last through Mus-API's `/api/spotify/canvas` and `/api/spotify/canvas-media` proxy routes. Candidates are checked against the requested title and credited artists; the album is also checked when both sides provide it. A selected motion source is converted to a small, three-second looping GIF by FFmpeg and shown as the Now Playing card's main artwork, while the static cover remains its thumbnail. Missing, mismatched, or undecodable clips are skipped without interrupting playback.
+### FadeHost configuration
 
-The `Play in BitChord` link uses a YouTube Music watch URL when the addon exposes a YouTube video ID. Otherwise it opens the matching YouTube Music search inside BitChord, using BitChord's supported music.youtube.com search-link handling. The `song.link` button uses the Apple Music track ID when available.
+Set `RPC_COMPANION_TOKEN` to a private random token of at least 32 characters. Generate one on Windows with:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Put that same token in FadeHost's environment variables. Optionally set `DISCORD_RPC_CLIENT_ID` to a dedicated Discord application ID; otherwise the bot's existing `DISCORD_CLIENT_ID` is used. The RPC application name in the Discord Developer Portal is the label shown after “Listening to”, so a dedicated application named “BitChord Music” gives the cleanest profile label. The feed binds to `0.0.0.0` on the host-provided `PORT` (or `RPC_FEED_PORT`, default 3000) and exposes only authenticated `GET /rpc/state`.
+
+### Windows companion setup
+
+1. Clone or download this repository onto the Windows PC where the Discord desktop app is installed.
+2. Install the same Node.js 22.12+ runtime used by the bot. The companion itself uses only Node built-in modules; it does not need the bot's npm dependencies.
+3. Copy `companion/.env.example` to `companion/.env`.
+4. Set `RPC_FEED_URL` to `https://YOUR-FADEHOST-DOMAIN/rpc/state` and set `RPC_COMPANION_TOKEN` to the exact same token configured on FadeHost.
+5. Open the Windows Discord desktop app and sign in. Run `npm run companion` from the repository folder.
+
+The companion scans Discord's Windows IPC pipes, reconnects when Discord restarts, and polls the hosted bot every 2.5 seconds. Keep the companion running while listening; closing it clears the desktop RPC when Discord notices the companion process has exited. The bot itself can remain hosted on FadeHost.
+
+`MUS_API_BASE_URL` defaults to the project's Cloudflare Mus-API deployment. Static artwork lookup uses the Apple-only `GET /api/apple/animated` route and falls back to the addon thumbnail or `GET /api/cover`. Animated Canvas discovery remains available to the optional legacy channel-card renderer, but the profile RPC uses the static external album image because the desktop profile asset itself is what Discord renders.
 
 ## Commands
 
