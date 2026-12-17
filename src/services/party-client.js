@@ -56,10 +56,18 @@ export class BitChordPartyClient {
 
     // Party rooms live in the server's memory. A backend restart can invalidate
     // a saved code/token, so validate it before retrying the WebSocket forever.
-    const response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}`, {
-      headers: { accept: 'application/json', authorization: `Bearer ${party.token}` },
-      signal: AbortSignal.timeout(10000),
-    });
+    let response;
+    try {
+      response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}`, {
+        headers: { accept: 'application/json', authorization: `Bearer ${party.token}` },
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (error) {
+      console.warn(`[party] Could not validate saved party ${party.code}: ${sanitizeText(error.message, 160)}; attempting its WebSocket reconnect.`);
+      this.stopping = false;
+      this.connect();
+      return true;
+    }
     if (response.status === 404 || response.status === 401) {
       console.warn(`[party] Saved party ${party.code} is no longer valid (HTTP ${response.status}); clearing the stale session. Use /party create to start a new one.`);
       await this.store.update((state) => {
