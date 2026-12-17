@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   artworkAt,
   buildBitChordPlayUrl,
+  buildTimelineLine,
+  formatTimelineTime,
+  RichPresenceService,
   buildMusCoverUrl,
   buildSongLinkUrl,
   canvasArtworkMatches,
@@ -120,4 +123,44 @@ test('prefers an exact Apple Music URL supplied by the addon', () => {
   });
   assert.equal(links.trackId, '123456789');
   assert.equal(links.songUrl, 'https://music.apple.com/us/song/test-song/123456789');
+});
+
+
+test('formats the live timeline clock and clamps progress to the track duration', () => {
+  assert.equal(formatTimelineTime(0), '0:00');
+  assert.equal(formatTimelineTime(65), '1:05');
+  assert.equal(formatTimelineTime(3661), '1:01:01');
+  const line = buildTimelineLine(180, 45);
+  assert.match(line, /0:45/);
+  assert.match(line, /3:00/);
+  assert.equal((line.match(/[━●─]/g) || []).length, 16);
+  assert.match(buildTimelineLine(180, 500), /3:00/);
+});
+
+test('builds a Now Playing payload with artwork, clickable links, buttons, and timeline', () => {
+  const service = new RichPresenceService({
+    client: {},
+    config: {},
+    store: { state: {} },
+    audio: {},
+  });
+  const track = { id: 'track-1', title: 'Test Song', artist: 'Test Artist', album: 'Test EP', duration: 180 };
+  const links = resolveAppleCatalogLinks(track);
+  const payload = service.buildTrackPayload(
+    track,
+    links,
+    'https://images.example/cover.jpg',
+    null,
+    45,
+  );
+  assert.equal(payload.embeds[0].data.image.url, 'https://images.example/cover.jpg');
+  assert.match(payload.embeds[0].data.url, /^https:\/\//);
+  assert.match(payload.embeds[0].data.description, /Test Artist/);
+  assert.match(payload.embeds[0].data.description, /Test EP/);
+  assert.match(payload.embeds[0].data.description, /0:45/);
+  assert.equal(payload.components[0].components.length, 2);
+  assert.deepEqual(
+    payload.components[0].components.map((button) => button.data.label),
+    ['Play in BitChord', 'song.link'],
+  );
 });
