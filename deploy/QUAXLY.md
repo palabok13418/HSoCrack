@@ -14,7 +14,7 @@ Quaxly advertises a free tier with no credit card, up to three bots sharing 512 
 
 ## Voice recognition caveat
 
-Spoken commands are optional and disabled by default. The Vosk Node binding is an old native FFI package and may fail to install or load on some managed runtimes. The small English model also uses memory. If the host permits a console, run `npm run model:download`, then enable `/voicecommands enable`. If the model or binding cannot load, slash and text commands still work. Do not enable voice recognition until you are comfortable with the bot processing live audio in that voice channel; utterances are processed in memory and are not saved by this project.
+Spoken commands are optional and disabled by default. Voice recognition uses the sherpa-onnx-node native addon and a small Vosk ONNX model. The model is downloaded during the build with `npm run model:download`; set `VOICE_COMMANDS_ENABLED=true` to enable listening automatically after each restart. The model uses additional memory and CPU. If the model or binding cannot load, slash and text commands still work. Do not enable voice recognition until you are comfortable with the bot processing live audio in that voice channel; utterances are processed in memory and are not saved by this project.
 
 ## Required Discord setup
 
