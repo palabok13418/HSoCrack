@@ -4,7 +4,9 @@ import { AddonClient, isDolbyAtmos, selectBestNonAtmosQuality } from '../src/ser
 
 test('recognizes Dolby Atmos flags and JOC codecs', () => {
   assert.equal(isDolbyAtmos({ audioMode: 'DOLBY_ATMOS' }), true);
-  assert.equal(isDolbyAtmos({ audioModes: ['STEREO', 'DOLBY_ATMOS'] }), true);
+  assert.equal(isDolbyAtmos({ audioModes: ['DOLBY_ATMOS'] }), true);
+  assert.equal(isDolbyAtmos({ audioModes: ['STEREO', 'DOLBY_ATMOS'] }), false);
+  assert.equal(isDolbyAtmos({ audioMode: 'DOLBY_ATMOS', audioModes: ['STEREO', 'DOLBY_ATMOS'] }), true);
   assert.equal(isDolbyAtmos({ codec: 'eac3-joc' }), true);
   assert.equal(isDolbyAtmos({ codec: 'flac', audioQuality: 'Lossless · 24-bit / 96 kHz' }), false);
 });
