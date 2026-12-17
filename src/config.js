@@ -23,7 +23,7 @@ export const config = {
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   commandPrefix: process.env.COMMAND_PREFIX?.trim() || '!b',
-  addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || 'https://serein.gaury.dev/addon/ephemera/c_9S_mkmYpFHx6CckJUW3Mw16yiaCOcaBT-PbtwpWYc5I/manifest.json',
+  addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
