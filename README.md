@@ -8,7 +8,7 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - Slash commands and `!b` text aliases.
 - Ephemera addon manifest, search, and stream requests (`/manifest.json`, `/search?q=`, `/stream/{id}`).
 - FFmpeg decoding to Discord-compatible 48 kHz stereo PCM; Discord voice encodes the output for its voice connection.
-- Ephemera quality selection automatically prefers the highest manifest-declared non-Atmos option (Hi-Res/Lossless where available). Atmos-only options/results are excluded, and the bot never sends an `atmos=auto` request. Discord playback is stereo voice output, not Dolby Atmos passthrough.
+- Ephemera quality selection automatically prefers the highest manifest-declared non-Atmos option (Hi-Res/Lossless where available). Atmos-only options/results are excluded, and the bot never sends an `atmos=auto` request. Discord playback is stereo voice output, not Dolby Atmos passthrough. Use `/settings quality` → `auto` to restore automatic highest-stereo selection after a manual quality override.
 - Persistent queue and settings in `data/state.json`.
 - BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
 - Optional local Vosk voice commands with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
@@ -30,7 +30,8 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 | `/party create`, `/party status`, `/party end` | Create and manage the party hosted by this bot |
 | `/voicecommands enable/disable` | Opt in/out of spoken command listening |
 | `/setup dj-role` | Set the DJ role |
-| `/settings quality`, `/settings permissions` | Addon quality and playback permissions |
+| `/settings quality` | Choose a declared stereo quality or `auto` for the highest non-Atmos option |
+| `/settings permissions` | Playback permissions |
 | `/status`, `/help` | Diagnostics and interactive command menu |
 
 Text commands use the prefix from `COMMAND_PREFIX`, default `!b`. Examples: `!b play Blinding Lights`, `!b party create`, `!b pause`, `!b queue`, `!b voice-on`.
