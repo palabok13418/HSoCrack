@@ -666,6 +666,7 @@ export class RichPresenceService {
 
     const baseOrigin = new URL(base).origin;
     const directCandidates = [
+      metadata.animatedVideoUrl2160,
       metadata.animatedVideoUrlSquare,
       metadata.animatedVideoUrl1080,
       metadata.animatedVideoUrl,
