@@ -8,7 +8,7 @@ function asSettingString(value) {
 }
 
 export function isDolbyAtmos(item = {}) {
-  if (item.atmos === true) return true;
+  if (item.atmos === true || item.atmos === 1 || String(item.atmos).toLowerCase() === 'true') return true;
   const metadata = [
     item.audioMode,
     ...(Array.isArray(item.audioModes) ? item.audioModes : []),
@@ -102,7 +102,7 @@ export class AddonClient {
     const manifest = await this.manifest();
     const output = {};
     for (const setting of manifest.settings || []) {
-      if (setting?.key && setting.default != null && setting.key !== 'quality') {
+      if (setting?.key && setting.default != null && setting.key !== 'quality' && !/atmos|dolby/i.test(setting.key)) {
         output[setting.key] = asSettingString(setting.default);
       }
     }
@@ -118,7 +118,10 @@ export class AddonClient {
     if (requestedQuality != null && !isDolbyAtmos({ quality: asSettingString(requestedQuality) })) {
       output.quality = asSettingString(requestedQuality);
     }
-    // Intentionally never send atmos=auto: this client outputs Discord stereo audio.
+    // Intentionally omit every Atmos-related parameter: Discord's output path is stereo.
+    for (const key of Object.keys(output)) {
+      if (/atmos|dolby/i.test(key)) delete output[key];
+    }
     return output;
   }
 
@@ -137,7 +140,11 @@ export class AddonClient {
 
   setQuality(value) {
     const clean = String(value || '').trim();
-    if (isDolbyAtmos({ quality: clean })) throw new Error('Dolby Atmos is not supported in Discord voice output. Choose a stereo quality instead.');
+    if (isDolbyAtmos({ quality: clean })) {
+      console.warn('[addon] Ignoring a saved Dolby Atmos quality because Discord voice playback is stereo-only.');
+      this.selectedQuality = '';
+      return;
+    }
     this.selectedQuality = clean;
   }
 
