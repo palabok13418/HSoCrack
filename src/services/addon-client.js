@@ -159,7 +159,8 @@ export class AddonClient {
     const manifest = await this.manifest();
     const output = {};
     for (const setting of manifest.settings || []) {
-      if (!setting?.key || setting.default == null) continue;
+      const defaultValue = setting?.default ?? setting?.defaultValue;
+      if (!setting?.key || defaultValue == null) continue;
       if (String(setting.key).toLowerCase() === 'quality') continue;
       if (/^(atmos|dolby.?atmos)$/i.test(String(setting.key))) {
         // Discord playback is stereo-only. Pin declared Atmos selectors to an
@@ -169,7 +170,7 @@ export class AddonClient {
         output[setting.key] = asSettingString(off?.value ?? '0');
         continue;
       }
-      output[setting.key] = asSettingString(setting.default);
+      output[setting.key] = asSettingString(defaultValue);
     }
 
     const qualitySetting = (manifest.settings || []).find((item) => String(item?.key).toLowerCase() === 'quality');
@@ -179,7 +180,7 @@ export class AddonClient {
 
     // Prefer the best declared non-Atmos option. If the addon has no custom
     // quality picker, request BitChord's highest standard tier (LOSSLESS).
-    const requestedQuality = selected?.value ?? qualitySetting?.default ?? (options.length ? null : 'LOSSLESS');
+    const requestedQuality = selected?.value ?? qualitySetting?.default ?? qualitySetting?.defaultValue ?? (options.length ? null : 'LOSSLESS');
     if (requestedQuality != null && !isDolbyAtmos({ quality: asSettingString(requestedQuality) })) {
       output.quality = asSettingString(requestedQuality);
     }
