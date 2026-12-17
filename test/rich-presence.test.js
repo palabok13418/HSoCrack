@@ -1,12 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  artworkAt,
   buildBitChordPlayUrl,
   buildMusCoverUrl,
   buildSongLinkUrl,
+  canvasArtworkMatches,
   extractAppleTrackId,
+  tidalVideoCoverUrl,
+  youTubeThumbnailFallback,
   resolveAppleCatalogLinks,
 } from '../src/services/rich-presence.js';
+
+test('BitChord artwork sizing upgrades YouTube thumbs to maxresdefault', () => {
+  assert.equal(
+    artworkAt('https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg?sqp=abc'),
+    'https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg',
+  );
+});
+
+test('Google-hosted artwork gets BitChord size hints', () => {
+  assert.equal(
+    artworkAt('https://lh3.googleusercontent.com/example=s320'),
+    'https://lh3.googleusercontent.com/example=s1200',
+  );
+});
+
+test('YouTube high-resolution cover fallback selects hqdefault', () => {
+  assert.equal(
+    youTubeThumbnailFallback('https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg'),
+    'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg',
+  );
+  assert.equal(youTubeThumbnailFallback('https://example.com/cover.jpg'), '');
+});
+
+test('Canvas matching folds accents and artist credit separators', () => {
+  assert.equal(canvasArtworkMatches(
+    { title: 'Crazy in Love', artist: 'Beyonce, Jay-Z', album: 'Dangerously in Love' },
+    { title: 'Crazy in Love', artist: 'Beyoncé feat. JAY-Z', album: 'Dangerously in Love' },
+  ), true);
+});
+
+test('Canvas matching rejects a different title, artist, or known album', () => {
+  const request = { title: 'Crazy in Love', artist: 'Beyoncé feat. JAY-Z', album: 'Dangerously in Love' };
+  assert.equal(canvasArtworkMatches({ title: 'Baby Boy', artist: 'Beyonce, Jay-Z', album: 'Dangerously in Love' }, request), false);
+  assert.equal(canvasArtworkMatches({ title: 'Crazy in Love', artist: 'Another Artist', album: 'Dangerously in Love' }, request), false);
+  assert.equal(canvasArtworkMatches({ title: 'Crazy in Love', artist: 'Beyonce, Jay-Z', album: 'B Day' }, request), false);
+  assert.equal(canvasArtworkMatches({ title: 'Crazy in Love', artist: 'Beyonce, Jay-Z', album: '' }, request), true);
+});
+
+test('validates BitChord-style Tidal video-cover IDs', () => {
+  assert.equal(
+    tidalVideoCoverUrl('a1-b2-c3-d4-e5'),
+    'https://resources.tidal.com/videos/a1/b2/c3/d4/e5/1280x1280.mp4',
+  );
+  assert.equal(tidalVideoCoverUrl('not-a-tidal-cover'), '');
+});
 
 test('extracts an Apple Music track ID from a numeric ID or Apple URL', () => {
   assert.equal(extractAppleTrackId('123456789'), '123456789');
