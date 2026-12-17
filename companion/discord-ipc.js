@@ -175,20 +175,22 @@ export class DiscordIpcClient {
       });
       socket.on('error', (error) => {
         if (!settled) finish(false);
+        const wasReady = ready || this.connected;
         if (this.socket === socket) {
           this.socket = null;
           this.connected = false;
         }
-        this.onLog('[rpc] Discord IPC connection error: ' + error.message);
+        if (wasReady) this.onLog('[rpc] Discord IPC connection error: ' + error.message);
       });
       socket.on('close', () => {
         if (!settled) finish(false);
+        const wasReady = ready || this.connected;
         if (this.socket === socket) {
           this.socket = null;
           this.connected = false;
           this.buffer = Buffer.alloc(0);
-          this.onLog('[rpc] Discord desktop disconnected; waiting to reconnect.');
         }
+        if (wasReady) this.onLog('[rpc] Discord desktop disconnected; waiting to reconnect.');
       });
     });
   }
@@ -196,13 +198,20 @@ export class DiscordIpcClient {
   async connectAny() {
     if (this.connected) return true;
     for (let index = 0; index <= 9; index++) {
-      const pipePath = '\\\\\\\\?\\\\pipe\\\\discord-ipc-' + index;
+      const pipePath = '\\\\?\\pipe\\discord-ipc-' + index;
       if (await this.connectPipe(pipePath)) return true;
     }
     return false;
   }
 
   disconnect() {
+    if (this.connected && this.socket?.writable) {
+      this.writeFrame(1, {
+        cmd: 'SET_ACTIVITY',
+        args: { pid: this.processId, activity: null },
+        nonce: randomUUID(),
+      });
+    }
     this.connected = false;
     this.socket?.end();
     this.socket = null;
