@@ -6,8 +6,9 @@ import { DiscordIpcClient, buildRpcActivity } from './discord-ipc.js';
 function readEnvFile(filePath) {
   try {
     const result = {};
-    for (const rawLine of fs.readFileSync(filePath, 'utf8').split(/\\r?\\n/)) {
-      const line = rawLine.trim();
+    const contents = fs.readFileSync(filePath, 'utf8');
+    for (const rawLine of contents.split('\n')) {
+      const line = (rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine).trim();
       if (!line || line.startsWith('#')) continue;
       const separator = line.indexOf('=');
       if (separator < 1) continue;
