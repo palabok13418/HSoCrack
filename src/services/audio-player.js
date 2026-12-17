@@ -133,10 +133,10 @@ export class AudioService {
   notifyPlaybackUpdate() {
     try {
       Promise.resolve(this.onPlaybackUpdate?.()).catch((error) => {
-        console.warn(`[presence] Playback update callback failed: ${error.message}`);
+        console.warn(`[channel-status] Playback update callback failed: ${error.message}`);
       });
     } catch (error) {
-      console.warn(`[presence] Playback update callback failed: ${error.message}`);
+      console.warn(`[channel-status] Playback update callback failed: ${error.message}`);
     }
   }
 
