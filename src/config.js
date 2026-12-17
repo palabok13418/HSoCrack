@@ -28,7 +28,7 @@ export const config = {
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
   maxQueueLength: int(process.env.MAX_QUEUE_LENGTH, 100, 1, 500),
-  voskModelPath: path.resolve(process.env.VOSK_MODEL_PATH || './models/vosk-model-small-en-us-0.15'),
+  voskModelPath: path.resolve(process.env.VOSK_MODEL_PATH || './models/vosk-model-small-en-us-0.15-onnx-int8'),
   voiceCommandsInitiallyEnabled: bool(process.env.VOICE_COMMANDS_ENABLED, false),
   ttsCommand: process.env.TTS_COMMAND?.trim() || 'espeak-ng',
   ttsEnabled: bool(process.env.TTS_ENABLED, true),
