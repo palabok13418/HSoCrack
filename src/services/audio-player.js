@@ -371,6 +371,7 @@ export class AudioService {
     await this.store.update((state) => { if (oldCurrent) state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; });
     this.stopPlayer();
     await this.playNext();
+    this.notifyPlaybackUpdate();
     return true;
   }
 
@@ -385,6 +386,7 @@ export class AudioService {
     });
     this.stopPlayer();
     await this.playNext();
+    this.notifyPlaybackUpdate();
     this.party.control('previous');
     return true;
   }
