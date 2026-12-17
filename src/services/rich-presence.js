@@ -181,7 +181,14 @@ export function buildSongLinkUrl(trackId, appleUrl = '') {
   const id = extractAppleTrackId(trackId) || extractAppleTrackId(appleUrl);
   if (id) return 'https://song.link/i/' + encodeURIComponent(id);
   const url = safeHttpUrl(appleUrl);
-  return url ? 'https://song.link/' + url : 'https://song.link/';
+  if (!url) return 'https://song.link/';
+  try {
+    const parsed = new URL(url);
+    if (!/music\\.apple\\.com$/i.test(parsed.hostname) || /\\/search(?:\\/|$)/i.test(parsed.pathname)) return 'https://song.link/';
+    return 'https://song.link/' + url;
+  } catch {
+    return 'https://song.link/';
+  }
 }
 
 export function buildBitChordPlayUrl(track = {}) {
@@ -713,6 +720,7 @@ export class RichPresenceService {
         ? item.artists.map((artist) => clean(artist?.name, 180)).filter(Boolean).join(', ')
         : '';
       const album = clean(item?.album?.title, 180);
+      if (!artists) continue;
       if (!canvasArtworkMatches({
         title: clean(item?.title, 180),
         artist: artists,
