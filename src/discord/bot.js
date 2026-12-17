@@ -7,6 +7,7 @@ import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
 import { RichPresenceService } from '../services/rich-presence.js';
+import { RpcFeedServer } from '../services/rpc-feed.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -25,6 +26,22 @@ export async function startBot(config) {
   const audio = new AudioService({ client, config, store, addon, party });
   const richPresence = new RichPresenceService({ client, config, store, audio });
   audio.onPlaybackUpdate = () => richPresence.sync();
+  let rpcFeed = null;
+  if (config.rpcCompanionToken) {
+    rpcFeed = new RpcFeedServer({
+      presence: richPresence,
+      token: config.rpcCompanionToken,
+      port: config.rpcFeedPort,
+    });
+    try {
+      await rpcFeed.start();
+    } catch (error) {
+      console.error('[rpc-feed] Could not start the desktop companion endpoint: ' + error.message);
+      rpcFeed = null;
+    }
+  } else {
+    console.warn('[rpc-feed] Desktop RPC companion feed disabled: set RPC_COMPANION_TOKEN in the host environment.');
+  }
   const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
 
@@ -43,11 +60,6 @@ export async function startBot(config) {
 
   client.once('ready', async () => {
     console.info(`[discord] Logged in as ${client.user.tag}.`);
-    if (config.nowPlayingChannelId) {
-      console.info('[presence] Now Playing channel configured; checking channel access and permissions.');
-    } else {
-      console.warn('[presence] Now Playing card is disabled because DISCORD_NOW_PLAYING_CHANNEL_ID is empty.');
-    }
     try {
       const rest = new REST({ version: '10' }).setToken(config.token());
       const route = Routes.applicationGuildCommands(config.clientId, config.guildId());
@@ -103,5 +115,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, richPresence };
+  return { client, store, addon, party, audio, speech, richPresence, rpcFeed };
 }
