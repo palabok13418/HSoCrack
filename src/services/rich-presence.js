@@ -9,9 +9,16 @@ import {
 } from 'discord.js';
 import ffmpegStatic from 'ffmpeg-static';
 
+const PLAYER_ART_PX = 1200;
 const MAX_MOTION_SOURCE_BYTES = 6 * 1024 * 1024;
 const MAX_MOTION_GIF_BYTES = 6 * 1024 * 1024;
 const MOTION_TIMEOUT_MS = 18000;
+const COMMUNITY_CANVAS_URL = 'https://vivimusicanvas.mkmdevilmi.workers.dev/canvas.json';
+const COMMUNITY_CANVAS_TTL_MS = 30 * 60 * 1000;
+const TIDAL_SEARCH_URL = 'https://api.tidal.com/v1/search';
+// This is the public read-only token shipped by BitChord's official Tidal embed lookup.
+const TIDAL_EMBED_TOKEN = 'vNVdglQOjFJJGG2U';
+const MEDIA_USER_AGENT = 'BitChord-Discord-Bot/1.0';
 
 function clean(value, max = 512) {
   return String(value ?? '').trim().slice(0, max);
@@ -20,20 +27,118 @@ function clean(value, max = 512) {
 function safeHttpUrl(value) {
   try {
     const url = new URL(String(value || '').trim());
-    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : '';
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
+    const host = url.hostname.toLowerCase();
+    if (host === 'localhost' || host === '::1' || host.endsWith('.local') || host.endsWith('.internal')) return '';
+    return url.toString();
   } catch {
     return '';
   }
 }
 
-function escapeMarkdown(value) {
-  return String(value || '').replace(/([*_~|>])/g, '\\$1');
+function safeHttpsUrl(value) {
+  const url = safeHttpUrl(value);
+  return url.startsWith('https://') ? url : '';
 }
 
-function relationId(song, relationName) {
-  const relation = song?.relationships?.[relationName]?.data;
-  const first = Array.isArray(relation) ? relation[0] : relation;
-  return clean(first?.id, 64);
+function isYouTubeThumbnailUrl(value) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === 'i.ytimg.com' || host.endsWith('.ytimg.com') ||
+      host === 'img.youtube.com' || host.endsWith('.youtube.com');
+  } catch {
+    return false;
+  }
+}
+
+function isGoogleArtworkUrl(value) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === 'ggpht.com' || host.endsWith('.ggpht.com') ||
+      host === 'googleusercontent.com' || host.endsWith('.googleusercontent.com');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * BitChord's Song.artworkAt(PLAYER_ART_PX) strategy:
+ * - replace YouTube's wNNN-hNNN hint with a 1200px hint;
+ * - use Google's =s1200 hint for ggpht/googleusercontent images;
+ * - request maxresdefault for YouTube video thumbnails.
+ */
+export function artworkAt(value, px = PLAYER_ART_PX) {
+  const original = safeHttpUrl(value);
+  if (!original) return '';
+  let sized = original.replace(/w\d+-h\d+/gi, 'w' + px + '-h' + px);
+  if (isGoogleArtworkUrl(original)) {
+    sized = sized.replace(/=s\d+/gi, '=s' + px);
+  }
+  if (isYouTubeThumbnailUrl(original)) {
+    const match = sized.match(/\/(default|mqdefault|hqdefault|sddefault|hq720|maxresdefault)\.([a-z0-9]+)/i);
+    if (!match) return sized;
+    const target = px >= 480 ? 'maxresdefault' : (px >= 240 ? 'sddefault' : match[1]);
+    return sized.replace(/\/(default|mqdefault|hqdefault|sddefault|hq720|maxresdefault)\.([a-z0-9]+)/i, '/' + target + '.' + match[2])
+      .split('?')[0];
+  }
+  return sized;
+}
+
+/** BitChord's fallback rendition for old/low-resolution YouTube uploads. */
+export function youTubeThumbnailFallback(value) {
+  const url = safeHttpUrl(value);
+  if (!url || !isYouTubeThumbnailUrl(url)) return '';
+  const match = url.match(/\/(sddefault|hq720|maxresdefault)\.([a-z0-9]+)/i);
+  if (!match) return '';
+  return url.replace(/\/(sddefault|hq720|maxresdefault)\.([a-z0-9]+)/i, '/hqdefault.' + match[2]).split('?')[0];
+}
+
+function normalizeForMatch(value) {
+  return clean(value, 512)
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function splitArtists(value) {
+  return clean(value, 512)
+    .split(/(?:\s*,\s*|\s*&\s*|\s+×\s+|\s+x\s+|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b)/i)
+    .map(normalizeForMatch)
+    .filter(Boolean);
+}
+
+const MOTION_TITLE_NOISE = /\((?:from|official|lyrical|video|audio)[^)]*\)|\[[^\]]*]|\b(?:official (?:video|audio|music video)|lyrical|full song|4k video)\b/gi;
+
+function cleanMotionTitle(value) {
+  return clean(value, 512)
+    .replace(MOTION_TITLE_NOISE, ' ')
+    .split(' | ')[0]
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Port of BitChord's CanvasArtwork.matches().
+ * Title and all credited artists must match after punctuation/accent folding.
+ * Album is checked only when both the request and provider know it.
+ */
+export function canvasArtworkMatches(candidate = {}, requested = {}) {
+  const wantTitle = normalizeForMatch(cleanMotionTitle(requested.title));
+  const gotTitle = normalizeForMatch(candidate.title);
+  const wantArtists = splitArtists(requested.artist);
+  const gotArtists = splitArtists(candidate.artist);
+  const wantAlbum = normalizeForMatch(requested.album);
+  const gotAlbum = normalizeForMatch(candidate.album);
+
+  const titleOk = !gotTitle || !wantTitle || gotTitle === wantTitle;
+  const artistOk = !gotArtists.length || !wantArtists.length ||
+    (wantArtists.length > 0 && gotArtists.length > 0 &&
+      wantArtists.every((wanted) => gotArtists.some((credited) => credited === wanted)));
+  const albumOk = !wantAlbum || !gotAlbum || gotAlbum === wantAlbum;
+  return titleOk && artistOk && albumOk;
 }
 
 function resourceUrlIn(value, id, expectedType, depth = 0, seen = new Set()) {
@@ -65,8 +170,8 @@ export function extractAppleTrackId(value) {
     const url = new URL(raw);
     const queryId = url.searchParams.get('i');
     if (queryId && /^\d+$/.test(queryId)) return queryId;
-    const songMatch = url.pathname.match(/\/song\/[^/]+\/(\d+)(?:\/|$)/i);
-    return songMatch?.[1] || '';
+    const match = url.pathname.match(/\/song\/[^/]+\/(\d+)(?:\/|$)/i);
+    return match?.[1] || '';
   } catch {
     return '';
   }
@@ -104,7 +209,8 @@ export function buildBitChordPlayUrl(track = {}) {
     } catch { /* Try the next supported source URL. */ }
   }
 
-  // BitChord's link parser recognizes this route and opens the matching in-app search.
+  // BitChord's official MusicLink parser recognizes this YouTube Music search URL
+  // and opens the matching in-app search when the source has no video ID.
   return 'https://music.youtube.com/search?q=' + encodeURIComponent([title, artist].filter(Boolean).join(' '));
 }
 
@@ -115,6 +221,12 @@ export function buildMusCoverUrl(baseUrl, track = {}) {
   url.searchParams.set('title', clean(track.title, 180));
   if (track.artist) url.searchParams.set('artist', clean(track.artist, 180));
   return url.toString();
+}
+
+export function tidalVideoCoverUrl(id) {
+  const parts = clean(id, 128).split('-');
+  if (parts.length !== 5 || parts.some((part) => !/^[a-z0-9]+$/i.test(part))) return '';
+  return 'https://resources.tidal.com/videos/' + parts.join('/') + '/1280x1280.mp4';
 }
 
 export function resolveAppleCatalogLinks(track = {}, songAssets = {}, songMetadata = {}) {
@@ -150,7 +262,7 @@ export function resolveAppleCatalogLinks(track = {}, songAssets = {}, songMetada
   } catch { /* The search fallback below remains valid. */ }
 
   const artistName = clean(attributes.artistName || track.artist || 'Unknown artist', 180);
-  const albumName = clean(attributes.albumName || track.album || '', 180);
+  const albumName = clean(attributes.albumName || track.album, 180);
   const artistUrl = artistResourceUrl ||
     'https://music.apple.com/us/search?term=' + encodeURIComponent(artistName);
   const albumUrl = albumResourceUrl || albumFromSongUrl ||
@@ -159,6 +271,12 @@ export function resolveAppleCatalogLinks(track = {}, songAssets = {}, songMetada
       : '');
 
   return { songUrl: appleUrl, artistUrl, artistName, albumUrl, albumName, trackId, albumId };
+}
+
+function relationId(song, relationName) {
+  const relation = song?.relationships?.[relationName]?.data;
+  const first = Array.isArray(relation) ? relation[0] : relation;
+  return clean(first?.id, 64);
 }
 
 async function readBoundedBody(response, maximumBytes) {
@@ -193,7 +311,11 @@ function transcodeMotionToGif(input, executable) {
     let stderr = '';
     let settled = false;
     let tooLarge = false;
-    const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, 15000);
     const finish = (error, buffer) => {
       if (settled) return;
       settled = true;
@@ -216,6 +338,7 @@ function transcodeMotionToGif(input, executable) {
     child.on('error', (error) => finish(error));
     child.on('close', (code, signal) => {
       if (tooLarge) return finish(new Error('Animated GIF exceeds the Discord upload limit.'));
+      if (timedOut) return finish(new Error('Animated cover conversion timed out.'));
       if (code !== 0) return finish(new Error('FFmpeg motion-art conversion failed (' + (signal || code) + '): ' + stderr.trim()));
       const gif = Buffer.concat(output, outputBytes);
       if (gif.length < 20 || gif.toString('ascii', 0, 3) !== 'GIF') {
@@ -228,6 +351,98 @@ function transcodeMotionToGif(input, executable) {
   });
 }
 
+function transcodeMotionUrlToGif(url, executable, extraHeaders = {}) {
+  return new Promise((resolve, reject) => {
+    const headers = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/154.0.0.0 Safari/537.36',
+      Referer: 'https://music.apple.com/',
+      Origin: 'https://music.apple.com',
+      ...extraHeaders,
+    };
+    const headerText = Object.entries(headers).map(([key, value]) => key + ': ' + value + '\r\n').join('');
+    const args = [
+      '-hide_banner', '-loglevel', 'error',
+      '-user_agent', headers['User-Agent'],
+      '-headers', headerText,
+      '-i', url, '-t', '3', '-an',
+      '-vf', 'fps=8,scale=240:-1:flags=lanczos',
+      '-loop', '0', '-f', 'gif', 'pipe:1',
+    ];
+    const child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const output = [];
+    let outputBytes = 0;
+    let stderr = '';
+    let settled = false;
+    let tooLarge = false;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, MOTION_TIMEOUT_MS);
+    const finish = (error, buffer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(buffer);
+    };
+    child.stdout.on('data', (chunk) => {
+      outputBytes += chunk.length;
+      if (outputBytes > MAX_MOTION_GIF_BYTES) {
+        tooLarge = true;
+        child.kill('SIGKILL');
+        return;
+      }
+      output.push(chunk);
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr = (stderr + chunk.toString()).slice(-1800);
+    });
+    child.on('error', (error) => finish(error));
+    child.on('close', (code, signal) => {
+      if (tooLarge) return finish(new Error('Animated GIF exceeds the Discord upload limit.'));
+      if (timedOut) return finish(new Error('Animated cover conversion timed out.'));
+      if (code !== 0) return finish(new Error('FFmpeg could not read motion artwork (' + (signal || code) + '): ' + stderr.trim()));
+      const gif = Buffer.concat(output, outputBytes);
+      if (gif.length < 20 || gif.toString('ascii', 0, 3) !== 'GIF') {
+        return finish(new Error('FFmpeg did not return a valid GIF.'));
+      }
+      return finish(null, gif);
+    });
+  });
+}
+
+function allowedAppleMediaUrl(value, hls = false) {
+  const raw = safeHttpsUrl(value);
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const allowed = host === 'mvod.itunes.apple.com' ||
+      host === 'itunes.apple.com' || host.endsWith('.itunes.apple.com') ||
+      host === 'music.apple.com' || host.endsWith('.music.apple.com') ||
+      host === 'mzstatic.com' || host.endsWith('.mzstatic.com');
+    if (!allowed) return '';
+    const extension = hls ? /\.m3u8(?:[?#]|$)/i : /\.(?:mp4|m4v|webm)(?:[?#]|$)/i;
+    return extension.test(url.toString()) ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+function isVideoResponse(contentType) {
+  const value = String(contentType || '').toLowerCase();
+  return value.startsWith('video/') || value.includes('octet-stream') || value.includes('application/mp4');
+}
+
+function isPrivateLikeHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return host === 'localhost' || host === '::1' || host.endsWith('.local') ||
+    host.endsWith('.internal') || host.startsWith('127.') || host.startsWith('10.') ||
+    host.startsWith('192.168.') || host.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+}
+
 export class RichPresenceService {
   constructor({ client, config, store, audio }) {
     this.client = client;
@@ -238,6 +453,8 @@ export class RichPresenceService {
     this.panelKey = null;
     this.renderGeneration = 0;
     this.renderQueue = Promise.resolve();
+    this.communityEntries = [];
+    this.communityFetchedAt = 0;
   }
 
   apiUrl(pathname) {
@@ -266,7 +483,7 @@ export class RichPresenceService {
 
     if (!this.config.nowPlayingChannelId) return Promise.resolve();
     const key = track
-      ? [track.id || '', track.title || '', track.artist || ''].join('|')
+      ? [track.id || '', track.title || '', track.artist || '', track.album || ''].join('|')
       : 'idle';
     if (key === this.panelKey) return this.renderQueue;
     this.panelKey = key;
@@ -285,13 +502,33 @@ export class RichPresenceService {
       ...fetchOptions,
       headers: {
         accept: 'application/json',
-        'user-agent': 'BitChord-Discord-Bot/1.0',
+        'user-agent': MEDIA_USER_AGENT,
         ...(fetchOptions.headers || {}),
       },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) throw new Error('Mus-API returned HTTP ' + response.status + '.');
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + new URL(url).host + '.');
     return response.json();
+  }
+
+  async resolveBitChordStaticArtwork(track) {
+    const candidate = artworkAt(track.artwork || track.thumbnailUrl, PLAYER_ART_PX);
+    if (!candidate) return '';
+    if (!isYouTubeThumbnailUrl(candidate)) return candidate;
+
+    const fallback = youTubeThumbnailFallback(candidate);
+    try {
+      const response = await fetch(candidate, {
+        method: 'HEAD',
+        headers: { accept: 'image/*' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (response.ok) return candidate;
+      if (response.status === 404 && fallback) return fallback;
+      return fallback || candidate;
+    } catch {
+      return fallback || candidate;
+    }
   }
 
   async resolveArtworkAndLinks(track) {
@@ -302,7 +539,7 @@ export class RichPresenceService {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           metadata: {
-            title: clean(track.title, 180),
+            title: cleanMotionTitle(track.title),
             artist: clean(track.artist, 180),
             album: clean(track.album, 180),
             durationMs: Math.max(0, Math.round((Number(track.duration) || 0) * 1000)),
@@ -310,11 +547,12 @@ export class RichPresenceService {
         }),
       });
     } catch (error) {
-      console.warn('[presence] Mus-API metadata lookup failed: ' + error.message);
+      console.warn('[presence] Mus-API song-assets lookup failed: ' + error.message);
     }
 
     const apple = songAssets?.assets?.appleMusic || {};
-    const trackId = extractAppleTrackId(apple.trackId) || extractAppleTrackId(apple.appleUrl);
+    const trackId = extractAppleTrackId(apple.trackId) || extractAppleTrackId(apple.appleUrl) ||
+      extractAppleTrackId(track.appleUrl);
     let songMetadata = {};
     if (trackId) {
       try {
@@ -327,29 +565,258 @@ export class RichPresenceService {
     }
 
     const links = resolveAppleCatalogLinks(track, songAssets, songMetadata);
-    const directCover = safeHttpUrl(songAssets?.assets?.hiResAlbumCoverUrl);
-    const coverUrl = directCover || buildMusCoverUrl(this.config.musApiBaseUrl, track);
-    return { links, coverUrl };
+    const musApiCover = safeHttpUrl(songAssets?.assets?.hiResAlbumCoverUrl);
+    const bitChordCover = await this.resolveBitChordStaticArtwork(track);
+    const sourceIsYouTube = isYouTubeThumbnailUrl(track.artwork || track.thumbnailUrl || '');
+    // Prefer BitChord's exact source thumbnail for YouTube-origin tracks; otherwise
+    // prefer Mus-API's high-resolution Apple/Spotify catalog artwork.
+    const coverUrl = sourceIsYouTube
+      ? (bitChordCover || musApiCover || buildMusCoverUrl(this.config.musApiBaseUrl, track))
+      : (musApiCover || bitChordCover || buildMusCoverUrl(this.config.musApiBaseUrl, track));
+    return { links, coverUrl, songAssets };
   }
 
-  async fetchAnimatedGif(track) {
-    const url = new URL(this.apiUrl('/api/apple/animated-media'));
-    url.searchParams.set('title', clean(track.title, 180));
-    url.searchParams.set('artist', clean(track.artist, 180));
-    if (track.album) url.searchParams.set('album', clean(track.album, 180));
-    url.searchParams.set('mode', 'low');
+  async fetchMotionBuffer(url, { allowedOrigin = '', allowedHosts = [], headers = {} } = {}) {
+    const safe = safeHttpsUrl(url);
+    if (!safe) return null;
+    const parsed = new URL(safe);
+    if (isPrivateLikeHost(parsed.hostname)) return null;
+    if (allowedOrigin && parsed.origin !== allowedOrigin) return null;
+    if (allowedHosts.length && !allowedHosts.includes(parsed.hostname.toLowerCase())) return null;
 
-    const response = await fetch(url, {
-      headers: { accept: 'video/mp4,video/*;q=0.9,*/*;q=0.1' },
+    const response = await fetch(safe, {
+      headers: {
+        accept: 'video/mp4,video/*;q=0.9,application/octet-stream;q=0.8,*/*;q=0.1',
+        'user-agent': MEDIA_USER_AGENT,
+        ...headers,
+      },
       signal: AbortSignal.timeout(MOTION_TIMEOUT_MS),
     });
-    if (!response.ok) return null;
-    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('video/') && !contentType.includes('octet-stream')) return null;
+    if (!response.ok || !isVideoResponse(response.headers.get('content-type'))) return null;
+    return readBoundedBody(response, MAX_MOTION_SOURCE_BYTES);
+  }
 
-    const source = await readBoundedBody(response, MAX_MOTION_SOURCE_BYTES);
+  async fetchAppleMotion(track, artwork) {
+    const base = safeHttpUrl(this.config.musApiBaseUrl);
+    if (!base) return null;
+    const assets = artwork?.songAssets?.assets || {};
+    const apple = assets.appleMusic || {};
+    const albumMotion = assets.animatedAlbumCover || {};
+    const url = new URL('/api/apple/animated', base);
+    url.searchParams.set('title', cleanMotionTitle(track.title));
+    url.searchParams.set('artist', clean(track.artist, 180));
+    if (track.album) url.searchParams.set('album', clean(track.album, 180));
+    const appleUrl = safeHttpUrl(apple.appleUrl || track.appleUrl || track.appleMusicUrl);
+    if (appleUrl) url.searchParams.set('appleUrl', appleUrl);
+    const appleTrackId = extractAppleTrackId(apple.trackId) || extractAppleTrackId(track.appleUrl);
+    if (appleTrackId) url.searchParams.set('trackId', appleTrackId);
+    if (apple.albumId) url.searchParams.set('albumId', clean(apple.albumId, 64));
+    if (track.isrc) url.searchParams.set('isrc', clean(track.isrc, 32));
+    const storefront = this.storefrontFromAppleUrl(appleUrl);
+    if (storefront) url.searchParams.set('storefront', storefront);
+    url.searchParams.set('retryMotion', '1');
+
+    let metadata = null;
+    try {
+      metadata = await this.fetchJson(url.toString(), { timeoutMs: 24000 });
+    } catch (error) {
+      console.info('[presence] Apple motion-art lookup failed: ' + error.message);
+    }
+
+    if (metadata?.ok &&
+        canvasArtworkMatches({ title: metadata.title, artist: metadata.artist, album: metadata.album }, track)) {
+      const directCandidates = [
+        metadata.animatedVideoUrlSquare,
+        metadata.animatedVideoUrl1080,
+        metadata.animatedVideoUrl,
+        metadata.videoUrl1080,
+        metadata.videoUrl,
+        metadata.animatedUrl,
+      ];
+      for (const candidate of directCandidates) {
+        const fileUrl = allowedAppleMediaUrl(candidate);
+        if (!fileUrl) continue;
+        const proxy = new URL('/api/apple/animated-media', base);
+        proxy.searchParams.set('mediaUrl', fileUrl);
+        return { url: proxy.toString(), source: 'Apple Music', allowedOrigin: new URL(base).origin };
+      }
+
+      const hlsCandidates = [
+        metadata.animatedHlsSquare,
+        metadata.animatedHls,
+        metadata.animatedHlsTall,
+      ];
+      for (const candidate of hlsCandidates) {
+        const hlsUrl = allowedAppleMediaUrl(candidate, true);
+        if (hlsUrl) {
+          return {
+            url: hlsUrl,
+            kind: 'hls',
+            source: 'Apple Music',
+            headers: { referer: 'https://music.apple.com/', origin: 'https://music.apple.com' },
+          };
+        }
+      }
+    }
+
+    // /api/song-assets already resolves the same Apple catalogue record. Keep
+    // its video fields as a fallback if the dedicated retry route is unavailable.
+    const cachedAppleUrl = safeHttpsUrl(albumMotion.squareUrl || albumMotion.videoUrl);
+    if (apple.appleUrl && Number(apple.matchScore || 0) > 0 && cachedAppleUrl) {
+      const directUrl = allowedAppleMediaUrl(cachedAppleUrl);
+      if (directUrl) {
+        const proxy = new URL('/api/apple/animated-media', base);
+        proxy.searchParams.set('mediaUrl', directUrl);
+        return { url: proxy.toString(), source: 'Apple Music', allowedOrigin: new URL(base).origin };
+      }
+      const hlsUrl = allowedAppleMediaUrl(albumMotion.hlsUrl, true);
+      if (hlsUrl) {
+        return { url: hlsUrl, kind: 'hls', source: 'Apple Music' };
+      }
+    }
+    return null;
+  }
+
+  storefrontFromAppleUrl(value) {
+    try {
+      const part = new URL(value).pathname.split('/').filter(Boolean)[0] || '';
+      return /^[a-z]{2}$/i.test(part) ? part.toLowerCase() : '';
+    } catch {
+      return '';
+    }
+  }
+
+  async fetchTidalMotion(track) {
+    const query = [clean(track.album, 180), clean(track.artist, 180), cleanMotionTitle(track.title)]
+      .filter(Boolean).join(' ');
+    if (!query) return null;
+    const url = new URL(TIDAL_SEARCH_URL);
+    url.searchParams.set('query', query);
+    url.searchParams.set('limit', '10');
+    url.searchParams.set('types', 'TRACKS');
+    url.searchParams.set('countryCode', 'US');
+
+    let payload;
+    try {
+      payload = await this.fetchJson(url.toString(), {
+        timeoutMs: 14000,
+        headers: { 'X-Tidal-Token': TIDAL_EMBED_TOKEN },
+      });
+    } catch (error) {
+      console.info('[presence] Tidal motion-art lookup failed: ' + error.message);
+      return null;
+    }
+
+    const items = Array.isArray(payload?.tracks?.items) ? payload.tracks.items : [];
+    for (const item of items) {
+      const artists = Array.isArray(item?.artists)
+        ? item.artists.map((artist) => clean(artist?.name, 180)).filter(Boolean).join(', ')
+        : '';
+      const album = clean(item?.album?.title, 180);
+      if (!canvasArtworkMatches({
+        title: clean(item?.title, 180),
+        artist: artists,
+        album,
+      }, track)) continue;
+
+      const videoUrl = tidalVideoCoverUrl(item?.album?.videoCover);
+      if (videoUrl) return { url: videoUrl, source: 'Tidal', allowedHosts: ['resources.tidal.com'] };
+    }
+    return null;
+  }
+
+  async getCommunityCanvasEntries() {
+    const now = Date.now();
+    if (now - this.communityFetchedAt < COMMUNITY_CANVAS_TTL_MS) return this.communityEntries;
+    try {
+      const payload = await this.fetchJson(COMMUNITY_CANVAS_URL, { timeoutMs: 12000 });
+      const entries = Array.isArray(payload?.items) ? payload.items : [];
+      this.communityEntries = entries.map((entry) => ({
+        title: clean(entry?.song, 180),
+        artist: clean(entry?.artist, 180),
+        album: clean(entry?.album, 180),
+        url: safeHttpsUrl(entry?.url),
+      })).filter((entry) => entry.title && entry.artist && entry.url);
+    } catch (error) {
+      console.info('[presence] Community Canvas index unavailable: ' + error.message);
+    } finally {
+      this.communityFetchedAt = now;
+    }
+    return this.communityEntries;
+  }
+
+  async fetchCommunityMotion(track) {
+    const entries = await this.getCommunityCanvasEntries();
+    const hit = entries.find((entry) => canvasArtworkMatches(entry, track));
+    return hit ? { url: hit.url, source: 'Community Canvas' } : null;
+  }
+
+  async fetchSpotifyMotion(track, artwork) {
+    const base = safeHttpUrl(this.config.musApiBaseUrl);
+    if (!base) return null;
+    let mediaUrl = clean(artwork?.songAssets?.assets?.spotifyCanvas?.mediaUrl, 4096);
+    if (!mediaUrl) {
+      const lookup = new URL('/api/spotify/canvas', base);
+      lookup.searchParams.set('title', cleanMotionTitle(track.title));
+      lookup.searchParams.set('artist', clean(track.artist, 180));
+      if (track.album) lookup.searchParams.set('album', clean(track.album, 180));
+      if (track.isrc) lookup.searchParams.set('isrc', clean(track.isrc, 32));
+      if (track.duration) lookup.searchParams.set('durationMs', String(Math.round(Number(track.duration) * 1000)));
+      try {
+        const payload = await this.fetchJson(lookup.toString(), { timeoutMs: 26000 });
+        mediaUrl = clean(payload?.canvasMediaUrl, 4096);
+      } catch (error) {
+        console.info('[presence] Spotify Canvas lookup failed: ' + error.message);
+      }
+    }
+    if (!mediaUrl) return null;
+    try {
+      const resolved = new URL(mediaUrl, base);
+      if (resolved.origin !== new URL(base).origin) return null;
+      return { url: resolved.toString(), source: 'Spotify', allowedOrigin: new URL(base).origin };
+    } catch {
+      return null;
+    }
+  }
+
+  async transcodeResolvedMotion(motion) {
     const executable = this.config.ffmpegPath || ffmpegStatic || 'ffmpeg';
-    return transcodeMotionToGif(source, executable);
+    if (motion.kind === 'hls') {
+      return transcodeMotionUrlToGif(motion.url, executable, motion.headers || {});
+    }
+    const bytes = await this.fetchMotionBuffer(motion.url, {
+      allowedOrigin: motion.allowedOrigin || '',
+      allowedHosts: motion.allowedHosts || [],
+    });
+    if (!bytes) return null;
+    return transcodeMotionToGif(bytes, executable);
+  }
+
+  async fetchAnimatedGif(track, artwork) {
+    // Mirror BitChord's default CanvasRepository order. Spotify is last because
+    // its account-backed Web Player lookup is the heaviest source.
+    const sources = [
+      () => this.fetchAppleMotion(track, artwork),
+      () => this.fetchTidalMotion(track),
+      () => this.fetchCommunityMotion(track),
+      () => this.fetchSpotifyMotion(track, artwork),
+    ];
+    for (const lookup of sources) {
+      let motion = null;
+      try {
+        motion = await lookup();
+        if (!motion?.url) continue;
+        const gif = await this.transcodeResolvedMotion(motion);
+        if (gif?.length) {
+          console.info('[presence] Using ' + motion.source + ' animated cover for ' + clean(track.title, 100) + '.');
+          return gif;
+        }
+      } catch (error) {
+        console.info('[presence] ' + (motion?.source || 'Motion artwork') + ' failed: ' + error.message);
+      }
+    }
+    console.info('[presence] No matching animated cover found for ' + clean(track.title, 100) + '.');
+    return null;
   }
 
   async getChannel() {
@@ -389,9 +856,9 @@ export class RichPresenceService {
     const artist = clean(links.artistName || track.artist || 'Unknown artist', 180);
     const album = clean(links.albumName || track.album, 180);
     const description =
-      '**Artist:** [' + escapeMarkdown(artist) + '](' + links.artistUrl + ')' +
+      '**Artist:** [' + artist.replace(/([*_~|>])/g, '\\$1') + '](' + links.artistUrl + ')' +
       (album && links.albumUrl
-        ? '\n**EP / Album:** [' + escapeMarkdown(album) + '](' + links.albumUrl + ')'
+        ? '\n**EP / Album:** [' + album.replace(/([*_~|>])/g, '\\$1') + '](' + links.albumUrl + ')'
         : '');
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
@@ -399,8 +866,14 @@ export class RichPresenceService {
       .setTitle(title)
       .setURL(links.songUrl)
       .setDescription(description);
-    if (coverUrl) embed.setImage(coverUrl);
-    if (animatedGif?.length) embed.setThumbnail('attachment://motion-cover.gif');
+
+    if (animatedGif?.length) {
+      if (coverUrl) embed.setThumbnail(coverUrl);
+      embed.setImage('attachment://motion-cover.gif');
+    } else if (coverUrl) {
+      embed.setImage(coverUrl);
+    }
+
     if (track.duration) {
       const seconds = Math.max(0, Math.floor(Number(track.duration)));
       embed.setFooter({ text: 'BitChord · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') });
@@ -424,24 +897,23 @@ export class RichPresenceService {
     const channel = await this.getChannel();
     let payload = this.buildIdlePayload();
     if (track) {
-      const fallback = {
+      let artwork = {
         links: resolveAppleCatalogLinks(track),
         coverUrl: buildMusCoverUrl(this.config.musApiBaseUrl, track),
+        songAssets: {},
       };
-      let artwork = fallback;
+      try {
+        artwork = await this.resolveArtworkAndLinks(track);
+      } catch (error) {
+        console.warn('[presence] Static artwork / Apple links lookup failed: ' + error.message);
+      }
+
       let animatedGif = null;
-      const [resolvedArtwork, resolvedGif] = await Promise.all([
-        this.resolveArtworkAndLinks(track).catch((error) => {
-          console.warn('[presence] Artwork lookup failed: ' + error.message);
-          return fallback;
-        }),
-        this.fetchAnimatedGif(track).catch((error) => {
-          console.info('[presence] No animated cover for ' + clean(track.title, 100) + ': ' + error.message);
-          return null;
-        }),
-      ]);
-      artwork = resolvedArtwork;
-      animatedGif = resolvedGif;
+      try {
+        animatedGif = await this.fetchAnimatedGif(track, artwork);
+      } catch (error) {
+        console.info('[presence] Animated cover resolution failed: ' + error.message);
+      }
       if (generation !== this.renderGeneration) return;
       payload = this.buildTrackPayload(track, artwork.links, artwork.coverUrl, animatedGif);
     }
@@ -462,4 +934,4 @@ export class RichPresenceService {
   }
 }
 
-export { transcodeMotionToGif };
+export { transcodeMotionToGif, transcodeMotionUrlToGif };
