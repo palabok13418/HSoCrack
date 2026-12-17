@@ -27,10 +27,18 @@ export class StateStore {
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
       const parsed = JSON.parse(raw);
+      const settings = { ...DEFAULT_STATE().settings, ...(parsed.settings || {}) };
+      // An explicit environment setting takes precedence over saved state.
+      // This lets hosted deployments keep voice commands enabled across restarts,
+      // even if an older state.json recorded the feature as disabled.
+      const voiceCommandsEnv = process.env.VOICE_COMMANDS_ENABLED;
+      if (voiceCommandsEnv != null && voiceCommandsEnv.trim() !== '') {
+        settings.voiceCommandsEnabled = ['1', 'true', 'yes', 'on'].includes(voiceCommandsEnv.trim().toLowerCase());
+      }
       this.state = {
         ...DEFAULT_STATE(),
         ...parsed,
-        settings: { ...DEFAULT_STATE().settings, ...(parsed.settings || {}) },
+        settings,
         queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       };
     } catch (error) {
