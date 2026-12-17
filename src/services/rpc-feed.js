@@ -3,9 +3,9 @@ import { timingSafeEqual } from 'node:crypto';
 
 export function bearerTokenMatches(header, token) {
   if (typeof header !== 'string' || !token) return false;
-  const match = header.match(/^Bearer\\s+(.+)$/i);
-  if (!match) return false;
-  const supplied = Buffer.from(match[1], 'utf8');
+  const prefix = 'Bearer ';
+  if (header.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return false;
+  const supplied = Buffer.from(header.slice(prefix.length), 'utf8');
   const expected = Buffer.from(token, 'utf8');
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
