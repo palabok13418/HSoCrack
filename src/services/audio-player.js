@@ -113,6 +113,8 @@ export class AudioService {
           else if (state.loopMode === 'queue') state.queue.push(ended);
         }
         state.current = null;
+        state.currentStartedAt = null;
+        state.currentPausedAt = null;
       });
       this.notifyPlaybackUpdate();
       await this.playNext();
@@ -243,6 +245,7 @@ export class AudioService {
       state.queue.shift();
       state.current = next;
       state.currentStartedAt = Date.now();
+      state.currentPausedAt = null;
     });
     this.notifyPlaybackUpdate();
     try {
@@ -256,7 +259,11 @@ export class AudioService {
       this.party.syncQueue();
     } catch (error) {
       console.error(`[audio] Could not play ${trackLabel(next)}: ${error.message}`);
-      await this.store.update((state) => { state.current = null; });
+      await this.store.update((state) => {
+        state.current = null;
+        state.currentStartedAt = null;
+        state.currentPausedAt = null;
+      });
       this.notifyPlaybackUpdate();
     } finally {
       this.starting = false;
@@ -349,6 +356,7 @@ export class AudioService {
   async pause() {
     const changed = this.player.pause();
     if (changed) {
+      await this.store.update((state) => { state.currentPausedAt = Date.now(); });
       this.party.control('pause');
       this.notifyPlaybackUpdate();
     }
@@ -358,6 +366,13 @@ export class AudioService {
   async resume() {
     const changed = this.player.unpause();
     if (changed) {
+      await this.store.update((state) => {
+        const pausedAt = Number(state.currentPausedAt) || 0;
+        if (pausedAt && Number(state.currentStartedAt)) {
+          state.currentStartedAt += Math.max(0, Date.now() - pausedAt);
+        }
+        state.currentPausedAt = null;
+      });
       this.party.control('play');
       this.notifyPlaybackUpdate();
     }
@@ -393,7 +408,12 @@ export class AudioService {
 
   async stop() {
     this.stopPlayer();
-    await this.store.update((state) => { state.current = null; state.queue = []; });
+    await this.store.update((state) => {
+      state.current = null;
+      state.queue = [];
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+    });
     this.notifyPlaybackUpdate();
     this.party.control('pause');
     this.party.control('queueClear');
@@ -416,6 +436,11 @@ export class AudioService {
     // continues through the regular error/queue path.
     this.stopPlayer();
     await this.startStreamAt(seconds, current);
+    await this.store.update((state) => {
+      state.currentStartedAt = Date.now() - Math.floor(seconds * 1000);
+      state.currentPausedAt = null;
+    });
+    this.notifyPlaybackUpdate();
     this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
     return true;
   }
