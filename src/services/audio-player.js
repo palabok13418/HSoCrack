@@ -159,7 +159,11 @@ export class AudioService {
       state.currentStartedAt = Date.now();
     });
     try {
+      console.info(`[audio] Resolving addon stream for ${trackLabel(next)}.`);
       const stream = await this.addon.stream(next);
+      let streamHost = 'unknown host';
+      try { streamHost = new URL(stream.url).host; } catch { /* URL validation runs in AddonClient. */ }
+      console.info(`[audio] Addon stream resolved from ${streamHost}; starting FFmpeg decoder.`);
       await this.startStream(stream.url, next);
       this.party.syncTrack(next, 0);
       this.party.syncQueue();
@@ -185,9 +189,13 @@ export class AudioService {
       if (message) console.warn(`[ffmpeg] ${message}`);
     });
     process.on('error', (error) => console.error(`[ffmpeg] Failed to start: ${error.message}`));
-    process.on('close', (code) => {
-      if (this.currentProcess === process && code && code !== 255) {
-        console.warn(`[ffmpeg] Stream process ended with code ${code}.`);
+    process.on('spawn', () => {
+      console.info(`[ffmpeg] Decoder process started (pid=${process.pid ?? 'unknown'}).`);
+    });
+    process.on('close', (code, signal) => {
+      console.warn(`[ffmpeg] Decoder process closed (code=${code ?? 'null'}, signal=${signal || 'none'}).`);
+      if (this.currentProcess === process && code !== 0) {
+        console.warn('[ffmpeg] Decoder stopped before completing the stream.');
       }
     });
     const mixer = new PcmMixer();
@@ -222,9 +230,9 @@ export class AudioService {
         }
       };
       const onError = (error) => finish(new Error(`FFmpeg could not start: ${error.message}`));
-      const onClose = (code) => finish(new Error(code === 0
+      const onClose = (code, signal) => finish(new Error(code === 0
         ? 'The addon stream ended before FFmpeg produced audio.'
-        : `FFmpeg exited before producing audio (code ${code}).`));
+        : `FFmpeg exited before producing audio (code ${code ?? 'null'}, signal ${signal || 'none'}).`));
       timer = setTimeout(() => finish(new Error('Timed out waiting for audio from FFmpeg.')), 12000);
       process.stdout.once('data', onData);
       process.once('error', onError);
@@ -234,7 +242,7 @@ export class AudioService {
     mixer.write(firstChunk);
     process.stdout.pipe(mixer);
     this.player.play(resource);
-    console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}).`);
+    console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}; first chunk ${firstChunk.length} bytes).`);
   }
 
   stopProcess() {
