@@ -184,7 +184,8 @@ export function buildSongLinkUrl(trackId, appleUrl = '') {
   if (!url) return 'https://song.link/';
   try {
     const parsed = new URL(url);
-    if (!/music\\.apple\\.com$/i.test(parsed.hostname) || /\\/search(?:\\/|$)/i.test(parsed.pathname)) return 'https://song.link/';
+    const host = parsed.hostname.toLowerCase();
+    if ((host !== 'music.apple.com' && host !== 'www.music.apple.com') || parsed.pathname.startsWith('/search')) return 'https://song.link/';
     return 'https://song.link/' + url;
   } catch {
     return 'https://song.link/';
