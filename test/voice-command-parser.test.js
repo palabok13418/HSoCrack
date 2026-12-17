@@ -6,6 +6,8 @@ test('recognizes all configured wake phrases', () => {
   assert.deepEqual(stripWakePhrase('Hey BitChord, play synthwave'), { wake: 'bitchord', command: 'play synthwave' });
   assert.deepEqual(stripWakePhrase('BitChord pause'), { wake: 'bitchord', command: 'pause' });
   assert.deepEqual(stripWakePhrase('Hey bitch chord pause'), { wake: 'bitchord', command: 'pause' });
+  assert.deepEqual(stripWakePhrase('Bitch Chord.'), { wake: 'bitchord', command: '' });
+  assert.deepEqual(stripWakePhrase('Bitch Chord, pause'), { wake: 'bitchord', command: 'pause' });
   assert.deepEqual(stripWakePhrase('Hey Clanker skip'), { wake: 'clanker', command: 'skip' });
 });
 
