@@ -24,15 +24,22 @@ export function isDolbyAtmos(item = {}) {
 function qualityOptionScore(option) {
   const value = String(option?.value ?? '').toLowerCase();
   const label = String(option?.label ?? '').toLowerCase();
-  const text = \`\${value} \${label}\`;
-  if (!value || /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(text)) return -Infinity;
+  const allText = value + ' ' + label;
+  const atmospheric = /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(allText);
+  const valueHasAtmos = /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(value);
+  const valueHasStereoTier = /(max|maximum|best|highest|ultra|hi[ -]?res|high[ -]?res|lossless|flac|alac|wav|high|320)/.test(value);
+  if (!value || (valueHasAtmos && !valueHasStereoTier)) return -Infinity;
+
+  // Atmos may be mentioned as an optional rendition of a MAX/Hi-Res tier.
+  // Keep that tier: we omit the atmos hint, then reject any Atmos stream response.
+  const text = allText.replace(/dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/g, ' ');
   if (/(^|[\s_-])(max|maximum|best|highest|ultra)([\s_-]|$)/.test(text)) return 100;
   if (/(hi[ -]?res|high[ -]?res|24[ -]?bit|192[ -]?khz)/.test(text)) return 95;
   if (/(lossless|flac|alac|wav)/.test(text)) return 90;
   if (/(320|high|hq|premium)/.test(text)) return 70;
   if (/(medium|normal)/.test(text)) return 45;
   if (/(low|economy|data[ -]?saver)/.test(text)) return 10;
-  return 30;
+  return atmospheric ? -Infinity : 30;
 }
 
 export function selectBestNonAtmosQuality(options = []) {
