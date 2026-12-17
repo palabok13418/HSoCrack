@@ -11,7 +11,7 @@ test('formats the current track as song name, bullet, artist name', () => {
 
 test('cleans line breaks and falls back when track metadata is incomplete', () => {
   assert.equal(
-    buildVoiceChannelStatus({ title: '  Song\\nTitle  ', artist: '' }),
+    buildVoiceChannelStatus({ title: '  Song\nTitle  ', artist: '' }),
     'Song Title • Unknown Artist',
   );
 });

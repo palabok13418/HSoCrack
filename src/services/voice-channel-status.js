@@ -2,8 +2,8 @@ const MAX_STATUS_LENGTH = 500;
 
 function cleanStatusPart(value, fallback) {
   const cleaned = String(value ?? '')
-    .replace(/[\\u0000-\\u001f\\u007f]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   return cleaned || fallback;
 }
@@ -60,4 +60,3 @@ export class VoiceChannelStatusService {
     return this.updateQueue;
   }
 }
-
