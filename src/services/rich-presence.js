@@ -482,6 +482,7 @@ export class RichPresenceService {
     this.audio = audio;
     this.panelMessage = null;
     this.panelKey = null;
+    this.pendingKey = null;
     this.renderGeneration = 0;
     this.renderQueue = Promise.resolve();
     this.communityEntries = [];
@@ -569,14 +570,23 @@ export class RichPresenceService {
       return this.renderQueue;
     }
 
+    if (key === this.pendingKey) return this.renderQueue;
     const generation = ++this.renderGeneration;
+    this.pendingKey = key;
     this.renderQueue = this.renderQueue
       .then(async () => {
+        if (key === this.panelKey) {
+          await this.updateProgress();
+          return;
+        }
         await this.renderPanel(track, generation);
         if (generation === this.renderGeneration) this.panelKey = key;
       })
       .catch((error) => {
         console.warn('[presence] Now-playing card update failed: ' + error.message);
+      })
+      .finally(() => {
+        if (this.pendingKey === key) this.pendingKey = null;
       });
     return this.renderQueue;
   }
