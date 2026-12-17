@@ -428,6 +428,7 @@ export class CommandHandler {
     if (parsedWake) {
       wake = parsedWake.wake;
       commandText = parsedWake.command;
+      console.info(`[speech] Wake phrase accepted as ${wake === 'clanker' ? 'Hey Clanker' : 'BitChord'}.`);
       if (!commandText) {
         this.pendingWake.set(userId, { wake, expires: Date.now() + 9000 });
         await this.audio.announce(wake === 'clanker' ? 'Yes, master.' : 'Yes?');
