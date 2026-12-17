@@ -248,17 +248,17 @@ export class CommandHandler {
   helpText() {
     return [
       '**BitChord Discord Bot commands**',
+      '`/music` — play, playnow, search, pause, resume, skip, previous, stop, seek, replay, shuffle, loop, and nowplaying.',
+      '`/queue` — show, next, remove, clear, and move upcoming tracks.',
       '`/party create|end|status` — create and manage the bot\'s own party (never joins one).',
-      '`/play`, `/playnow`, `/search` — search Ephemera and play music.',
-      '`/pause`, `/resume`, `/skip`, `/previous`, `/stop`, `/seek`, `/replay`.',
-      '`/queue`, `/queuenext`, `/remove`, `/clear`, `/move`, `/shuffle`, `/loop`.',
-      '`/nowplaying`, `/status`, `/help`.',
+      '`/status` and `/help` — diagnostics and the interactive command menu.',
       '`/voicecommands enable|disable` — opt in/out of local voice recognition.',
-      '`/setup dj-role`, `/settings quality`, `/settings permissions`.',
+      '`/setup dj-role`, `/settings quality`, and `/settings permissions`.',
       `Text aliases: start with **${this.config.commandPrefix}**, e.g. \`${this.config.commandPrefix} play Blinding Lights\`.`,
       'Wake phrases: **Hey BitChord**, **BitChord**, or **Hey Clanker**. Clanker replies begin with **Yes, master.**',
-    ].join('\n');
+    ].join('\\n');
   }
+
 
   async handleInteraction(interaction) {
     if (interaction.isStringSelectMenu?.() && interaction.customId.startsWith('bitchord:help:')) {
