@@ -115,13 +115,13 @@ export class AddonClient {
       let json;
       try { json = text ? JSON.parse(text) : {}; }
       catch {
-        if (response.status === 401 && /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
+        if (response.status === 401 && /^BitChord(?:\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
           throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack supports the public addon protocol but cannot impersonate an attested BitChord Android device.');
         }
         throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`);
       }
       if (!response.ok) {
-        if (response.status === 401 && /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
+        if (response.status === 401 && /^BitChord(?:\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
           throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack cannot generate the Android hardware-backed proof.');
         }
         const message = json?.message || json?.error || `HTTP ${response.status}`;

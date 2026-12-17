@@ -14,7 +14,7 @@ test('uses BitChord-compatible User-Agent and JSON accept header', async () => {
   };
   try {
     await addon.manifest();
-    assert.match(captured.headers['user-agent'], /^BitChord\\/v/);
+    assert.match(captured.headers['user-agent'], /^BitChord\/v/);
     assert.match(captured.headers['user-agent'], /HSoCrack Discord Bot/);
     assert.equal(captured.headers.accept, 'application/json');
   } finally {
