@@ -63,13 +63,13 @@ Use your application ID from `.env` to generate an OAuth2 install link with scop
 
 ## Voice commands
 
-Voice recognition is opt-in and disabled by default. Install/build the optional `vosk` dependency and run:
+Voice recognition requires the optional `vosk` dependency and the small English model. During deployment, download the model with:
 
 ```bash
 npm run model:download
 ```
 
-Then run `/voicecommands enable`. Supported wake phrases:
+To keep voice recognition enabled automatically after every restart, set `VOICE_COMMANDS_ENABLED=true` in the hosting environment. An explicit environment value takes precedence over the saved setting in `data/state.json`. Without that variable, run `/voicecommands enable` to enable it and save the preference. Supported wake phrases:
 
 - `Hey BitChord`
 - `BitChord`
