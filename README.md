@@ -90,3 +90,6 @@ Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0).
 ## Tests and caveats
 
 Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, and the external BitChord party service require runtime credentials/network access and are not verified by the source package itself. No bot token is included.
+
+
+**Private configuration:** `ADDON_MANIFEST_URL` is a personal Serein addon URL. Set it only in FadeHost's private environment variables or a local `.env` file. Never commit the URL, `.env`, Discord tokens, or party membership tokens.
