@@ -1,39 +1,94 @@
 # BitChord Discord Bot
 
-Private repository for the BitChord-powered Discord music bot.
+A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon through BitChord's HTTP addon protocol and can create its own BitChord Listen Together party.
 
-## Project status
+## What is implemented
 
-The repository is initialized and private. The bot source package is being provided separately as a downloadable archive in the ChatGPT conversation; upload/extract that package here to populate the source tree.
-
-## Intended deployment
-
-The project is designed for Node.js 22.12+ or Docker. It uses the Serein Ephemera addon and the public BitChord Listen Together create protocol.
-
-## Configured behavior
-
-- Fixed Discord voice channel; reconnects automatically.
+- Fixed voice channel: joins the configured channel on startup and attempts to reconnect if moved or disconnected. There are deliberately no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
 - Slash commands and `!b` text aliases.
-- Creates its own BitChord Listen Together parties only.
-- Does not join parties created by other users.
-- Optional voice commands: `Hey BitChord`, `BitChord`, and `Hey Clanker`.
-- `Hey Clanker` replies include "Yes, master."
-- No volume command, 24/7 toggle, join/leave, or voice/text channel setup commands.
+- Ephemera addon manifest, search, and stream requests (`/manifest.json`, `/search?q=`, `/stream/{id}`).
+- FFmpeg decoding to Discord-compatible 48 kHz stereo PCM; Discord voice encodes the output for its voice connection.
+- Persistent queue and settings in `data/state.json`.
+- BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
+- Optional local Vosk voice commands with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
+- Offline spoken replies through `espeak-ng` when the executable is available. If TTS is unavailable, slash/text feedback still works.
 
-## Required private configuration
+## Commands
 
-Set these in the host's secret/environment-variable panel after uploading the source package:
+| Command | Purpose |
+|---|---|
+| `/party create` | Create a new party hosted by this bot |
+| `/party end` | End the party this bot created |
+| `/party status` | Show the bot-created party |
+| `/play <song>` | Search and play/queue the first result |
+| `/playnow <song>` | Play a result immediately |
+| `/search <query>` | Display search results |
+| `/pause`, `/resume` | Playback controls |
+| `/skip`, `/previous` | Track navigation |
+| `/stop` | Stop and clear queue |
+| `/seek <time>` | Seek, e.g. `1:25` |
+| `/replay`, `/shuffle`, `/loop <mode>` | Playback options |
+| `/queue`, `/queuenext <song>` | Queue viewing and adding |
+| `/remove <position>`, `/clear`, `/move <from> <to>` | Queue editing |
+| `/nowplaying`, `/status`, `/help` | Information |
+| `/voicecommands enable/disable` | Opt in/out of spoken command listening |
+| `/setup dj-role <role>` | Set the DJ role |
+| `/settings quality <value>` | Select a quality declared by the addon |
+| `/settings permissions <mode>` | Everyone or DJ-only playback controls |
 
-- `DISCORD_TOKEN`
-- `DISCORD_CLIENT_ID`
-- `DISCORD_GUILD_ID`
-- `DISCORD_VOICE_CHANNEL_ID`
+Text commands use the prefix from `COMMAND_PREFIX`, default `!b`. Examples: `!b play Blinding Lights`, `!b party create`, `!b pause`, `!b queue`, `!b voice-on`.
 
-Never commit `.env`, Discord bot tokens, BitChord party membership tokens, or hosting credentials. The Discord token previously pasted into chat must be reset; only put its replacement into your host's private settings.
+No volume command is included. The bot never exposes a command to join an existing BitChord party.
 
-## References
+## Requirements
 
-- [Official BitChord repository](https://github.com/kushagrasinghx/BitChord)
-- [Serein Ephemera addon manifest](https://serein.gaury.dev/addon/ephemera/c_9S_mkmYpFHx6CckJUW3Mw16yiaCOcaBT-PbtwpWYc5I/manifest.json)
+- Node.js 22.12 or newer.
+- A Discord bot application and bot token.
+- A fixed Discord server ID and voice-channel ID.
+- FFmpeg (provided by the `ffmpeg-static` dependency by default).
+- Optional: `espeak-ng` for spoken replies; Vosk native Node binding and a Vosk model for voice recognition.
 
-This bot implements the public BitChord HTTP addon and Listen Together protocols; it does not bundle or compile the Android app. Review the official repository's GPL-3.0 license before redistributing adapted source.
+## Local setup
+
+1. Copy `.env.example` to `.env`.
+2. Put your *newly reset* bot token in `DISCORD_TOKEN` in the local `.env` file. Do not share or commit this file.
+3. Fill in `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
+4. In the Discord Developer Portal, enable Message Content Intent for the `!b` prefix commands.
+5. Install packages with `npm install`.
+6. Start with `npm start`.
+
+The bot registers slash commands automatically to the one fixed server (`DISCORD_GUILD_ID`) on startup. It does not register globally or operate across multiple servers.
+
+## Bot invite
+
+Use your application ID from `.env` to generate an OAuth2 install link with scopes `bot` and `applications.commands`. Required bot permissions: View Channel, Send Messages, Embed Links, Read Message History, Connect, Speak. Avoid Administrator permission.
+
+## Voice commands
+
+Voice recognition is opt-in and disabled by default. Install/build the optional `vosk` dependency and run:
+
+```bash
+npm run model:download
+```
+
+Then run `/voicecommands enable`. Supported wake phrases:
+
+- `Hey BitChord`
+- `BitChord`
+- `Hey Clanker`
+
+`Hey Clanker` responses include `Yes, master.` and never say `Okay, master.`. Voice audio is processed in memory only; this app does not write received speech to disk. Discord's voice receive API is undocumented and its stability is not guaranteed by `@discordjs/voice`; treat this feature as experimental. See https://discord.js.org/docs/packages/voice/main.
+
+## Hosting on Quaxly
+
+See [`deploy/QUAXLY.md`](deploy/QUAXLY.md). Quaxly currently advertises a no-card, free tier with 512 MB shared across up to three bots and 24/7 hosting. Speech recognition may exceed the available memory depending on runtime overhead and model behavior; start with voice commands disabled.
+
+## BitChord party behavior and limitation
+
+The official BitChord Listen Together service's create endpoint issues a party code and host token. The bot maintains its own created membership over the party WebSocket and sends basic playback/queue control frames. There is no endpoint call in this project to join a party created by somebody else. Addon track IDs are passed through as BitChord party `videoId` values, but a BitChord listener's device must be able to resolve that ID through an installed source for synchronized playback to work on that device.
+
+Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0). This is a separate Node.js bot that implements the public BitChord HTTP addon and Listen Together protocols; it does not compile or bundle the Android application. Discord voice output is decoded and re-encoded for Discord, so source quality options do not mean bit-perfect lossless or Atmos playback in Discord.
+
+## Tests and caveats
+
+Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, and the external BitChord party service require runtime credentials/network access and are not verified by the source package itself. No bot token is included.

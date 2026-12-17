@@ -1,0 +1,365 @@
+import { spawn } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { createAudioPlayer, createAudioResource, entersState, joinVoiceChannel, NoSubscriberBehavior, StreamType, VoiceConnectionStatus, AudioPlayerStatus } from '@discordjs/voice';
+import prism from 'prism-media';
+import ffmpegStatic from 'ffmpeg-static';
+import { PcmMixer } from './pcm-mixer.js';
+import { formatDuration, trackLabel, sanitizeText } from '../utils.js';
+
+export class AudioService {
+  constructor({ client, config, store, addon, party }) {
+    this.client = client;
+    this.config = config;
+    this.store = store;
+    this.addon = addon;
+    this.party = party;
+    this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
+    this.connection = null;
+    this.currentProcess = null;
+    this.mixer = null;
+    this.ttsQueue = Promise.resolve();
+    this.speakingDirect = false;
+    this.suppressIdle = false;
+    this.starting = false;
+    this.onConnection = null;
+    this._idleHandler = async () => {
+      if (this.suppressIdle) { this.suppressIdle = false; return; }
+      if (this.speakingDirect) {
+        this.speakingDirect = false;
+        await this.playNext();
+        return;
+      }
+      if (this.currentProcess) this.stopProcess();
+      const ended = this.store.state.current;
+      await this.store.update((state) => {
+        if (ended) {
+          state.history = [...(state.history || []), ended].slice(-30);
+          if (state.loopMode === 'track') state.queue.unshift(ended);
+          else if (state.loopMode === 'queue') state.queue.push(ended);
+        }
+        state.current = null;
+      });
+      await this.playNext();
+    };
+    this.player.on(AudioPlayerStatus.Idle, this._idleHandler);
+    this.player.on('error', (error) => {
+      console.error(`[audio] Player error: ${error.message}`);
+      this.stopProcess();
+      void this.playNext();
+    });
+  }
+
+  get ffmpeg() {
+    if (this.config.ffmpegPath) return this.config.ffmpegPath;
+    return ffmpegStatic || 'ffmpeg';
+  }
+
+  async connectToFixedChannel() {
+    const channelId = this.config.voiceChannelId();
+    const channel = await this.client.channels.fetch(channelId);
+    if (!channel?.isVoiceBased?.() || !channel.guild) throw new Error('DISCORD_VOICE_CHANNEL_ID must point to a voice-based channel.');
+    if (channel.guild.id !== this.config.guildId()) throw new Error('The fixed voice channel is not inside DISCORD_GUILD_ID.');
+    const liveChannelId = channel.guild.members.me?.voice?.channelId || null;
+    if (this.connection && this.connection.state.status !== VoiceConnectionStatus.Destroyed) {
+      if (this.connection.joinConfig.channelId === channel.id && (!liveChannelId || liveChannelId === channel.id)) return this.connection;
+      this.connection.destroy();
+      this.connection = null;
+    }
+    const connection = joinVoiceChannel({
+      channelId: channel.id,
+      guildId: channel.guild.id,
+      adapterCreator: channel.guild.voiceAdapterCreator,
+      selfDeaf: false, // Required for opt-in voice-command recognition.
+      selfMute: false,
+    });
+    this.connection = connection;
+    connection.subscribe(this.player);
+    connection.on('error', (error) => console.error(`[voice] Connection error: ${error.message}`));
+    connection.on('stateChange', (oldState, newState) => {
+      console.info(`[voice] ${oldState.status} -> ${newState.status}`);
+      if (newState.status === VoiceConnectionStatus.Disconnected) {
+        void this.recoverConnection();
+      }
+    });
+    await entersState(connection, VoiceConnectionStatus.Ready, 20000);
+    console.info(`[voice] Connected to fixed voice channel #${channel.name}.`);
+    this.onConnection?.(connection);
+    return connection;
+  }
+
+  async recoverConnection() {
+    if (!this.connection || this.connection.state.status === VoiceConnectionStatus.Destroyed) return;
+    try {
+      await Promise.race([
+        entersState(this.connection, VoiceConnectionStatus.Signalling, 5000),
+        entersState(this.connection, VoiceConnectionStatus.Connecting, 5000),
+      ]);
+      await entersState(this.connection, VoiceConnectionStatus.Ready, 15000);
+      return;
+    } catch { /* Rebuild below. */ }
+    try {
+      this.connection.destroy();
+      this.connection = null;
+      await this.connectToFixedChannel();
+    } catch (error) {
+      console.error(`[voice] Could not restore fixed channel connection: ${error.message}`);
+    }
+  }
+
+  async enqueue(query, { playNow = false } = {}) {
+    const results = await this.addon.search(query, 8);
+    if (!results.length) throw new Error(`No results found for “${query}”.`);
+    const track = results[0];
+    await this.addTrack(track, { playNow });
+    return { track, results };
+  }
+
+  async addTrack(track, { playNow = false, next = false } = {}) {
+    const queue = this.store.state.queue;
+    if (queue.length >= this.config.maxQueueLength && !playNow && !next) throw new Error(`The queue is full (maximum ${this.config.maxQueueLength}).`);
+    await this.store.update((state) => {
+      if (playNow || next) state.queue.unshift(track);
+      else state.queue.push(track);
+    });
+    if (playNow && this.store.state.current) {
+      const oldCurrent = this.store.state.current;
+      await this.store.update((state) => { state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; });
+      this.stopPlayer();
+      await this.playNext();
+    } else if (!this.store.state.current && this.player.state.status === AudioPlayerStatus.Idle) {
+      await this.playNext();
+    } else {
+      this.party.control('queueAdd', { track: this.toPartyTrack(track), playNext: next });
+    }
+    return track;
+  }
+
+  toPartyTrack(track) {
+    return {
+      videoId: String(track.id || ''),
+      title: track.title || 'Unknown title',
+      artist: track.artist || 'Unknown artist',
+      album: track.album || '',
+      duration: Math.max(0, Math.floor(Number(track.duration) || 0)),
+      thumbnail: track.artwork || '',
+    };
+  }
+
+  async playNext() {
+    if (this.starting || this.player.state.status !== AudioPlayerStatus.Idle || this.speakingDirect) return;
+    const next = this.store.state.queue[0];
+    if (!next) return;
+    this.starting = true;
+    await this.store.update((state) => {
+      state.queue.shift();
+      state.current = next;
+      state.currentStartedAt = Date.now();
+    });
+    try {
+      const stream = await this.addon.stream(next);
+      await this.startStream(stream.url, next);
+      this.party.syncTrack(next, 0);
+    } catch (error) {
+      console.error(`[audio] Could not play ${trackLabel(next)}: ${error.message}`);
+      await this.store.update((state) => { state.current = null; });
+    } finally {
+      this.starting = false;
+    }
+    if (this.player.state.status === AudioPlayerStatus.Idle && this.store.state.queue.length) await this.playNext();
+  }
+
+  async startStream(url, track) {
+    const args = [
+      '-hide_banner', '-loglevel', 'error', '-re', '-i', url,
+      '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
+      '-f', 's16le', 'pipe:1',
+    ];
+    const process = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    this.currentProcess = process;
+    process.stderr.on('data', (data) => {
+      const message = sanitizeText(data.toString(), 260);
+      if (message) console.warn(`[ffmpeg] ${message}`);
+    });
+    process.on('error', (error) => console.error(`[ffmpeg] Failed to start: ${error.message}`));
+    process.on('close', (code) => {
+      if (this.currentProcess === process && code && code !== 255) {
+        console.warn(`[ffmpeg] Stream process ended with code ${code}.`);
+      }
+    });
+    const mixer = new PcmMixer();
+    this.mixer = mixer;
+    process.stdout.pipe(mixer);
+    const resource = createAudioResource(mixer, {
+      inputType: StreamType.Raw,
+      metadata: track,
+    });
+    this.player.play(resource);
+    console.info(`[audio] Playing ${trackLabel(track)} (${formatDuration(track.duration)}).`);
+  }
+
+  stopProcess() {
+    const process = this.currentProcess;
+    this.currentProcess = null;
+    this.mixer = null;
+    if (process && !process.killed) process.kill('SIGKILL');
+  }
+
+  stopPlayer() {
+    if (this.player.state.status !== AudioPlayerStatus.Idle) this.suppressIdle = true;
+    this.stopProcess();
+    this.player.stop(true);
+  }
+
+  async pause() {
+    const changed = this.player.pause();
+    if (changed) this.party.control('pause');
+    return changed;
+  }
+
+  async resume() {
+    const changed = this.player.unpause();
+    if (changed) this.party.control('play');
+    return changed;
+  }
+
+  async skip() {
+    if (!this.store.state.current && !this.store.state.queue.length) return false;
+    this.party.control('next');
+    const oldCurrent = this.store.state.current;
+    await this.store.update((state) => { if (oldCurrent) state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; });
+    this.stopPlayer();
+    await this.playNext();
+    return true;
+  }
+
+  async previous() {
+    const prior = this.store.state.history?.at(-1);
+    if (!prior) return false;
+    await this.store.update((state) => {
+      if (state.current) state.queue.unshift(state.current);
+      state.queue.unshift(prior);
+      state.current = null;
+      state.history = (state.history || []).slice(0, -1);
+    });
+    this.stopPlayer();
+    await this.playNext();
+    this.party.control('previous');
+    return true;
+  }
+
+  async stop() {
+    this.stopPlayer();
+    await this.store.update((state) => { state.current = null; state.queue = []; });
+    this.party.control('pause');
+    this.party.control('queueClear');
+  }
+
+  async replay() {
+    const current = this.store.state.current;
+    if (!current) return false;
+    this.stopPlayer();
+    await this.store.update((state) => { state.queue.unshift(current); state.current = null; });
+    await this.playNext();
+    return true;
+  }
+
+  async seek(seconds) {
+    const current = this.store.state.current;
+    if (!current || !Number.isFinite(seconds) || seconds < 0) return false;
+    // The live stream is restarted at the requested offset. Some signed streams
+    // do not support seeking; in that case FFmpeg returns an error and playback
+    // continues through the regular error/queue path.
+    this.stopPlayer();
+    await this.startStreamAt(seconds, current);
+    this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
+    return true;
+  }
+
+  async startStreamAt(seconds, track) {
+    const stream = await this.addon.stream(track);
+    const args = ['-hide_banner', '-loglevel', 'error', '-ss', String(seconds), '-re', '-i', stream.url, '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000', '-f', 's16le', 'pipe:1'];
+    const process = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    this.currentProcess = process;
+    process.stderr.on('data', (data) => { const m = sanitizeText(data.toString(), 220); if (m) console.warn(`[ffmpeg] ${m}`); });
+    const mixer = new PcmMixer(); this.mixer = mixer; process.stdout.pipe(mixer);
+    this.player.play(createAudioResource(mixer, { inputType: StreamType.Raw, metadata: track }));
+  }
+
+  async setLoop(mode) {
+    await this.store.update((state) => { state.loopMode = mode; });
+  }
+
+  async removeQueue(index) {
+    if (!Number.isInteger(index) || index < 1 || index > this.store.state.queue.length) return false;
+    const [removed] = this.store.state.queue.splice(index - 1, 1);
+    await this.store.save();
+    this.party.control('queueRemove', { videoId: String(removed.id || ''), index: index - 1 });
+    return removed;
+  }
+
+  async clearQueue() {
+    await this.store.update((state) => { state.queue = []; });
+    this.party.control('queueClear');
+  }
+
+  async moveQueue(from, to) {
+    const queue = this.store.state.queue;
+    if (![from, to].every(Number.isInteger) || from < 1 || to < 1 || from > queue.length || to > queue.length) return false;
+    const [item] = queue.splice(from - 1, 1);
+    queue.splice(to - 1, 0, item);
+    await this.store.save();
+    this.party.control('queueMove', { fromIndex: from - 1, toIndex: to - 1, videoId: String(item.id || '') });
+    return true;
+  }
+
+  async announce(text) {
+    if (!this.config.ttsEnabled || !text) return false;
+    this.ttsQueue = this.ttsQueue.then(() => this._announce(text)).catch((error) => {
+      console.warn(`[tts] Speech unavailable: ${error.message}`);
+      return false;
+    });
+    return this.ttsQueue;
+  }
+
+  async _announce(text) {
+    const speechWav = await this.synthesize(text);
+    if (!speechWav?.length) return false;
+    const speechPcm = await this.wavToPcm(speechWav);
+    if (!speechPcm?.length) return false;
+    if (this.mixer && this.player.state.status === AudioPlayerStatus.Playing) {
+      this.mixer.enqueue(speechPcm);
+      return true;
+    }
+    if (this.player.state.status === AudioPlayerStatus.Idle) {
+      this.speakingDirect = true;
+      this.player.play(createAudioResource(Readable.from([speechPcm]), { inputType: StreamType.Raw }));
+      return true;
+    }
+    // Avoid interrupting the track if the mixer is not available.
+    return false;
+  }
+
+  async synthesize(text) {
+    const args = ['--stdout', '-v', 'en-us', '-s', '165', String(text).slice(0, 240)];
+    const proc = spawn(this.config.ttsCommand, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      proc.stdout.on('data', (chunk) => chunks.push(chunk));
+      proc.on('error', reject);
+      proc.on('close', (code) => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`${this.config.ttsCommand} exited with code ${code}`)));
+    });
+  }
+
+  async wavToPcm(wavBuffer) {
+    const proc = spawn(this.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '2', '-ar', '48000', 'pipe:1'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const chunks = [];
+    proc.stdout.on('data', (chunk) => chunks.push(chunk));
+    const done = new Promise((resolve, reject) => {
+      proc.on('error', reject);
+      proc.on('close', (code) => code === 0 ? resolve() : reject(new Error(`FFmpeg TTS conversion exited ${code}`)));
+    });
+    proc.stdin.end(wavBuffer);
+    await done;
+    return Buffer.concat(chunks);
+  }
+}

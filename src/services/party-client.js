@@ -1,0 +1,183 @@
+import WebSocket from 'ws';
+import { uuid, sleep, sanitizeText } from '../utils.js';
+
+export class BitChordPartyClient {
+  constructor({ server, appId, store, maxMembers = 10 }) {
+    this.server = server.replace(/\/$/, '');
+    this.appId = appId;
+    this.store = store;
+    this.maxMembers = maxMembers;
+    this.socket = null;
+    this.pingTimer = null;
+    this.reconnectTimer = null;
+    this.reconnectDelay = 1000;
+    this.stopping = false;
+  }
+
+  get current() { return this.store.state.party; }
+
+  async create() {
+    if (this.current?.code && this.current?.token) {
+      return { ...this.current, alreadyExisted: true };
+    }
+    const request = {
+      userId: `discord-app:${this.appId}`,
+      deviceId: this.store.state.deviceId || uuid(),
+      displayName: 'BitChord Discord Bot',
+      maxMembers: this.maxMembers,
+      autoplayEnabled: false,
+    };
+    const response = await fetch(`${this.server}/api/parties`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(60000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.code || !data.token) {
+      throw new Error(sanitizeText(data.message || data.error || `BitChord party server returned HTTP ${response.status}.`, 220));
+    }
+    const party = {
+      code: String(data.code),
+      token: String(data.token),
+      createdAt: Date.now(),
+      server: this.server,
+      inviteUrl: `${this.server}/invite/${encodeURIComponent(data.code)}`,
+      ownMemberId: data.you?.memberId || data.you?.id || '',
+      members: Array.isArray(data.party?.members) ? data.party.members : [],
+    };
+    await this.store.update((state) => { state.party = party; });
+    this.stopping = false;
+    this.connect();
+    return { ...party, alreadyExisted: false };
+  }
+
+  async reconnectOwnParty() {
+    if (!this.current?.code || !this.current?.token) return false;
+    // This reconnects only the membership returned by this bot's own create call.
+    this.stopping = false;
+    this.connect();
+    return true;
+  }
+
+  connect() {
+    const party = this.current;
+    if (!party?.code || !party?.token || this.stopping) return;
+    if (this.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(this.socket.readyState)) return;
+    const wsBase = this.server.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
+    const socket = new WebSocket(`${wsBase}/ws/parties/${encodeURIComponent(party.code)}`, {
+      headers: { authorization: `Bearer ${party.token}` },
+      handshakeTimeout: 12000,
+    });
+    this.socket = socket;
+    socket.on('open', () => {
+      this.reconnectDelay = 1000;
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', clientMs: Date.now() }));
+      }, 20000);
+      socket.send(JSON.stringify({ type: 'sync' }));
+      console.info(`[party] Connected to bot-created party ${party.code}.`);
+    });
+    socket.on('message', (raw) => {
+      try {
+        const frame = JSON.parse(raw.toString());
+        if ((frame.type === 'welcome' && Array.isArray(frame.party?.members)) || (frame.type === 'members' && Array.isArray(frame.members))) {
+          const members = frame.type === 'welcome' ? frame.party.members : frame.members;
+          void this.store.update((state) => { if (state.party?.code === party.code) state.party.members = members; });
+        }
+        if (frame.type === 'error') console.warn(`[party] Server error: ${sanitizeText(frame.message || frame.error, 150)}`);
+        if (frame.type === 'bye') console.warn('[party] The BitChord party server ended this membership.');
+      } catch { /* Ignore malformed server frames. */ }
+    });
+    socket.on('error', (error) => console.warn(`[party] WebSocket error: ${error.message}`));
+    socket.on('close', () => {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+      if (this.socket === socket) this.socket = null;
+      if (!this.stopping && this.current?.code) {
+        const delay = this.reconnectDelay;
+        this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30000);
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => this.connect(), delay);
+      }
+    });
+  }
+
+  control(action, fields = {}) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify({ type: 'control', action, ...fields }));
+    return true;
+  }
+
+  syncTrack(track, queueIndex = 0) {
+    // BitChord's party wire model requires videoId. Addon IDs are passed through
+    // as opaque source IDs; whether a member's installed source can resolve one
+    // depends on that source's catalog and is intentionally not assumed here.
+    const wireTrack = {
+      videoId: String(track.id || track.videoId || ''),
+      title: track.title || 'Unknown title',
+      artist: track.artist || 'Unknown artist',
+      album: track.album || '',
+      duration: Math.max(0, Math.floor(Number(track.duration) || 0)),
+      thumbnail: track.artwork || '',
+    };
+    if (!wireTrack.videoId) return false;
+    return this.control('setTrack', { track: wireTrack, positionMs: 0, isPlaying: true, queueIndex });
+  }
+
+  async waitForSocket(timeoutMs = 6000) {
+    if (this.socket?.readyState === WebSocket.OPEN) return true;
+    this.connect();
+    return new Promise((resolve) => {
+      const started = Date.now();
+      const timer = setInterval(() => {
+        if (this.socket?.readyState === WebSocket.OPEN) {
+          clearInterval(timer);
+          resolve(true);
+        } else if (Date.now() - started >= timeoutMs) {
+          clearInterval(timer);
+          resolve(false);
+        }
+      }, 100);
+    });
+  }
+
+  async end() {
+    const party = this.current;
+    if (!party?.code || !party?.token) return false;
+    // BitChord has no public delete-party route. As host, the bot first kicks
+    // current listeners over its authenticated socket and then leaves itself.
+    const connected = await this.waitForSocket(5000);
+    if (connected) {
+      const members = this.current?.members || [];
+      const ownId = party.ownMemberId;
+      for (const member of members) {
+        const memberId = member.memberId || member.id;
+        if (memberId && memberId !== ownId) {
+          this.control('kick', { memberId });
+          await sleep(120);
+        }
+      }
+    }
+    this.stopping = true;
+    clearTimeout(this.reconnectTimer);
+    clearInterval(this.pingTimer);
+    this.socket?.close(1000, 'Party ended by bot host');
+    this.socket = null;
+    try {
+      const response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}/leave`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${party.token}` },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        console.warn(`[party] Leave request returned ${response.status}: ${body.message || body.error || 'unknown error'}`);
+      }
+    } finally {
+      await this.store.update((state) => { state.party = null; });
+    }
+    return true;
+  }
+}
