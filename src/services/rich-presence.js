@@ -493,6 +493,8 @@ export class RichPresenceService {
     this.channelWarningShown = false;
     this.attachPermissionWarningShown = false;
     this.canAttachFiles = true;
+    this.rpcPresentationKey = 'idle';
+    this.rpcPresentation = null;
   }
 
   apiUrl(pathname) {
@@ -550,45 +552,63 @@ export class RichPresenceService {
   sync() {
     const track = this.store.state.current || null;
     this.updateActivity(track);
+    return Promise.resolve();
+  }
 
-    if (!this.config.nowPlayingChannelId) {
-      if (!this.channelWarningShown) {
-        console.warn('[presence] Now Playing card is disabled: set DISCORD_NOW_PLAYING_CHANNEL_ID to a text-channel ID.');
-        this.channelWarningShown = true;
-      }
-      return Promise.resolve();
+  getCompanionState() {
+    const track = this.store.state.current || null;
+    const applicationId = this.config.rpcApplicationId || this.config.clientId;
+    if (!track) {
+      this.rpcPresentation = null;
+      this.rpcPresentationKey = 'idle';
+      return { ok: true, applicationId, playing: false };
     }
 
-    this.startProgressTicker();
     const key = this.trackKey(track);
-    if (key === this.panelKey) {
-      this.renderQueue = this.renderQueue
-        .then(() => this.updateProgress())
-        .catch((error) => {
-          console.warn('[presence] Timeline update failed: ' + error.message);
-        });
-      return this.renderQueue;
+    if (key !== this.rpcPresentationKey) {
+      const links = resolveAppleCatalogLinks(track);
+      const directArtwork = safeHttpsUrl(artworkAt(track.artwork || track.thumbnailUrl, PLAYER_ART_PX));
+      const fallbackCover = directArtwork || safeHttpsUrl(buildMusCoverUrl(this.config.musApiBaseUrl, track));
+      this.rpcPresentationKey = key;
+      this.rpcPresentation = { links, coverUrl: fallbackCover };
+
+      // Upgrade the immediate addon thumbnail to matched Apple catalog art and
+      // catalog URLs in the background. The companion can display the fallback
+      // cover immediately while this lookup runs.
+      void this.resolveArtworkAndLinks(track).then((artwork) => {
+        if (this.trackKey(this.store.state.current || null) !== key) return;
+        this.rpcPresentation = {
+          links: artwork.links || links,
+          coverUrl: safeHttpsUrl(artwork.coverUrl) || fallbackCover,
+        };
+      }).catch((error) => {
+        console.warn('[presence] Desktop RPC artwork enrichment failed: ' + error.message);
+      });
     }
 
-    if (key === this.pendingKey) return this.renderQueue;
-    const generation = ++this.renderGeneration;
-    this.pendingKey = key;
-    this.renderQueue = this.renderQueue
-      .then(async () => {
-        if (key === this.panelKey) {
-          await this.updateProgress();
-          return;
-        }
-        await this.renderPanel(track, generation);
-        if (generation === this.renderGeneration) this.panelKey = key;
-      })
-      .catch((error) => {
-        console.warn('[presence] Now-playing card update failed: ' + error.message);
-      })
-      .finally(() => {
-        if (this.pendingKey === key) this.pendingKey = null;
-      });
-    return this.renderQueue;
+    const presentation = this.rpcPresentation || { links: resolveAppleCatalogLinks(track), coverUrl: '' };
+    const links = presentation.links || resolveAppleCatalogLinks(track);
+    const duration = Math.max(0, Number(track.duration) || 0);
+    const paused = Boolean(Number(this.store.state.currentPausedAt)) ||
+      this.audio?.player?.state?.status === 'paused';
+
+    return {
+      ok: true,
+      applicationId,
+      playing: true,
+      paused,
+      title: clean(track.title || 'Unknown title', 180),
+      artist: clean(track.artist || links.artistName || 'Unknown artist', 180),
+      album: clean(track.album || links.albumName || '', 180),
+      duration,
+      positionSeconds: this.currentPositionSeconds(track),
+      coverUrl: presentation.coverUrl || '',
+      songUrl: safeHttpsUrl(links.songUrl),
+      artistUrl: safeHttpsUrl(links.artistUrl),
+      albumUrl: safeHttpsUrl(links.albumUrl),
+      playUrl: buildBitChordPlayUrl(track),
+      songLinkUrl: buildSongLinkUrl(links.trackId, links.songUrl),
+    };
   }
 
   async fetchJson(url, options = {}) {
