@@ -42,6 +42,9 @@ export class AudioService {
       await this.playNext();
     };
     this.player.on(AudioPlayerStatus.Idle, this._idleHandler);
+    this.player.on('stateChange', (oldState, newState) => {
+      if (oldState.status !== newState.status) console.info(`[audio] Player ${oldState.status} -> ${newState.status}.`);
+    });
     this.player.on('error', (error) => {
       console.error(`[audio] Player error: ${error.message}`);
       this.stopProcess();
@@ -129,19 +132,19 @@ export class AudioService {
     } else if (!this.store.state.current && this.player.state.status === AudioPlayerStatus.Idle) {
       await this.playNext();
     } else {
-      this.party.control('queueAdd', { track: this.toPartyTrack(track), playNext: next });
+      this.party.control('queueAdd', { tracks: [this.toPartyTrack(track)], playNext: next });
     }
     return track;
   }
 
   toPartyTrack(track) {
     return {
-      videoId: String(track.id || ''),
+      videoId: String(track.id || track.videoId || ''),
       title: track.title || 'Unknown title',
       artist: track.artist || 'Unknown artist',
-      album: track.album || '',
-      duration: Math.max(0, Math.floor(Number(track.duration) || 0)),
-      thumbnail: track.artwork || '',
+      thumbnailUrl: track.artwork || track.thumbnailUrl || '',
+      durationMs: Math.max(0, Math.floor((Number(track.duration) || 0) * 1000)),
+      fromAutoplay: false,
     };
   }
 
@@ -159,6 +162,7 @@ export class AudioService {
       const stream = await this.addon.stream(next);
       await this.startStream(stream.url, next);
       this.party.syncTrack(next, 0);
+      this.party.syncQueue();
     } catch (error) {
       console.error(`[audio] Could not play ${trackLabel(next)}: ${error.message}`);
       await this.store.update((state) => { state.current = null; });
@@ -194,7 +198,31 @@ export class AudioService {
       metadata: track,
     });
     this.player.play(resource);
-    console.info(`[audio] Playing ${trackLabel(track)} (${formatDuration(track.duration)}).`);
+
+    // Do not report a track as playing until FFmpeg has emitted actual PCM.
+    // This catches failed stream URLs/decoders before the queue appears stuck.
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        process.stdout.removeListener('data', onData);
+        process.removeListener('error', onError);
+        process.removeListener('close', onClose);
+        error ? reject(error) : resolve();
+      };
+      const onData = (chunk) => { if (chunk?.length) finish(); };
+      const onError = (error) => finish(new Error(`FFmpeg could not start: ${error.message}`));
+      const onClose = (code) => finish(new Error(code === 0
+        ? 'The addon stream ended before FFmpeg produced audio.'
+        : `FFmpeg exited before producing audio (code ${code}).`));
+      const timer = setTimeout(() => finish(new Error('Timed out waiting for audio from FFmpeg.')), 12000);
+      process.stdout.once('data', onData);
+      process.once('error', onError);
+      process.once('close', onClose);
+    });
+    console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}).`);
   }
 
   stopProcess() {
