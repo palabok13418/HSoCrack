@@ -202,3 +202,81 @@ export class AddonClient {
     return { url: remoteHttpUrl(result.url), details: result };
   }
 }
+
+
+function normalizeTrackText(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+function sameTrack(candidate, requested) {
+  const title = normalizeTrackText(candidate.title);
+  const wantedTitle = normalizeTrackText(requested.title);
+  const artists = normalizeTrackText(candidate.artist);
+  const wantedArtists = normalizeTrackText(requested.artist);
+  if (!title || title !== wantedTitle || !artists || !wantedArtists) return false;
+  const candidateCredits = artists.split(/\s*(?:,|&| feat | featuring | x )\s*/);
+  const wantedCredits = wantedArtists.split(/\s*(?:,|&| feat | featuring | x )\s*/);
+  return wantedCredits.every((credit) => candidateCredits.some((item) => item === credit || item.includes(credit) || credit.includes(item)));
+}
+
+/** Ordered addon chain: primary + two optional fallback addons. */
+export class AddonChain {
+  constructor(manifestUrls = []) {
+    this.clients = manifestUrls.filter(Boolean).map((url) => new AddonClient(url));
+    if (!this.clients.length) throw new Error('At least one addon manifest URL is required.');
+    this.lastUsedIndex = 0;
+  }
+
+  setQuality(value) { for (const client of this.clients) client.setQuality(value); }
+  async qualityOptions() { return this.clients[0].qualityOptions(); }
+  async manifest(options) { return this.clients[0].manifest(options); }
+
+  async search(query, limit = 8) {
+    const failures = [];
+    for (let index = 0; index < this.clients.length; index++) {
+      try {
+        const tracks = await this.clients[index].search(query, limit);
+        if (!tracks.length) { failures.push(\`\${index + 1}: no results\`); continue; }
+        this.lastUsedIndex = index;
+        return tracks.map((track) => ({ ...track, _addonIndex: index }));
+      } catch (error) {
+        failures.push(\`\${index + 1}: \${sanitizeText(error.message, 160)}\`);
+        console.warn(\`[addon] Source \${index + 1} search failed; trying the next configured source.\`);
+      }
+    }
+    throw new Error(\`All \${this.clients.length} configured addons failed to find “\${sanitizeText(query, 100)}”. \${failures.join(' | ')}\`);
+  }
+
+  async stream(track) {
+    const preferred = Number.isInteger(track?._addonIndex) ? track._addonIndex : this.lastUsedIndex;
+    const attempts = [];
+    const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)];
+    for (const index of order) {
+      const client = this.clients[index];
+      try {
+        if (index === preferred) {
+          const stream = await client.stream(track);
+          this.lastUsedIndex = index;
+          return stream;
+        }
+        // Track IDs are provider-specific; re-search and verify title + artist.
+        const candidates = await client.search(\`\${track.title || ''} \${track.artist || ''}\`.trim(), 8);
+        const wantedTitle = normalizeTrackText(track.title);
+        const wantedArtist = normalizeTrackText(track.artist);
+        const match = candidates.find((candidate) =>
+          normalizeTrackText(candidate.title) === wantedTitle &&
+          normalizeTrackText(candidate.artist) === wantedArtist);
+        if (!match) { attempts.push(\`source \${index + 1}: matching track not found\`); continue; }
+        const stream = await client.stream(match);
+        this.lastUsedIndex = index;
+        console.info(\`[addon] Playback recovered with fallback source \${index + 1}.\`);
+        return stream;
+      } catch (error) {
+        attempts.push(\`source \${index + 1}: \${sanitizeText(error.message, 160)}\`);
+        console.warn(\`[addon] Source \${index + 1} stream failed; trying the next configured source.\`);
+      }
+    }
+    throw new Error(\`Playback failed on all \${this.clients.length} configured addons. \${attempts.join(' | ')}\`);
+  }
+}
