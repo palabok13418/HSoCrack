@@ -111,7 +111,12 @@ export class SpeechService {
     });
     const result = await this.recognizer.decodeAsync(stream);
     const transcript = String(result?.text || '').trim();
-    if (transcript) await this.onUtterance(userId, transcript);
+    if (transcript) {
+      console.info(`[speech] Recognized ${userId}: ${transcript.slice(0, 180)}`);
+      await this.onUtterance(userId, transcript);
+    } else {
+      console.info(`[speech] No speech transcription returned for ${userId}.`);
+    }
   }
 
   close() {
