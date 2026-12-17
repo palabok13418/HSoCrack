@@ -5,6 +5,73 @@ import prism from 'prism-media';
 import ffmpegStatic from 'ffmpeg-static';
 import { PcmMixer } from './pcm-mixer.js';
 import { formatDuration, trackLabel, sanitizeText } from '../utils.js';
+import text2wav from 'text2wav';
+
+
+export function wavToDiscordPcm(input) {
+  const wav = Buffer.isBuffer(input) ? input : Buffer.from(input);
+  if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('TTS engine returned an invalid WAV file.');
+  }
+
+  let format = null;
+  let dataOffset = -1;
+  let dataLength = 0;
+  for (let offset = 12; offset + 8 <= wav.length;) {
+    const id = wav.toString('ascii', offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    const end = start + size;
+    if (end > wav.length) throw new Error('TTS WAV file contains a truncated chunk.');
+    if (id === 'fmt ') {
+      if (size < 16) throw new Error('TTS WAV format chunk is incomplete.');
+      format = {
+        encoding: wav.readUInt16LE(start),
+        channels: wav.readUInt16LE(start + 2),
+        sampleRate: wav.readUInt32LE(start + 4),
+        blockAlign: wav.readUInt16LE(start + 12),
+        bitsPerSample: wav.readUInt16LE(start + 14),
+      };
+    } else if (id === 'data' && dataOffset < 0) {
+      dataOffset = start;
+      dataLength = size;
+    }
+    offset = end + (size & 1);
+  }
+
+  if (!format || dataOffset < 0) throw new Error('TTS WAV file is missing its format or audio data.');
+  if (format.encoding !== 1 || format.bitsPerSample !== 16 || format.channels < 1 ||
+      format.sampleRate < 1 || format.blockAlign < format.channels * 2) {
+    throw new Error('TTS WAV must contain 16-bit PCM audio.');
+  }
+
+  const sourceFrames = Math.floor(dataLength / format.blockAlign);
+  if (!sourceFrames) throw new Error('TTS engine returned an empty audio stream.');
+  const readMonoFrame = (frame) => {
+    let sum = 0;
+    const base = dataOffset + frame * format.blockAlign;
+    for (let channel = 0; channel < format.channels; channel++) {
+      sum += wav.readInt16LE(base + channel * 2);
+    }
+    return sum / format.channels;
+  };
+
+  const outputFrames = Math.max(1, Math.floor(sourceFrames * 48000 / format.sampleRate));
+  const output = Buffer.allocUnsafe(outputFrames * 4);
+  for (let frame = 0; frame < outputFrames; frame++) {
+    const sourcePosition = frame * format.sampleRate / 48000;
+    const sourceIndex = Math.min(sourceFrames - 1, Math.floor(sourcePosition));
+    const nextIndex = Math.min(sourceFrames - 1, sourceIndex + 1);
+    const fraction = sourcePosition - sourceIndex;
+    const first = readMonoFrame(sourceIndex);
+    const sample = Math.round(first + (readMonoFrame(nextIndex) - first) * fraction);
+    const pcm = Math.max(-32768, Math.min(32767, sample));
+    const targetOffset = frame * 4;
+    output.writeInt16LE(pcm, targetOffset);
+    output.writeInt16LE(pcm, targetOffset + 2);
+  }
+  return output;
+}
 
 export class AudioService {
   constructor({ client, config, store, addon, party }) {
@@ -19,6 +86,7 @@ export class AudioService {
     this.mixer = null;
     this.ttsQueue = Promise.resolve();
     this.speakingDirect = false;
+    this.pendingSpeech = [];
     this.suppressIdle = false;
     this.starting = false;
     this.onConnection = null;
@@ -26,6 +94,12 @@ export class AudioService {
       if (this.suppressIdle) { this.suppressIdle = false; return; }
       if (this.speakingDirect) {
         this.speakingDirect = false;
+        const nextSpeech = this.pendingSpeech.shift();
+        if (nextSpeech) {
+          this.speakingDirect = true;
+          this.player.play(createAudioResource(Readable.from([nextSpeech]), { inputType: StreamType.Raw }));
+          return;
+        }
         await this.playNext();
         return;
       }
@@ -372,42 +446,30 @@ export class AudioService {
   async _announce(text) {
     const speechWav = await this.synthesize(text);
     if (!speechWav?.length) return false;
-    const speechPcm = await this.wavToPcm(speechWav);
-    if (!speechPcm?.length) return false;
-    if (this.mixer && this.player.state.status === AudioPlayerStatus.Playing) {
+    const speechPcm = wavToDiscordPcm(speechWav);
+    if (!speechPcm.length) return false;
+
+    const status = this.player.state.status;
+    if (this.speakingDirect && status !== AudioPlayerStatus.Idle) {
+      this.pendingSpeech.push(speechPcm);
+      return true;
+    }
+    if (this.mixer && status !== AudioPlayerStatus.Idle) {
       this.mixer.enqueue(speechPcm);
       return true;
     }
-    if (this.player.state.status === AudioPlayerStatus.Idle) {
+    if (status === AudioPlayerStatus.Idle) {
       this.speakingDirect = true;
       this.player.play(createAudioResource(Readable.from([speechPcm]), { inputType: StreamType.Raw }));
       return true;
     }
-    // Avoid interrupting the track if the mixer is not available.
     return false;
   }
 
   async synthesize(text) {
-    const args = ['--stdout', '-v', 'en-us', '-s', '165', String(text).slice(0, 240)];
-    const proc = spawn(this.config.ttsCommand, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    return new Promise((resolve, reject) => {
-      const chunks = [];
-      proc.stdout.on('data', (chunk) => chunks.push(chunk));
-      proc.on('error', reject);
-      proc.on('close', (code) => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`${this.config.ttsCommand} exited with code ${code}`)));
-    });
-  }
-
-  async wavToPcm(wavBuffer) {
-    const proc = spawn(this.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '2', '-ar', '48000', 'pipe:1'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    const chunks = [];
-    proc.stdout.on('data', (chunk) => chunks.push(chunk));
-    const done = new Promise((resolve, reject) => {
-      proc.on('error', reject);
-      proc.on('close', (code) => code === 0 ? resolve() : reject(new Error(`FFmpeg TTS conversion exited ${code}`)));
-    });
-    proc.stdin.end(wavBuffer);
-    await done;
-    return Buffer.concat(chunks);
+    // text2wav bundles eSpeak NG as JavaScript/WebAssembly. FadeHost does
+    // not need a separately installed espeak-ng executable.
+    const wav = await text2wav(String(text).slice(0, 240), { voice: 'en-us', speed: 165 });
+    return Buffer.from(wav);
   }
 }
