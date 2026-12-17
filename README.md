@@ -7,6 +7,7 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - Fixed voice channel: joins the configured channel on startup and attempts to reconnect if moved or disconnected. There are deliberately no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
 - Slash commands and `!b` text aliases.
 - Ordered addon chain: primary Ephemera plus up to two optional fallback addon manifests. Search falls through on errors/no results; stream failures trigger a fresh title-and-artist lookup on each fallback, and only a matching recording is played.
+- BitChord-compatible addon transport: `BitChord/` User-Agent, manifest-declared setting defaults, encoded search/stream parameters, redirect handling, and bounded `429 Retry-After` backoff.
 - Addon manifest, search, and stream requests (`/manifest.json`, `/search?q=`, `/stream/{id}`).
 - FFmpeg decoding to Discord-compatible 48 kHz stereo PCM; Discord voice encodes the output for its voice connection.
 - Ephemera quality selection automatically prefers the highest manifest-declared non-Atmos option (Hi-Res/Lossless where available). Atmos-only options/results are excluded, and the bot never sends an `atmos=auto` request. Discord playback is stereo voice output, not Dolby Atmos passthrough. Use `/settings quality` → `auto` to restore automatic highest-stereo selection after a manual quality override.
@@ -101,7 +102,7 @@ See [`deploy/QUAXLY.md`](deploy/QUAXLY.md). Quaxly currently advertises a no-car
 
 The configured default party API is https://api.bitchord.kushagrasingh.in. Its create endpoint issues a six-character party code and host token. The bot maintains its own created membership over the party WebSocket and uses the documented `durationMs`, `thumbnailUrl`, `setQueue`, and `queueAdd.tracks` wire fields. There is no endpoint call in this project to join a party created by somebody else. Addon track IDs are passed through as BitChord party `videoId` values, but a BitChord listener's device must be able to resolve that ID through an installed source for synchronized playback to work on that device. The interactive `/help` command includes a category dropdown, while `/music` and `/queue` expose native Discord subcommand menus and autocomplete.
 
-Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0). This is a separate Node.js bot that implements the public BitChord HTTP addon and Listen Together protocols; it does not compile or bundle the Android application. Discord voice output is decoded and re-encoded for Discord, so source quality options do not mean bit-perfect lossless or Atmos playback in Discord.
+Official source reference: https://github.com/kushagrasinghx/BitChord (GPL-3.0). This is a separate Node.js bot that implements the public BitChord HTTP addon and Listen Together protocols; it does not compile or bundle the Android application. Addons that declare `bitchordAuth` or return a BitChord authentication challenge require genuine Android hardware-backed key attestation; HSoCrack deliberately does not forge that proof and will report the requirement clearly. Discord voice output is decoded and re-encoded for Discord, so source quality options do not mean bit-perfect lossless or Atmos playback in Discord.
 
 ## Tests and caveats
 

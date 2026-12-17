@@ -64,6 +64,20 @@ function remoteHttpUrl(raw) {
   return url.toString();
 }
 
+const BITCHORD_COMPAT_USER_AGENT = 'BitChord/v1.0.0 (HSoCrack Discord Bot; addon-protocol-compatible)';
+
+function retryDelay(response, attempt) {
+  const retryAfter = Number(response.headers.get('retry-after'));
+  const milliseconds = Number.isFinite(retryAfter) && retryAfter > 0
+    ? retryAfter * 1000
+    : 500 * (2 ** attempt);
+  return Math.min(8000, Math.max(500, milliseconds));
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 export class AddonClient {
   constructor(manifestUrl) {
     const url = new URL(manifestUrl);
@@ -79,20 +93,42 @@ export class AddonClient {
   }
 
   async requestJson(url, options = {}) {
-    const response = await fetch(url, {
-      ...options,
-      headers: { 'accept': 'application/json', 'user-agent': 'BitChord-Discord-Bot/1.0', ...(options.headers || {}) },
-      signal: AbortSignal.timeout(options.timeoutMs || 20000),
-    });
-    const text = await response.text();
-    let json;
-    try { json = text ? JSON.parse(text) : {}; }
-    catch { throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`); }
-    if (!response.ok) {
-      const message = json?.message || json?.error || `HTTP ${response.status}`;
-      throw new Error(`Addon request failed: ${sanitizeText(message, 220)}`);
+    const { timeoutMs = 20000, ...fetchOptions } = options;
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetch(url, {
+        ...fetchOptions,
+        method: fetchOptions.method || 'GET',
+        redirect: 'follow',
+        headers: {
+          'accept': 'application/json',
+          'user-agent': BITCHORD_COMPAT_USER_AGENT,
+          ...(fetchOptions.headers || {}),
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (response.status === 429 && attempt < 2) {
+        await sleep(retryDelay(response, attempt));
+        continue;
+      }
+
+      const text = await response.text();
+      let json;
+      try { json = text ? JSON.parse(text) : {}; }
+      catch {
+        if (response.status === 401 && /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
+          throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack supports the public addon protocol but cannot impersonate an attested BitChord Android device.');
+        }
+        throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`);
+      }
+      if (!response.ok) {
+        if (response.status === 401 && /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
+          throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack cannot generate the Android hardware-backed proof.');
+        }
+        const message = json?.message || json?.error || `HTTP ${response.status}`;
+        throw new Error(`Addon request failed: ${sanitizeText(message, 220)}`);
+      }
+      return json;
     }
-    return json;
   }
 
   async manifest({ refresh = false } = {}) {
@@ -100,6 +136,15 @@ export class AddonClient {
     if (!this._manifestPromise) {
       this._manifestPromise = this.requestJson(this.manifestUrl).then((manifest) => {
         if (!manifest || typeof manifest !== 'object' || !manifest.id) throw new Error('The supplied URL did not return a valid BitChord addon manifest.');
+        if (manifest.bitchordAuth === true || manifest.requiresBitChordAuth === true) {
+          throw new Error('This addon declares bitchordAuth and requires genuine BitChord Android device attestation. HSoCrack cannot fake that hardware-backed identity.');
+        }
+        if (Array.isArray(manifest.resources)) {
+          const resources = manifest.resources.map((item) => String(item).toLowerCase());
+          if (!resources.includes('search') || !resources.includes('stream')) {
+            throw new Error('This addon does not declare both required resources: search and stream.');
+          }
+        }
         this._manifest = manifest;
         return manifest;
       }).catch((error) => {
@@ -114,9 +159,17 @@ export class AddonClient {
     const manifest = await this.manifest();
     const output = {};
     for (const setting of manifest.settings || []) {
-      if (setting?.key && setting.default != null && setting.key !== 'quality' && !/atmos|dolby/i.test(setting.key)) {
-        output[setting.key] = asSettingString(setting.default);
+      if (!setting?.key || setting.default == null) continue;
+      if (String(setting.key).toLowerCase() === 'quality') continue;
+      if (/^(atmos|dolby.?atmos)$/i.test(String(setting.key))) {
+        // Discord playback is stereo-only. Pin declared Atmos selectors to an
+        // explicit off value rather than forwarding a manifest default of auto.
+        const off = (setting.options || []).find((option) =>
+          /^(0|false|off|no|none|never|stereo)$/i.test(asSettingString(option?.value) || ''));
+        output[setting.key] = asSettingString(off?.value ?? '0');
+        continue;
       }
+      output[setting.key] = asSettingString(setting.default);
     }
 
     const qualitySetting = (manifest.settings || []).find((item) => String(item?.key).toLowerCase() === 'quality');
