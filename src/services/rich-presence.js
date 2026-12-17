@@ -65,8 +65,8 @@ export function extractAppleTrackId(value) {
     const url = new URL(raw);
     const queryId = url.searchParams.get('i');
     if (queryId && /^\d+$/.test(queryId)) return queryId;
-    const match = url.pathname.match(/\/(?:song|album)\/[^/]+\/(\d+)(?:\/|$)/i);
-    return match?.[1] || '';
+    const songMatch = url.pathname.match(/\/song\/[^/]+\/(\d+)(?:\/|$)/i);
+    return songMatch?.[1] || '';
   } catch {
     return '';
   }
@@ -122,6 +122,7 @@ export function resolveAppleCatalogLinks(track = {}, songAssets = {}, songMetada
   const song = songMetadata?.song || {};
   const attributes = song.attributes || {};
   const appleUrl = safeHttpUrl(apple.appleUrl) ||
+    safeHttpUrl(track.appleUrl || track.appleMusicUrl || track.trackUrl) ||
     safeHttpUrl(attributes.url) ||
     'https://music.apple.com/us/search?term=' + encodeURIComponent([track.title, track.artist].filter(Boolean).join(' '));
   const trackId = extractAppleTrackId(apple.trackId) ||
