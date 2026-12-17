@@ -63,7 +63,7 @@ Use your application ID from `.env` to generate an OAuth2 install link with scop
 
 ## Voice commands
 
-Voice recognition requires the optional `vosk` dependency and the small English model. During deployment, download the model with:
+Voice recognition uses `sherpa-onnx-node` with the small English Vosk ONNX model. During deployment, download the model with:
 
 ```bash
 npm run model:download
