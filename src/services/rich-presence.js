@@ -600,7 +600,7 @@ export class RichPresenceService {
     const bitChordCover = await this.resolveBitChordStaticArtwork(track);
     // Prefer Mus-API's matched high-resolution Apple album artwork for every source.
     // If Apple has no catalog match, retain BitChord's 1200px source thumbnail.
-    const coverUrl = musApiCover || bitChordCover;
+    let coverUrl = musApiCover || bitChordCover;
     // The generic Spotify/Apple redirect is deliberately last: /api/cover can be
     // broader than the stricter Apple artwork resolver and may return a placeholder.
     if (!coverUrl && !bitChordCover) coverUrl = buildMusCoverUrl(this.config.musApiBaseUrl, track);
