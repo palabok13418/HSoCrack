@@ -6,6 +6,7 @@ import { StateStore } from '../services/state-store.js';
 import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
+import { RichPresenceService } from '../services/rich-presence.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -21,6 +22,8 @@ export async function startBot(config) {
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
+  const richPresence = new RichPresenceService({ client, config, store, audio });
+  audio.onPlaybackUpdate = () => richPresence.sync();
   const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
 
@@ -55,6 +58,7 @@ export async function startBot(config) {
       await store.update((state) => { state.queue.unshift(interrupted); state.current = null; });
     }
     await audio.playNext();
+    await richPresence.sync();
     if (store.state.party?.code) await party.reconnectOwnParty();
     if (store.state.settings.voiceCommandsEnabled) {
       try { await speech.enable(audio.connection); }
@@ -93,5 +97,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech };
+  return { client, store, addon, party, audio, speech, richPresence };
 }
