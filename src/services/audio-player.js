@@ -244,7 +244,7 @@ export class AudioService {
     await this.store.update((state) => {
       state.queue.shift();
       state.current = next;
-      state.currentStartedAt = Date.now();
+      state.currentStartedAt = null;
       state.currentPausedAt = null;
     });
     this.notifyPlaybackUpdate();
@@ -255,6 +255,11 @@ export class AudioService {
       try { streamHost = new URL(stream.url).host; } catch { /* URL validation runs in AddonClient. */ }
       console.info(`[audio] Addon stream resolved from ${streamHost}; starting FFmpeg decoder.`);
       await this.startStream(stream.url, next);
+      await this.store.update((state) => {
+        state.currentStartedAt = Date.now();
+        state.currentPausedAt = null;
+      });
+      this.notifyPlaybackUpdate();
       this.party.syncTrack(next, 0);
       this.party.syncQueue();
     } catch (error) {
@@ -383,7 +388,12 @@ export class AudioService {
     if (!this.store.state.current && !this.store.state.queue.length) return false;
     this.party.control('next');
     const oldCurrent = this.store.state.current;
-    await this.store.update((state) => { if (oldCurrent) state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; });
+    await this.store.update((state) => {
+      if (oldCurrent) state.history = [...(state.history || []), oldCurrent].slice(-30);
+      state.current = null;
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+    });
     this.stopPlayer();
     await this.playNext();
     this.notifyPlaybackUpdate();
@@ -397,6 +407,8 @@ export class AudioService {
       if (state.current) state.queue.unshift(state.current);
       state.queue.unshift(prior);
       state.current = null;
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
       state.history = (state.history || []).slice(0, -1);
     });
     this.stopPlayer();
@@ -423,7 +435,12 @@ export class AudioService {
     const current = this.store.state.current;
     if (!current) return false;
     this.stopPlayer();
-    await this.store.update((state) => { state.queue.unshift(current); state.current = null; });
+    await this.store.update((state) => {
+      state.queue.unshift(current);
+      state.current = null;
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+    });
     await this.playNext();
     return true;
   }
