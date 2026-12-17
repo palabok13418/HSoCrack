@@ -9,16 +9,21 @@ function asSettingString(value) {
 
 export function isDolbyAtmos(item = {}) {
   if (item.atmos === true || item.atmos === 1 || String(item.atmos).toLowerCase() === 'true') return true;
-  const metadata = [
-    item.audioMode,
-    ...(Array.isArray(item.audioModes) ? item.audioModes : []),
-    item.codec,
-    item.format,
-    item.container,
-    item.audioQuality,
-    item.quality,
-  ].filter(Boolean).join(' ').toLowerCase();
-  return /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3[\s_-]*joc|\bjoc\b/.test(metadata);
+  const hasAtmos = (value) => /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3[\s_-]*joc|\bjoc\b/i.test(String(value || ''));
+  const audioMode = String(item.audioMode || '');
+  const audioModes = Array.isArray(item.audioModes) ? item.audioModes : [];
+  const codecMetadata = [item.codec, item.format, item.container].filter(Boolean).join(' ');
+  if (hasAtmos(audioMode) || hasAtmos(codecMetadata)) return true;
+
+  const hasAtmosMode = audioModes.some(hasAtmos);
+  const hasStereoMode = audioModes.some((mode) => /stereo|pcm|aac|flac|alac|mp3|2[._ -]?0/i.test(String(mode)));
+  if (hasAtmosMode && !hasStereoMode) return true;
+
+  // Some addons mention Atmos as an optional rendition on a quality label.
+  // Do not reject such a tier unless the label describes Atmos alone.
+  const qualityLabel = [item.audioQuality, item.quality].filter(Boolean).join(' ');
+  const hasNonAtmosQuality = /(lossless|flac|alac|wav|hi[ -]?res|high[ -]?res|stereo|320\s?kbps)/i.test(qualityLabel);
+  return hasAtmos(qualityLabel) && !hasNonAtmosQuality;
 }
 
 function qualityOptionScore(option) {
