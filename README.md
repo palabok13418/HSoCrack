@@ -12,7 +12,7 @@ A self-hostable Node.js Discord music bot that uses the Serein Ephemera addon th
 - Persistent queue and settings in `data/state.json`.
 - BitChord party creation uses only `POST /api/parties`. It does not implement the party join endpoint. A saved membership can reconnect only to a party previously created by this bot. `/party end` attempts to kick connected listeners before removing the bot's host membership.
 - Optional local Vosk ONNX voice commands (powered by sherpa-onnx-node) with wake phrases `Hey BitChord`, `BitChord`, and `Hey Clanker`. `Hey Clanker` spoken replies begin with `Yes, master.`
-- Offline spoken replies through `espeak-ng` when the executable is available. If TTS is unavailable, slash/text feedback still works.
+- Offline spoken replies through bundled `text2wav` (eSpeak NG compiled to JavaScript/WebAssembly). FadeHost does not need a separately installed TTS executable; WAV audio is converted directly to Discord-ready 48 kHz stereo PCM.
 
 ## Commands
 
@@ -44,7 +44,7 @@ No volume command is included. The bot never exposes a command to join an existi
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (provided by the `ffmpeg-static` dependency by default).
-- Optional: `espeak-ng` for spoken replies; sherpa-onnx-node and the Vosk ONNX model for local voice recognition.
+- `sherpa-onnx-node` and the Vosk ONNX model for local voice recognition. Spoken replies use the bundled JavaScript/WebAssembly TTS package.
 
 ## Local setup
 
