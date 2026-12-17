@@ -27,11 +27,11 @@ function qualityOptionScore(option) {
   const allText = value + ' ' + label;
   const atmospheric = /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(allText);
   const valueHasAtmos = /dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/.test(value);
-  const valueHasStereoTier = /(max|maximum|best|highest|ultra|hi[ -]?res|high[ -]?res|lossless|flac|alac|wav|high|320)/.test(value);
-  if (!value || (valueHasAtmos && !valueHasStereoTier)) return -Infinity;
+  if (!value || valueHasAtmos) return -Infinity;
 
-  // Atmos may be mentioned as an optional rendition of a MAX/Hi-Res tier.
-  // Keep that tier: we omit the atmos hint, then reject any Atmos stream response.
+  // A normal MAX/Hi-Res value can mention that Atmos exists as an optional
+  // rendition. Keep the ordinary tier, omit the Atmos hint, and validate the
+  // actual returned stream metadata before passing audio to Discord.
   const text = allText.replace(/dolby[\s_-]*atmos|\batmos\b|e-?ac-?3|\bjoc\b/g, ' ');
   if (/(^|[\s_-])(max|maximum|best|highest|ultra)([\s_-]|$)/.test(text)) return 100;
   if (/(hi[ -]?res|high[ -]?res|24[ -]?bit|192[ -]?khz)/.test(text)) return 95;
