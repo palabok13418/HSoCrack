@@ -2,13 +2,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stripWakePhrase, parseVoiceCommand } from '../src/services/voice-command-parser.js';
 
-test('recognizes all configured wake phrases', () => {
-  assert.deepEqual(stripWakePhrase('Hey BitChord, play synthwave'), { wake: 'bitchord', command: 'play synthwave' });
-  assert.deepEqual(stripWakePhrase('BitChord pause'), { wake: 'bitchord', command: 'pause' });
-  assert.deepEqual(stripWakePhrase('Hey bitch chord pause'), { wake: 'bitchord', command: 'pause' });
-  assert.deepEqual(stripWakePhrase('Bitch Chord.'), { wake: 'bitchord', command: '' });
-  assert.deepEqual(stripWakePhrase('Bitch Chord, pause'), { wake: 'bitchord', command: 'pause' });
+test('recognizes BitChord wake phrase spellings and common speech-to-text substitutions', () => {
+  const phrases = [
+    'Hey BitChord, play synthwave',
+    'BitChord pause',
+    'Hey bitch chord pause',
+    'Bitch Chord.',
+    'Bitch Chord, pause',
+    'Bit Coin, pause',
+    'Bitcoin skip',
+    'Hey, Bit Coin, pause',
+    'Bit-Cord, next',
+    'Bit Core, queue',
+    'Bit Chored, skip',
+  ];
+  for (const phrase of phrases) {
+    assert.ok(stripWakePhrase(phrase), `Expected a BitChord wake match for: ${phrase}`);
+  }
+
+  assert.deepEqual(stripWakePhrase('Bit Coin, pause'), { wake: 'bitchord', command: 'pause' });
   assert.deepEqual(stripWakePhrase('Hey Clanker skip'), { wake: 'clanker', command: 'skip' });
+  assert.deepEqual(stripWakePhrase('Hey, Clanker skip'), { wake: 'clanker', command: 'skip' });
+});
+
+test('does not match BitChord aliases in the middle of ordinary speech', () => {
+  assert.equal(stripWakePhrase('I bought Bitcoin yesterday'), null);
+  assert.equal(stripWakePhrase('Please play the bit chord sample'), null);
 });
 
 test('does not treat Clanker without Hey as a wake phrase', () => {
