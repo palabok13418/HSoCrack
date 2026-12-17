@@ -10,7 +10,7 @@
     "register": "node scripts/register-commands.js",
     "model:download": "node scripts/download-vosk-model.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/discord/bot.js && node --check src/services/audio-player.js && node --check src/services/speech.js"
+    "check": "node --check src/index.js && node --check src/discord/bot.js && node --check src/discord/command-handler.js && node --check src/services/addon-client.js && node --check src/services/audio-player.js && node --check src/services/speech.js"
   },
   "dependencies": {
     "@discordjs/voice": "0.19.2",
