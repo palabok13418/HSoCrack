@@ -90,6 +90,7 @@ export class AudioService {
     this.suppressIdle = false;
     this.starting = false;
     this.onConnection = null;
+    this.onPlaybackUpdate = null;
     this._idleHandler = async () => {
       if (this.suppressIdle) { this.suppressIdle = false; return; }
       if (this.speakingDirect) {
@@ -113,6 +114,7 @@ export class AudioService {
         }
         state.current = null;
       });
+      this.notifyPlaybackUpdate();
       await this.playNext();
     };
     this.player.on(AudioPlayerStatus.Idle, this._idleHandler);
@@ -124,6 +126,16 @@ export class AudioService {
       this.stopProcess();
       void this.playNext();
     });
+  }
+
+  notifyPlaybackUpdate() {
+    try {
+      Promise.resolve(this.onPlaybackUpdate?.()).catch((error) => {
+        console.warn(`[presence] Playback update callback failed: ${error.message}`);
+      });
+    } catch (error) {
+      console.warn(`[presence] Playback update callback failed: ${error.message}`);
+    }
   }
 
   get ffmpeg() {
@@ -232,6 +244,7 @@ export class AudioService {
       state.current = next;
       state.currentStartedAt = Date.now();
     });
+    this.notifyPlaybackUpdate();
     try {
       console.info(`[audio] Resolving addon stream for ${trackLabel(next)}.`);
       const stream = await this.addon.stream(next);
@@ -244,6 +257,7 @@ export class AudioService {
     } catch (error) {
       console.error(`[audio] Could not play ${trackLabel(next)}: ${error.message}`);
       await this.store.update((state) => { state.current = null; });
+      this.notifyPlaybackUpdate();
     } finally {
       this.starting = false;
     }
@@ -334,13 +348,19 @@ export class AudioService {
 
   async pause() {
     const changed = this.player.pause();
-    if (changed) this.party.control('pause');
+    if (changed) {
+      this.party.control('pause');
+      this.notifyPlaybackUpdate();
+    }
     return changed;
   }
 
   async resume() {
     const changed = this.player.unpause();
-    if (changed) this.party.control('play');
+    if (changed) {
+      this.party.control('play');
+      this.notifyPlaybackUpdate();
+    }
     return changed;
   }
 
@@ -372,6 +392,7 @@ export class AudioService {
   async stop() {
     this.stopPlayer();
     await this.store.update((state) => { state.current = null; state.queue = []; });
+    this.notifyPlaybackUpdate();
     this.party.control('pause');
     this.party.control('queueClear');
   }
