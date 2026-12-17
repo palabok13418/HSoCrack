@@ -51,7 +51,26 @@ export class BitChordPartyClient {
   }
 
   async reconnectOwnParty() {
-    if (!this.current?.code || !this.current?.token) return false;
+    const party = this.current;
+    if (!party?.code || !party?.token) return false;
+
+    // Party rooms live in the server's memory. A backend restart can invalidate
+    // a saved code/token, so validate it before retrying the WebSocket forever.
+    const response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}`, {
+      headers: { accept: 'application/json', authorization: `Bearer ${party.token}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 404 || response.status === 401) {
+      console.warn(`[party] Saved party ${party.code} is no longer valid (HTTP ${response.status}); clearing the stale session. Use /party create to start a new one.`);
+      await this.store.update((state) => {
+        if (state.party?.code === party.code) state.party = null;
+      });
+      return false;
+    }
+    if (!response.ok) {
+      console.warn(`[party] Could not validate saved party ${party.code}: HTTP ${response.status}; keeping the saved session and attempting reconnect.`);
+    }
+
     // This reconnects only the membership returned by this bot's own create call.
     this.stopping = false;
     this.connect();
