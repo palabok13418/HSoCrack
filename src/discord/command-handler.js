@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { commandData } from './commands.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
@@ -163,6 +163,88 @@ export class CommandHandler {
     }
   }
 
+  helpMenuEmbed(category = 'overview') {
+    const pages = {
+      overview: {
+        title: 'BitChord command center',
+        description: 'Choose a category from the menu below. Commands are grouped the same way they appear in Discord.',
+        fields: [
+          { name: '🎵 Music', value: '`/music play`, `/music pause`, `/music skip` and more.' },
+          { name: '📜 Queue', value: '`/queue show`, `/queue next`, `/queue remove` and more.' },
+          { name: '👥 Listening party', value: '`/party create`, `/party status`, `/party end`.' },
+          { name: '⚙️ Bot', value: '`/settings`, `/setup`, `/voicecommands`, `/status`.' },
+        ],
+      },
+      music: {
+        title: '🎵 Music commands',
+        description: 'Playback controls for the track currently playing in the bot’s fixed voice channel.',
+        fields: [
+          { name: 'Start music', value: '`/music play song:` — search and add a song.\n`/music playnow song:` — interrupt and play immediately.\n`/music search query:` — search the addon.' },
+          { name: 'Playback', value: '`/music pause` · `/music resume` · `/music skip` · `/music previous` · `/music stop`' },
+          { name: 'More controls', value: '`/music seek time:` · `/music replay` · `/music shuffle` · `/music loop` · `/music nowplaying`' },
+          { name: 'Text aliases', value: '`!b play` · `!b pause` · `!b resume` · `!b skip` · `!b previous` · `!b stop`' },
+        ],
+      },
+      queue: {
+        title: '📜 Queue commands',
+        description: 'Manage upcoming songs. Positions start at 1.',
+        fields: [
+          { name: 'View and add', value: '`/queue show` — show upcoming tracks.\n`/queue next song:` — put a song next.' },
+          { name: 'Organize', value: '`/queue remove position:` · `/queue move from: to:` · `/queue clear`' },
+          { name: 'Text aliases', value: '`!b queue` · `!b next <song>` · `!b remove <position>` · `!b move <from> <to>` · `!b clear`' },
+        ],
+      },
+      party: {
+        title: '👥 BitChord party commands',
+        description: 'The bot can create and host its own BitChord Listen Together party. It does not join parties created by other people.',
+        fields: [
+          { name: 'Create', value: '`/party create` — create a new party and return its invite code.' },
+          { name: 'Manage', value: '`/party status` — show the bot-created party.\n`/party end` — end the party hosted by this bot.' },
+          { name: 'Text aliases', value: '`!b party create` · `!b party status` · `!b party end`' },
+        ],
+      },
+      voice: {
+        title: '🎙️ Voice commands',
+        description: 'Voice recognition is optional and disabled by default. It requires the Vosk model and supported host resources.',
+        fields: [
+          { name: 'Enable / disable', value: '`/voicecommands enable` · `/voicecommands disable`' },
+          { name: 'Wake phrases', value: '“Hey BitChord”, “BitChord”, or “Hey Clanker”. “Hey Clanker” replies begin with “Yes, master.”' },
+          { name: 'Text aliases', value: '`!b voice-on` · `!b voice-off`' },
+        ],
+      },
+      settings: {
+        title: '⚙️ Settings and status',
+        description: 'Server preferences and bot diagnostics.',
+        fields: [
+          { name: 'Settings', value: '`/settings quality` — choose a quality exposed by the addon.\n`/settings permissions` — allow everyone or DJ-only playback controls.' },
+          { name: 'DJ role', value: '`/setup dj-role role:` — choose the DJ role. Requires Manage Server.' },
+          { name: 'Status', value: '`/status` — inspect voice, addon, playback, queue, and party status.' },
+        ],
+      },
+    };
+    const page = pages[category] || pages.overview;
+    return new EmbedBuilder().setColor(0xfd3f57).setTitle(page.title).setDescription(page.description)
+      .addFields(page.fields).setFooter({ text: 'BitChord • Use the selector to browse commands' });
+  }
+
+  helpMenuComponents(userId, selected = 'overview') {
+    const options = [
+      { label: 'Overview', value: 'overview', description: 'Browse all command categories', emoji: '📖' },
+      { label: 'Music', value: 'music', description: 'Playback and track controls', emoji: '🎵' },
+      { label: 'Queue', value: 'queue', description: 'Upcoming tracks and queue editing', emoji: '📜' },
+      { label: 'Listening party', value: 'party', description: 'Create and manage a BitChord party', emoji: '👥' },
+      { label: 'Voice commands', value: 'voice', description: 'Wake words and spoken controls', emoji: '🎙️' },
+      { label: 'Settings', value: 'settings', description: 'DJ role, permissions, and status', emoji: '⚙️' },
+    ].map((option) => ({ ...option, default: option.value === selected }));
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId(`bitchord:help:${userId}`)
+      .setPlaceholder('Choose a command category')
+      .setMinValues(1)
+      .setMaxValues(1)
+      .addOptions(options);
+    return [new ActionRowBuilder().addComponents(menu)];
+  }
+
   helpText() {
     return [
       '**BitChord Discord Bot commands**',
@@ -179,55 +261,110 @@ export class CommandHandler {
   }
 
   async handleInteraction(interaction) {
+    if (interaction.isStringSelectMenu?.() && interaction.customId.startsWith('bitchord:help:')) {
+      const ownerId = interaction.customId.split(':')[2];
+      if (interaction.user.id !== ownerId) {
+        await interaction.reply({ content: 'Open /help yourself to use this command menu.', ephemeral: true });
+        return;
+      }
+      const category = interaction.values[0] || 'overview';
+      await interaction.update({
+        embeds: [this.helpMenuEmbed(category)],
+        components: this.helpMenuComponents(ownerId, category),
+      });
+      return;
+    }
+
     if (interaction.isAutocomplete()) {
-      if (interaction.commandName === 'settings' && interaction.options.getSubcommand() === 'quality') {
-        try {
+      const name = interaction.commandName;
+      const sub = interaction.options.getSubcommand(false);
+      try {
+        if (name === 'settings' && sub === 'quality') {
           const query = interaction.options.getFocused().toLowerCase();
           const options = await this.addon.qualityOptions();
-          await interaction.respond(options.filter((item) => `${item.label} ${item.value}`.toLowerCase().includes(query)).slice(0, 25).map((item) => ({ name: item.label.slice(0, 100), value: item.value.slice(0, 100) })));
-        } catch { await interaction.respond([]); }
+          await interaction.respond(options.filter((item) => `${item.label} ${item.value}`.toLowerCase().includes(query)).slice(0, 25)
+            .map((item) => ({ name: item.label.slice(0, 100), value: item.value.slice(0, 100) })));
+          return;
+        }
+        const musicSearch = name === 'music' && ['play', 'playnow'].includes(sub);
+        const queueSearch = name === 'queue' && sub === 'next';
+        if (musicSearch || queueSearch) {
+          const query = interaction.options.getFocused().trim();
+          if (!query) return interaction.respond([]);
+          const tracks = await this.addon.search(query, 25);
+          await interaction.respond(tracks.slice(0, 25).map((track) => ({
+            name: sanitizeText(`${track.title} — ${track.artist}`, 100) || 'Unknown track',
+            value: sanitizeText(`${track.title} ${track.artist}`, 100),
+          })));
+          return;
+        }
+        await interaction.respond([]);
+      } catch {
+        await interaction.respond([]).catch(() => {});
       }
       return;
     }
+
     if (!interaction.isChatInputCommand()) return;
     if (interaction.guildId !== this.config.guildId()) {
       await interaction.reply({ content: 'This bot is configured for one fixed server.', ephemeral: true }).catch(() => {});
       return;
     }
-    await interaction.deferReply({ ephemeral: ['party', 'setup', 'settings', 'voicecommands'].includes(interaction.commandName) });
+
+    const name = interaction.commandName;
+    await interaction.deferReply({ ephemeral: ['party', 'setup', 'settings', 'voicecommands', 'help'].includes(name) });
+    if (name === 'help') {
+      await interaction.editReply({
+        embeds: [this.helpMenuEmbed('overview')],
+        components: this.helpMenuComponents(interaction.user.id, 'overview'),
+      });
+      return;
+    }
+
     try {
       const member = interaction.member;
+      const userId = interaction.user.id;
+      const sub = interaction.options.getSubcommand(false);
       let text;
-      const name = interaction.commandName;
+
       if (name === 'party') {
-        const sub = interaction.options.getSubcommand();
         text = await this.execute(`party-${sub}`, { member, source: 'slash' });
       } else if (name === 'voicecommands') {
-        text = await this.execute(`voice-${interaction.options.getSubcommand()}`, { member, source: 'slash' });
+        text = await this.execute(`voice-${sub}`, { member, source: 'slash' });
       } else if (name === 'setup') {
         text = await this.execute('dj-role', { member, source: 'slash', args: { roleId: interaction.options.getRole('role').id } });
       } else if (name === 'settings') {
-        const sub = interaction.options.getSubcommand();
-        const action = sub === 'quality' ? 'quality' : 'permissions';
-        const args = sub === 'quality' ? { value: interaction.options.getString('value') } : { mode: interaction.options.getString('mode') };
-        text = await this.execute(action, { member, source: 'slash', args });
-      } else {
+        const args = sub === 'quality'
+          ? { value: interaction.options.getString('value') }
+          : { mode: interaction.options.getString('mode') };
+        text = await this.execute(sub, { member, source: 'slash', args });
+      } else if (name === 'music') {
         const args = {};
-        if (['play', 'playnow', 'queuenext'].includes(name)) args.query = interaction.options.getString('song');
-        if (name === 'search') args.query = interaction.options.getString('query');
-        if (name === 'seek') args.time = interaction.options.getString('time');
-        if (name === 'loop') args.mode = interaction.options.getString('mode');
-        if (name === 'remove') args.position = interaction.options.getInteger('position');
-        if (name === 'move') { args.from = interaction.options.getInteger('from'); args.to = interaction.options.getInteger('to'); }
-        text = await this.execute(name, { member, userId: interaction.user.id, source: 'slash', args, scope: interaction.guildId });
+        if (['play', 'playnow'].includes(sub)) args.query = interaction.options.getString('song');
+        if (sub === 'search') args.query = interaction.options.getString('query');
+        if (sub === 'seek') args.time = interaction.options.getString('time');
+        if (sub === 'loop') args.mode = interaction.options.getString('mode');
+        text = await this.execute(sub, { member, userId, source: 'slash', args, scope: interaction.guildId });
+      } else if (name === 'queue') {
+        const action = sub === 'show' ? 'queue' : sub === 'next' ? 'queuenext' : sub;
+        const args = {};
+        if (sub === 'next') args.query = interaction.options.getString('song');
+        if (sub === 'remove') args.position = interaction.options.getInteger('position');
+        if (sub === 'move') {
+          args.from = interaction.options.getInteger('from');
+          args.to = interaction.options.getInteger('to');
+        }
+        text = await this.execute(action, { member, userId, source: 'slash', args, scope: interaction.guildId });
+      } else {
+        text = await this.execute('status', { member, userId, source: 'slash' });
       }
+
       const embed = new EmbedBuilder().setColor(0xfd3f57).setDescription(String(text).slice(0, 3900));
       await interaction.editReply({ embeds: [embed] });
     } catch (error) {
       await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, embeds: [] }).catch(() => {});
     }
   }
-
   async handleMessage(message) {
     if (message.author.bot || !message.guild || message.guild.id !== this.config.guildId() || !message.content.startsWith(this.config.commandPrefix)) return;
     const body = message.content.slice(this.config.commandPrefix.length).trim();
