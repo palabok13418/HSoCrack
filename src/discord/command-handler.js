@@ -75,6 +75,7 @@ export class CommandHandler {
         await this.requireControl(member, 'party');
         await this.audio.resetPlaybackState();
         if (this.party.current) await this.party.end();
+        await this.idleCleanup.refresh();
         return this.respond('Everything has ended: playback stopped, queue cleared, playback state reset, and the BitChord party ended.', source);
       }
       case 'party-create': {
@@ -313,7 +314,8 @@ export class CommandHandler {
     const parsed = parseVoiceCommand(commandText);
     if (parsed.action === 'empty') return;
     const guild = this.client.guilds.cache.get(this.config.guildId());
-    const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
+    const voiceMember = guild?.voiceStates.cache.get(userId)?.member;
+    const member = voiceMember || guild?.members.cache.get(userId) || null;
     if (!member) return;
     try {
       if (parsed.action === 'unknown') {
