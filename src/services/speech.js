@@ -19,6 +19,8 @@ export class SpeechService {
     this.recognizer = null;
     this.sherpa = null;
     this.connection = null;
+    this.speakingHandler = null;
+    this.activeCaptures = new Set();
     this.lastSpeechAt = new Map();
   }
 
@@ -51,8 +53,15 @@ export class SpeechService {
 
   bind(connection) {
     if (!connection || this.connection === connection) return;
+
+    // A reconnect creates a new receiver. Detach from the old speaking map so
+    // repeated reconnects cannot leave stale handlers behind.
+    if (this.connection && this.speakingHandler) {
+      this.connection.receiver.speaking.removeListener('start', this.speakingHandler);
+    }
+
     this.connection = connection;
-    connection.receiver.speaking.on('start', (userId) => {
+    this.speakingHandler = (userId) => {
       if (!this.enabled || !this.recognizer) return;
       console.info(`[speech] Voice activity detected from ${userId}; capturing audio.`);
       const now = Date.now();
@@ -61,7 +70,8 @@ export class SpeechService {
       this.capture(connection, userId).catch((error) => {
         console.warn(`[speech] Capture failed: ${error.message}`);
       });
-    });
+    };
+    connection.receiver.speaking.on('start', this.speakingHandler);
   }
 
   async enable(connection) {
@@ -78,52 +88,89 @@ export class SpeechService {
   async capture(connection, userId) {
     if (!this.enabled || !this.recognizer || connection !== this.connection) return;
 
-    const opus = connection.receiver.subscribe(userId, {
-      end: { behavior: EndBehaviorType.AfterSilence, duration: 850 },
-    });
-    const decoder = new prism.opus.Decoder({ rate: 16000, channels: 1, frameSize: 320 });
-    const chunks = [];
-    let total = 0;
-    const maxBytes = 16000 * 2 * 9;
+    // VoiceReceiver.subscribe() returns the existing stream for a user while
+    // that subscription is open. Do not attach a second set of listeners to it.
+    if (this.activeCaptures.has(userId)) return;
+    this.activeCaptures.add(userId);
 
-    opus.pipe(decoder);
-    await new Promise((resolve) => {
-      decoder.on('data', (chunk) => {
-        if (total >= maxBytes) return;
-        const allowed = Math.min(chunk.length, maxBytes - total);
-        if (allowed > 0) {
-          chunks.push(chunk.subarray(0, allowed));
-          total += allowed;
-        }
+    let opus;
+    let decoder;
+    try {
+      opus = connection.receiver.subscribe(userId, {
+        end: { behavior: EndBehaviorType.AfterSilence, duration: 850 },
       });
-      decoder.on('end', resolve);
-      decoder.on('close', resolve);
-      decoder.on('error', resolve);
-      opus.on('error', resolve);
-      opus.on('close', resolve);
-    });
+      decoder = new prism.opus.Decoder({ rate: 16000, channels: 1, frameSize: 320 });
+      const chunks = [];
+      let total = 0;
+      const maxBytes = 16000 * 2 * 9;
 
-    if (!this.enabled || total < 6000) return;
+      await new Promise((resolve) => {
+        let settled = false;
+        const cleanup = () => {
+          decoder.removeListener('data', onData);
+          decoder.removeListener('end', finish);
+          decoder.removeListener('close', finish);
+          decoder.removeListener('error', finish);
+          opus.removeListener('error', finish);
+          opus.removeListener('close', finish);
+        };
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve();
+        };
+        const onData = (chunk) => {
+          if (total >= maxBytes) return;
+          const allowed = Math.min(chunk.length, maxBytes - total);
+          if (allowed > 0) {
+            chunks.push(chunk.subarray(0, allowed));
+            total += allowed;
+          }
+        };
 
-    const stream = this.recognizer.createStream();
-    stream.acceptWaveform({
-      sampleRate: 16000,
-      samples: pcm16ToFloat32(Buffer.concat(chunks, total)),
-    });
-    const result = await this.recognizer.decodeAsync(stream);
-    const transcript = String(result?.text || '').trim();
-    if (transcript) {
-      console.info(`[speech] Recognized ${userId}: ${transcript.slice(0, 180)}`);
-      await this.onUtterance(userId, transcript);
-    } else {
-      console.info(`[speech] No speech transcription returned for ${userId}.`);
+        decoder.on('data', onData);
+        decoder.once('end', finish);
+        decoder.once('close', finish);
+        decoder.once('error', finish);
+        opus.once('error', finish);
+        opus.once('close', finish);
+        opus.pipe(decoder);
+      });
+
+      if (!this.enabled || connection !== this.connection || total < 6000) return;
+
+      const stream = this.recognizer.createStream();
+      stream.acceptWaveform({
+        sampleRate: 16000,
+        samples: pcm16ToFloat32(Buffer.concat(chunks, total)),
+      });
+      const result = await this.recognizer.decodeAsync(stream);
+      const transcript = String(result?.text || '').trim();
+      if (transcript) {
+        console.info(`[speech] Recognized ${userId}: ${transcript.slice(0, 180)}`);
+        await this.onUtterance(userId, transcript);
+      } else {
+        console.info(`[speech] No speech transcription returned for ${userId}.`);
+      }
+    } finally {
+      this.activeCaptures.delete(userId);
+      // All event listeners are removed when the stream settles. Destroying
+      // the pair here also releases decoder/receiver resources after failure.
+      if (opus && !opus.destroyed) opus.destroy();
+      if (decoder && !decoder.destroyed) decoder.destroy();
     }
   }
 
   close() {
     this.disable();
+    if (this.connection && this.speakingHandler) {
+      this.connection.receiver.speaking.removeListener('start', this.speakingHandler);
+    }
+    this.speakingHandler = null;
     this.recognizer = null;
     this.sherpa = null;
     this.connection = null;
+    this.lastSpeechAt.clear();
   }
 }

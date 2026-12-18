@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pcm16ToFloat32 } from '../src/services/speech.js';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { pcm16ToFloat32, SpeechService } from '../src/services/speech.js';
 import { wavToDiscordPcm } from '../src/services/audio-player.js';
 
 test('converts signed 16-bit little-endian PCM to normalized float audio', () => {
@@ -48,4 +50,45 @@ test('converts mono TTS WAV to 48 kHz stereo Discord PCM', () => {
 
 test('rejects invalid TTS WAV data', () => {
   assert.throws(() => wavToDiscordPcm(Buffer.from('not a wav')), /invalid WAV/i);
+});
+
+
+test('serializes speech captures and removes receive-stream listeners after capture', async () => {
+  const speaking = new EventEmitter();
+  const subscriptions = new Map();
+  let subscribeCalls = 0;
+  const receiver = {
+    speaking,
+    subscribe(userId) {
+      subscribeCalls += 1;
+      if (!subscriptions.has(userId)) {
+        const stream = new PassThrough();
+        stream.once('close', () => subscriptions.delete(userId));
+        subscriptions.set(userId, stream);
+      }
+      return subscriptions.get(userId);
+    },
+  };
+  const connection = { receiver };
+  const service = new SpeechService({ modelPath: '', onUtterance: async () => {} });
+  service.enabled = true;
+  service.recognizer = {};
+  service.bind(connection);
+
+  const firstCapture = service.capture(connection, 'member-1');
+  const duplicateCapture = service.capture(connection, 'member-1');
+
+  assert.equal(subscribeCalls, 1, 'only one receive subscription should be opened per user');
+  const receiveStream = subscriptions.get('member-1');
+  assert.equal(receiveStream.listenerCount('error'), 1, 'the shared receive stream should have one error listener');
+
+  receiveStream.end();
+  await Promise.all([firstCapture, duplicateCapture]);
+
+  assert.equal(receiveStream.listenerCount('error'), 0, 'receive-stream error listeners should be removed after capture');
+  assert.equal(service.activeCaptures.size, 0, 'the per-user capture lock should be released');
+  assert.equal(speaking.listenerCount('start'), 1);
+
+  service.close();
+  assert.equal(speaking.listenerCount('start'), 0, 'closing speech recognition should detach the speaking handler');
 });
