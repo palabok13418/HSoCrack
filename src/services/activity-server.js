@@ -145,7 +145,7 @@ export class ActivityServer {
       track:{
         identity,title:sanitizeText(current.title || 'Unknown track',200),
         artist:sanitizeText(current.artist || '',160),durationMs:durationMs(current),
-        artwork:String(current.artwork || ''),
+        artwork:String(current.artwork || current.thumbnailUrl || current.thumbnail || ''),
       },
       lyrics:{status:lyrics.status,lines:lyrics.lines,source:lyrics.source,attributionUrl:lyrics.attributionUrl,attributionLabel:lyrics.attributionLabel},
     };
