@@ -52,7 +52,7 @@ export function formatQueueMessage(current, queue = [], maxVisible = 20) {
     const duration = Number.isFinite(Number(current.duration)) && Number(current.duration) > 0
       ? ` • ${formatDuration(Number(current.duration))}`
       : '';
-    lines.push('**Now playing**', `${sanitizeText(trackLabel(current), 180)}${duration}`);
+    lines.push('**Now playing**', `${sanitizeText(trackLabel(current), 150)}${duration}`);
   } else {
     lines.push('**Now playing**', 'Nothing is currently playing.');
   }
@@ -65,7 +65,7 @@ export function formatQueueMessage(current, queue = [], maxVisible = 20) {
       const duration = Number.isFinite(Number(track?.duration)) && Number(track.duration) > 0
         ? ` • ${formatDuration(Number(track.duration))}`
         : '';
-      lines.push(`${index + 1}. ${sanitizeText(trackLabel(track), 180)}${duration}`);
+      lines.push(`${index + 1}. ${sanitizeText(trackLabel(track), 150)}${duration}`);
     }
     if (upcoming.length > visibleLimit) {
       lines.push(`…and ${upcoming.length - visibleLimit} more.`);
