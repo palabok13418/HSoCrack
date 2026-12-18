@@ -12,7 +12,7 @@ test('shows the current track and upcoming songs in queue order', () => {
   );
 
   assert.match(message, /Now playing/);
-  assert.ok(message.includes('\\n'), 'queue entries should be separated by real newlines');
+  assert.ok(message.includes('\n'), 'queue entries should be separated by real newlines');
   assert.match(message, /Current Song — Current Artist • 3:05/);
   assert.match(message, /Up next — 2 songs/);
   assert.match(message, /1\. Next Song — Next Artist • 3:30/);
