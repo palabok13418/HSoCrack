@@ -106,16 +106,17 @@ test('mirrors BitChord pause, resume, and seek without sending the changes back 
   await service.handlePartyPlayback(partyPlayback({
     seq: 2,
     isPlaying: false,
-    positionMs: 12000,
-    effectivePositionMs: 12000,
+    positionMs: 0,
+    effectivePositionMs: 0,
   }));
   assert.equal(calls.pause.length, 1);
   assert.deepEqual(calls.pause[0], { syncParty: false });
+  assert.equal(calls.seek.length, 0);
 
   await service.handlePartyPlayback(partyPlayback({
     seq: 3,
     isPlaying: true,
-    positionMs: 12000,
+    positionMs: 30000,
     effectivePositionMs: 30000,
   }));
   assert.equal(calls.resume.length, 1);

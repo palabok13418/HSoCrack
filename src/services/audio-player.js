@@ -240,9 +240,6 @@ export class AudioService {
     }
 
     if (!playback.isPlaying) {
-      if (this.loadedPartyTrackIdentity === identity && this.player.state.status === AudioPlayerStatus.Playing) {
-        await this.pause({ syncParty: false });
-      }
       if (this.loadedPartyTrackIdentity === identity && this.store.state.current) {
         const currentStart = Number(this.store.state.currentStartedAt) || 0;
         const pausedAt = Number(this.store.state.currentPausedAt) || Date.now();
@@ -250,6 +247,8 @@ export class AudioService {
         const remotePositionMs = Math.max(0, Number(playback.positionMs) || 0);
         if (Math.abs(remotePositionMs - localPositionMs) > 5000) {
           await this.seek(remotePositionMs / 1000, { syncParty: false });
+        }
+        if (this.player.state.status === AudioPlayerStatus.Playing) {
           await this.pause({ syncParty: false });
         }
       }
