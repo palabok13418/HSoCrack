@@ -72,5 +72,5 @@ export function formatQueueMessage(current, queue = [], maxVisible = 20) {
     }
   }
 
-  return lines.join('\\n');
+  return lines.join('\n');
 }
