@@ -1,6 +1,16 @@
 import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
+export function partyCapacityForGuild(guild) {
+  const memberCount = Number(guild?.memberCount);
+  if (!Number.isSafeInteger(memberCount) || memberCount < 1) {
+    throw new Error('Could not read the current Discord server member count. Try creating the party again.');
+  }
+  // BitChord accepts capacities from 2 through 10. The party includes the
+  // bot's own host device, so this is the total room size, not guest slots.
+  return Math.min(10, Math.max(2, memberCount));
+}
+
 export class BitChordPartyClient {
   constructor({ server, appId, store }) {
     this.server = server.replace(/\/$/, '');
@@ -15,15 +25,19 @@ export class BitChordPartyClient {
 
   get current() { return this.store.state.party; }
 
-  async create() {
+  async create({ maxMembers = 5 } = {}) {
     if (this.current?.code && this.current?.token) {
       return { ...this.current, alreadyExisted: true };
+    }
+    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 10) {
+      throw new Error('BitChord party capacity must be a whole number between 2 and 10.');
     }
     const request = {
       userId: `discord-app:${this.appId}`,
       deviceId: this.store.state.deviceId || uuid(),
       displayName: 'BitChord Discord Bot',
       avatarUrl: '',
+      maxMembers,
     };
     const response = await fetch(`${this.server}/api/parties`, {
       method: 'POST',
@@ -43,6 +57,7 @@ export class BitChordPartyClient {
       inviteUrl: `${this.server}/invite/${encodeURIComponent(data.code)}`,
       ownMemberId: data.you?.memberId || data.you?.id || '',
       members: Array.isArray(data.party?.members) ? data.party.members : [],
+      maxMembers: Number.isInteger(data.party?.maxMembers) ? data.party.maxMembers : maxMembers,
     };
     await this.store.update((state) => { state.party = party; });
     this.stopping = false;
