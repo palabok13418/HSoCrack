@@ -1,4 +1,4 @@
-const WAKE_PATTERN = /^hey[\\s,]+bit\\b[\\s,.:;-]*/i;
+const WAKE_PATTERN = /^hey[\s,]+bit\b[\s,.:;-]*/i;
 
 export function stripWakePhrase(transcript) {
   const clean = String(transcript || '').trim().replace(/[.!?]+$/g, '');
@@ -8,7 +8,7 @@ export function stripWakePhrase(transcript) {
 
 export function parseVoiceCommand(text) {
   const raw = String(text || '').trim().replace(/[.!?]+$/g, '');
-  const value = raw.toLowerCase().replace(/\\s+/g, ' ');
+  const value = raw.toLowerCase().replace(/\s+/g, ' ');
   if (!value) return { action: 'empty' };
 
   let match;
@@ -18,7 +18,7 @@ export function parseVoiceCommand(text) {
   if (/^transfer ownership$/.test(value)) return { action: 'transfer-ownership' };
   if (/^(?:save|save it|save until tomorrow)$/.test(value)) return { action: 'save' };
   if (/^(?:status|bot status)$/.test(value)) return { action: 'status' };
-  if ((match = value.match(/^(?:play|put on|start playing)\\s+(.+)$/))) {
+  if ((match = value.match(/^(?:play|put on|start playing)\s+(.+)$/))) {
     const query = raw.slice(raw.toLowerCase().indexOf(match[1])).trim();
     return { action: 'play', query };
   }
@@ -27,8 +27,8 @@ export function parseVoiceCommand(text) {
   if (/^(previous|go back|previous song)$/.test(value)) return { action: 'previous' };
   if (/^(stop|stop music)$/.test(value)) return { action: 'stop' };
   if (/^(shuffle|shuffle the queue)$/.test(value)) return { action: 'shuffle' };
-  if ((match = value.match(/^seek(?: to)?\\s+([\\d:]+)$/))) return { action: 'seek', time: match[1] };
-  if ((match = value.match(/^loop(?: mode)?\\s+(off|none|track|song|queue|all)$/))) return { action: 'loop', mode: match[1] };
+  if ((match = value.match(/^seek(?: to)?\s+([\d:]+)$/))) return { action: 'seek', time: match[1] };
+  if ((match = value.match(/^loop(?: mode)?\s+(off|none|track|song|queue|all)$/))) return { action: 'loop', mode: match[1] };
   if (value === 'loop') return { action: 'loop', mode: 'track' };
   return { action: 'unknown' };
 }

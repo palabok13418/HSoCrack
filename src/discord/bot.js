@@ -7,6 +7,7 @@ import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
 import { VoiceChannelStatusService } from '../services/voice-channel-status.js';
+import { IdleCleanupService } from '../services/idle-cleanup.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -14,8 +15,6 @@ export async function startBot(config) {
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildVoiceStates,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
   ] });
 
   const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])]);
@@ -24,20 +23,29 @@ export async function startBot(config) {
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
   const channelStatus = new VoiceChannelStatusService({ client, config, store });
-  const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
-  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
+  const speech = new SpeechService({
+    modelPath: config.voskModelPath,
+    onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text),
+  });
+  const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
+  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup });
+  audio.onPlaybackUpdate = async () => {
+    await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
+  };
 
   let reconnecting = false;
   const joinFixedVoice = async () => {
     if (reconnecting) return;
     reconnecting = true;
-    try { await audio.connectToFixedChannel(); }
-    catch (error) {
+    try {
+      await audio.connectToFixedChannel();
+    } catch (error) {
       console.error(`[startup] Fixed voice channel connection failed: ${error.message}`);
       const retry = setTimeout(() => { void joinFixedVoice(); }, 15000);
       retry.unref?.();
+    } finally {
+      reconnecting = false;
     }
-    finally { reconnecting = false; }
   };
 
   client.once('ready', async () => {
@@ -46,33 +54,42 @@ export async function startBot(config) {
       const rest = new REST({ version: '10' }).setToken(config.token());
       const route = Routes.applicationGuildCommands(config.clientId, config.guildId());
       await rest.put(route, { body: commandData });
-      console.info(`[discord] Registered ${commandData.length} slash commands for the fixed server.`);
+      console.info(`[discord] Registered ${commandData.length} simplified slash commands for the fixed server.`);
     } catch (error) {
       console.error(`[discord] Slash-command registration failed: ${error.message}`);
     }
+
     await joinFixedVoice();
-    // Recover a track that was playing when the process stopped, then continue
-    // the persisted queue after the fixed voice connection is ready.
     if (store.state.current) {
       const interrupted = store.state.current;
-      await store.update((state) => { state.queue.unshift(interrupted); state.current = null; });
+      await store.update((state) => {
+        state.queue.unshift(interrupted);
+        state.current = null;
+        state.currentStartedAt = null;
+        state.currentPausedAt = null;
+      });
     }
     await audio.playNext();
     await channelStatus.sync();
     if (store.state.party?.code) await party.reconnectOwnParty();
+
     if (store.state.settings.voiceCommandsEnabled) {
-      try { await speech.enable(audio.connection); }
-      catch (error) {
+      try {
+        await speech.enable(audio.connection);
+      } catch (error) {
         console.warn(`[speech] Saved voice-command setting could not be restored: ${error.message}`);
         await store.update((state) => { state.settings.voiceCommandsEnabled = false; });
       }
     }
+
     try {
       const manifest = await addon.manifest();
       console.info(`[addon] Connected to ${manifest.name || manifest.id} v${manifest.version || 'unknown'}.`);
     } catch (error) {
       console.warn(`[addon] Manifest check failed: ${error.message}`);
     }
+
+    await idleCleanup.start();
   });
 
   audio.onConnection = (connection) => {
@@ -80,10 +97,15 @@ export async function startBot(config) {
   };
 
   client.on('interactionCreate', (interaction) => handler.handleInteraction(interaction));
-  client.on('messageCreate', (message) => handler.handleMessage(message));
   client.on('voiceStateUpdate', (oldState, newState) => {
-    if (newState.id !== client.user?.id) return;
     const fixedId = config.voiceChannelId();
+    if (oldState.channelId === fixedId || newState.channelId === fixedId) {
+      void idleCleanup.refresh().catch((error) => {
+        console.warn(`[idle-cleanup] Voice-state check failed: ${error.message}`);
+      });
+    }
+
+    if (newState.id !== client.user?.id) return;
     if (newState.channelId === fixedId) {
       void channelStatus.sync();
       return;
@@ -91,7 +113,8 @@ export async function startBot(config) {
     console.warn('[voice] Bot left its assigned channel; restoring the fixed connection.');
     audio.connection?.destroy();
     audio.connection = null;
-    setTimeout(() => { void joinFixedVoice(); }, 2500);
+    const retry = setTimeout(() => { void joinFixedVoice(); }, 2500);
+    retry.unref?.();
   });
 
   client.on('error', (error) => console.error(`[discord] Client error: ${error.message}`));
@@ -99,5 +122,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, channelStatus };
+  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup };
 }
