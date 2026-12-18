@@ -192,12 +192,13 @@ export class CommandHandler {
         await interaction.update({ content: 'That search result is no longer available. Run /play again.', components: [] });
         return true;
       }
+      await interaction.deferUpdate();
       try {
         await this.audio.addTrack(track);
         this.pendingSearches.delete(searchId);
-        await interaction.update({ content: `Added to the queue: **${trackLabel(track)}**.`, components: [] });
+        await interaction.editReply({ content: `Added to the queue: **${trackLabel(track)}**.`, components: [] });
       } catch (error) {
-        await interaction.update({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, components: [] });
+        await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, components: [] });
       }
       return true;
     }
@@ -210,14 +211,15 @@ export class CommandHandler {
       }
       const memberId = interaction.values[0];
       const member = (this.party.current?.members || []).find((item) => (item.memberId || item.id) === memberId);
+      await interaction.deferUpdate();
       try {
         await this.party.transferOwnershipToMember(memberId);
-        await interaction.update({
+        await interaction.editReply({
           content: `Ownership was handed off. **${sanitizeText(member?.displayName || 'The selected member', 100)}** is now the only remaining party member and becomes its host.`,
           components: [],
         });
       } catch (error) {
-        await interaction.update({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, components: [] });
+        await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, components: [] });
       }
       return true;
     }
