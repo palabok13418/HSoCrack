@@ -154,11 +154,18 @@ export class SpeechService {
         console.info(`[speech] No speech transcription returned for ${userId}.`);
       }
     } finally {
-      this.activeCaptures.delete(userId);
-      // All event listeners are removed when the stream settles. Destroying
-      // the pair here also releases decoder/receiver resources after failure.
-      if (opus && !opus.destroyed) opus.destroy();
+      // Keep the per-user lock until the receiver emits close. VoiceReceiver
+      // removes the stream from its subscription map on close; releasing the
+      // lock earlier could let a new capture attach to an already-ended stream.
+      if (opus && !opus.closed) {
+        const streamClosed = new Promise((resolve) => opus.once('close', resolve));
+        if (!opus.destroyed) opus.destroy();
+        await streamClosed;
+      } else if (opus && !opus.destroyed) {
+        opus.destroy();
+      }
       if (decoder && !decoder.destroyed) decoder.destroy();
+      this.activeCaptures.delete(userId);
     }
   }
 

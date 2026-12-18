@@ -86,6 +86,7 @@ test('serializes speech captures and removes receive-stream listeners after capt
   await Promise.all([firstCapture, duplicateCapture]);
 
   assert.equal(receiveStream.listenerCount('error'), 0, 'receive-stream error listeners should be removed after capture');
+  assert.equal(subscriptions.has('member-1'), false, 'the ended stream should leave the receiver subscription map before capture unlocks');
   assert.equal(service.activeCaptures.size, 0, 'the per-user capture lock should be released');
   assert.equal(speaking.listenerCount('start'), 1);
 
