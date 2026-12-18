@@ -1,6 +1,14 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { applyText2WavPatch } from './patch-text2wav.js';
+
+try {
+  await applyText2WavPatch();
+} catch (error) {
+  console.error(`[runtime] Could not prepare text2wav WASM loader: ${error.message}`);
+  process.exit(1);
+}
 
 const root = process.cwd();
 const env = { ...process.env };
