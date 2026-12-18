@@ -33,6 +33,7 @@ export const commandData = [
     .setName('start')
     .setDescription('Start a BitChord feature.')
     .addSubcommand((subcommand) => subcommand.setName('party').setDescription('Create a new BitChord listening party.')),
-  new SlashCommandBuilder().setName('status').setDescription('View the bot, playback, voice, and party status.'),
+  new SlashCommandBuilder().setName('status').setDescription('Test all configured addons and view bot, voice, and playback status.'),
+  new SlashCommandBuilder().setName('lyrics').setDescription('Show synchronized lyrics for the currently playing song.'),
   new SlashCommandBuilder().setName('save').setDescription('Keep the current playback state from auto-resetting until tomorrow.'),
 ].map((command) => command.toJSON());

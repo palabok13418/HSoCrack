@@ -157,10 +157,10 @@ export class AddonClient {
     }
   }
 
-  async manifest({ refresh = false } = {}) {
+  async manifest({ refresh = false, timeoutMs = 20000 } = {}) {
     if (refresh) this._manifestPromise = null;
     if (!this._manifestPromise) {
-      this._manifestPromise = this.requestJson(this.manifestUrl).then((manifest) => {
+      this._manifestPromise = this.requestJson(this.manifestUrl, { timeoutMs }).then((manifest) => {
         if (!manifest || typeof manifest !== 'object' || !manifest.id) throw new Error('The supplied URL did not return a valid BitChord addon manifest.');
         if (manifest.bitchordAuth === true || manifest.requiresBitChordAuth === true) {
           throw new Error('This addon declares bitchordAuth and requires genuine BitChord Android device attestation. HSoCrack cannot fake that hardware-backed identity.');
@@ -181,8 +181,8 @@ export class AddonClient {
     return this._manifestPromise;
   }
 
-  async defaultSettings() {
-    const manifest = await this.manifest();
+  async defaultSettings({ timeoutMs = 20000 } = {}) {
+    const manifest = await this.manifest({ timeoutMs });
     const output = {};
     for (const setting of manifest.settings || []) {
       const defaultValue = setting?.default ?? setting?.defaultValue;
@@ -240,12 +240,12 @@ export class AddonClient {
     this.selectedQuality = clean;
   }
 
-  async search(query, limit = 8) {
+  async search(query, limit = 8, { timeoutMs = 30000 } = {}) {
     const clean = sanitizeText(query, 180);
     if (!clean) throw new Error('Enter a song or artist to search for.');
-    const params = new URLSearchParams(await this.defaultSettings());
+    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
     params.set('q', clean);
-    const result = await this.requestJson(`${this.baseUrl}/search?${params.toString()}`, { timeoutMs: 30000 });
+    const result = await this.requestJson(`${this.baseUrl}/search?${params.toString()}`, { timeoutMs });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
@@ -268,13 +268,13 @@ export class AddonClient {
     })).filter((track) => (track.id || track.streamURL) && !isDolbyAtmos(track)).slice(0, limit);
   }
 
-  async stream(track) {
+  async stream(track, { timeoutMs = 30000 } = {}) {
     if (isDolbyAtmos(track)) throw new Error('This result is Dolby Atmos. The Discord bot only plays stereo audio.');
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };
     if (!track.id) throw new Error('This search result has no addon track ID.');
-    const params = new URLSearchParams(await this.defaultSettings());
+    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
     const url = `${this.baseUrl}/stream/${encodeURIComponent(track.id)}${params.size ? `?${params}` : ''}`;
-    const result = await this.requestJson(url, { timeoutMs: 30000 });
+    const result = await this.requestJson(url, { timeoutMs });
     if (result.error) throw new Error(sanitizeText(result.error, 220));
     if (isDolbyAtmos(result)) throw new Error('The addon returned a Dolby Atmos stream. A stereo rendition is required for Discord.');
     if (!result.url) throw new Error('The addon did not return a playable stream URL.');
@@ -300,6 +300,51 @@ export class AddonChain {
   setQuality(value) { for (const client of this.clients) client.setQuality(value); }
   async qualityOptions() { return this.clients[0].qualityOptions(); }
   async manifest(options) { return this.clients[0].manifest(options); }
+
+  async testAll({ query = '', timeoutMs = 7000 } = {}) {
+    const cleanQuery = sanitizeText(query, 180) || 'Never Gonna Give You Up Rick Astley';
+    return Promise.all(Array.from({ length: 3 }, async (_, index) => {
+      const client = this.clients[index];
+      if (!client) return { index: index + 1, status: 'not-configured', name: 'Not configured' };
+      const startedAt = Date.now();
+      let stage = 'manifest';
+      let manifest = null;
+      try {
+        manifest = await client.manifest({ refresh: true, timeoutMs });
+        stage = 'search';
+        const tracks = await client.search(cleanQuery, 3, { timeoutMs });
+        const identity = {
+          index: index + 1,
+          name: sanitizeText(manifest.name || manifest.id || `Addon ${index + 1}`, 70),
+          version: sanitizeText(manifest.version || 'unknown', 32),
+          elapsedMs: Date.now() - startedAt,
+        };
+        if (!tracks.length) {
+          return {
+            ...identity,
+            status: 'reachable',
+            stage,
+            detail: 'Manifest and search endpoint responded, but no result matched the test query; stream was not tested.',
+          };
+        }
+        stage = 'stream';
+        const stream = await client.stream(tracks[0], { timeoutMs });
+        let streamHost = 'stream URL returned';
+        try { streamHost = new URL(stream.url).host; } catch { /* stream() validates the URL */ }
+        return { ...identity, status: 'pass', stage, streamHost, detail: `Manifest, search, and stream resolution passed (${streamHost}).` };
+      } catch (error) {
+        return {
+          index: index + 1,
+          name: sanitizeText(manifest?.name || manifest?.id || `Addon ${index + 1}`, 70),
+          version: sanitizeText(manifest?.version || 'unknown', 32),
+          status: 'failed',
+          stage,
+          elapsedMs: Date.now() - startedAt,
+          detail: sanitizeText(error?.message || error, 220),
+        };
+      }
+    }));
+  }
 
   async search(query, limit = 8) {
     const failures = [];

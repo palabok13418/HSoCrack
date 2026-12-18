@@ -71,11 +71,18 @@ export class IdleCleanupService {
   async snapshot() {
     const channel = await this.client.channels.fetch(this.config.voiceChannelId()).catch(() => null);
     const members = Array.from(channel?.members?.values?.() || []);
-    const otherMemberCount = members.filter((member) => member.id !== this.client.user?.id).length;
+    const botId = this.client.user?.id;
+    const botPresent = members.some((member) => member.id === botId);
+    const otherMemberCount = members.filter((member) => member.id !== botId).length;
+    const humanMemberCount = members.filter((member) => member.id !== botId && !member.user?.bot).length;
+    const otherBotCount = members.filter((member) => member.id !== botId && member.user?.bot).length;
     const state = this.store.state.idleCleanup || {};
     return {
       otherMemberCount,
-      botPresent: members.some((member) => member.id === this.client.user?.id),
+      humanMemberCount,
+      otherBotCount,
+      totalMemberCount: members.length,
+      botPresent,
       idleSince: Number(state.idleSince) || null,
       savedUntil: Number(state.savedUntil) || null,
       timeoutMinutes: this.config.emptyVoiceTimeoutMinutes,

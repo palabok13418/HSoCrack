@@ -24,6 +24,8 @@ export const config = {
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
+  lyricsProviderUrl: process.env.LYRICS_PROVIDER_URL?.trim() || '',
+  lyricsProviderToken: process.env.LYRICS_PROVIDER_TOKEN?.trim() || '',
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
@@ -46,6 +48,12 @@ export function validateConfig() {
   if (!/^\d{15,25}$/.test(config.voiceChannelId())) throw new Error('DISCORD_VOICE_CHANNEL_ID is not a valid Discord ID.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
+  if (config.lyricsProviderUrl) {
+    let lyricsUrl;
+    try { lyricsUrl = new URL(config.lyricsProviderUrl); }
+    catch { throw new Error('LYRICS_PROVIDER_URL must be a valid HTTPS URL.'); }
+    if (lyricsUrl.protocol !== 'https:') throw new Error('LYRICS_PROVIDER_URL must use HTTPS.');
+  }
   try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }
   catch { throw new Error('IDLE_SAVE_TIMEZONE must be a valid IANA time zone.'); }
 }

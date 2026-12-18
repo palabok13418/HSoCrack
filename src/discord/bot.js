@@ -8,6 +8,7 @@ import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
 import { VoiceChannelStatusService } from '../services/voice-channel-status.js';
 import { IdleCleanupService } from '../services/idle-cleanup.js';
+import { LyricsService } from '../services/lyrics-service.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -28,7 +29,8 @@ export async function startBot(config) {
     onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text),
   });
   const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
-  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup });
+  const lyrics = new LyricsService({ endpoint: config.lyricsProviderUrl, token: config.lyricsProviderToken });
+  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -129,5 +131,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup };
+  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup, lyrics };
 }

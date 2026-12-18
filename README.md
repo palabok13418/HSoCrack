@@ -20,7 +20,8 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a BitChord party hosted by the bot. |
 | `/end party` | End the bot-hosted BitChord party. |
-| `/status` | Show voice, addon, playback, queue, voice-recognition, party, and auto-reset status. |
+| `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
+| `/lyrics` | Show a live, word-synced lyrics card for the currently playing song in the text channel. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
 `/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
@@ -74,8 +75,10 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
+- `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
+- `/lyrics` uses `LYRICS_PROVIDER_URL` and `LYRICS_PROVIDER_TOKEN` when configured. The provider must be one you are authorized to query and display; it may return synchronized LRC or TTML. The bot renders a BitChord-inspired previous/current/next lyric panel and updates the active word while the song plays. Without a provider configured, `/lyrics` explains how to configure one.
 
-The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel.
+The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. `/lyrics` posts its synced display in the text channel where it is called; standard Discord bot accounts cannot publish a camera/Go Live video feed, so the bot does not attempt user-token or self-bot workarounds.
 
 ## Requirements and setup
 
