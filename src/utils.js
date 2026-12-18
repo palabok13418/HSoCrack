@@ -74,3 +74,30 @@ export function formatQueueMessage(current, queue = [], maxVisible = 20) {
 
   return lines.join('\n');
 }
+
+
+export function partyTrackForDisplay(track) {
+  if (!track || typeof track !== 'object') return null;
+  const videoId = String(track.videoId || track.id || '');
+  const title = sanitizeText(track.title || '', 180);
+  if (!videoId && !title) return null;
+  const durationMs = Number(track.durationMs);
+  const duration = Number.isFinite(durationMs) && durationMs > 0
+    ? durationMs / 1000
+    : Math.max(0, Number(track.duration) || 0);
+  return {
+    id: videoId,
+    title: title || 'Unknown title',
+    artist: sanitizeText(track.artist || 'Unknown artist', 180) || 'Unknown artist',
+    artwork: sanitizeText(track.thumbnailUrl || track.artwork || '', 1000),
+    duration,
+  };
+}
+
+export function partyQueueUpcomingTracks(queueState) {
+  if (!queueState || !Array.isArray(queueState.items)) return null;
+  const rawIndex = Number(queueState.index);
+  const index = Number.isSafeInteger(rawIndex) ? Math.max(-1, rawIndex) : -1;
+  const start = Math.min(queueState.items.length, index + 1);
+  return queueState.items.slice(start).map(partyTrackForDisplay).filter(Boolean);
+}

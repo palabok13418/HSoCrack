@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
-import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage } from '../utils.js';
+import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 
@@ -51,8 +51,18 @@ export class CommandHandler {
       case 'stop':
         await this.audio.stop();
         return this.respond('Playback stopped and the queue was cleared.', source);
-      case 'queue':
+      case 'queue': {
+        const party = this.party.current;
+        const partyQueue = partyQueueUpcomingTracks(party?.queue);
+        if (party && partyQueue !== null) {
+          const current = partyTrackForDisplay(party.playback?.track) || this.store.state.current;
+          return this.respond(
+            `**Bot-hosted BitChord party queue**\n${formatQueueMessage(current, partyQueue)}`,
+            source,
+          );
+        }
         return this.respond(formatQueueMessage(this.store.state.current, this.store.state.queue), source);
+      }
       case 'seek': {
         const seconds = typeof args.time === 'number' ? args.time : parseTime(args.time);
         if (seconds == null) throw new Error('Use a time like 1:25 or 85.');

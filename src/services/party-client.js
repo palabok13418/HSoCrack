@@ -1,6 +1,30 @@
 import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
+function normalizePartyQueue(queue) {
+  if (!queue || !Array.isArray(queue.items)) return null;
+  const rawSeq = Number(queue.seq);
+  const rawIndex = Number(queue.index);
+  const items = queue.items.slice(0, 100).filter((item) => item && typeof item === 'object').map((item) => {
+    const videoId = sanitizeText(item.videoId || item.id || '', 200);
+    if (!videoId) return null;
+    const durationMs = Number(item.durationMs);
+    return {
+      videoId,
+      title: sanitizeText(item.title || 'Unknown title', 180) || 'Unknown title',
+      artist: sanitizeText(item.artist || 'Unknown artist', 180) || 'Unknown artist',
+      thumbnailUrl: sanitizeText(item.thumbnailUrl || item.artwork || '', 1000),
+      durationMs: Number.isFinite(durationMs) && durationMs > 0 ? Math.floor(durationMs) : 0,
+      fromAutoplay: Boolean(item.fromAutoplay),
+    };
+  }).filter(Boolean);
+  return {
+    seq: Number.isSafeInteger(rawSeq) && rawSeq >= 0 ? rawSeq : 0,
+    index: Number.isSafeInteger(rawIndex) ? Math.max(-1, rawIndex) : -1,
+    items,
+  };
+}
+
 export function partyCapacityForVoiceChannel(channel) {
   const participantCount = Number(channel?.members?.size);
   if (!Number.isSafeInteger(participantCount) || participantCount < 1) {
@@ -60,6 +84,9 @@ export class BitChordPartyClient {
       ownMemberId: data.you?.memberId || data.you?.id || '',
       members: Array.isArray(data.party?.members) ? data.party.members : [],
       maxMembers: Number.isInteger(data.party?.maxMembers) ? data.party.maxMembers : maxMembers,
+      queue: null,
+      playback: null,
+      needsInitialSnapshot: true,
     };
     await this.store.update((state) => { state.party = party; });
     this.lastPlaybackSeqByParty.delete(party.code);
@@ -120,7 +147,9 @@ export class BitChordPartyClient {
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping', clientMs: Date.now() }));
       }, 20000);
       socket.send(JSON.stringify({ type: 'sync' }));
-      this.syncSnapshot();
+      // Seed the just-created room once. On reconnect, the party server's
+      // queue is authoritative and must not be replaced by a stale local copy.
+      if (this.current?.needsInitialSnapshot === true) this.syncSnapshot();
       console.info(`[party] Connected to bot-created party ${party.code}.`);
     });
     socket.on('message', (raw) => {
@@ -146,8 +175,16 @@ export class BitChordPartyClient {
   handleFrame(frame, partyCode = this.current?.code) {
     if (frame.type === 'welcome' && Array.isArray(frame.party?.members)) {
       const members = frame.party.members;
+      const queue = normalizePartyQueue(frame.party.queue);
       void this.store.update((state) => {
-        if (state.party?.code === partyCode) state.party.members = members;
+        if (state.party?.code !== partyCode) return;
+        state.party.members = members;
+        if (queue && (!state.party.queue || queue.seq >= Number(state.party.queue.seq || 0))) {
+          state.party.queue = queue;
+        }
+        if (frame.party.playback && typeof frame.party.playback === 'object') {
+          state.party.playback = frame.party.playback;
+        }
       });
       this.forwardPlayback(frame.party.playback, partyCode);
       return;
@@ -160,7 +197,13 @@ export class BitChordPartyClient {
       return;
     }
 
+    if (frame.type === 'queue') {
+      this.updatePartyQueue(frame.queue, partyCode);
+      return;
+    }
+
     if (frame.type === 'state') {
+      this.updatePartyPlayback(frame.playback, partyCode);
       this.forwardPlayback(frame.playback, partyCode);
       return;
     }
@@ -171,6 +214,35 @@ export class BitChordPartyClient {
     if (frame.type === 'bye') {
       console.warn('[party] The BitChord party server ended this membership.');
     }
+  }
+
+  updatePartyQueue(queue, partyCode) {
+    const snapshot = normalizePartyQueue(queue);
+    if (!snapshot) return false;
+    void this.store.update((state) => {
+      if (state.party?.code !== partyCode) return;
+      const previousSeq = Number(state.party.queue?.seq);
+      if (Number.isSafeInteger(previousSeq) && snapshot.seq < previousSeq) return;
+      state.party.queue = snapshot;
+      if (state.party.needsInitialSnapshot === true) state.party.needsInitialSnapshot = false;
+    });
+    return true;
+  }
+
+  updatePartyPlayback(playback, partyCode) {
+    if (!playback || typeof playback !== 'object') return false;
+    void this.store.update((state) => {
+      if (state.party?.code !== partyCode) return;
+      const previousSeq = Number(state.party.playback?.seq);
+      const nextSeq = Number(playback.seq);
+      if (Number.isSafeInteger(previousSeq) && Number.isSafeInteger(nextSeq) && nextSeq < previousSeq) return;
+      state.party.playback = playback;
+      const queueIndex = Number(playback.queueIndex);
+      if (state.party.queue && Number.isSafeInteger(queueIndex)) {
+        state.party.queue.index = Math.max(-1, queueIndex);
+      }
+    });
+    return true;
   }
 
   forwardPlayback(playback, partyCode) {
@@ -217,7 +289,8 @@ export class BitChordPartyClient {
 
   syncQueue() {
     const queue = (this.store.state.queue || []).map((track) => this.toWireTrack(track)).filter((track) => track.videoId);
-    return this.control('setQueue', { queue, queueIndex: 0 });
+    // HSoCrack stores the current track separately, so every synced item is upcoming.
+    return this.control('setQueue', { queue, queueIndex: -1 });
   }
 
   syncSnapshot() {
