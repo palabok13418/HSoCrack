@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
     root: activityRoot,
     envDir: projectRoot,
     define: {
-      __DISCORD_CLIENT_ID__: JSON.stringify(env.DISCORD_CLIENT_ID || '1582977609359294616'),
+      __DISCORD_CLIENT_ID__: JSON.stringify(process.env.DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID || '1582977609359294616'),
     },
     build: {
       outDir: path.join(activityRoot, 'dist'),

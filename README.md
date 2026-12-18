@@ -38,7 +38,7 @@ Launch it with `/activity`, or use the app's automatically-created **Launch** En
 
 1. Add `DISCORD_CLIENT_SECRET` to the host environment from **Developer Portal → OAuth2 → Client Secret**. Keep it private. The Activity uses it only on the server to exchange the short-lived OAuth code.
 2. In **Developer Portal → Activities → Settings**, enable **Activities**. Discord creates a default **Launch** Entry Point command.
-3. Under **Activities → URL Mappings**, map the prefix `/` to the public HTTPS domain serving this HSoCrack process. The host must expose the configured `PORT` to the internet over HTTPS. HSoCrack listens on `0.0.0.0` and uses the host-provided `PORT` (defaults to `3000`).
+3. Enable the public HTTPS web address for this app in your host. On FadeHost Bot Hosting, open the bot's **Settings → Web address** and enable it; FadeHost supplies `PORT` automatically. Under **Activities → URL Mappings**, map the prefix `/` to that public HTTPS address. HSoCrack listens on `0.0.0.0` and uses the host-provided `PORT` (defaults to `3000`).
 4. Under **OAuth2 → Redirects**, add Discord's Activity placeholder redirect URI `https://127.0.0.1`.
 5. Keep `DISCORD_CLIENT_ID` set to this same Discord application. The Activity requests only the `identify` OAuth scope.
 6. Restart using `npm start`. Its prestart step builds the Activity bundle before starting the bot and web server.
