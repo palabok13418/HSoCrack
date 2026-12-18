@@ -289,6 +289,9 @@ export class AudioService {
       _partyPositionMs: Math.max(0, Number(positionMs) || 0),
     };
     this.stopPlayer();
+    if (this.player.state.status !== AudioPlayerStatus.Idle) {
+      await entersState(this.player, AudioPlayerStatus.Idle, 5000);
+    }
     await this.store.update((state) => {
       if (state.current) state.history = [...(state.history || []), state.current].slice(-30);
       state.current = null;
