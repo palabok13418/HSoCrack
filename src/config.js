@@ -22,13 +22,15 @@ export const config = {
   clientId: process.env.DISCORD_CLIENT_ID?.trim() || '1582977609359294616',
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
-  commandPrefix: process.env.COMMAND_PREFIX?.trim() || '!b',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
   maxQueueLength: int(process.env.MAX_QUEUE_LENGTH, 100, 1, 500),
+  emptyVoiceTimeoutMinutes: int(process.env.EMPTY_VOICE_TIMEOUT_MINUTES, 10, 5, 10),
+  emptyVoiceTimeoutMs: int(process.env.EMPTY_VOICE_TIMEOUT_MINUTES, 10, 5, 10) * 60_000,
+  idleSaveTimeZone: process.env.IDLE_SAVE_TIMEZONE?.trim() || 'America/Los_Angeles',
   voskModelPath: path.resolve(process.env.VOSK_MODEL_PATH || './models/vosk-model-small-en-us-0.15-onnx-int8'),
   voiceCommandsInitiallyEnabled: bool(process.env.VOICE_COMMANDS_ENABLED, false),
   ttsEnabled: bool(process.env.TTS_ENABLED, true),
@@ -44,4 +46,6 @@ export function validateConfig() {
   if (!/^\d{15,25}$/.test(config.voiceChannelId())) throw new Error('DISCORD_VOICE_CHANNEL_ID is not a valid Discord ID.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
+  try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }
+  catch { throw new Error('IDLE_SAVE_TIMEZONE must be a valid IANA time zone.'); }
 }

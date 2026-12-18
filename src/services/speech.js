@@ -68,7 +68,7 @@ export class SpeechService {
     await this.load();
     if (connection) this.bind(connection);
     this.enabled = true;
-    console.info('[speech] Voice commands enabled; listening for wake phrases.');
+    console.info('[speech] Voice commands enabled; listening for the single wake phrase “Hey Bit”.');
   }
 
   disable() {

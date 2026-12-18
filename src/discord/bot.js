@@ -24,7 +24,6 @@ export async function startBot(config) {
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
   const audio = new AudioService({ client, config, store, addon, party });
   const channelStatus = new VoiceChannelStatusService({ client, config, store });
-  audio.onPlaybackUpdate = () => channelStatus.sync();
   const speech = new SpeechService({ modelPath: config.voskModelPath, onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text) });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech });
 

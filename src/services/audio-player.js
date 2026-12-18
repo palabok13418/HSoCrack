@@ -431,6 +431,21 @@ export class AudioService {
     this.party.control('queueClear');
   }
 
+  async resetPlaybackState() {
+    this.stopPlayer();
+    await this.store.update((state) => {
+      state.current = null;
+      state.queue = [];
+      state.history = [];
+      state.loopMode = 'off';
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+    });
+    this.notifyPlaybackUpdate();
+    this.party.control('pause');
+    this.party.control('queueClear');
+  }
+
   async replay() {
     const current = this.store.state.current;
     if (!current) return false;

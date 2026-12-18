@@ -2,24 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commandData } from '../src/discord/commands.js';
 
-test('publishes the categorized Discord command menu', () => {
-  const names = commandData.map((command) => command.name);
-  assert.deepEqual(names, ['music', 'queue', 'party', 'voicecommands', 'setup', 'settings', 'status', 'help']);
+test('publishes only the simplified slash command roots', () => {
+  assert.deepEqual(commandData.map((command) => command.name), [
+    'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop',
+    'end', 'start', 'transfer', 'status', 'save',
+  ]);
 });
 
-test('music commands are exposed as native subcommands', () => {
-  const music = commandData.find((command) => command.name === 'music');
-  const names = music.options.map((option) => option.name);
-  for (const name of ['play', 'playnow', 'search', 'pause', 'resume', 'skip', 'previous', 'stop', 'seek', 'replay', 'shuffle', 'loop', 'nowplaying']) {
-    assert.ok(names.includes(name), `missing /music ${name}`);
+test('play accepts a search phrase for its interactive result menu', () => {
+  const play = commandData.find((command) => command.name === 'play');
+  assert.equal(play.options[0].name, 'song');
+  assert.equal(play.options[0].required, true);
+});
+
+test('party and ownership commands use the requested grouped paths', () => {
+  const end = commandData.find((command) => command.name === 'end');
+  const start = commandData.find((command) => command.name === 'start');
+  const transfer = commandData.find((command) => command.name === 'transfer');
+  assert.deepEqual(end.options.map((option) => option.name), ['everything', 'party']);
+  assert.deepEqual(start.options.map((option) => option.name), ['party']);
+  assert.deepEqual(transfer.options.map((option) => option.name), ['ownership']);
+});
+
+test('removes old grouped music, queue, settings, text-help, and voice-toggle commands', () => {
+  const roots = commandData.map((command) => command.name);
+  for (const removed of ['music', 'queue', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
+    assert.ok(!roots.includes(removed), `unexpected command root: ${removed}`);
   }
-  assert.ok(music.options.find((option) => option.name === 'play').options.find((option) => option.name === 'song').autocomplete);
-});
-
-test('queue and party commands are grouped under their own roots', () => {
-  const queue = commandData.find((command) => command.name === 'queue');
-  const party = commandData.find((command) => command.name === 'party');
-  assert.deepEqual(queue.options.map((option) => option.name), ['show', 'next', 'remove', 'clear', 'move']);
-  assert.deepEqual(party.options.map((option) => option.name), ['create', 'end', 'status']);
-  assert.ok(!commandData.some((command) => command.name === 'volume'));
 });

@@ -6,6 +6,15 @@ const DEFAULT_STATE = () => ({
   deviceId: uuid(),
   queue: [],
   current: null,
+  history: [],
+  loopMode: 'off',
+  currentStartedAt: null,
+  currentPausedAt: null,
+  idleCleanup: {
+    idleSince: null,
+    savedUntil: null,
+    lastCleanupAt: null,
+  },
   settings: {
     djRoleId: process.env.DJ_ROLE_ID || '',
     permissionMode: 'dj_only',
@@ -27,21 +36,21 @@ export class StateStore {
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
       const parsed = JSON.parse(raw);
-      const settings = { ...DEFAULT_STATE().settings, ...(parsed.settings || {}) };
-      // An explicit environment setting takes precedence over saved state.
-      // This lets hosted deployments keep voice commands enabled across restarts,
-      // even if an older state.json recorded the feature as disabled.
+      const defaults = DEFAULT_STATE();
+      const settings = { ...defaults.settings, ...(parsed.settings || {}) };
       const voiceCommandsEnv = process.env.VOICE_COMMANDS_ENABLED;
       if (voiceCommandsEnv != null && voiceCommandsEnv.trim() !== '') {
         settings.voiceCommandsEnabled = ['1', 'true', 'yes', 'on'].includes(voiceCommandsEnv.trim().toLowerCase());
       }
       this.state = {
-        ...DEFAULT_STATE(),
+        ...defaults,
         ...parsed,
         settings,
+        idleCleanup: { ...defaults.idleCleanup, ...(parsed.idleCleanup || {}) },
         queue: Array.isArray(parsed.queue) ? parsed.queue : [],
+        history: Array.isArray(parsed.history) ? parsed.history : [],
+        loopMode: ['off', 'track', 'queue'].includes(parsed.loopMode) ? parsed.loopMode : 'off',
       };
-      // Discard the obsolete message-card ID from older state files.
       delete this.state.nowPlayingMessageId;
     } catch (error) {
       if (error.code !== 'ENOENT') {
