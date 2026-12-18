@@ -63,6 +63,10 @@ export class CommandHandler {
       .setTitle('🎤 ' + sanitizeText(track.title, 200))
       .setDescription(description + '\n\n' + progressBar)
       .setFooter({ text: result.source + ' · ' + formatDuration(positionMs / 1000) + ' · synchronized lyrics' });
+    if (result.attributionUrl) {
+      const label = result.attributionLabel || 'lrc.red';
+      embed.addFields({ name: 'Lyrics credit', value: '[' + label + '](' + result.attributionUrl + ')', inline: true });
+    }
     const artist = sanitizeText(track.artist || '', 180);
     if (artist) embed.setAuthor({ name: artist });
     try {

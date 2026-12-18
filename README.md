@@ -76,7 +76,8 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
-- `/lyrics` uses `LYRICS_PROVIDER_URL` and `LYRICS_PROVIDER_TOKEN` when configured. The provider must be one you are authorized to query and display; it may return synchronized LRC or TTML. The bot renders a BitChord-inspired previous/current/next lyric panel and updates the active word while the song plays. Without a provider configured, `/lyrics` explains how to configure one.
+- `/lyrics` tries synchronized lyrics in this order: `lrc.red → PaxSenix → BiniLyrics → BetterLyrics → LyricsPlus → Unison`. It parses LRC, TTML, and word-timed LyricsPlus/Apple Music responses into the live BitChord-inspired lyrics panel. Each source is attempted only after the earlier sources miss or fail.
+- `LRC_RED_CONTACT_EMAIL` is sent in the lrc.red client identity header; the Discord panel links back to lrc.red when its catalog supplies the lyrics. `PAXSENIX_API_KEY` is required for that fallback and may be left blank to skip it. The other fallback providers need no additional secret.
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. `/lyrics` posts its synced display in the text channel where it is called; standard Discord bot accounts cannot publish a camera/Go Live video feed, so the bot does not attempt user-token or self-bot workarounds.
 
@@ -92,8 +93,9 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
 3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`.
-5. Install dependencies with `npm install`.
-6. Start with `npm start`.
+5. Set `LRC_RED_CONTACT_EMAIL`; add `PAXSENIX_API_KEY` when you have a PaxSenix API key.
+6. Install dependencies with `npm install`.
+7. Start with `npm start`.
 
 The bot registers these slash commands automatically to the one configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. It does not need Message Content Intent because text commands have been removed.
 

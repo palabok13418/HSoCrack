@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LyricsService, parseLrc, parseTtml, selectLyricFrame, formatLyricWords } from '../src/services/lyrics-service.js';
+import {
+  LYRICS_PROVIDER_ORDER,
+  LyricsService,
+  parseLrc,
+  parseTtml,
+  selectLyricFrame,
+  formatLyricWords,
+} from '../src/services/lyrics-service.js';
 
 test('parses line-synced and word-synced LRC', () => {
   const lines = parseLrc([
@@ -42,7 +49,27 @@ test('selects the active lyric line and marks its active word', () => {
   assert.match(rendered, /__second__/);
 });
 
-test('requires a configured authorized provider instead of scraping lyric sites by default', async () => {
+test('tries the requested providers in the configured strict order', async () => {
+  assert.deepEqual(LYRICS_PROVIDER_ORDER, ['lrc.red', 'PaxSenix', 'BiniLyrics', 'BetterLyrics', 'LyricsPlus', 'Unison']);
   const service = new LyricsService();
-  await assert.rejects(() => service.lookup({ title: 'Song', artist: 'Artist' }), /No authorized lyrics provider is configured/);
+  const calls = [];
+  service.fetchLrcRed = async () => { calls.push('lrc.red'); return null; };
+  service.fetchPaxsenix = async () => { calls.push('PaxSenix'); return null; };
+  service.fetchBiniLyrics = async () => { calls.push('BiniLyrics'); return null; };
+  service.fetchBetterLyrics = async () => { calls.push('BetterLyrics'); return null; };
+  service.fetchLyricsPlus = async () => { calls.push('LyricsPlus'); return null; };
+  service.fetchUnison = async () => { calls.push('Unison'); return { lines: [{ timeMs: 1000, text: 'Test line', words: [] }], source: 'Unison' }; };
+  const result = await service.lookup({ title: 'Song', artist: 'Artist', duration: 180 });
+  assert.equal(result.source, 'Unison');
+  assert.deepEqual(calls, ['lrc.red', 'PaxSenix', 'BiniLyrics', 'BetterLyrics', 'LyricsPlus', 'Unison']);
+});
+
+test('requires a contact email before requesting lrc.red', async () => {
+  const service = new LyricsService();
+  await assert.rejects(() => service.fetchLrcRed({ title: 'Song', artist: 'Artist', durationSeconds: 180 }), /LRC_RED_CONTACT_EMAIL/);
+});
+
+test('requires a PaxSenix API key before making its fallback request', async () => {
+  const service = new LyricsService();
+  await assert.rejects(() => service.fetchPaxsenix({ title: 'Song', artist: 'Artist' }), /PAXSENIX_API_KEY/);
 });

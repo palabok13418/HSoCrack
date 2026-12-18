@@ -29,7 +29,7 @@ export async function startBot(config) {
     onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text),
   });
   const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
-  const lyrics = new LyricsService({ endpoint: config.lyricsProviderUrl, token: config.lyricsProviderToken });
+  const lyrics = new LyricsService({ lrcRedContactEmail: config.lrcRedContactEmail, paxsenixApiKey: config.paxsenixApiKey });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
