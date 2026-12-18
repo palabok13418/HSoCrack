@@ -94,20 +94,29 @@ export class ActivityServer {
     const key = createHash('sha256').update(token).digest('hex');
     const cached = this.authCache.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.user;
-    const response = await fetch('https://discord.com/api/users/@me',{
+    const response = await fetch('https://discord.com/api/v10/users/@me',{
       headers:{authorization:'Bearer '+token}, signal:AbortSignal.timeout(8000),
     });
     const user = await response.json().catch(()=>({}));
     if (!response.ok || !user.id) throw Object.assign(new Error('Your Discord Activity session expired. Reopen the Activity.'),{status:401});
+    const guildResponse = await fetch('https://discord.com/api/v10/users/@me/guilds?limit=200',{
+      headers:{authorization:'Bearer '+token}, signal:AbortSignal.timeout(8000),
+    });
+    const guilds = await guildResponse.json().catch(()=>null);
+    if (!guildResponse.ok || !Array.isArray(guilds)) {
+      throw Object.assign(new Error('Discord could not verify your server membership. Reopen the Activity.'),{status:403});
+    }
+    if (!guilds.some((guild)=>guild.id===this.config.guildId())) {
+      throw Object.assign(new Error('You must be a member of the configured HSoCrack server to use this Activity.'),{status:403});
+    }
     const safeUser = {id:user.id,username:sanitizeText(user.username || '',80)};
     this.authCache.set(key,{user:safeUser,expiresAt:Date.now()+240000});
     if (this.authCache.size > 500) for (const [hash,value] of this.authCache) if (value.expiresAt <= Date.now()) this.authCache.delete(hash);
     return safeUser;
   }
-  requireConfiguredChannel(url) {
-    if (url.searchParams.get('guild_id') !== this.config.guildId()
-      || url.searchParams.get('channel_id') !== this.config.voiceChannelId()) {
-      throw Object.assign(new Error('Open this Activity inside the configured HSoCrack voice channel.'),{status:403});
+  requireConfiguredGuild(url) {
+    if (url.searchParams.get('guild_id') !== this.config.guildId()) {
+      throw Object.assign(new Error('Open this Activity from a channel in the configured HSoCrack server.'),{status:403});
     }
   }
   beginLyricsLookup(track,key) {
@@ -209,7 +218,7 @@ export class ActivityServer {
     if (request.method==='GET' && ['/api/activity/state','/api/artwork'].includes(url.pathname)) {
       try {
         await this.authenticatedUser(request);
-        this.requireConfiguredChannel(url);
+        this.requireConfiguredGuild(url);
         if (url.pathname==='/api/artwork') {
           const result = await this.artwork(url.searchParams.get('url'));
           response.writeHead(200,{'content-type':result.contentType,'cache-control':'private, max-age=300','x-content-type-options':'nosniff'});

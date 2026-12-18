@@ -137,7 +137,7 @@ async function loadArtwork(value, sdk) {
     return;
   }
   try {
-    const query = new URLSearchParams({ guild_id: sdk.guildId || '', channel_id: sdk.channelId || '', url });
+    const query = new URLSearchParams({ guild_id: sdk.guildId || '', url });
     const response = await fetch('/api/artwork?' + query, {
       headers: { Authorization: 'Bearer ' + authToken },
     });
@@ -181,7 +181,7 @@ function paint() {
 }
 async function pollState(sdk) {
   try {
-    const query = new URLSearchParams({ guild_id: sdk.guildId || '', channel_id: sdk.channelId || '' });
+    const query = new URLSearchParams({ guild_id: sdk.guildId || '' });
     const response = await fetch('/api/activity/state?' + query, {
       headers: { Authorization: 'Bearer ' + authToken },
       cache: 'no-store',
@@ -210,14 +210,14 @@ async function connect() {
     }
   });
   await sdk.ready();
-  if (!sdk.guildId || !sdk.channelId) throw new Error('Open this Activity from the configured HSoCrack Discord voice channel.');
+  if (!sdk.guildId) throw new Error('Open this Activity inside the configured HSoCrack server.');
   el('channel-label').textContent = 'Discord voice channel';
   const { code } = await sdk.commands.authorize({
     client_id: CLIENT_ID,
     response_type: 'code',
     state: crypto.randomUUID(),
     prompt: 'none',
-    scope: ['identify'],
+    scope: ['identify', 'guilds'],
   });
   const tokenResponse = await fetch('/api/token', {
     method: 'POST',

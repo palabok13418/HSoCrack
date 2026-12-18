@@ -43,7 +43,7 @@ Launch it with `/activity`, or use the app's automatically-created **Launch** En
 5. Keep `DISCORD_CLIENT_ID` set to this same Discord application. The Activity requests only the `identify` OAuth scope.
 6. Restart using `npm start`. Its prestart step builds the Activity bundle before starting the bot and web server.
 
-The Activity is restricted to the configured `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`. It can be tested by the application owner and developer-team members while the app is in development; making it available to other users may require completing Discord's app distribution requirements.
+The Activity checks that each participant belongs to the configured `DISCORD_GUILD_ID` and can be launched from any text or voice channel in that server. Its player reads the bot's current playback from the configured `DISCORD_VOICE_CHANNEL_ID`. It can be tested by the application owner and developer-team members while the app is in development; making it available to other users may require completing Discord's app distribution requirements.
 
 ## Automatic empty-channel cleanup
 
