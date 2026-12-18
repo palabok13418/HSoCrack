@@ -96,8 +96,6 @@ export class CommandHandler {
         await this.idleCleanup.refresh();
         return this.respond('The BitChord party has ended.', source);
       }
-      case 'transfer-ownership':
-        return this.respond('Use **/transfer ownership** in Discord to choose a party member from the selection menu.', source);
       case 'save': {
         const until = await this.idleCleanup.saveUntilTomorrow();
         const stamp = new Intl.DateTimeFormat('en-US', {
@@ -151,27 +149,6 @@ export class CommandHandler {
     return [new ActionRowBuilder().addComponents(menu)];
   }
 
-  createTransferMenu(userId) {
-    const party = this.party.current;
-    if (!party?.code) throw new Error('The bot is not hosting a BitChord party.');
-    const members = (Array.isArray(party.members) ? party.members : [])
-      .filter((member) => (member.memberId || member.id) !== party.ownMemberId);
-    if (!members.length) throw new Error('There are no other members in the BitChord party to transfer ownership to.');
-    const menu = new StringSelectMenuBuilder()
-      .setCustomId(`bitchord:transfer:${userId}`)
-      .setPlaceholder('Choose a current BitChord party member')
-      .setMinValues(1)
-      .setMaxValues(1)
-      .addOptions(members.slice(0, 25).map((member) => {
-        const memberId = member.memberId || member.id;
-        return {
-          label: sanitizeText(member.displayName || member.name || `Party member ${memberId}`, 100) || `Party member ${memberId}`,
-          description: member.connected === false ? 'Disconnected from the party' : 'Connected to the party',
-          value: String(memberId),
-        };
-      }));
-    return [new ActionRowBuilder().addComponents(menu)];
-  }
 
   async handleSelectMenu(interaction) {
     if (interaction.customId.startsWith('bitchord:play:')) {
@@ -203,26 +180,6 @@ export class CommandHandler {
       return true;
     }
 
-    if (interaction.customId.startsWith('bitchord:transfer:')) {
-      const ownerId = interaction.customId.split(':')[2];
-      if (interaction.user.id !== ownerId) {
-        await interaction.reply({ content: 'Only the person who opened this ownership menu can use it.', ephemeral: true });
-        return true;
-      }
-      const memberId = interaction.values[0];
-      const member = (this.party.current?.members || []).find((item) => (item.memberId || item.id) === memberId);
-      await interaction.deferUpdate();
-      try {
-        await this.party.transferOwnershipToMember(memberId);
-        await interaction.editReply({
-          content: `Ownership was handed off. **${sanitizeText(member?.displayName || 'The selected member', 100)}** is now the only remaining party member and becomes its host.`,
-          components: [],
-        });
-      } catch (error) {
-        await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, components: [] });
-      }
-      return true;
-    }
     return false;
   }
 
@@ -269,15 +226,6 @@ export class CommandHandler {
         text = await this.execute(subcommand === 'everything' ? 'end-everything' : 'party-end', { member, userId, source: 'slash' });
       } else if (name === 'start') {
         text = await this.execute('party-create', { member, userId, source: 'slash' });
-      } else if (name === 'transfer') {
-        await this.requireControl(member, 'party');
-        const components = this.createTransferMenu(userId);
-        const otherCount = (this.party.current?.members || []).filter((item) => (item.memberId || item.id) !== this.party.current?.ownMemberId).length;
-        const note = otherCount > 1
-          ? '\n\nNote: BitChord currently only promotes an unspecified remaining member when the host leaves. A selected member can be guaranteed the new host only when they are the sole other member.'
-          : '\n\nSelecting this sole other member lets BitChord promote them when the bot leaves the party.';
-        await interaction.editReply({ content: `Select the party member to receive ownership.${note}`, components });
-        return;
       } else if (name === 'save') {
         text = await this.execute('save', { member, userId, source: 'slash' });
       } else if (name === 'status') {

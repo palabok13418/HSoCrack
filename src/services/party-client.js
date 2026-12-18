@@ -188,46 +188,6 @@ export class BitChordPartyClient {
     });
   }
 
-  async transferOwnershipToMember(memberId) {
-    const party = this.current;
-    if (!party?.code || !party?.token) throw new Error('The bot is not hosting a BitChord party.');
-
-    const members = Array.isArray(party.members) ? party.members : [];
-    const remaining = members.filter((member) => (member.memberId || member.id) !== party.ownMemberId);
-    const selected = remaining.find((member) => (member.memberId || member.id) === memberId);
-    if (!selected) throw new Error('That member is no longer in the BitChord party.');
-    if (selected.connected === false) throw new Error('That member must be connected to the BitChord party to receive ownership.');
-    if (remaining.length !== 1) {
-      throw new Error('BitChord’s public party server does not provide a direct owner-selection action. It only promotes an unspecified remaining member when the host leaves. To make the selected member the guaranteed next owner, they must be the only other member in the party.');
-    }
-
-    // The public backend promotes a remaining member when the host leaves.
-    // Requiring exactly one remaining member makes the succession deterministic.
-    this.stopping = true;
-    clearTimeout(this.reconnectTimer);
-    clearInterval(this.pingTimer);
-    this.socket?.close(1000, 'Party ownership handed off');
-    this.socket = null;
-
-    try {
-      const response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}/leave`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${party.token}` },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(sanitizeText(body.message || body.error || `BitChord returned HTTP ${response.status} while handing off ownership.`, 220));
-      }
-      await this.store.update((state) => { state.party = null; });
-      console.info(`[party] Host membership left for member ${memberId}; they are now the only remaining member.`);
-      return true;
-    } catch (error) {
-      this.stopping = false;
-      this.connect();
-      throw error;
-    }
-  }
 
   async end() {
     const party = this.current;

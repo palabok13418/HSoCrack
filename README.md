@@ -19,15 +19,10 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a BitChord party hosted by the bot. |
 | `/end party` | End the bot-hosted BitChord party. |
-| `/transfer ownership` | Show a selection menu of the current BitChord party members. |
 | `/status` | Show voice, addon, playback, queue, voice-recognition, party, and auto-reset status. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
 `/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
-
-### BitChord ownership handoff limitation
-
-The public BitChord party protocol currently provides host succession when the host leaves, but does not provide a direct action to nominate a particular member. The bot therefore only completes a selected handoff when that person is the **only other member** in the party; the server then has exactly one possible member to promote. When multiple other members remain, the menu explains that the requested target cannot be guaranteed and the bot leaves the party unchanged.
 
 ## Automatic empty-channel cleanup
 
@@ -101,7 +96,7 @@ The bot registers these slash commands automatically to the one configured serve
 
 The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot can create its own party and reconnect only to a party it created. It does not join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
 
-The bot can end a party by removing its host membership and kicking current listeners. Ownership transfer uses the protocol's host-leaves succession behavior as described above; the bot does not claim to support a targeted handoff when multiple members could inherit host status.
+The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
 ## Tests and hosting
 

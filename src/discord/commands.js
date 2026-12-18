@@ -32,10 +32,6 @@ export const commandData = [
     .setName('start')
     .setDescription('Start a BitChord feature.')
     .addSubcommand((subcommand) => subcommand.setName('party').setDescription('Create a new BitChord listening party.')),
-  new SlashCommandBuilder()
-    .setName('transfer')
-    .setDescription('Transfer BitChord party ownership.')
-    .addSubcommand((subcommand) => subcommand.setName('ownership').setDescription('Choose a current party member as the next owner.')),
   new SlashCommandBuilder().setName('status').setDescription('View the bot, playback, voice, and party status.'),
   new SlashCommandBuilder().setName('save').setDescription('Keep the current playback state from auto-resetting until tomorrow.'),
 ].map((command) => command.toJSON());

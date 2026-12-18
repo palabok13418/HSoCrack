@@ -5,7 +5,7 @@ import { commandData } from '../src/discord/commands.js';
 test('publishes only the simplified slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
     'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop',
-    'end', 'start', 'transfer', 'status', 'save',
+    'end', 'start', 'status', 'save',
   ]);
 });
 
@@ -15,13 +15,12 @@ test('play accepts a search phrase for its interactive result menu', () => {
   assert.equal(play.options[0].required, true);
 });
 
-test('party and ownership commands use the requested grouped paths', () => {
+test('party commands use the requested grouped paths without an ownership-transfer command', () => {
   const end = commandData.find((command) => command.name === 'end');
   const start = commandData.find((command) => command.name === 'start');
-  const transfer = commandData.find((command) => command.name === 'transfer');
   assert.deepEqual(end.options.map((option) => option.name), ['everything', 'party']);
   assert.deepEqual(start.options.map((option) => option.name), ['party']);
-  assert.deepEqual(transfer.options.map((option) => option.name), ['ownership']);
+  assert.ok(!commandData.some((command) => command.name === 'transfer'));
 });
 
 test('removes old grouped music, queue, settings, text-help, and voice-toggle commands', () => {

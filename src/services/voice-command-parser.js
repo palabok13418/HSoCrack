@@ -15,7 +15,6 @@ export function parseVoiceCommand(text) {
   if (/^(?:end|stop) everything$/.test(value)) return { action: 'end-everything' };
   if (/^(?:start|create)(?: a)? party$/.test(value)) return { action: 'party-create' };
   if (/^end(?: the)? party$/.test(value)) return { action: 'party-end' };
-  if (/^transfer ownership$/.test(value)) return { action: 'transfer-ownership' };
   if (/^(?:save|save it|save until tomorrow)$/.test(value)) return { action: 'save' };
   if (/^(?:status|bot status)$/.test(value)) return { action: 'status' };
   if ((match = value.match(/^(?:play|put on|start playing)\s+(.+)$/))) {
