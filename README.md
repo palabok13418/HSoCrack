@@ -107,6 +107,8 @@ The configured default party API is `https://api.bitchord.kushagrasingh.in`. The
 
 New parties use the **current participant count in the configured Discord voice channel** as their BitChord capacity, capped at BitChord's maximum of **10** devices. HSoCrack itself is included because its host device occupies one BitChord slot. BitChord requires a minimum capacity of **2**, so a voice channel with only the bot present is raised to 2. The capacity is set when `/start party` is used; it does not automatically change as people later join or leave the Discord voice channel.
 
+When another BitChord member starts or changes the party's current song, HSoCrack reads the party playback state, searches the configured addon sources for an exact title-and-artist match, and plays that audio into its fixed Discord voice channel. Remote pause, resume, and seek changes are mirrored when the matching track is loaded. The bot ignores its own echoed BitChord updates so the Discord-to-party and party-to-Discord paths do not loop. The bot does not capture or relay BitChord's device audio; it resolves a separate stream through the configured addons.
+
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
 ## Tests and hosting

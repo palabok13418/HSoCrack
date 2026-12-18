@@ -9,8 +9,8 @@ import text2wav from 'text2wav';
 
 
 function normalizeAudioText(value) {
-  return String(value || '').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
 export function wavToDiscordPcm(input) {
@@ -242,6 +242,16 @@ export class AudioService {
     if (!playback.isPlaying) {
       if (this.loadedPartyTrackIdentity === identity && this.player.state.status === AudioPlayerStatus.Playing) {
         await this.pause({ syncParty: false });
+      }
+      if (this.loadedPartyTrackIdentity === identity && this.store.state.current) {
+        const currentStart = Number(this.store.state.currentStartedAt) || 0;
+        const pausedAt = Number(this.store.state.currentPausedAt) || Date.now();
+        const localPositionMs = currentStart ? Math.max(0, pausedAt - currentStart) : 0;
+        const remotePositionMs = Math.max(0, Number(playback.positionMs) || 0);
+        if (Math.abs(remotePositionMs - localPositionMs) > 5000) {
+          await this.seek(remotePositionMs / 1000, { syncParty: false });
+          await this.pause({ syncParty: false });
+        }
       }
       return true;
     }

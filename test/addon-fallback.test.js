@@ -39,3 +39,24 @@ test('addon chain reports a clear failure when all three sources fail', async ()
     /all 3 configured addons/i,
   );
 });
+
+
+test('party track lookup finds an exact title and artist on a fallback addon', async () => {
+  const chain = new AddonChain([
+    'https://primary.example/manifest.json',
+    'https://fallback-one.example/manifest.json',
+  ]);
+  chain.clients = [
+    { search: async () => [{ id: 'wrong-id', title: 'Stay With Me (Live)', artist: 'Sam Smith' }] },
+    { search: async () => [
+      { id: 'wrong-artist', title: 'Stay With Me', artist: 'Calvin Harris', duration: 190 },
+      { id: 'correct-id', title: 'Stay With Me', artist: 'Sam Smith', duration: 191 },
+    ] },
+  ];
+
+  const match = await chain.findMatchingTrack('Stay With Me', 'Sam Smith', { durationMs: 190500 });
+
+  assert.equal(match.id, 'correct-id');
+  assert.equal(match._addonIndex, 1);
+  assert.equal(chain.lastUsedIndex, 1);
+});
