@@ -23,6 +23,7 @@ export const commandData = [
     .addStringOption((option) => option.setName('time').setDescription('Position, for example 1:25 or 85').setRequired(true).setMaxLength(12)),
   new SlashCommandBuilder().setName('previous').setDescription('Play the previous song.'),
   new SlashCommandBuilder().setName('stop').setDescription('Stop playback and clear the queue.'),
+  new SlashCommandBuilder().setName('queue').setDescription('Show the currently playing song and upcoming queue.'),
   new SlashCommandBuilder()
     .setName('end')
     .setDescription('End the current session.')

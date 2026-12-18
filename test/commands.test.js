@@ -5,7 +5,7 @@ import { commandData } from '../src/discord/commands.js';
 test('publishes only the simplified slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
     'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop',
-    'end', 'start', 'status', 'save',
+    'end', 'start', 'status', 'save', 'queue',
   ]);
 });
 
@@ -25,7 +25,7 @@ test('party commands use the requested grouped paths without an ownership-transf
 
 test('removes old grouped music, queue, settings, text-help, and voice-toggle commands', () => {
   const roots = commandData.map((command) => command.name);
-  for (const removed of ['music', 'queue', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
+  for (const removed of ['music', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
     assert.ok(!roots.includes(removed), `unexpected command root: ${removed}`);
   }
 });

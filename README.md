@@ -16,6 +16,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/seek time:` | Seek within the current song, such as `1:25` or `85`. |
 | `/previous` | Play the previous song in playback history. |
 | `/stop` | Stop playback and clear the queue. |
+| `/queue` | Show the current song and up to 20 upcoming songs, including the total number of queued songs. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a BitChord party hosted by the bot. |
 | `/end party` | End the bot-hosted BitChord party. |

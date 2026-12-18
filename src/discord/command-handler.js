@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
-import { formatDuration, trackLabel, parseTime, sanitizeText } from '../utils.js';
+import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 
@@ -51,6 +51,8 @@ export class CommandHandler {
       case 'stop':
         await this.audio.stop();
         return this.respond('Playback stopped and the queue was cleared.', source);
+      case 'queue':
+        return this.respond(formatQueueMessage(this.store.state.current, this.store.state.queue), source);
       case 'seek': {
         const seconds = typeof args.time === 'number' ? args.time : parseTime(args.time);
         if (seconds == null) throw new Error('Use a time like 1:25 or 85.');
@@ -223,7 +225,7 @@ export class CommandHandler {
         return;
       }
 
-      if (name === 'pause' || name === 'resume' || name === 'previous' || name === 'stop' || name === 'shuffle') {
+      if (name === 'pause' || name === 'resume' || name === 'previous' || name === 'stop' || name === 'shuffle' || name === 'queue') {
         text = await this.execute(name, { member, userId, source: 'slash' });
       } else if (name === 'loop') {
         text = await this.execute('loop', { member, userId, source: 'slash', args: { mode: interaction.options.getString('mode', true) } });

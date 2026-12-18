@@ -41,3 +41,36 @@ export function redactUrl(value) {
     return u.toString();
   } catch { return '[invalid-url]'; }
 }
+
+
+export function formatQueueMessage(current, queue = [], maxVisible = 20) {
+  const upcoming = Array.isArray(queue) ? queue : [];
+  const visibleLimit = Math.max(1, Math.min(25, Number.isInteger(maxVisible) ? maxVisible : 20));
+  const lines = [];
+
+  if (current) {
+    const duration = Number.isFinite(Number(current.duration)) && Number(current.duration) > 0
+      ? ` • ${formatDuration(Number(current.duration))}`
+      : '';
+    lines.push('**Now playing**', `${sanitizeText(trackLabel(current), 180)}${duration}`);
+  } else {
+    lines.push('**Now playing**', 'Nothing is currently playing.');
+  }
+
+  lines.push('', `**Up next — ${upcoming.length} ${upcoming.length === 1 ? 'song' : 'songs'}**`);
+  if (!upcoming.length) {
+    lines.push('No upcoming songs.');
+  } else {
+    for (const [index, track] of upcoming.slice(0, visibleLimit).entries()) {
+      const duration = Number.isFinite(Number(track?.duration)) && Number(track.duration) > 0
+        ? ` • ${formatDuration(Number(track.duration))}`
+        : '';
+      lines.push(`${index + 1}. ${sanitizeText(trackLabel(track), 180)}${duration}`);
+    }
+    if (upcoming.length > visibleLimit) {
+      lines.push(`…and ${upcoming.length - visibleLimit} more.`);
+    }
+  }
+
+  return lines.join('\\n');
+}
