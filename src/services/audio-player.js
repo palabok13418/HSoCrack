@@ -8,6 +8,11 @@ import { formatDuration, trackLabel, sanitizeText } from '../utils.js';
 import text2wav from 'text2wav';
 
 
+function normalizeAudioText(value) {
+  return String(value || '').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+}
+
 export function wavToDiscordPcm(input) {
   const wav = Buffer.isBuffer(input) ? input : Buffer.from(input);
   if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
@@ -89,6 +94,10 @@ export class AudioService {
     this.pendingSpeech = [];
     this.suppressIdle = false;
     this.starting = false;
+    this.startingGeneration = null;
+    this.playbackGeneration = 0;
+    this.partyTrackIdentity = null;
+    this.loadedPartyTrackIdentity = null;
     this.onConnection = null;
     this.onPlaybackUpdate = null;
     this._idleHandler = async () => {
@@ -205,6 +214,83 @@ export class AudioService {
     return { track, results };
   }
 
+  async handlePartyPlayback(playback) {
+    const remoteTrack = playback?.track;
+    if (!remoteTrack?.videoId || !remoteTrack?.title) return false;
+
+    const identity = [
+      remoteTrack.videoId,
+      remoteTrack.title,
+      remoteTrack.artist || '',
+      playback.startedBy || '',
+    ].join('|');
+
+    if (this.partyTrackIdentity !== identity) {
+      this.partyTrackIdentity = identity;
+      this.loadedPartyTrackIdentity = null;
+    }
+
+    const localTrack = this.store.state.current;
+    const sameLocalSong = localTrack &&
+      normalizeAudioText(localTrack.title) === normalizeAudioText(remoteTrack.title) &&
+      (!remoteTrack.artist || normalizeAudioText(localTrack.artist) === normalizeAudioText(remoteTrack.artist));
+
+    if (sameLocalSong && !this.loadedPartyTrackIdentity) {
+      this.loadedPartyTrackIdentity = identity;
+    }
+
+    if (!playback.isPlaying) {
+      if (this.loadedPartyTrackIdentity === identity && this.player.state.status === AudioPlayerStatus.Playing) {
+        await this.pause({ syncParty: false });
+      }
+      return true;
+    }
+
+    if (this.loadedPartyTrackIdentity !== identity) {
+      const match = await this.addon.findMatchingTrack(remoteTrack.title, remoteTrack.artist || '', {
+        durationMs: remoteTrack.durationMs,
+      });
+      const positionMs = Math.max(0, Number(playback.effectivePositionMs ?? playback.positionMs) || 0);
+      await this.playPartyTrack(match, { positionMs });
+      if (this.store.state.current?.id !== match.id) {
+        throw new Error(`Found “${remoteTrack.title}”, but could not start its Discord audio stream.`);
+      }
+      this.loadedPartyTrackIdentity = identity;
+    }
+
+    if (this.player.state.status === AudioPlayerStatus.Paused) {
+      await this.resume({ syncParty: false });
+    }
+
+    const current = this.store.state.current;
+    const start = Number(current?.currentStartedAt ?? this.store.state.currentStartedAt) || 0;
+    const pauseAt = Number(this.store.state.currentPausedAt) || 0;
+    const localPositionMs = start ? Math.max(0, (pauseAt || Date.now()) - start) : 0;
+    const remotePositionMs = Math.max(0, Number(playback.effectivePositionMs ?? playback.positionMs) || 0);
+    if (current && Math.abs(remotePositionMs - localPositionMs) > 5000) {
+      await this.seek(remotePositionMs / 1000, { syncParty: false });
+    }
+    return true;
+  }
+
+  async playPartyTrack(track, { positionMs = 0 } = {}) {
+    const inboundTrack = {
+      ...track,
+      _partyInbound: true,
+      _partyPositionMs: Math.max(0, Number(positionMs) || 0),
+    };
+    this.stopPlayer();
+    await this.store.update((state) => {
+      if (state.current) state.history = [...(state.history || []), state.current].slice(-30);
+      state.current = null;
+      state.queue = [inboundTrack];
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+    });
+    await this.playNext();
+    return this.store.state.current?.id === track.id;
+  }
+
   async addTrack(track, { playNow = false, next = false } = {}) {
     const queue = this.store.state.queue;
     if (queue.length >= this.config.maxQueueLength && !playNow && !next) throw new Error(`The queue is full (maximum ${this.config.maxQueueLength}).`);
@@ -237,10 +323,17 @@ export class AudioService {
   }
 
   async playNext() {
-    if (this.starting || this.player.state.status !== AudioPlayerStatus.Idle || this.speakingDirect) return;
+    if ((this.starting && this.startingGeneration === this.playbackGeneration) ||
+        this.player.state.status !== AudioPlayerStatus.Idle || this.speakingDirect) return;
     const next = this.store.state.queue[0];
     if (!next) return;
+    const generation = this.playbackGeneration;
+    const partyInbound = next._partyInbound === true;
+    const startPositionMs = Math.max(0, Number(next._partyPositionMs) || 0);
+    delete next._partyInbound;
+    delete next._partyPositionMs;
     this.starting = true;
+    this.startingGeneration = generation;
     await this.store.update((state) => {
       state.queue.shift();
       state.current = next;
@@ -251,18 +344,27 @@ export class AudioService {
     try {
       console.info(`[audio] Resolving addon stream for ${trackLabel(next)}.`);
       const stream = await this.addon.stream(next);
+      if (generation !== this.playbackGeneration) return;
       let streamHost = 'unknown host';
       try { streamHost = new URL(stream.url).host; } catch { /* URL validation runs in AddonClient. */ }
       console.info(`[audio] Addon stream resolved from ${streamHost}; starting FFmpeg decoder.`);
-      await this.startStream(stream.url, next);
+      await this.startStream(stream.url, next, { startSeconds: startPositionMs / 1000 });
+      if (generation !== this.playbackGeneration) return;
       await this.store.update((state) => {
-        state.currentStartedAt = Date.now();
+        state.currentStartedAt = Date.now() - startPositionMs;
         state.currentPausedAt = null;
       });
       this.notifyPlaybackUpdate();
-      this.party.syncTrack(next, 0);
-      this.party.syncQueue();
+      if (partyInbound) {
+        console.info(`[party] Relaying BitChord party playback into Discord: ${trackLabel(next)}.`);
+      } else {
+        this.partyTrackIdentity = null;
+        this.loadedPartyTrackIdentity = null;
+        this.party.syncTrack(next, 0);
+        this.party.syncQueue();
+      }
     } catch (error) {
+      if (generation !== this.playbackGeneration) return;
       console.error(`[audio] Could not play ${trackLabel(next)}: ${error.message}`);
       await this.store.update((state) => {
         state.current = null;
@@ -271,17 +373,25 @@ export class AudioService {
       });
       this.notifyPlaybackUpdate();
     } finally {
-      this.starting = false;
+      if (this.startingGeneration === generation) {
+        this.starting = false;
+        this.startingGeneration = null;
+      }
     }
-    if (this.player.state.status === AudioPlayerStatus.Idle && this.store.state.queue.length) await this.playNext();
+    if (generation === this.playbackGeneration &&
+        this.player.state.status === AudioPlayerStatus.Idle && this.store.state.queue.length) {
+      await this.playNext();
+    }
   }
 
-  async startStream(url, track) {
-    const args = [
-      '-hide_banner', '-loglevel', 'error', '-re', '-i', url,
+  async startStream(url, track, { startSeconds = 0 } = {}) {
+    const args = ['-hide_banner', '-loglevel', 'error'];
+    if (Number.isFinite(startSeconds) && startSeconds > 0) args.push('-ss', String(startSeconds));
+    args.push(
+      '-re', '-i', url,
       '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
       '-f', 's16le', 'pipe:1',
-    ];
+    );
     const process = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     this.currentProcess = process;
     process.stderr.on('data', (data) => {
@@ -353,22 +463,23 @@ export class AudioService {
   }
 
   stopPlayer() {
+    this.playbackGeneration += 1;
     if (this.player.state.status !== AudioPlayerStatus.Idle) this.suppressIdle = true;
     this.stopProcess();
     this.player.stop(true);
   }
 
-  async pause() {
+  async pause({ syncParty = true } = {}) {
     const changed = this.player.pause();
     if (changed) {
       await this.store.update((state) => { state.currentPausedAt = Date.now(); });
-      this.party.control('pause');
+      if (syncParty) this.party.control('pause');
       this.notifyPlaybackUpdate();
     }
     return changed;
   }
 
-  async resume() {
+  async resume({ syncParty = true } = {}) {
     const changed = this.player.unpause();
     if (changed) {
       await this.store.update((state) => {
@@ -378,7 +489,7 @@ export class AudioService {
         }
         state.currentPausedAt = null;
       });
-      this.party.control('play');
+      if (syncParty) this.party.control('play');
       this.notifyPlaybackUpdate();
     }
     return changed;
@@ -460,7 +571,7 @@ export class AudioService {
     return true;
   }
 
-  async seek(seconds) {
+  async seek(seconds, { syncParty = true } = {}) {
     const current = this.store.state.current;
     if (!current || !Number.isFinite(seconds) || seconds < 0) return false;
     // The live stream is restarted at the requested offset. Some signed streams
@@ -473,18 +584,13 @@ export class AudioService {
       state.currentPausedAt = null;
     });
     this.notifyPlaybackUpdate();
-    this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
+    if (syncParty) this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
     return true;
   }
 
   async startStreamAt(seconds, track) {
     const stream = await this.addon.stream(track);
-    const args = ['-hide_banner', '-loglevel', 'error', '-ss', String(seconds), '-re', '-i', stream.url, '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000', '-f', 's16le', 'pipe:1'];
-    const process = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    this.currentProcess = process;
-    process.stderr.on('data', (data) => { const m = sanitizeText(data.toString(), 220); if (m) console.warn(`[ffmpeg] ${m}`); });
-    const mixer = new PcmMixer(); this.mixer = mixer; process.stdout.pipe(mixer);
-    this.player.play(createAudioResource(mixer, { inputType: StreamType.Raw, metadata: track }));
+    return this.startStream(stream.url, track, { startSeconds: seconds });
   }
 
   async setLoop(mode) {

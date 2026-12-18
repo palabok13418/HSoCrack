@@ -32,6 +32,13 @@ export async function startBot(config) {
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
+  let partyPlaybackQueue = Promise.resolve();
+  party.onPlayback = (playback) => {
+    partyPlaybackQueue = partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback)).catch((error) => {
+      console.warn(`[party] Could not relay party track to Discord: ${error.message}`);
+    });
+    return partyPlaybackQueue;
+  };
 
   let reconnecting = false;
   const joinFixedVoice = async () => {

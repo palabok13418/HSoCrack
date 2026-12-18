@@ -268,6 +268,47 @@ export class AddonClient {
     })).filter((track) => (track.id || track.streamURL) && !isDolbyAtmos(track)).slice(0, limit);
   }
 
+  async findMatchingTrack(title, artist = '', { durationMs = null } = {}) {
+    const cleanTitle = sanitizeText(title, 180);
+    const cleanArtist = sanitizeText(artist, 180);
+    if (!cleanTitle) throw new Error('The BitChord party track does not include a searchable title.');
+
+    const query = [cleanTitle, cleanArtist].filter(Boolean).join(' ');
+    const wantedTitle = normalizeTrackText(cleanTitle);
+    const wantedArtist = normalizeTrackText(cleanArtist);
+    const attempts = [];
+
+    for (let index = 0; index < this.clients.length; index++) {
+      try {
+        const candidates = await this.clients[index].search(query, 12);
+        const matches = candidates.filter((candidate) =>
+          normalizeTrackText(candidate.title) === wantedTitle &&
+          (!wantedArtist || normalizeTrackText(candidate.artist) === wantedArtist));
+        if (!matches.length) {
+          attempts.push(`source ${index + 1}: no exact title/artist match`);
+          continue;
+        }
+
+        if (Number.isFinite(Number(durationMs)) && Number(durationMs) > 0) {
+          const wantedSeconds = Number(durationMs) / 1000;
+          matches.sort((a, b) =>
+            Math.abs((Number(a.duration) || 0) - wantedSeconds) -
+            Math.abs((Number(b.duration) || 0) - wantedSeconds));
+        }
+        this.lastUsedIndex = index;
+        return { ...matches[0], _addonIndex: index };
+      } catch (error) {
+        attempts.push(`source ${index + 1}: ${sanitizeText(error.message, 140)}`);
+        console.warn('[addon] Source ' + (index + 1) + ' party-track lookup failed; trying the next configured source.');
+      }
+    }
+
+    throw new Error(
+      `No exact addon match was found for party track “${cleanTitle}${cleanArtist ? ` — ${cleanArtist}` : ''}”. ` +
+      attempts.join(' | '),
+    );
+  }
+
   async stream(track) {
     if (isDolbyAtmos(track)) throw new Error('This result is Dolby Atmos. The Discord bot only plays stereo audio.');
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };

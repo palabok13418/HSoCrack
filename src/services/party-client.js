@@ -21,6 +21,8 @@ export class BitChordPartyClient {
     this.reconnectTimer = null;
     this.reconnectDelay = 1000;
     this.stopping = false;
+    this.onPlayback = null;
+    this.lastPlaybackSeqByParty = new Map();
   }
 
   get current() { return this.store.state.party; }
@@ -60,6 +62,7 @@ export class BitChordPartyClient {
       maxMembers: Number.isInteger(data.party?.maxMembers) ? data.party.maxMembers : maxMembers,
     };
     await this.store.update((state) => { state.party = party; });
+    this.lastPlaybackSeqByParty.delete(party.code);
     this.stopping = false;
     this.connect();
     return { ...party, alreadyExisted: false };
@@ -123,12 +126,7 @@ export class BitChordPartyClient {
     socket.on('message', (raw) => {
       try {
         const frame = JSON.parse(raw.toString());
-        if ((frame.type === 'welcome' && Array.isArray(frame.party?.members)) || (frame.type === 'members' && Array.isArray(frame.members))) {
-          const members = frame.type === 'welcome' ? frame.party.members : frame.members;
-          void this.store.update((state) => { if (state.party?.code === party.code) state.party.members = members; });
-        }
-        if (frame.type === 'error') console.warn(`[party] Server error: ${sanitizeText(frame.message || frame.error, 150)}`);
-        if (frame.type === 'bye') console.warn('[party] The BitChord party server ended this membership.');
+        this.handleFrame(frame, party.code);
       } catch { /* Ignore malformed server frames. */ }
     });
     socket.on('error', (error) => console.warn(`[party] WebSocket error: ${error.message}`));
@@ -143,6 +141,61 @@ export class BitChordPartyClient {
         this.reconnectTimer = setTimeout(() => this.connect(), delay);
       }
     });
+  }
+
+  handleFrame(frame, partyCode = this.current?.code) {
+    if (frame.type === 'welcome' && Array.isArray(frame.party?.members)) {
+      const members = frame.party.members;
+      void this.store.update((state) => {
+        if (state.party?.code === partyCode) state.party.members = members;
+      });
+      this.forwardPlayback(frame.party.playback, partyCode);
+      return;
+    }
+
+    if (frame.type === 'members' && Array.isArray(frame.members)) {
+      void this.store.update((state) => {
+        if (state.party?.code === partyCode) state.party.members = frame.members;
+      });
+      return;
+    }
+
+    if (frame.type === 'state') {
+      this.forwardPlayback(frame.playback, partyCode);
+      return;
+    }
+
+    if (frame.type === 'error') {
+      console.warn(`[party] Server error: ${sanitizeText(frame.message || frame.error, 150)}`);
+    }
+    if (frame.type === 'bye') {
+      console.warn('[party] The BitChord party server ended this membership.');
+    }
+  }
+
+  forwardPlayback(playback, partyCode) {
+    const sequence = Number(playback?.seq);
+    if (!Number.isSafeInteger(sequence) || sequence < 0 || !playback?.track?.videoId) return false;
+
+    const previous = this.lastPlaybackSeqByParty.get(partyCode) ?? -1;
+    if (sequence <= previous) return false;
+    this.lastPlaybackSeqByParty.set(partyCode, sequence);
+
+    const ownMemberId = this.current?.ownMemberId;
+    if (ownMemberId && (playback.updatedBy === ownMemberId ||
+        (!playback.updatedBy && playback.startedBy === ownMemberId))) {
+      return false;
+    }
+
+    try {
+      Promise.resolve(this.onPlayback?.(playback)).catch((error) => {
+        console.warn(`[party] Could not relay party playback to Discord: ${sanitizeText(error.message, 180)}`);
+      });
+      return true;
+    } catch (error) {
+      console.warn(`[party] Could not relay party playback to Discord: ${sanitizeText(error.message, 180)}`);
+      return false;
+    }
   }
 
   control(action, fields = {}) {
@@ -237,6 +290,7 @@ export class BitChordPartyClient {
         console.warn(`[party] Leave request returned ${response.status}: ${body.message || body.error || 'unknown error'}`);
       }
     } finally {
+      this.lastPlaybackSeqByParty.delete(party.code);
       await this.store.update((state) => { state.party = null; });
     }
     return true;
