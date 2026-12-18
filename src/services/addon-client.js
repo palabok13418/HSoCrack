@@ -95,37 +95,63 @@ export class AddonClient {
   async requestJson(url, options = {}) {
     const { timeoutMs = 20000, ...fetchOptions } = options;
     for (let attempt = 0; ; attempt++) {
-      const response = await fetch(url, {
-        ...fetchOptions,
-        method: fetchOptions.method || 'GET',
-        redirect: 'follow',
-        headers: {
-          'accept': 'application/json',
-          'user-agent': BITCHORD_COMPAT_USER_AGENT,
-          ...(fetchOptions.headers || {}),
-        },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      let response;
+      try {
+        response = await fetch(url, {
+          ...fetchOptions,
+          method: fetchOptions.method || 'GET',
+          redirect: 'follow',
+          headers: {
+            'accept': 'application/json',
+            'user-agent': BITCHORD_COMPAT_USER_AGENT,
+            ...(fetchOptions.headers || {}),
+          },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        const retryable = error instanceof TypeError ||
+          error?.name === 'AbortError' ||
+          error?.name === 'TimeoutError' ||
+          ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH'].includes(error?.cause?.code || error?.code);
+        if (retryable && attempt < 2) {
+          await sleep(500 * (2 ** attempt));
+          continue;
+        }
+        let host = 'addon host';
+        try { host = new URL(url).host; } catch { /* Keep the generic label. */ }
+        const code = error?.cause?.code || error?.code;
+        const reason = code || (error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'request timed out' : 'network request failed');
+        throw new Error(`Addon connection failed (${host}; ${sanitizeText(reason, 80)}). Check FadeHost DNS/network access and confirm the addon server is online.`);
+      }
+
       if (response.status === 429 && attempt < 2) {
         await sleep(retryDelay(response, attempt));
         continue;
       }
 
       const text = await response.text();
+      const challenge = /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '');
+      if (response.status === 401 && challenge) {
+        throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack cannot generate the Android hardware-backed proof.');
+      }
+
+      if (!response.ok) {
+        let payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch { /* Non-JSON error pages are normal for proxies and access gateways. */ }
+        const detail = payload?.message || payload?.error || payload?.detail;
+        if (response.status === 403) {
+          throw new Error(detail
+            ? `Addon access denied (HTTP 403): ${sanitizeText(detail, 180)}. Check the addon host's access rules and any required credentials.`
+            : 'Addon access denied (HTTP 403). The server or its access gateway refused this host/request. Check its allowlist, access rules, and required credentials.');
+        }
+        const message = detail || `HTTP ${response.status}`;
+        throw new Error(`Addon request failed (HTTP ${response.status}): ${sanitizeText(message, 220)}.`);
+      }
+
       let json;
       try { json = text ? JSON.parse(text) : {}; }
       catch {
-        if (response.status === 401 && /^BitChord(?:\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
-          throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack supports the public addon protocol but cannot impersonate an attested BitChord Android device.');
-        }
         throw new Error(`Addon returned invalid JSON (HTTP ${response.status}).`);
-      }
-      if (!response.ok) {
-        if (response.status === 401 && /^BitChord(?:\s|$)/i.test(response.headers.get('www-authenticate') || '')) {
-          throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack cannot generate the Android hardware-backed proof.');
-        }
-        const message = json?.message || json?.error || `HTTP ${response.status}`;
-        throw new Error(`Addon request failed: ${sanitizeText(message, 220)}`);
       }
       return json;
     }

@@ -93,6 +93,14 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 The bot registers these slash commands automatically to the one configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. It does not need Message Content Intent because text commands have been removed.
 
+## Addon troubleshooting
+
+- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from FadeHost, and that its DNS, TLS certificate, and service are healthy.
+- **HTTP 403 / access denied:** The addon server or an access gateway is refusing the request. Check the provider's host allowlist and required credentials. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
+- **`bitchordAuth` / Android attestation required:** This is not a public addon-protocol source for a headless bot. HSoCrack intentionally does not spoof or forge Android hardware-backed attestation. Remove that addon from the configured fallback list unless its provider offers an official server-side authentication method intended for bots.
+
+Use only sources that explicitly permit server-side/headless clients. Search continues to the next configured source when a previous source is unreachable, denied, or unsupported.
+
 ## BitChord party behavior
 
 The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot can create its own party and reconnect only to a party it created. It does not join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.

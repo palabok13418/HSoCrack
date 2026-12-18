@@ -57,3 +57,60 @@ test('retries rate-limited addon requests using Retry-After', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('reports HTTP 403 as access denied even when the gateway returns HTML', async () => {
+  const addon = new AddonClient('https://example.test/manifest.json');
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<html><title>Forbidden</title></html>', {
+    status: 403, headers: { 'content-type': 'text/html' },
+  });
+  try {
+    await assert.rejects(addon.requestJson('https://example.test/manifest.json'), (error) => {
+      assert.match(error.message, /access denied/i);
+      assert.match(error.message, /403/);
+      assert.doesNotMatch(error.message, /invalid JSON/i);
+      return true;
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('reports a persistent fetch failure with host and connection context', async () => {
+  const addon = new AddonClient('https://example.test/manifest.json');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    const cause = Object.assign(new Error('temporary DNS failure'), { code: 'EAI_AGAIN' });
+    throw new TypeError('fetch failed', { cause });
+  };
+  try {
+    await assert.rejects(addon.requestJson('https://example.test/manifest.json'), (error) => {
+      assert.match(error.message, /example\.test/);
+      assert.match(error.message, /EAI_AGAIN/);
+      return true;
+    });
+    assert.equal(calls, 3, 'should make the initial attempt plus two bounded retries');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('retries transient fetch failures and succeeds when the addon becomes reachable', async () => {
+  const addon = new AddonClient('https://example.test/manifest.json');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify({ id: 'recovered.addon' }), { status: 200 });
+  };
+  try {
+    assert.equal((await addon.requestJson('https://example.test/manifest.json')).id, 'recovered.addon');
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
