@@ -8,6 +8,7 @@ import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
 import { VoiceChannelStatusService } from '../services/voice-channel-status.js';
 import { IdleCleanupService } from '../services/idle-cleanup.js';
+import { ActivityServer } from '../services/activity-server.js';
 import { LyricsService } from '../services/lyrics-service.js';
 
 export async function startBot(config) {
@@ -30,7 +31,9 @@ export async function startBot(config) {
   });
   const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
   const lyrics = new LyricsService({ lrcRedContactEmail: config.lrcRedContactEmail, paxsenixApiKey: config.paxsenixApiKey });
-  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
+  const activityServer = new ActivityServer({ config, store, lyrics });
+  activityServer.listen().catch((error) => console.error('[activity] Web server failed to start: ' + error.message));
+  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -131,5 +134,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup, lyrics };
+  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup, activityServer };
 }

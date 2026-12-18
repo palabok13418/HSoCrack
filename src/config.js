@@ -20,6 +20,8 @@ function int(value, fallback, min, max) {
 export const config = {
   token: () => required('DISCORD_TOKEN'),
   clientId: process.env.DISCORD_CLIENT_ID?.trim() || '1582977609359294616',
+  discordClientSecret: process.env.DISCORD_CLIENT_SECRET?.trim() || '',
+  activityPort: int(process.env.PORT, 3000, 1, 65535),
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',

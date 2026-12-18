@@ -1,21 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
-import { formatLyricWords, selectLyricFrame } from '../services/lyrics-service.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
 
 const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
 
 export class CommandHandler {
-  constructor({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics }) {
-    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
+  constructor({ client, config, store, audio, addon, party, speech, idleCleanup }) {
+    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup });
     this.pendingWake = new Map();
     this.pendingSearches = new Map();
-    this.lyricsSessions = new Map();
   }
 
   async canControl(member, action) {
@@ -37,144 +35,6 @@ export class CommandHandler {
     if (source === 'voice') await this.audio.announce(text);
     return text;
   }
-
-  currentLyricsPositionMs() {
-    const startedAt = Number(this.store.state.currentStartedAt) || 0;
-    if (!startedAt) return 0;
-    const pausedAt = Number(this.store.state.currentPausedAt) || 0;
-    return Math.max(0, (pausedAt || Date.now()) - startedAt);
-  }
-
-  createLyricsEmbed(track, result, positionMs) {
-    const frame = selectLyricFrame(result.lines, positionMs);
-    const previous = frame.previous?.text
-      ? '-# ' + sanitizeText(frame.previous.text, 180).replace(/([*_~])/g, '\\$1')
-      : '';
-    const current = frame.current ? formatLyricWords(frame.current, positionMs) : '*Lyrics not available.*';
-    const next = frame.next?.text
-      ? '-# ' + sanitizeText(frame.next.text, 180).replace(/([*_~])/g, '\\$1')
-      : '';
-    const description = [previous, current, next].filter(Boolean).join('\n\n');
-    const cells = 12;
-    const filled = Math.round(frame.progress * cells);
-    const progressBar = '━'.repeat(filled) + '─'.repeat(cells - filled);
-    const embed = new EmbedBuilder()
-      .setColor(0xfd3f57)
-      .setTitle('🎤 ' + sanitizeText(track.title, 200))
-      .setDescription(description + '\n\n' + progressBar)
-      .setFooter({ text: result.source + ' · ' + formatDuration(positionMs / 1000) + ' · synchronized lyrics' });
-    if (result.attributionUrl) {
-      const label = result.attributionLabel || 'lrc.red';
-      embed.addFields({ name: 'Lyrics credit', value: '[' + label + '](' + result.attributionUrl + ')', inline: true });
-    }
-    const artist = sanitizeText(track.artist || '', 180);
-    if (artist) embed.setAuthor({ name: artist });
-    try {
-      const artwork = new URL(track.artwork || '');
-      if (['http:', 'https:'].includes(artwork.protocol)) embed.setThumbnail(artwork.toString());
-    } catch { /* Artwork is optional. */ }
-    return embed;
-  }
-
-  lyricsControls(sessionId) {
-    const stop = new ButtonBuilder()
-      .setCustomId('bitchord:lyrics:stop:' + sessionId)
-      .setLabel('Stop lyrics')
-      .setStyle(ButtonStyle.Secondary);
-    return [new ActionRowBuilder().addComponents(stop)];
-  }
-
-  async startLyricsDisplay(interaction) {
-    const track = this.store.state.current;
-    if (!track) throw new Error('Start a song before running /lyrics.');
-    if (!this.lyrics) throw new Error('The lyrics service is unavailable in this build.');
-    const result = await this.lyrics.lookup(track);
-    const positionMs = this.currentLyricsPositionMs();
-    const sessionId = randomUUID().replaceAll('-', '').slice(0, 12);
-
-    for (const [existingId, existing] of this.lyricsSessions) {
-      if (existing.channelId === interaction.channelId) {
-        await this.finishLyricsDisplay(existingId, 'Replaced by a new lyrics request.');
-      }
-    }
-
-    await interaction.editReply({
-      embeds: [this.createLyricsEmbed(track, result, positionMs)],
-      components: this.lyricsControls(sessionId),
-    });
-    const message = await interaction.fetchReply();
-    const identity = String(track.id || track.videoId || track.title + '|' + (track.artist || ''));
-    this.lyricsSessions.set(sessionId, {
-      id: sessionId,
-      channelId: interaction.channelId,
-      ownerId: interaction.user.id,
-      message,
-      trackIdentity: identity,
-      track,
-      result,
-      timer: null,
-    });
-    this.scheduleLyricsUpdate(sessionId);
-  }
-
-  scheduleLyricsUpdate(sessionId) {
-    const session = this.lyricsSessions.get(sessionId);
-    if (!session) return;
-    clearTimeout(session.timer);
-    session.timer = setTimeout(() => {
-      void this.refreshLyricsDisplay(sessionId);
-    }, this.store.state.currentPausedAt ? 5000 : 1200);
-    session.timer.unref?.();
-  }
-
-  async refreshLyricsDisplay(sessionId) {
-    const session = this.lyricsSessions.get(sessionId);
-    if (!session) return;
-    const current = this.store.state.current;
-    const identity = current ? String(current.id || current.videoId || current.title + '|' + (current.artist || '')) : '';
-    if (!current || identity !== session.trackIdentity) {
-      await this.finishLyricsDisplay(sessionId, 'Playback changed; the lyrics display has ended.');
-      return;
-    }
-    try {
-      await session.message.edit({
-        embeds: [this.createLyricsEmbed(session.track, session.result, this.currentLyricsPositionMs())],
-        components: this.lyricsControls(sessionId),
-      });
-      this.scheduleLyricsUpdate(sessionId);
-    } catch (error) {
-      console.warn('[lyrics] Live lyrics message stopped updating: ' + sanitizeText(error?.message || error, 160));
-      await this.finishLyricsDisplay(sessionId);
-    }
-  }
-
-  async finishLyricsDisplay(sessionId, reason = '', updateMessage = true) {
-    const session = this.lyricsSessions.get(sessionId);
-    if (!session) return false;
-    clearTimeout(session.timer);
-    this.lyricsSessions.delete(sessionId);
-    if (updateMessage && reason) {
-      const embed = new EmbedBuilder().setColor(0x737780).setTitle('Lyrics display ended').setDescription(reason);
-      await session.message.edit({ embeds: [embed], components: [] }).catch(() => {});
-    }
-    return true;
-  }
-
-  async handleLyricsButton(interaction) {
-    const sessionId = interaction.customId.slice('bitchord:lyrics:stop:'.length);
-    const session = this.lyricsSessions.get(sessionId);
-    if (!session) {
-      await interaction.reply({ content: 'This lyrics display has already ended.', ephemeral: true });
-      return;
-    }
-    if (interaction.user.id !== session.ownerId) {
-      await interaction.reply({ content: 'Only the person who started this lyrics display can stop it.', ephemeral: true });
-      return;
-    }
-    await this.finishLyricsDisplay(sessionId, '', false);
-    await interaction.update({ content: 'Lyrics display stopped.', embeds: [], components: [] });
-  }
-
 
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
     if (CONTROL_ACTIONS.has(action)) await this.requireControl(member, action);
@@ -366,27 +226,31 @@ export class CommandHandler {
     if (interaction.isStringSelectMenu?.()) {
       if (await this.handleSelectMenu(interaction)) return;
     }
-    if (interaction.isButton?.() && interaction.customId.startsWith('bitchord:lyrics:stop:')) {
-      await this.handleLyricsButton(interaction);
-      return;
-    }
     if (!interaction.isChatInputCommand()) return;
     if (interaction.guildId !== this.config.guildId()) {
       await interaction.reply({ content: 'This bot is configured for one fixed server.', ephemeral: true }).catch(() => {});
       return;
     }
 
-    await interaction.deferReply({ ephemeral: interaction.commandName !== 'lyrics' });
+    const name = interaction.commandName;
+    if (name === 'activity') {
+      try {
+        await interaction.launchActivity();
+      } catch (error) {
+        console.warn('[activity] Activity launch failed: ' + sanitizeText(error?.message || error, 180));
+        await interaction.reply({
+          content: 'The HSoCrack Activity is not enabled yet. Enable Activities and configure its URL mapping in the Discord Developer Portal.',
+          ephemeral: true,
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    await interaction.deferReply({ ephemeral: true });
     try {
       const member = interaction.member;
       const userId = interaction.user.id;
-      const name = interaction.commandName;
       let text;
-
-      if (name === 'lyrics') {
-        await this.startLyricsDisplay(interaction);
-        return;
-      }
 
       if (name === 'play') {
         await this.requireControl(member, 'play');

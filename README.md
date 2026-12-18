@@ -21,10 +21,29 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/start party` | Create a BitChord party hosted by the bot. |
 | `/end party` | End the bot-hosted BitChord party. |
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
-| `/lyrics` | Show a live, word-synced lyrics card for the currently playing song in the text channel. |
+| `/activity` | Launch the HSoCrack synchronized-lyrics Activity inside Discord. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
 `/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
+
+## Discord Activity
+
+HSoCrack includes an embedded Discord Activity for the live lyrics experience. It replaces the former `/lyrics` message command completely: there is no lyrics message panel, update timer, or stop-lyrics button in chat. Lyrics lookup stays on the bot's backend so provider credentials are not exposed to Activity clients.
+
+The Activity displays the current track's artwork, title and artist, playback position, and synchronized lyrics with word highlighting when the source provides word timestamps. It refreshes from the bot's current playback state, so everyone who opens the Activity sees the same song and timing.
+
+Launch it with `/activity`, or use the app's automatically-created **Launch** Entry Point command in Discord's App Launcher after Activities are enabled. The `/activity` command uses discord.js's native Activity launch interaction. The Activity runs as an embedded web application; it does not turn the bot into a screen-sharing or camera account.
+
+### Required Discord and hosting setup
+
+1. Add `DISCORD_CLIENT_SECRET` to the host environment from **Developer Portal → OAuth2 → Client Secret**. Keep it private. The Activity uses it only on the server to exchange the short-lived OAuth code.
+2. In **Developer Portal → Activities → Settings**, enable **Activities**. Discord creates a default **Launch** Entry Point command.
+3. Under **Activities → URL Mappings**, map the prefix `/` to the public HTTPS domain serving this HSoCrack process. The host must expose the configured `PORT` to the internet over HTTPS. HSoCrack listens on `0.0.0.0` and uses the host-provided `PORT` (defaults to `3000`).
+4. Under **OAuth2 → Redirects**, add Discord's Activity placeholder redirect URI `https://127.0.0.1`.
+5. Keep `DISCORD_CLIENT_ID` set to this same Discord application. The Activity requests only the `identify` OAuth scope.
+6. Restart using `npm start`. Its prestart step builds the Activity bundle before starting the bot and web server.
+
+The Activity is restricted to the configured `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`. It can be tested by the application owner and developer-team members while the app is in development; making it available to other users may require completing Discord's app distribution requirements.
 
 ## Automatic empty-channel cleanup
 
@@ -76,10 +95,10 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
-- `/lyrics` tries synchronized lyrics in this order: `lrc.red → PaxSenix → BiniLyrics → BetterLyrics → LyricsPlus → Unison`. It parses LRC, TTML, and word-timed LyricsPlus/Apple Music responses into the live BitChord-inspired lyrics panel. Each source is attempted only after the earlier sources miss or fail.
+- The Discord Activity uses the synchronized lyrics provider chain `lrc.red → PaxSenix → BiniLyrics → BetterLyrics → LyricsPlus → Unison`. It parses LRC, TTML, and word-timed LyricsPlus/Apple Music responses server-side; no lyrics are posted as bot messages.
 - `LRC_RED_CONTACT_EMAIL` is sent in the lrc.red client identity header; the Discord panel links back to lrc.red when its catalog supplies the lyrics. `PAXSENIX_API_KEY` is required for that fallback and may be left blank to skip it. The other fallback providers need no additional secret.
 
-The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. `/lyrics` posts its synced display in the text channel where it is called; standard Discord bot accounts cannot publish a camera/Go Live video feed, so the bot does not attempt user-token or self-bot workarounds.
+The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The Activity is a normal embedded web experience inside Discord, not a camera feed or native Go Live screen share.
 
 ## Requirements and setup
 
@@ -93,11 +112,12 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
 3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`.
-5. Set `LRC_RED_CONTACT_EMAIL`; add `PAXSENIX_API_KEY` when you have a PaxSenix API key.
+5. Set `DISCORD_CLIENT_SECRET` for Activity OAuth, `LRC_RED_CONTACT_EMAIL`, and optionally `PAXSENIX_API_KEY`.
 6. Install dependencies with `npm install`.
-7. Start with `npm start`.
+7. Set the host's public HTTP port in `PORT` (normally supplied by the host).
+8. Start with `npm start`; the Activity frontend is built automatically before the bot starts.
 
-The bot registers these slash commands automatically to the one configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. It does not need Message Content Intent because text commands have been removed.
+The bot registers these slash commands automatically to the one configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. The Activity also needs Activities enabled in the Developer Portal and the public URL mapping described above. It does not need Message Content Intent because text commands have been removed.
 
 ## Addon troubleshooting
 
