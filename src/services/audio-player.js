@@ -350,6 +350,7 @@ export class AudioService {
       state.currentStartedAt = null;
       state.currentPausedAt = null;
     });
+    if (generation !== this.playbackGeneration) return;
     this.notifyPlaybackUpdate();
     try {
       console.info(`[audio] Resolving addon stream for ${trackLabel(next)}.`);

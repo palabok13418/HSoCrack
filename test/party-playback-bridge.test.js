@@ -1,71 +1,126 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BitChordPartyClient } from '../src/services/party-client.js';
+import { AudioPlayerStatus } from '@discordjs/voice';
+import { AudioService } from '../src/services/audio-player.js';
 
-function makePartyClient() {
-  const store = {
+function makeAudioService() {
+  const service = Object.create(AudioService.prototype);
+  const matched = {
+    id: 'addon-track-id',
+    title: 'Stay With Me',
+    artist: 'Sam Smith',
+    duration: 190,
+    _addonIndex: 1,
+  };
+  const calls = { lookup: [], play: [], pause: [], resume: [], seek: [] };
+  service.store = {
     state: {
-      party: {
-        code: 'AB12CD',
-        token: 'token',
-        ownMemberId: 'bot-member',
-        members: [],
-      },
+      current: null,
+      currentStartedAt: null,
+      currentPausedAt: null,
+      queue: [],
+      history: [],
     },
     async update(mutator) { await mutator(this.state); },
   };
-  return { client: new BitChordPartyClient({ server: 'https://party.example', appId: 'test-app', store }), store };
+  service.addon = {
+    async findMatchingTrack(title, artist, options) {
+      calls.lookup.push({ title, artist, options });
+      return matched;
+    },
+  };
+  service.player = { state: { status: AudioPlayerStatus.Idle } };
+  service.party = {};
+  service.partyTrackIdentity = null;
+  service.loadedPartyTrackIdentity = null;
+  service.playPartyTrack = async (track, options) => {
+    calls.play.push({ track, options });
+    service.store.state.current = track;
+    service.store.state.currentStartedAt = Date.now() - options.positionMs;
+    service.player.state.status = AudioPlayerStatus.Playing;
+    return true;
+  };
+  service.pause = async (options) => {
+    calls.pause.push(options);
+    service.store.state.currentPausedAt = Date.now();
+    service.player.state.status = AudioPlayerStatus.Paused;
+    return true;
+  };
+  service.resume = async (options) => {
+    calls.resume.push(options);
+    const pausedAt = service.store.state.currentPausedAt;
+    if (pausedAt) service.store.state.currentStartedAt += Date.now() - pausedAt;
+    service.store.state.currentPausedAt = null;
+    service.player.state.status = AudioPlayerStatus.Playing;
+    return true;
+  };
+  service.seek = async (seconds, options) => {
+    calls.seek.push({ seconds, options });
+    service.store.state.currentStartedAt = Date.now() - seconds * 1000;
+    service.store.state.currentPausedAt = null;
+    return true;
+  };
+  return { service, calls, matched };
 }
 
-function playback({ seq, updatedBy = 'guest-member', startedBy = 'guest-member', isPlaying = true } = {}) {
+function partyPlayback(overrides = {}) {
   return {
-    seq,
-    updatedBy,
-    startedBy,
-    isPlaying,
+    seq: 1,
+    startedBy: 'phone-member',
+    updatedBy: 'phone-member',
+    isPlaying: true,
     positionMs: 0,
     effectivePositionMs: 0,
     track: {
-      videoId: 'party-video-id',
+      videoId: 'bitchord-video-id',
       title: 'Stay With Me',
       artist: 'Sam Smith',
       durationMs: 190000,
     },
+    ...overrides,
   };
 }
 
-test('forwards the current song from a BitChord welcome snapshot', () => {
-  const { client } = makePartyClient();
-  const events = [];
-  client.onPlayback = (state) => events.push(state);
-  client.handleFrame({
-    type: 'welcome',
-    party: {
-      members: [],
-      playback: playback({ seq: 1 }),
-    },
-  }, 'AB12CD');
+test('finds and plays a BitChord party track in Discord using its title and artist', async () => {
+  const { service, calls, matched } = makeAudioService();
+  const playback = partyPlayback({ effectivePositionMs: 42000 });
 
-  assert.equal(events.length, 1);
-  assert.equal(events[0].track.title, 'Stay With Me');
+  const handled = await service.handlePartyPlayback(playback);
+
+  assert.equal(handled, true);
+  assert.deepEqual(calls.lookup, [{
+    title: 'Stay With Me',
+    artist: 'Sam Smith',
+    options: { durationMs: 190000 },
+  }]);
+  assert.equal(calls.play[0].track, matched);
+  assert.equal(calls.play[0].options.positionMs, 42000);
+  assert.equal(service.loadedPartyTrackIdentity.includes('bitchord-video-id'), true);
 });
 
-test('forwards new remote party playback states but ignores duplicates and the bot echo', () => {
-  const { client } = makePartyClient();
-  const events = [];
-  client.onPlayback = (state) => events.push(state);
+test('mirrors BitChord pause, resume, and seek without sending the changes back to the party', async () => {
+  const { service, calls } = makeAudioService();
+  const initial = partyPlayback();
+  await service.handlePartyPlayback(initial);
 
-  client.handleFrame({ type: 'state', playback: playback({ seq: 1 }) }, 'AB12CD');
-  client.handleFrame({ type: 'state', playback: playback({ seq: 1, isPlaying: false }) }, 'AB12CD');
-  client.handleFrame({
-    type: 'state',
-    playback: playback({ seq: 2, updatedBy: 'bot-member', startedBy: 'bot-member' }),
-  }, 'AB12CD');
-  client.handleFrame({
-    type: 'state',
-    playback: playback({ seq: 3, isPlaying: false }),
-  }, 'AB12CD');
+  await service.handlePartyPlayback(partyPlayback({
+    seq: 2,
+    isPlaying: false,
+    positionMs: 12000,
+    effectivePositionMs: 12000,
+  }));
+  assert.equal(calls.pause.length, 1);
+  assert.deepEqual(calls.pause[0], { syncParty: false });
 
-  assert.deepEqual(events.map((event) => event.seq), [1, 3]);
-  assert.equal(events[1].isPlaying, false);
+  await service.handlePartyPlayback(partyPlayback({
+    seq: 3,
+    isPlaying: true,
+    positionMs: 12000,
+    effectivePositionMs: 30000,
+  }));
+  assert.equal(calls.resume.length, 1);
+  assert.deepEqual(calls.resume[0], { syncParty: false });
+  assert.equal(calls.seek.length, 1);
+  assert.equal(calls.seek[0].seconds, 30);
+  assert.deepEqual(calls.seek[0].options, { syncParty: false });
 });
