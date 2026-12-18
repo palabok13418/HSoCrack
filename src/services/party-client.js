@@ -1,14 +1,14 @@
 import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
-export function partyCapacityForGuild(guild) {
-  const memberCount = Number(guild?.memberCount);
-  if (!Number.isSafeInteger(memberCount) || memberCount < 1) {
-    throw new Error('Could not read the current Discord server member count. Try creating the party again.');
+export function partyCapacityForVoiceChannel(channel) {
+  const participantCount = Number(channel?.members?.size);
+  if (!Number.isSafeInteger(participantCount) || participantCount < 1) {
+    throw new Error('Could not read the current participant count in the configured Discord voice channel. Make sure the bot is connected and try again.');
   }
-  // BitChord accepts capacities from 2 through 10. The party includes the
-  // bot's own host device, so this is the total room size, not guest slots.
-  return Math.min(10, Math.max(2, memberCount));
+  // VoiceChannel.members includes HSoCrack itself, which also occupies one
+  // BitChord device slot as the party host. BitChord accepts 2–10 members.
+  return Math.min(10, Math.max(2, participantCount));
 }
 
 export class BitChordPartyClient {

@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BitChordPartyClient, partyCapacityForGuild } from '../src/services/party-client.js';
+import { BitChordPartyClient, partyCapacityForVoiceChannel } from '../src/services/party-client.js';
 
-test('uses the current Discord server member count as the party capacity', () => {
-  assert.equal(partyCapacityForGuild({ memberCount: 8 }), 8);
+test('uses the current voice-channel participant count as the party capacity', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 8 } }), 8);
 });
 
-test('caps party capacity at BitChord maximum of 10', () => {
-  assert.equal(partyCapacityForGuild({ memberCount: 28 }), 10);
+test('caps party capacity at BitChord maximum of 10 even when more people are in the call', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 10);
 });
 
 test('respects BitChord minimum capacity of 2', () => {
-  assert.equal(partyCapacityForGuild({ memberCount: 1 }), 2);
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 2);
 });
 
-test('rejects an unavailable Discord member count', () => {
-  assert.throws(() => partyCapacityForGuild(null), /could not read.*member count/i);
+test('rejects an unavailable voice-channel participant count', () => {
+  assert.throws(() => partyCapacityForVoiceChannel(null), /could not read.*participant count/i);
 });
 
 test('includes maxMembers in the party creation payload', async (t) => {

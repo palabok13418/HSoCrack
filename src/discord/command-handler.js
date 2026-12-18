@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
-import { partyCapacityForGuild } from '../services/party-client.js';
+import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 
 const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
 
@@ -82,14 +82,18 @@ export class CommandHandler {
       case 'party-create': {
         await this.requireControl(member, 'party');
         const guildId = this.config.guildId();
-        const guild = this.client.guilds.cache.get(guildId) || await this.client.guilds.fetch(guildId);
-        const maxMembers = partyCapacityForGuild(guild);
+        const channelId = this.config.voiceChannelId();
+        const channel = await this.client.channels.fetch(channelId);
+        if (!channel?.isVoiceBased?.() || channel.guild?.id !== guildId) {
+          throw new Error('The configured party voice channel is unavailable or is not inside the configured Discord server.');
+        }
+        const maxMembers = partyCapacityForVoiceChannel(channel);
         const party = await this.party.create({ maxMembers });
         await this.idleCleanup.refresh();
         return this.respond(
           party.alreadyExisted
             ? `The bot is already hosting BitChord party **${party.code}** (capacity: ${party.maxMembers || maxMembers}/10). ${party.inviteUrl}`
-            : `Created BitChord party **${party.code}** (capacity: ${party.maxMembers}/10, based on this server's member count). ${party.inviteUrl}`,
+            : `Created BitChord party **${party.code}** (capacity: ${party.maxMembers}/10, based on the current voice-channel participants). ${party.inviteUrl}`,
           source,
         );
       }

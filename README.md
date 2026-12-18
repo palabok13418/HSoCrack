@@ -105,7 +105,7 @@ Use only sources that explicitly permit server-side/headless clients. Search con
 
 The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot can create its own party and reconnect only to a party it created. It does not join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
 
-New parties use the configured Discord server's current member count as their BitChord capacity, capped at BitChord's maximum of **10** devices. The bot's host device counts toward that total. BitChord requires a minimum capacity of **2**, so a server count below 2 is raised to 2.
+New parties use the **current participant count in the configured Discord voice channel** as their BitChord capacity, capped at BitChord's maximum of **10** devices. HSoCrack itself is included because its host device occupies one BitChord slot. BitChord requires a minimum capacity of **2**, so a voice channel with only the bot present is raised to 2. The capacity is set when `/start party` is used; it does not automatically change as people later join or leave the Discord voice channel.
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
