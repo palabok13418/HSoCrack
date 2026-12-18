@@ -128,7 +128,7 @@ test('/queue prefers the live bot-hosted party queue over the local queue', asyn
 
   const message = await handler.execute('queue', { source: 'slash' });
   assert.match(message, /Bot-hosted BitChord party queue/);
-  assert.match(message, /Current Song — Artist/);
+  assert.match(message, /Party Current — Artist/);
   assert.match(message, /Party Next — Party Artist/);
   assert.doesNotMatch(message, /Local Next/);
 });
