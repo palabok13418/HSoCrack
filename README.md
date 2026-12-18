@@ -96,7 +96,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
 - The Discord Activity uses the synchronized lyrics provider chain `lrc.red → PaxSenix → BiniLyrics → BetterLyrics → LyricsPlus → Unison`. It parses LRC, TTML, and word-timed LyricsPlus/Apple Music responses server-side; no lyrics are posted as bot messages.
-- `LRC_RED_CONTACT_EMAIL` is sent in the lrc.red client identity header; the Discord panel links back to lrc.red when its catalog supplies the lyrics. `PAXSENIX_API_KEY` is required for that fallback and may be left blank to skip it. The other fallback providers need no additional secret.
+- `LRC_RED_CONTACT_EMAIL` is sent in the lrc.red client identity header; the Activity shows a clickable lrc.red source-credit link when lyrics come from lrc.red. `PAXSENIX_API_KEY` is required for that fallback and may be left blank to skip it. The other fallback providers need no additional secret.
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The Activity is a normal embedded web experience inside Discord, not a camera feed or native Go Live screen share.
 

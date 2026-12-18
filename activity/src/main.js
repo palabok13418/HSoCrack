@@ -21,7 +21,7 @@ root.innerHTML = `
     <section class="lyrics-panel">
       <div class="lyrics-heading"><div><span class="eyebrow">LIVE LYRICS</span><h2>Sing along</h2></div><span class="sync-label"><i></i> SYNCED TO PLAYBACK</span></div>
       <div class="lyrics-stage" id="lyrics-stage"><div class="lyric-line lyric-muted">Waiting for the current song…</div><div class="lyric-line lyric-current">Lyrics will appear here</div><div class="lyric-line lyric-muted">Open this Activity in the bot's voice channel</div></div>
-      <div class="lyrics-footer"><span id="lyrics-source">HSoCrack synchronized lyrics</span><span id="playback-status">Waiting</span></div>
+      <div class="lyrics-footer"><span id="lyrics-source">HSoCrack synchronized lyrics</span><button id="lyrics-credit" class="credit-link" type="button" hidden>Lyrics source credit</button><span id="playback-status">Waiting</span></div>
     </section>
     <footer class="footer"><span>Powered by HSoCrack</span><span id="channel-label">Discord Activity</span></footer>
   </section>
@@ -125,6 +125,9 @@ function updateLyrics(positionMs) {
     stage.append(next);
   }
   el('lyrics-source').textContent = lyrics.source ? 'Lyrics • ' + lyrics.source : 'HSoCrack synchronized lyrics';
+  const credit = el('lyrics-credit');
+  credit.hidden = lyrics.attributionUrl !== 'https://lrc.red';
+  credit.textContent = 'Credit: ' + (lyrics.attributionLabel || 'lrc.red');
 }
 async function loadArtwork(value, sdk) {
   const url = safeArtworkUrl(value);
@@ -201,6 +204,11 @@ async function pollState(sdk) {
 async function connect() {
   if (!CLIENT_ID) throw new Error('Missing DISCORD_CLIENT_ID. Set it on the bot host and rebuild.');
   const sdk = new DiscordSDK(CLIENT_ID);
+  el('lyrics-credit').addEventListener('click', () => {
+    if (state?.lyrics?.attributionUrl === 'https://lrc.red') {
+      sdk.commands.openExternalLink({ url: 'https://lrc.red' }).catch((error) => console.warn('Could not open source credit:', error));
+    }
+  });
   await sdk.ready();
   if (!sdk.guildId || !sdk.channelId) throw new Error('Open this Activity from the configured HSoCrack Discord voice channel.');
   el('channel-label').textContent = 'Discord voice channel';

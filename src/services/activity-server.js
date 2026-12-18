@@ -118,18 +118,20 @@ export class ActivityServer {
       this.lyricsCache = {
         key,status:'ready',lines:Array.isArray(result.lines)?result.lines:[],
         source:sanitizeText(result.source || '',80),
+        attributionUrl:result.attributionUrl === 'https://lrc.red' ? 'https://lrc.red' : '',
+        attributionLabel:sanitizeText(result.attributionLabel || 'lrc.red',80),
       };
       console.info('[activity] Synchronized lyrics loaded for the current track.');
     }).catch((error) => {
       if (this.lyricsCache.key !== key) return;
-      this.lyricsCache = {key,status:'error',lines:[],source:''};
+      this.lyricsCache = {key,status:'error',lines:[],source:'',attributionUrl:'',attributionLabel:''};
       console.warn('[activity] No synchronized lyrics: '+sanitizeText(error?.message || error,180));
     });
   }
   async activityState() {
     const current = this.store.state.current;
     if (!current) {
-      this.lyricsCache = {key:'',status:'idle',lines:[],source:''};
+      this.lyricsCache = {key:'',status:'idle',lines:[],source:'',attributionUrl:'',attributionLabel:''};
       return {playing:false,paused:false,positionMs:0,track:null,lyrics:{status:'idle',lines:[]}};
     }
     const identity = String(current.id || current.videoId || current.title+'|'+(current.artist || ''));
@@ -145,7 +147,7 @@ export class ActivityServer {
         artist:sanitizeText(current.artist || '',160),durationMs:durationMs(current),
         artwork:String(current.artwork || ''),
       },
-      lyrics:{status:lyrics.status,lines:lyrics.lines,source:lyrics.source},
+      lyrics:{status:lyrics.status,lines:lyrics.lines,source:lyrics.source,attributionUrl:lyrics.attributionUrl,attributionLabel:lyrics.attributionLabel},
     };
   }
   async artwork(value) {

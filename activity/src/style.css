@@ -47,6 +47,9 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: #101014; }
 .word-active { color: #fff; text-shadow: 0 0 22px rgba(253,63,87,.7); }
 .empty-state { max-width: 600px; color: #a3a3af; font-size: 14px; line-height: 1.7; }
 .lyrics-footer { border-top: 1px solid rgba(255,255,255,.07); padding-top: 14px; color: #858591; font-size: 10px; }
+.credit-link { border: 0; padding: 0; background: transparent; color: #b9a0a8; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.credit-link[hidden] { display: none; }
+.credit-link:hover { color: #fff; }
 .footer { margin-top: 14px; color: #70707c; font-size: 10px; }
 .boot { display: flex; align-items: center; gap: 12px; color: #b7b7c2; font-size: 13px; }
 .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); animation: pulse 1.2s infinite; }
