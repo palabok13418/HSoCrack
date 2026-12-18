@@ -125,3 +125,20 @@ test('mirrors BitChord pause, resume, and seek without sending the changes back 
   assert.equal(calls.seek[0].seconds, 30);
   assert.deepEqual(calls.seek[0].options, { syncParty: false });
 });
+
+
+test('restarts the mirrored party track if Discord playback unexpectedly becomes idle', async () => {
+  const { service, calls } = makeAudioService();
+  const state = partyPlayback();
+  await service.handlePartyPlayback(state);
+  assert.equal(calls.play.length, 1);
+
+  service.store.state.current = null;
+  service.store.state.currentStartedAt = null;
+  service.player.state.status = AudioPlayerStatus.Idle;
+  await service.handlePartyPlayback({ ...state, seq: 2, effectivePositionMs: 25000 });
+
+  assert.equal(calls.lookup.length, 2);
+  assert.equal(calls.play.length, 2);
+  assert.equal(calls.play[1].options.positionMs, 25000);
+});

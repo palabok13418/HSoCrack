@@ -255,7 +255,8 @@ export class AudioService {
       return true;
     }
 
-    if (this.loadedPartyTrackIdentity !== identity) {
+    if (this.loadedPartyTrackIdentity !== identity || !this.store.state.current ||
+        this.player.state.status === AudioPlayerStatus.Idle) {
       const match = await this.addon.findMatchingTrack(remoteTrack.title, remoteTrack.artist || '', {
         durationMs: remoteTrack.durationMs,
       });
