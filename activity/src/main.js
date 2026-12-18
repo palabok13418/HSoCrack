@@ -91,6 +91,9 @@ function updateLyrics(positionMs) {
   const stage = el('lyrics-stage');
   stage.replaceChildren();
   const lyrics = state?.lyrics || {};
+  const credit = el('lyrics-credit');
+  credit.hidden = lyrics.attributionUrl !== 'https://lrc.red';
+  credit.textContent = 'Credit: ' + (lyrics.attributionLabel || 'lrc.red');
   if (lyrics.status === 'loading') {
     const node = document.createElement('div');
     node.className = 'empty-state';
@@ -125,9 +128,6 @@ function updateLyrics(positionMs) {
     stage.append(next);
   }
   el('lyrics-source').textContent = lyrics.source ? 'Lyrics • ' + lyrics.source : 'HSoCrack synchronized lyrics';
-  const credit = el('lyrics-credit');
-  credit.hidden = lyrics.attributionUrl !== 'https://lrc.red';
-  credit.textContent = 'Credit: ' + (lyrics.attributionLabel || 'lrc.red');
 }
 async function loadArtwork(value, sdk) {
   const url = safeArtworkUrl(value);
