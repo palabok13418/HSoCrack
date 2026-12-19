@@ -60,3 +60,39 @@ test('party track lookup finds an exact title and artist on a fallback addon', a
   assert.equal(match._addonIndex, 1);
   assert.equal(chain.lastUsedIndex, 1);
 });
+
+
+test('party lookup retries title-only search when title-plus-artist search misses', async () => {
+  const chain = new AddonChain(['https://source.example/manifest.json']);
+  const queries = [];
+  chain.clients = [{
+    search: async (query) => {
+      queries.push(query);
+      if (query === 'V12 LISA') return [{ id: 'wrong', title: 'V11', artist: 'LISA' }];
+      return [{ id: 'v12-id', title: 'V12 (feat. Doja Cat)', artist: 'LISA, Doja Cat', duration: 181 }];
+    },
+  }];
+
+  const match = await chain.findMatchingTrack('V12', 'LISA', { durationMs: 181000 });
+  assert.equal(match.id, 'v12-id');
+  assert.deepEqual(queries, ['V12 LISA', 'V12']);
+});
+
+test('party lookup skips unavailable addon endpoints and finds a result on the next source', async () => {
+  const chain = new AddonChain([
+    'https://primary.example/manifest.json',
+    'https://fallback-one.example/manifest.json',
+    'https://fallback-two.example/manifest.json',
+  ]);
+  const queries = [];
+  chain.clients = [
+    { search: async (query) => { queries.push(['source 1', query]); throw new Error('Addon request failed (HTTP 404): HTTP 404.'); } },
+    { search: async (query) => { queries.push(['source 2', query]); throw new Error('Addon access denied (HTTP 403).'); } },
+    { search: async (query) => { queries.push(['source 3', query]); return [{ id: 'fallback-v12', title: 'V12', artist: 'LISA' }]; } },
+  ];
+
+  const match = await chain.findMatchingTrack('V12', 'LISA');
+  assert.equal(match.id, 'fallback-v12');
+  assert.equal(match._addonIndex, 2);
+  assert.deepEqual(queries.map(([source]) => source), ['source 1', 'source 2', 'source 3']);
+});

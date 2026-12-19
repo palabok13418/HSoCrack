@@ -17,13 +17,14 @@ function makeHandler({ announcementChannel } = {}) {
   };
   const partyState = {
     code: 'AB12CD',
-    maxMembers: 5,
+    maxMembers: 8,
     inviteUrl: 'https://api.bitchord.kushagrasingh.in/invite/AB12CD',
     announcementMessageId: null,
   };
   const party = {
     current: null,
-    async create() {
+    async create(options) {
+      assert.equal(options.maxMembers, 8);
       const existed = Boolean(this.current);
       this.current = this.current || { ...partyState };
       store.state.party = this.current;
@@ -74,8 +75,8 @@ test('posts a scannable BitChord QR, party code, and both requested links to the
   assert.equal(sent.length, 1);
   const payload = sent[0];
   const embed = payload.embeds[0].toJSON();
-  assert.equal(embed.title, 'HSoCrack • BitChord Party');
-  assert.equal(embed.url, 'https://api.bitchord.kushagrasingh.in/invite/AB12CD');
+  assert.equal(embed.title, undefined);
+  assert.equal(embed.url, undefined);
   assert.equal(payload.components.length, 1);
   const inviteButton = payload.components[0].toJSON().components[0];
   assert.equal(inviteButton.label, 'Open Party Invite');
@@ -87,12 +88,13 @@ test('posts a scannable BitChord QR, party code, and both requested links to the
   assert.ok(embed.description.includes('Open Party Invite'));
   assert.equal(embed.image.url, 'attachment://hso-crack-bitchord-party-qr.png');
   assert.equal(payload.files.length, 1);
+  assert.equal(payload.files[0].description, undefined);
   const png = payload.files[0].attachment;
   assert.ok(Buffer.isBuffer(png));
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(store.state.party.announcementMessageId, '333333333333333333');
   assert.equal(store.state.party.announcementChannelId, announcementChannelId);
-  assert.match(response, /posted in <#1583972980982030448>/);
+  assert.equal(response, 'BitChord party created.');
 });
 
 test('does not repost an announcement when /start party is run for an already-announced room', async () => {
@@ -115,9 +117,33 @@ test('does not send the QR announcement to a channel outside the configured guil
   await assert.rejects(
     handler.publishPartyAnnouncement({
       code: 'AB12CD',
-      maxMembers: 5,
+      maxMembers: 8,
       inviteUrl: 'https://api.bitchord.kushagrasingh.in/invite/AB12CD',
     }),
     /outside the configured Discord server/,
   );
+});
+
+
+test('deletes the ephemeral /start party success reply after posting the QR announcement', async () => {
+  const { handler } = makeHandler();
+  let deleted = false;
+  const interaction = {
+    guildId: '111111111111111111',
+    commandName: 'start',
+    member: {},
+    user: { id: '444444444444444444' },
+    isStringSelectMenu: () => false,
+    isChatInputCommand: () => true,
+    async deferReply(options) { assert.deepEqual(options, { ephemeral: true }); },
+    async deleteReply() { deleted = true; },
+    async editReply() { assert.fail('successful /start should not leave a status reply'); },
+  };
+  handler.execute = async (action) => {
+    assert.equal(action, 'party-create');
+    return 'BitChord party created.';
+  };
+
+  await handler.handleInteraction(interaction);
+  assert.equal(deleted, true);
 });

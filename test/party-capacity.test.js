@@ -2,11 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BitChordPartyClient, partyCapacityForVoiceChannel } from '../src/services/party-client.js';
 
-test('uses the current voice-channel participant count as the party capacity', () => {
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 8 } }), 8);
-});
-
-test('caps party capacity at 8 even when more people are in the call', () => {
+test('always creates an 8-member party regardless of voice-channel population', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 2 } }), 8);
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 5 } }), 8);
   assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 8);
 });
 
@@ -16,15 +14,15 @@ test('rejects a party capacity above the configured 8-member limit', async () =>
     appId: 'test-app',
     store: { state: { deviceId: 'device-id', party: null } },
   });
-  await assert.rejects(partyClient.create({ maxMembers: 9 }), /between 2 and 8/);
+  await assert.rejects(partyClient.create({ maxMembers: 9 }), /fixed at 8 members/);
 });
 
 test('respects BitChord minimum capacity of 2', () => {
   assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 2);
 });
 
-test('rejects an unavailable voice-channel participant count', () => {
-  assert.throws(() => partyCapacityForVoiceChannel(null), /could not read.*participant count/i);
+test('rejects a missing configured voice channel', () => {
+  assert.throws(() => partyCapacityForVoiceChannel(null), /could not read.*voice channel/i);
 });
 
 test('includes maxMembers in the party creation payload', async (t) => {
@@ -137,4 +135,38 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
   assert.deepEqual(store.state.party.members, [
     { memberId: 'host-member', displayName: 'HSoCrack', avatarUrl: discordAvatarUrl },
   ]);
+});
+
+
+test('raises an existing BitChord party to 8 and waits for server confirmation', async () => {
+  const store = {
+    state: {
+      party: {
+        code: 'AB12CD',
+        token: 'party-token',
+        maxMembers: 5,
+        members: [],
+      },
+    },
+    async update(mutator) { await mutator(this.state); },
+  };
+  const partyClient = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'test-app',
+    store,
+  });
+  partyClient.waitForSocket = async () => true;
+  partyClient.control = (action, fields) => {
+    assert.equal(action, 'setMaxMembers');
+    assert.deepEqual(fields, { maxMembers: 8 });
+    queueMicrotask(() => partyClient.handleFrame({
+      type: 'members',
+      members: [],
+      maxMembers: 8,
+    }, 'AB12CD'));
+    return true;
+  };
+
+  assert.equal(await partyClient.ensureMaxMembers(), true);
+  assert.equal(store.state.party.maxMembers, 8);
 });

@@ -54,12 +54,9 @@ export class CommandHandler {
     const attachmentName = 'hso-crack-bitchord-party-qr.png';
     const attachment = new AttachmentBuilder(qrBuffer, {
       name: attachmentName,
-      description: `QR code for BitChord party ${party.code}`,
     });
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
-      .setTitle('HSoCrack • BitChord Party')
-      .setURL(party.inviteUrl)
       .setDescription([
         '**Party code**',
         `\`${party.code}\``,
@@ -70,7 +67,7 @@ export class CommandHandler {
         'Scan the QR code to open this party in BitChord.',
       ].join('\n'))
       .setImage(`attachment://${attachmentName}`)
-      .setFooter({ text: `Scan to join • ${party.maxMembers}/8 device limit` });
+      .setFooter({ text: '8-member party limit' });
 
     const inviteButton = new ButtonBuilder()
       .setLabel('Open Party Invite')
@@ -151,7 +148,6 @@ export class CommandHandler {
         const party = await this.party.create({ maxMembers });
         await this.idleCleanup.refresh();
 
-        let announcementStatus;
         if (!this.party.current?.announcementMessageId) {
           try {
             const announcement = await this.publishPartyAnnouncement(party);
@@ -163,19 +159,13 @@ export class CommandHandler {
                 }
               });
             }
-            announcementStatus = `The QR code, party code, and download links were posted in <#${this.config.partyAnnouncementChannelId}>.`;
           } catch (error) {
             console.warn(`[party] Could not post the QR announcement in channel ${this.config.partyAnnouncementChannelId}: ${sanitizeText(error?.message || error, 180)}`);
-            announcementStatus = `The party was created, but I could not post its QR code in <#${this.config.partyAnnouncementChannelId}>. Check the bot's View Channel, Send Messages, Embed Links, and Attach Files permissions there, then run /start party again to retry.`;
+            throw new Error(`BitChord party ${party.code} was created, but its announcement could not be posted. Check the bot's permissions in <#${this.config.partyAnnouncementChannelId}> and run /start party again to retry.`);
           }
-        } else {
-          announcementStatus = `The party announcement is already posted in <#${this.config.partyAnnouncementChannelId}>.`;
         }
 
-        const partyStatus = party.alreadyExisted
-          ? `The bot is already hosting the BitChord party **${party.code}** (limit: ${party.maxMembers || maxMembers}/8).`
-          : `Created the BitChord party **${party.code}** (limit: ${party.maxMembers}/8).`;
-        return this.respond(`${partyStatus} ${announcementStatus} Invite: ${party.inviteUrl}`, source);
+        return this.respond('BitChord party created.', source);
       }
       case 'party-end': {
         await this.requireControl(member, 'party');
@@ -342,7 +332,9 @@ export class CommandHandler {
         const subcommand = interaction.options.getSubcommand();
         text = await this.execute(subcommand === 'everything' ? 'end-everything' : 'party-end', { member, userId, source: 'slash' });
       } else if (name === 'start') {
-        text = await this.execute('party-create', { member, userId, source: 'slash' });
+        await this.execute('party-create', { member, userId, source: 'slash' });
+        await interaction.deleteReply().catch(() => {});
+        return;
       } else if (name === 'save') {
         text = await this.execute('save', { member, userId, source: 'slash' });
       } else if (name === 'status') {

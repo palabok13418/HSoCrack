@@ -1,6 +1,8 @@
 import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
+const MAX_PARTY_MEMBERS = 8;
+
 function normalizePartyQueue(queue) {
   if (!queue || (queue.items != null && !Array.isArray(queue.items))) return null;
   const rawSeq = Number(queue.seq);
@@ -30,13 +32,11 @@ function normalizePartyQueue(queue) {
 }
 
 export function partyCapacityForVoiceChannel(channel) {
-  const participantCount = Number(channel?.members?.size);
-  if (!Number.isSafeInteger(participantCount) || participantCount < 1) {
-    throw new Error('Could not read the current participant count in the configured Discord voice channel. Make sure the bot is connected and try again.');
+  if (!channel) {
+    throw new Error('Could not read the configured voice channel. Make sure the bot is connected and try again.');
   }
-  // VoiceChannel.members includes HSoCrack itself, which also occupies one
-  // BitChord device slot as the party host. Keep this party at 8 devices max.
-  return Math.min(8, Math.max(2, participantCount));
+  // Every bot-hosted room uses the same fixed eight-device capacity.
+  return MAX_PARTY_MEMBERS;
 }
 
 export class BitChordPartyClient {
@@ -53,6 +53,7 @@ export class BitChordPartyClient {
     this.onPlayback = null;
     this.lastPlaybackSeqByParty = new Map();
     this.inFlightPlaybackSeqByParty = new Map();
+    this.capacityWaiters = new Map();
   }
 
   get current() { return this.store.state.party; }
@@ -96,21 +97,25 @@ export class BitChordPartyClient {
     await this.store.update((state) => {
       if (state.party?.code !== party.code) return;
       if (Array.isArray(data.party?.members)) state.party.members = data.party.members;
+      if (Number.isInteger(data.party?.maxMembers)) state.party.maxMembers = data.party.maxMembers;
       state.party.ownMemberId = data.you.memberId || data.you.id || state.party.ownMemberId;
     });
     return true;
   }
 
-  async create({ maxMembers = 8 } = {}) {
-    if (this.current?.code && this.current?.token) {
-      return { ...this.current, alreadyExisted: true };
+  async create({ maxMembers = MAX_PARTY_MEMBERS } = {}) {
+    if (maxMembers !== MAX_PARTY_MEMBERS) {
+      throw new Error('BitChord party capacity is fixed at 8 members.');
     }
-    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 8) {
-      throw new Error('BitChord party capacity must be a whole number between 2 and 8.');
+    if (this.current?.code && this.current?.token) {
+      if (Number(this.current.maxMembers) !== MAX_PARTY_MEMBERS) {
+        await this.ensureMaxMembers(MAX_PARTY_MEMBERS);
+      }
+      return { ...this.current, alreadyExisted: true };
     }
     const request = {
       ...this.identityPayload(),
-      maxMembers,
+      maxMembers: MAX_PARTY_MEMBERS,
     };
     const response = await fetch(`${this.server}/api/parties`, {
       method: 'POST',
@@ -130,7 +135,7 @@ export class BitChordPartyClient {
       inviteUrl: `${this.server}/invite/${encodeURIComponent(data.code)}`,
       ownMemberId: data.you?.memberId || data.you?.id || '',
       members: Array.isArray(data.party?.members) ? data.party.members : [],
-      maxMembers: Number.isInteger(data.party?.maxMembers) ? data.party.maxMembers : maxMembers,
+      maxMembers: Number.isInteger(data.party?.maxMembers) ? data.party.maxMembers : null,
       queue: null,
       playback: null,
       needsInitialSnapshot: true,
@@ -140,7 +145,55 @@ export class BitChordPartyClient {
     this.inFlightPlaybackSeqByParty.delete(party.code);
     this.stopping = false;
     this.connect();
-    return { ...party, alreadyExisted: false };
+    if (Number(party.maxMembers) !== MAX_PARTY_MEMBERS) {
+      await this.ensureMaxMembers(MAX_PARTY_MEMBERS);
+    }
+    return { ...this.current, alreadyExisted: false };
+  }
+
+  async ensureMaxMembers(maxMembers = MAX_PARTY_MEMBERS) {
+    if (maxMembers !== MAX_PARTY_MEMBERS) {
+      throw new Error('BitChord party capacity is fixed at 8 members.');
+    }
+    const party = this.current;
+    if (!party?.code || !party?.token) {
+      throw new Error('There is no active BitChord party to update.');
+    }
+    if (Number(party.maxMembers) === MAX_PARTY_MEMBERS) return true;
+    if (!await this.waitForSocket(8000)) {
+      throw new Error('Could not connect to BitChord to apply the 8-member party limit.');
+    }
+    const existing = this.capacityWaiters.get(party.code);
+    if (existing) return existing.promise;
+
+    let waiter;
+    const promise = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (this.capacityWaiters.get(party.code) !== waiter) return;
+        this.capacityWaiters.delete(party.code);
+        reject(new Error('BitChord did not confirm the 8-member party limit.'));
+      }, 6000);
+      waiter = { maxMembers: MAX_PARTY_MEMBERS, resolve, reject, timeout, promise: null };
+      this.capacityWaiters.set(party.code, waiter);
+    });
+    waiter.promise = promise;
+
+    if (!this.control('setMaxMembers', { maxMembers: MAX_PARTY_MEMBERS })) {
+      clearTimeout(waiter.timeout);
+      this.capacityWaiters.delete(party.code);
+      throw new Error('Could not send the 8-member party limit to BitChord.');
+    }
+    return promise;
+  }
+
+  settleCapacityWaiter(partyCode, error = null) {
+    const waiter = this.capacityWaiters.get(partyCode);
+    if (!waiter) return false;
+    clearTimeout(waiter.timeout);
+    this.capacityWaiters.delete(partyCode);
+    if (error) waiter.reject(error);
+    else waiter.resolve(true);
+    return true;
   }
 
   async reconnectOwnParty() {
@@ -182,6 +235,13 @@ export class BitChordPartyClient {
 
     this.stopping = false;
     this.connect();
+    if (Number(this.current?.maxMembers) !== MAX_PARTY_MEMBERS) {
+      try {
+        await this.ensureMaxMembers(MAX_PARTY_MEMBERS);
+      } catch (error) {
+        console.warn(`[party] Could not restore the 8-member party limit: ${sanitizeText(error.message, 160)}`);
+      }
+    }
     return true;
   }
 
@@ -234,6 +294,7 @@ export class BitChordPartyClient {
       void this.store.update((state) => {
         if (state.party?.code !== partyCode) return;
         state.party.members = members;
+        if (Number.isInteger(frame.party.maxMembers)) state.party.maxMembers = frame.party.maxMembers;
         if (queue && (!state.party.queue || queue.seq >= Number(state.party.queue.seq || 0))) {
           state.party.queue = queue;
         }
@@ -246,8 +307,20 @@ export class BitChordPartyClient {
     }
 
     if (frame.type === 'members' && Array.isArray(frame.members)) {
-      void this.store.update((state) => {
-        if (state.party?.code === partyCode) state.party.members = frame.members;
+      void Promise.resolve(this.store.update((state) => {
+        if (state.party?.code !== partyCode) return;
+        state.party.members = frame.members;
+        if (Number.isInteger(frame.maxMembers)) state.party.maxMembers = frame.maxMembers;
+      })).then(() => {
+        const waiter = this.capacityWaiters.get(partyCode);
+        if (!waiter || !Number.isInteger(frame.maxMembers)) return;
+        if (frame.maxMembers === waiter.maxMembers) {
+          this.settleCapacityWaiter(partyCode);
+        } else {
+          this.settleCapacityWaiter(partyCode, new Error(`BitChord confirmed a ${frame.maxMembers}-member limit instead of 8.`));
+        }
+      }).catch((error) => {
+        this.settleCapacityWaiter(partyCode, error);
       });
       return;
     }
@@ -264,6 +337,7 @@ export class BitChordPartyClient {
     }
 
     if (frame.type === 'error') {
+      this.settleCapacityWaiter(partyCode, new Error(sanitizeText(frame.message || frame.error || 'BitChord rejected the capacity update.', 180)));
       console.warn(`[party] Server error: ${sanitizeText(frame.message || frame.error, 150)}`);
     }
     if (frame.type === 'bye') {
@@ -447,6 +521,7 @@ export class BitChordPartyClient {
     } finally {
       this.lastPlaybackSeqByParty.delete(party.code);
       this.inFlightPlaybackSeqByParty.delete(party.code);
+      this.settleCapacityWaiter(party.code, new Error('The BitChord party ended before its capacity was confirmed.'));
       await this.store.update((state) => { state.party = null; });
     }
     return true;

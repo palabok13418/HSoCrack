@@ -312,6 +312,26 @@ function normalizeTrackText(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
+function partyTitleMatches(candidateTitle, wantedTitle) {
+  const candidate = normalizeTrackText(candidateTitle);
+  const wanted = normalizeTrackText(wantedTitle);
+  if (!candidate || !wanted) return false;
+  if (candidate === wanted) return true;
+  if (!candidate.startsWith(wanted + ' ')) return false;
+  const suffix = candidate.slice(wanted.length).trim();
+  // Accept credited features and common version labels, not unrelated titles.
+  return /^(feat(?:uring)?|ft|with|remix|radio edit|single version|album version|remaster(?:ed)?)\b/.test(suffix);
+}
+
+function partyArtistMatches(candidateArtist, wantedArtist) {
+  const candidate = normalizeTrackText(candidateArtist);
+  const wanted = normalizeTrackText(wantedArtist);
+  if (!wanted) return true;
+  if (!candidate) return false;
+  // Addons often append featured artists or group names to the main credit.
+  return candidate === wanted || candidate.includes(wanted) || wanted.includes(candidate);
+}
+
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
   constructor(manifestUrls = []) {
@@ -390,19 +410,30 @@ export class AddonChain {
     const cleanArtist = sanitizeText(artist, 180);
     if (!cleanTitle) throw new Error('The BitChord party track does not include a searchable title.');
 
-    const query = [cleanTitle, cleanArtist].filter(Boolean).join(' ');
-    const wantedTitle = normalizeTrackText(cleanTitle);
-    const wantedArtist = normalizeTrackText(cleanArtist);
+    const combinedQuery = [cleanTitle, cleanArtist].filter(Boolean).join(' ');
+    const queries = [
+      { value: combinedQuery, label: 'title + artist' },
+      ...(cleanArtist ? [{ value: cleanTitle, label: 'title only' }] : []),
+    ];
     const attempts = [];
 
     for (let index = 0; index < this.clients.length; index++) {
-      try {
-        const candidates = await this.clients[index].search(query, 12);
+      const client = this.clients[index];
+      for (const query of queries) {
+        let candidates;
+        try {
+          candidates = await client.search(query.value, 12);
+        } catch (error) {
+          attempts.push(`source ${index + 1} (${query.label}): ${sanitizeText(error.message, 140)}`);
+          // 403/404/network failures apply to this source, not this search phrase.
+          break;
+        }
+
         const matches = candidates.filter((candidate) =>
-          normalizeTrackText(candidate.title) === wantedTitle &&
-          (!wantedArtist || normalizeTrackText(candidate.artist) === wantedArtist));
+          partyTitleMatches(candidate.title, cleanTitle) &&
+          partyArtistMatches(candidate.artist, cleanArtist));
         if (!matches.length) {
-          attempts.push(`source ${index + 1}: no exact title/artist match`);
+          attempts.push(`source ${index + 1} (${query.label}): no title/artist match`);
           continue;
         }
 
@@ -414,14 +445,11 @@ export class AddonChain {
         }
         this.lastUsedIndex = index;
         return { ...matches[0], _addonIndex: index };
-      } catch (error) {
-        attempts.push(`source ${index + 1}: ${sanitizeText(error.message, 140)}`);
-        console.warn('[addon] Source ' + (index + 1) + ' party-track lookup failed; trying the next configured source.');
       }
     }
 
     throw new Error(
-      `No exact addon match was found for party track “${cleanTitle}${cleanArtist ? ` — ${cleanArtist}` : ''}”. ` +
+      `No addon match was found for party track “${cleanTitle}${cleanArtist ? ` — ${cleanArtist}` : ''}”. ` +
       attempts.join(' | '),
     );
   }
