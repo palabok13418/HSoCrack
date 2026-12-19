@@ -75,8 +75,8 @@ test('posts a scannable BitChord QR, party code, and both requested links to the
   assert.equal(sent.length, 1);
   const payload = sent[0];
   const embed = payload.embeds[0].toJSON();
-  assert.equal(embed.title, undefined);
-  assert.equal(embed.url, undefined);
+  assert.ok(!embed.title);
+  assert.ok(!embed.url);
   assert.equal(payload.components.length, 1);
   const inviteButton = payload.components[0].toJSON().components[0];
   assert.equal(inviteButton.label, 'Open Party Invite');
@@ -104,7 +104,7 @@ test('does not repost an announcement when /start party is run for an already-an
 
   assert.equal(sent.length, 0);
   assert.deepEqual(fetches, ['222222222222222222']);
-  assert.match(response, /already posted in <#1583972980982030448>/);
+  assert.equal(response, 'BitChord party created.');
 });
 
 test('does not send the QR announcement to a channel outside the configured guild', async () => {

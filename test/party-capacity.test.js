@@ -17,8 +17,8 @@ test('rejects a party capacity above the configured 8-member limit', async () =>
   await assert.rejects(partyClient.create({ maxMembers: 9 }), /fixed at 8 members/);
 });
 
-test('respects BitChord minimum capacity of 2', () => {
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 2);
+test('keeps the fixed 8-member capacity even with only the bot in voice', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 8);
 });
 
 test('rejects a missing configured voice channel', () => {
