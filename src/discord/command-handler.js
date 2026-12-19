@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { ActionRowBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
+import QRCode from 'qrcode';
+import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
@@ -34,6 +35,43 @@ export class CommandHandler {
   async respond(text, source) {
     if (source === 'voice') await this.audio.announce(text);
     return text;
+  }
+
+  async publishPartyAnnouncement(party) {
+    const channelId = this.config.partyAnnouncementChannelId;
+    const channel = await this.client.channels.fetch(channelId);
+    if (!channel?.isTextBased?.() || typeof channel.send !== 'function' ||
+        channel.guild?.id !== this.config.guildId()) {
+      throw new Error('The configured BitChord announcement channel is unavailable, is not a text channel, or is outside the configured Discord server.');
+    }
+
+    const qrBuffer = await QRCode.toBuffer(party.inviteUrl, {
+      type: 'png',
+      errorCorrectionLevel: 'H',
+      width: 512,
+      margin: 3,
+    });
+    const attachmentName = 'hso-crack-bitchord-party-qr.png';
+    const attachment = new AttachmentBuilder(qrBuffer, {
+      name: attachmentName,
+      description: `QR code for BitChord party ${party.code}`,
+    });
+    const embed = new EmbedBuilder()
+      .setColor(0xfd3f57)
+      .setTitle('HSoCrack • BitChord Party')
+      .setDescription([
+        '**Party code**',
+        `\`${party.code}\``,
+        `[Open Party Invite](${party.inviteUrl})`,
+        '[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)',
+        '[Visit BitChord](https://bitchord-8bw.pages.dev/home)',
+        '',
+        'Scan the QR code to open this party in BitChord.',
+      ].join('\n'))
+      .setImage(`attachment://${attachmentName}`)
+      .setFooter({ text: `Scan to join • ${party.maxMembers}/8 device limit` });
+
+    return channel.send({ embeds: [embed], files: [attachment] });
   }
 
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
@@ -105,12 +143,32 @@ export class CommandHandler {
         const maxMembers = partyCapacityForVoiceChannel(channel);
         const party = await this.party.create({ maxMembers });
         await this.idleCleanup.refresh();
-        return this.respond(
-          party.alreadyExisted
-            ? `The bot is already hosting a regular BitChord party **${party.code}** (limit: ${party.maxMembers || maxMembers}/8). Join in BitChord: ${party.inviteUrl}`
-            : `Created a regular BitChord party **${party.code}** (limit: ${party.maxMembers}/8). Join in BitChord: ${party.inviteUrl}`,
-          source,
-        );
+
+        let announcementStatus;
+        if (!this.party.current?.announcementMessageId) {
+          try {
+            const announcement = await this.publishPartyAnnouncement(party);
+            if (announcement?.id) {
+              await this.store.update((state) => {
+                if (state.party?.code === party.code) {
+                  state.party.announcementMessageId = announcement.id;
+                  state.party.announcementChannelId = this.config.partyAnnouncementChannelId;
+                }
+              });
+            }
+            announcementStatus = `The QR code, party code, and download links were posted in <#${this.config.partyAnnouncementChannelId}>.`;
+          } catch (error) {
+            console.warn(`[party] Could not post the QR announcement in channel ${this.config.partyAnnouncementChannelId}: ${sanitizeText(error?.message || error, 180)}`);
+            announcementStatus = `The party was created, but I could not post its QR code in <#${this.config.partyAnnouncementChannelId}>. Check the bot's View Channel, Send Messages, Embed Links, and Attach Files permissions there, then run /start party again to retry.`;
+          }
+        } else {
+          announcementStatus = `The party announcement is already posted in <#${this.config.partyAnnouncementChannelId}>.`;
+        }
+
+        const partyStatus = party.alreadyExisted
+          ? `The bot is already hosting the BitChord party **${party.code}** (limit: ${party.maxMembers || maxMembers}/8).`
+          : `Created the BitChord party **${party.code}** (limit: ${party.maxMembers}/8).`;
+        return this.respond(`${partyStatus} ${announcementStatus} Invite: ${party.inviteUrl}`, source);
       }
       case 'party-end': {
         await this.requireControl(member, 'party');
