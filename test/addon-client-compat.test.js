@@ -32,7 +32,7 @@ test('rejects a BitChord WWW-Authenticate challenge with a clear explanation', a
   const addon = new AddonClient('https://example.test/manifest.json');
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ error: 'auth_required' }), {
-    status: 401, headers: { 'www-authenticate': 'BitChord' },
+    status: 401, headers: { 'www-authenticate': 'BitChord realm="bitchord-addons", error="missing"' },
   });
   try {
     await assert.rejects(addon.requestJson('https://example.test/manifest.json'), /hardware-backed proof/);
@@ -110,6 +110,68 @@ test('retries transient fetch failures and succeeds when the addon becomes reach
   try {
     assert.equal((await addon.requestJson('https://example.test/manifest.json')).id, 'recovered.addon');
     assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test('normalises an addon root URL and preserves its private query credential on every protocol endpoint', async () => {
+  const addon = new AddonClient('https://example.test/private-source/?access_key=secret-value#ignored');
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(rawUrl);
+    requests.push(url);
+    if (url.pathname === '/private-source/manifest.json') {
+      return new Response(JSON.stringify({
+        id: 'test.private-addon',
+        resources: ['search', 'stream'],
+        settings: [{ key: 'quality', default: 'lossless' }],
+      }), { status: 200 });
+    }
+    if (url.pathname === '/private-source/search') {
+      return new Response(JSON.stringify({
+        tracks: [{ id: 'track-123', title: 'I Just Might', artist: 'Bruno Mars' }],
+      }), { status: 200 });
+    }
+    if (url.pathname === '/private-source/stream/track-123') {
+      return new Response(JSON.stringify({ url: 'https://audio.example/track.flac' }), { status: 200 });
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  try {
+    const [track] = await addon.search('I Just Might');
+    assert.equal(track.title, 'I Just Might');
+    const stream = await addon.stream(track);
+    assert.equal(stream.url, 'https://audio.example/track.flac');
+    assert.deepEqual(requests.map((url) => url.pathname), [
+      '/private-source/manifest.json',
+      '/private-source/search',
+      '/private-source/stream/track-123',
+    ]);
+    for (const url of requests) assert.equal(url.searchParams.get('access_key'), 'secret-value');
+    assert.equal(requests[1].searchParams.get('q'), 'I Just Might');
+    assert.equal(requests[2].searchParams.get('quality'), 'lossless');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('does not append manifest.json twice when given an explicit manifest URL', async () => {
+  const addon = new AddonClient('https://example.test/private-source/manifest.json?token=private');
+  const originalFetch = globalThis.fetch;
+  let requested;
+  globalThis.fetch = async (rawUrl) => {
+    requested = new URL(rawUrl);
+    return new Response(JSON.stringify({ id: 'test.addon', resources: ['search', 'stream'] }), { status: 200 });
+  };
+
+  try {
+    await addon.manifest();
+    assert.equal(requested.pathname, '/private-source/manifest.json');
+    assert.equal(requested.searchParams.get('token'), 'private');
   } finally {
     globalThis.fetch = originalFetch;
   }

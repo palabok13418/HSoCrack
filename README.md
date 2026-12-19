@@ -111,7 +111,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 1. Copy `.env.example` to `.env`.
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
 3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
-4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`.
+4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in FadeHost environment variables; never paste them into chat or commit them.
 5. Set `DISCORD_CLIENT_SECRET` for Activity OAuth, `LRC_RED_CONTACT_EMAIL`, and optionally `PAXSENIX_API_KEY`.
 6. Install dependencies with `npm install`.
 7. Set the host's public HTTP port in `PORT` (normally supplied by the host).
@@ -122,7 +122,8 @@ The bot registers these slash commands automatically to the one configured serve
 ## Addon troubleshooting
 
 - **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from FadeHost, and that its DNS, TLS certificate, and service are healthy.
-- **HTTP 403 / access denied:** The addon server or an access gateway is refusing the request. Check the provider's host allowlist and required credentials. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
+- **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from FadeHost. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
+- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in FadeHost.
 - **`bitchordAuth` / Android attestation required:** This is not a public addon-protocol source for a headless bot. HSoCrack intentionally does not spoof or forge Android hardware-backed attestation. Remove that addon from the configured fallback list unless its provider offers an official server-side authentication method intended for bots.
 
 Use only sources that explicitly permit server-side/headless clients. Search continues to the next configured source when a previous source is unreachable, denied, or unsupported.

@@ -82,16 +82,39 @@ export class AddonClient {
   constructor(manifestUrl) {
     const url = new URL(manifestUrl);
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Addon manifest must use HTTP or HTTPS.');
-    this.manifestUrl = url.toString();
-    url.pathname = url.pathname.replace(/\/manifest\.json\/?$/i, '').replace(/\/$/, '');
-    url.search = '';
+
+    // BitChord accepts either an addon root or its explicit manifest URL.
+    // Normalise roots to /manifest.json instead of requesting the host root,
+    // which may return 404 or be protected by a different access rule.
     url.hash = '';
-    this.baseUrl = url.toString().replace(/\/$/, '');
+    url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+    if (!/\/manifest\.json$/i.test(url.pathname)) {
+      url.pathname = (url.pathname === '/' ? '' : url.pathname) + '/manifest.json';
+    }
+    this.manifestUrl = url.toString();
+
+    const baseUrl = new URL(url);
+    baseUrl.pathname = baseUrl.pathname.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '');
+    this.baseSearchParams = new URLSearchParams(baseUrl.searchParams);
+    baseUrl.search = '';
+    baseUrl.hash = '';
+    this.baseUrl = baseUrl.toString().replace(/\/$/, '');
     this._manifestPromise = null;
     this._manifest = null;
     this.selectedQuality = '';
   }
 
+  endpointUrl(endpoint, params = new URLSearchParams()) {
+    const endpointPath = String(endpoint).replace(/^\/+/, '');
+    const url = new URL(this.baseUrl + '/' + endpointPath);
+    // Private addon URLs may carry access credentials in their query string.
+    // Preserve those on /search and /stream; protocol settings take precedence
+    // if an addon happens to use the same parameter names.
+    const merged = new URLSearchParams(this.baseSearchParams);
+    for (const [key, value] of params) merged.set(key, value);
+    url.search = merged.toString();
+    return url.toString();
+  }
   async requestJson(url, options = {}) {
     const { timeoutMs = 20000, ...fetchOptions } = options;
     for (let attempt = 0; ; attempt++) {
@@ -130,7 +153,7 @@ export class AddonClient {
       }
 
       const text = await response.text();
-      const challenge = /^BitChord(?:\\s|$)/i.test(response.headers.get('www-authenticate') || '');
+      const challenge = /^BitChord(?:\s|$)/i.test(response.headers.get('www-authenticate') || '');
       if (response.status === 401 && challenge) {
         throw new Error('This addon requires genuine BitChord device attestation (bitchordAuth). HSoCrack cannot generate the Android hardware-backed proof.');
       }
@@ -245,7 +268,7 @@ export class AddonClient {
     if (!clean) throw new Error('Enter a song or artist to search for.');
     const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
     params.set('q', clean);
-    const result = await this.requestJson(`${this.baseUrl}/search?${params.toString()}`, { timeoutMs });
+    const result = await this.requestJson(this.endpointUrl('search', params), { timeoutMs });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
@@ -273,7 +296,7 @@ export class AddonClient {
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };
     if (!track.id) throw new Error('This search result has no addon track ID.');
     const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
-    const url = `${this.baseUrl}/stream/${encodeURIComponent(track.id)}${params.size ? `?${params}` : ''}`;
+    const url = this.endpointUrl(`stream/${encodeURIComponent(track.id)}`, params);
     const result = await this.requestJson(url, { timeoutMs });
     if (result.error) throw new Error(sanitizeText(result.error, 220));
     if (isDolbyAtmos(result)) throw new Error('The addon returned a Dolby Atmos stream. A stereo rendition is required for Discord.');
