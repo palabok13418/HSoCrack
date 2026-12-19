@@ -107,8 +107,8 @@ export class CommandHandler {
         await this.idleCleanup.refresh();
         return this.respond(
           party.alreadyExisted
-            ? `The bot is already hosting BitChord party **${party.code}** (capacity: ${party.maxMembers || maxMembers}/10). ${party.inviteUrl}`
-            : `Created BitChord party **${party.code}** (capacity: ${party.maxMembers}/10, based on the current voice-channel participants). ${party.inviteUrl}`,
+            ? `The bot is already hosting a regular BitChord party **${party.code}** (limit: ${party.maxMembers || maxMembers}/8). Join in BitChord: ${party.inviteUrl}`
+            : `Created a regular BitChord party **${party.code}** (limit: ${party.maxMembers}/8). Join in BitChord: ${party.inviteUrl}`,
           source,
         );
       }

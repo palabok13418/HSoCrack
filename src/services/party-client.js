@@ -2,10 +2,14 @@ import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
 function normalizePartyQueue(queue) {
-  if (!queue || !Array.isArray(queue.items)) return null;
+  if (!queue || (queue.items != null && !Array.isArray(queue.items))) return null;
   const rawSeq = Number(queue.seq);
   const rawIndex = Number(queue.index);
-  const items = queue.items.slice(0, 100).filter((item) => item && typeof item === 'object').map((item) => {
+  // Older BitChord backends may serialize a nil Go slice as null. Treat it
+  // as an empty queue locally, while new HSoCrack sessions avoid creating
+  // that nil slice in the first place.
+  const rawItems = Array.isArray(queue.items) ? queue.items : [];
+  const items = rawItems.slice(0, 100).filter((item) => item && typeof item === 'object').map((item) => {
     const videoId = sanitizeText(item.videoId || item.id || '', 200);
     if (!videoId) return null;
     const durationMs = Number(item.durationMs);
@@ -31,8 +35,8 @@ export function partyCapacityForVoiceChannel(channel) {
     throw new Error('Could not read the current participant count in the configured Discord voice channel. Make sure the bot is connected and try again.');
   }
   // VoiceChannel.members includes HSoCrack itself, which also occupies one
-  // BitChord device slot as the party host. BitChord accepts 2–10 members.
-  return Math.min(10, Math.max(2, participantCount));
+  // BitChord device slot as the party host. Keep this party at 8 devices max.
+  return Math.min(8, Math.max(2, participantCount));
 }
 
 export class BitChordPartyClient {
@@ -51,12 +55,12 @@ export class BitChordPartyClient {
 
   get current() { return this.store.state.party; }
 
-  async create({ maxMembers = 5 } = {}) {
+  async create({ maxMembers = 8 } = {}) {
     if (this.current?.code && this.current?.token) {
       return { ...this.current, alreadyExisted: true };
     }
-    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 10) {
-      throw new Error('BitChord party capacity must be a whole number between 2 and 10.');
+    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 8) {
+      throw new Error('BitChord party capacity must be a whole number between 2 and 8.');
     }
     const request = {
       userId: `discord-app:${this.appId}`,
@@ -290,7 +294,17 @@ export class BitChordPartyClient {
   syncQueue() {
     const queue = (this.store.state.queue || []).map((track) => this.toWireTrack(track)).filter((track) => track.videoId);
     // HSoCrack stores the current track separately, so every synced item is upcoming.
-    return this.control('setQueue', { queue, queueIndex: -1 });
+    if (queue.length) return this.control('setQueue', { queue, queueIndex: -1 });
+
+    // Do not send setQueue([]): the current BitChord Go backend converts that
+    // empty input into a nil slice and broadcasts queue.items as JSON null.
+    // Its queueClear action truncates the existing slice and keeps it [].
+    const remoteQueue = normalizePartyQueue(this.current?.queue);
+    const remoteUpcoming = remoteQueue
+      ? remoteQueue.items.slice(remoteQueue.index + 1)
+      : [];
+    if (!remoteUpcoming.length) return true;
+    return this.control('queueClear');
   }
 
   syncSnapshot() {

@@ -154,3 +154,55 @@ test('initial party queue sync treats all local queue entries as upcoming', () =
   assert.equal(sent.fields.queueIndex, -1);
   assert.deepEqual(sent.fields.queue.map((track) => track.title), ['One', 'Two']);
 });
+
+test('does not send an empty setQueue frame when a new party has no upcoming tracks', () => {
+  const client = Object.create(BitChordPartyClient.prototype);
+  client.store = { state: { queue: [] } };
+  client.store.state.party = null;
+  let sent = null;
+  client.control = (action, fields) => {
+    sent = { action, fields };
+    return true;
+  };
+
+  assert.equal(client.syncQueue(), true);
+  assert.equal(sent, null, 'a new party should keep the backend initial [] queue intact');
+});
+
+test('uses queueClear instead of setQueue([]) when clearing existing party tracks', () => {
+  const client = Object.create(BitChordPartyClient.prototype);
+  client.store = { state: { queue: [] } };
+  client.store.state.party = {
+    queue: {
+      seq: 5,
+      index: -1,
+      items: [{ videoId: 'queued', title: 'Queued song', artist: 'Artist', durationMs: 120000 }],
+    },
+  };
+  let sent = null;
+  client.control = (action, fields) => {
+    sent = { action, fields };
+    return true;
+  };
+
+  assert.equal(client.syncQueue(), true);
+  assert.deepEqual(sent, { action: 'queueClear', fields: {} });
+});
+
+test('normalises a legacy null queue items field to an empty local queue', () => {
+  const store = makeStore();
+  const client = new BitChordPartyClient({ server: 'https://party.example', appId: 'app-id', store });
+
+  client.handleFrame({
+    type: 'welcome',
+    party: {
+      members: [],
+      playback: null,
+      queue: { seq: 2, index: -1, items: null },
+    },
+  }, 'ABC123');
+
+  assert.deepEqual(store.state.party.queue.items, []);
+  assert.equal(store.state.party.queue.index, -1);
+});
+

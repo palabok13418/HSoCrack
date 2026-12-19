@@ -18,7 +18,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/stop` | Stop playback and clear the queue. |
 | `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a BitChord party, this uses the live party queue shared by its devices. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
-| `/start party` | Create a BitChord party hosted by the bot. |
+| `/start party` | Create a standard, invite-code BitChord party (up to 8 devices) hosted by the bot. |
 | `/end party` | End the bot-hosted BitChord party. |
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
 | `/activity` | Launch the HSoCrack synchronized-lyrics Activity inside Discord. |
@@ -130,11 +130,11 @@ Use only sources that explicitly permit server-side/headless clients. Search con
 
 ## BitChord party behavior
 
-The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot can create its own party and reconnect only to a party it created. It does not join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
+The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot creates a standard BitChord party through the normal `POST /api/parties` endpoint and joins as its host device. The returned invite link opens the regular BitChord invite page and deep-links into the BitChord app, so you can join the room with its code. HSoCrack reconnects only to the party it created; it does not take over or join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
 
 New parties use the **current participant count in the configured Discord voice channel** as their BitChord capacity, capped at BitChord's maximum of **10** devices. HSoCrack itself is included because its host device occupies one BitChord slot. BitChord requires a minimum capacity of **2**, so a voice channel with only the bot present is raised to 2. The capacity is set when `/start party` is used; it does not automatically change as people later join or leave the Discord voice channel.
 
-When another BitChord member starts or changes the party's current song, HSoCrack reads the party playback state, searches the configured addon sources for an exact title-and-artist match, and plays that audio into its fixed Discord voice channel. Remote pause, resume, and seek changes are mirrored when the matching track is loaded. Queue snapshots and queue changes are also read from the hosted party, so `/queue` reflects additions and reordering made on BitChord devices; playback state updates keep the active queue index current. The bot ignores its own echoed BitChord updates so the Discord-to-party and party-to-Discord paths do not loop. The bot does not capture or relay BitChord's device audio; it resolves a separate stream through the configured addons.
+When another BitChord member starts or changes the party's current song, HSoCrack reads the party playback state, searches the configured addon sources for an exact title-and-artist match, and plays that audio into its fixed Discord voice channel. Remote pause, resume, and seek changes are mirrored when the matching track is loaded. Queue snapshots and queue changes are also read from the hosted party, so `/queue` reflects additions and reordering made on BitChord devices; playback state updates keep the active queue index current. HSoCrack does not send an empty `setQueue` frame when a party starts: the current Go backend can serialise that as `items: null` instead of the required empty array. When clearing an existing remote queue, HSoCrack uses BitChord's `queueClear` action so the backend retains an array. The bot ignores its own echoed BitChord updates so the Discord-to-party and party-to-Discord paths do not loop. The bot does not capture or relay BitChord's device audio; it resolves a separate stream through the configured addons.
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 

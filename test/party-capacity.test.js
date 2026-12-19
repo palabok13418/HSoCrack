@@ -6,8 +6,17 @@ test('uses the current voice-channel participant count as the party capacity', (
   assert.equal(partyCapacityForVoiceChannel({ members: { size: 8 } }), 8);
 });
 
-test('caps party capacity at BitChord maximum of 10 even when more people are in the call', () => {
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 10);
+test('caps party capacity at 8 even when more people are in the call', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 8);
+});
+
+test('rejects a party capacity above the configured 8-member limit', async () => {
+  const partyClient = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'test-app',
+    store: { state: { deviceId: 'device-id', party: null } },
+  });
+  await assert.rejects(partyClient.create({ maxMembers: 9 }), /between 2 and 8/);
 });
 
 test('respects BitChord minimum capacity of 2', () => {
@@ -51,5 +60,6 @@ test('includes maxMembers in the party creation payload', async (t) => {
   const created = await partyClient.create({ maxMembers: 8 });
   assert.equal(requestBody.maxMembers, 8);
   assert.equal(created.maxMembers, 8);
+  assert.equal(created.inviteUrl, 'https://party.example/invite/AB12CD');
   assert.equal(store.state.party.maxMembers, 8);
 });
