@@ -180,7 +180,7 @@ test('uses queueClear instead of setQueue([]) when clearing existing party track
     },
   };
   let sent = null;
-  client.control = (action, fields) => {
+  client.control = (action, fields = {}) => {
     sent = { action, fields };
     return true;
   };
