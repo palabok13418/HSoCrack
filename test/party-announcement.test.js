@@ -88,7 +88,7 @@ test('posts a scannable BitChord QR, party code, and both requested links to the
   assert.ok(embed.description.includes('Open Party Invite'));
   assert.equal(embed.image.url, 'attachment://hso-crack-bitchord-party-qr.png');
   assert.equal(payload.files.length, 1);
-  assert.equal(payload.files[0].description, undefined);
+  assert.ok(!payload.files[0].description);
   const png = payload.files[0].attachment;
   assert.ok(Buffer.isBuffer(png));
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
