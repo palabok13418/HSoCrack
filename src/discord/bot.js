@@ -22,7 +22,7 @@ export async function startBot(config) {
   const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])]);
   console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
-  const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store });
+  const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client });
   const audio = new AudioService({ client, config, store, addon, party });
   const channelStatus = new VoiceChannelStatusService({ client, config, store });
   const speech = new SpeechService({

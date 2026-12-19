@@ -40,10 +40,11 @@ export function partyCapacityForVoiceChannel(channel) {
 }
 
 export class BitChordPartyClient {
-  constructor({ server, appId, store }) {
+  constructor({ server, appId, store, client }) {
     this.server = server.replace(/\/$/, '');
     this.appId = appId;
     this.store = store;
+    this.client = client;
     this.socket = null;
     this.pingTimer = null;
     this.reconnectTimer = null;
@@ -56,6 +57,50 @@ export class BitChordPartyClient {
 
   get current() { return this.store.state.party; }
 
+  identityPayload() {
+    let avatarUrl;
+    try {
+      avatarUrl = this.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 });
+    } catch {
+      avatarUrl = null;
+    }
+
+    return {
+      userId: `discord-app:${this.appId}`,
+      deviceId: this.store.state.deviceId || uuid(),
+      displayName: 'HSoCrack',
+      ...(typeof avatarUrl === 'string' && /^https?:\/\//i.test(avatarUrl) && avatarUrl.length <= 1000
+        ? { avatarUrl }
+        : {}),
+    };
+  }
+
+  async refreshIdentity(party = this.current) {
+    if (!party?.code || !party?.token || !this.client?.user) return false;
+
+    const response = await fetch(`${this.server}/api/parties/${encodeURIComponent(party.code)}/join`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        authorization: `Bearer ${party.token}`,
+      },
+      body: JSON.stringify(this.identityPayload()),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.code !== party.code || !data.you) {
+      throw new Error(sanitizeText(data.message || data.error || `BitChord identity refresh returned HTTP ${response.status}.`, 220));
+    }
+
+    await this.store.update((state) => {
+      if (state.party?.code !== party.code) return;
+      if (Array.isArray(data.party?.members)) state.party.members = data.party.members;
+      state.party.ownMemberId = data.you.memberId || data.you.id || state.party.ownMemberId;
+    });
+    return true;
+  }
+
   async create({ maxMembers = 8 } = {}) {
     if (this.current?.code && this.current?.token) {
       return { ...this.current, alreadyExisted: true };
@@ -64,10 +109,7 @@ export class BitChordPartyClient {
       throw new Error('BitChord party capacity must be a whole number between 2 and 8.');
     }
     const request = {
-      userId: `discord-app:${this.appId}`,
-      deviceId: this.store.state.deviceId || uuid(),
-      displayName: 'BitChord Discord Bot',
-      avatarUrl: '',
+      ...this.identityPayload(),
       maxMembers,
     };
     const response = await fetch(`${this.server}/api/parties`, {
@@ -130,7 +172,14 @@ export class BitChordPartyClient {
       console.warn(`[party] Could not validate saved party ${party.code}: HTTP ${response.status}; keeping the saved session and attempting reconnect.`);
     }
 
-    // This reconnects only the membership returned by this bot's own create call.
+    // Refresh the same device's BitChord member identity with its saved token.
+    // This updates the name/avatar in place rather than adding a second device.
+    try {
+      await this.refreshIdentity(party);
+    } catch (error) {
+      console.warn(`[party] Could not refresh the HSoCrack display name/avatar: ${sanitizeText(error.message, 160)}; reconnecting with the saved membership.`);
+    }
+
     this.stopping = false;
     this.connect();
     return true;
