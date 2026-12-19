@@ -75,6 +75,11 @@ test('posts a scannable BitChord QR, party code, and both requested links to the
   const payload = sent[0];
   const embed = payload.embeds[0].toJSON();
   assert.equal(embed.title, 'HSoCrack • BitChord Party');
+  assert.equal(embed.url, 'https://api.bitchord.kushagrasingh.in/invite/AB12CD');
+  assert.equal(payload.components.length, 1);
+  const inviteButton = payload.components[0].toJSON().components[0];
+  assert.equal(inviteButton.label, 'Open Party Invite');
+  assert.equal(inviteButton.url, 'https://api.bitchord.kushagrasingh.in/invite/AB12CD');
   assert.ok(embed.description.includes('**Party code**'));
   assert.ok(embed.description.includes(String.fromCharCode(96) + 'AB12CD' + String.fromCharCode(96)));
   assert.ok(embed.description.includes('[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)'));

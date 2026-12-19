@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import QRCode from 'qrcode';
-import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
@@ -59,6 +59,7 @@ export class CommandHandler {
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
       .setTitle('HSoCrack • BitChord Party')
+      .setURL(party.inviteUrl)
       .setDescription([
         '**Party code**',
         `\`${party.code}\``,
@@ -71,7 +72,13 @@ export class CommandHandler {
       .setImage(`attachment://${attachmentName}`)
       .setFooter({ text: `Scan to join • ${party.maxMembers}/8 device limit` });
 
-    return channel.send({ embeds: [embed], files: [attachment] });
+    const inviteButton = new ButtonBuilder()
+      .setLabel('Open Party Invite')
+      .setStyle(ButtonStyle.Link)
+      .setURL(party.inviteUrl);
+    const links = new ActionRowBuilder().addComponents(inviteButton);
+
+    return channel.send({ embeds: [embed], files: [attachment], components: [links] });
   }
 
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
