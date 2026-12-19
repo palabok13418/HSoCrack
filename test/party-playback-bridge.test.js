@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioPlayerStatus } from '@discordjs/voice';
 import { AudioService } from '../src/services/audio-player.js';
+import { BitChordPartyClient } from '../src/services/party-client.js';
 
 function makeAudioService() {
   const service = Object.create(AudioService.prototype);
@@ -141,4 +142,79 @@ test('restarts the mirrored party track if Discord playback unexpectedly becomes
   assert.equal(calls.lookup.length, 2);
   assert.equal(calls.play.length, 2);
   assert.equal(calls.play[1].options.positionMs, 25000);
+});
+
+
+function makePartyClient(onPlayback, ownMemberId = 'bot-member') {
+  const store = {
+    state: {
+      party: { code: 'ROOM42', ownMemberId },
+    },
+    async update(mutator) { await mutator(this.state); },
+  };
+  const party = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'test-app',
+    store,
+  });
+  party.onPlayback = onPlayback;
+  return party;
+}
+
+function waitForRelay() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test('forwards a remote party playback update and only records its sequence after success', async () => {
+  let finish;
+  let calls = 0;
+  const party = makePartyClient(() => {
+    calls++;
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  const playback = partyPlayback({ seq: 10 });
+
+  assert.equal(party.forwardPlayback(playback, 'ROOM42'), true);
+  await waitForRelay();
+  assert.equal(calls, 1);
+  assert.equal(party.lastPlaybackSeqByParty.has('ROOM42'), false);
+  assert.equal(party.forwardPlayback(playback, 'ROOM42'), false, 'duplicate in-flight frames must not start a second stream');
+
+  finish(true);
+  await waitForRelay();
+  assert.equal(party.lastPlaybackSeqByParty.get('ROOM42'), 10);
+  assert.equal(party.inFlightPlaybackSeqByParty.has('ROOM42'), false);
+});
+
+test('retries the same party playback sequence after addon or stream startup fails', async () => {
+  let calls = 0;
+  const party = makePartyClient(async () => {
+    calls++;
+    if (calls === 1) throw new Error('temporary addon stream failure');
+    return true;
+  });
+  const playback = partyPlayback({ seq: 12 });
+
+  assert.equal(party.forwardPlayback(playback, 'ROOM42'), true);
+  await waitForRelay();
+  assert.equal(party.lastPlaybackSeqByParty.has('ROOM42'), false);
+
+  assert.equal(party.forwardPlayback(playback, 'ROOM42'), true);
+  await waitForRelay();
+  assert.equal(calls, 2);
+  assert.equal(party.lastPlaybackSeqByParty.get('ROOM42'), 12);
+});
+
+test('does not echo the bot own party playback back into its local audio player', () => {
+  let calls = 0;
+  const party = makePartyClient(() => { calls++; return true; });
+  const playback = partyPlayback({
+    seq: 15,
+    startedBy: 'bot-member',
+    updatedBy: 'bot-member',
+  });
+
+  assert.equal(party.forwardPlayback(playback, 'ROOM42'), false);
+  assert.equal(party.lastPlaybackSeqByParty.get('ROOM42'), 15);
+  assert.equal(calls, 0);
 });

@@ -51,6 +51,7 @@ export class BitChordPartyClient {
     this.stopping = false;
     this.onPlayback = null;
     this.lastPlaybackSeqByParty = new Map();
+    this.inFlightPlaybackSeqByParty = new Map();
   }
 
   get current() { return this.store.state.party; }
@@ -94,6 +95,7 @@ export class BitChordPartyClient {
     };
     await this.store.update((state) => { state.party = party; });
     this.lastPlaybackSeqByParty.delete(party.code);
+    this.inFlightPlaybackSeqByParty.delete(party.code);
     this.stopping = false;
     this.connect();
     return { ...party, alreadyExisted: false };
@@ -254,26 +256,43 @@ export class BitChordPartyClient {
     if (!Number.isSafeInteger(sequence) || sequence < 0 || !playback?.track?.videoId) return false;
 
     const previous = this.lastPlaybackSeqByParty.get(partyCode) ?? -1;
-    if (sequence <= previous) return false;
-    this.lastPlaybackSeqByParty.set(partyCode, sequence);
+    const inFlight = this.inFlightPlaybackSeqByParty.get(partyCode) ?? -1;
+    if (sequence <= previous || sequence <= inFlight) return false;
 
     const ownMemberId = this.current?.ownMemberId;
     if (ownMemberId && (playback.updatedBy === ownMemberId ||
         (!playback.updatedBy && playback.startedBy === ownMemberId))) {
+      // The bot already applied its own local playback action. Remember the
+      // sequence so a reconnect/welcome snapshot does not echo it back.
+      this.lastPlaybackSeqByParty.set(partyCode, sequence);
       return false;
     }
 
-    try {
-      Promise.resolve(this.onPlayback?.(playback)).catch((error) => {
-        console.warn(`[party] Could not relay party playback to Discord: ${sanitizeText(error.message, 180)}`);
+    if (typeof this.onPlayback !== 'function') return false;
+
+    // Do not mark an update as handled until the addon lookup and Discord
+    // stream startup complete. If either fails, a repeated state frame can
+    // retry the same sequence. The in-flight guard prevents duplicate streams.
+    this.inFlightPlaybackSeqByParty.set(partyCode, sequence);
+    Promise.resolve()
+      .then(() => this.onPlayback(playback))
+      .then((handled) => {
+        if (handled === false) {
+          throw new Error('The party playback handler did not start the remote track.');
+        }
+        const latest = this.lastPlaybackSeqByParty.get(partyCode) ?? -1;
+        if (sequence > latest) this.lastPlaybackSeqByParty.set(partyCode, sequence);
+      })
+      .catch((error) => {
+        console.warn(`[party] Could not relay party playback sequence ${sequence}: ${sanitizeText(error?.message || error, 180)}`);
+      })
+      .finally(() => {
+        if (this.inFlightPlaybackSeqByParty.get(partyCode) === sequence) {
+          this.inFlightPlaybackSeqByParty.delete(partyCode);
+        }
       });
-      return true;
-    } catch (error) {
-      console.warn(`[party] Could not relay party playback to Discord: ${sanitizeText(error.message, 180)}`);
-      return false;
-    }
+    return true;
   }
-
   control(action, fields = {}) {
     if (this.socket?.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify({ type: 'control', action, ...fields }));
@@ -378,6 +397,7 @@ export class BitChordPartyClient {
       }
     } finally {
       this.lastPlaybackSeqByParty.delete(party.code);
+      this.inFlightPlaybackSeqByParty.delete(party.code);
       await this.store.update((state) => { state.party = null; });
     }
     return true;

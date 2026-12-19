@@ -38,10 +38,13 @@ export async function startBot(config) {
   };
   let partyPlaybackQueue = Promise.resolve();
   party.onPlayback = (playback) => {
-    partyPlaybackQueue = partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback)).catch((error) => {
+    // Return the rejecting task to BitChordPartyClient so it can retry this
+    // playback sequence, but keep the internal serial queue usable afterward.
+    const task = partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback));
+    partyPlaybackQueue = task.catch((error) => {
       console.warn(`[party] Could not relay party track to Discord: ${error.message}`);
     });
-    return partyPlaybackQueue;
+    return task;
   };
 
   let reconnecting = false;
