@@ -26,6 +26,8 @@ export const config = {
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || '1583972980982030448',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
+  jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
+  audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   lrcRedContactEmail: process.env.LRC_RED_CONTACT_EMAIL?.trim() || '',
   paxsenixApiKey: process.env.PAXSENIX_API_KEY?.trim() || '',

@@ -88,7 +88,9 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 ## Playback and addon behavior
 
 - Fixed voice channel: the bot joins the configured channel on startup and reconnects if moved or disconnected. There are no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
-- Ordered addon chain: primary Ephemera plus up to two optional fallback addon manifests. Search falls through on errors/no results; stream failures trigger a fresh title-and-artist lookup on each fallback, and only a matching recording is played.
+- Ordered song-source chain: primary Ephemera plus up to two optional BitChord addon manifests, followed by Jamendo and Audius when enabled. Search and party-title matching continue across sources; stream failures trigger a fresh title-and-artist lookup and only a matching recording is played.
+- Jamendo: optional full-length MP3 VBR fallback using `JAMENDO_CLIENT_ID` from [Jamendo's developer portal](https://devportal.jamendo.com/). Only supported Creative Commons licences are selected. The API is for non-commercial use; follow each track's attribution/licence conditions. Its catalogue does not include every mainstream release.
+- Audius: optional additional source. Discord voice redistribution is disabled by default; set `AUDIUS_RESTREAM_AUTHORIZED=true` only after verifying permission to relay selected tracks. A public stream URL is not itself redistribution permission.
 - BitChord-compatible addon transport: BitChord-style User-Agent, manifest-declared setting defaults, encoded search/stream parameters, redirect handling, and bounded `429 Retry-After` backoff.
 - FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
@@ -112,7 +114,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
 3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in FadeHost environment variables; never paste them into chat or commit them.
-5. Set `DISCORD_CLIENT_SECRET` for Activity OAuth, `LRC_RED_CONTACT_EMAIL`, and optionally `PAXSENIX_API_KEY`.
+5. Set `DISCORD_CLIENT_SECRET` for Activity OAuth, `LRC_RED_CONTACT_EMAIL`, and optionally `PAXSENIX_API_KEY`. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`.
 6. Install dependencies with `npm install`.
 7. Set the host's public HTTP port in `PORT` (normally supplied by the host).
 8. Start with `npm start`; the Activity frontend is built automatically before the bot starts.

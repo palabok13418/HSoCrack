@@ -184,9 +184,10 @@ export class CommandHandler {
         return this.respond(`Playback has been saved from automatic cleanup until **${stamp}** (${this.config.idleSaveTimeZone}).`, source);
       }
       case 'status': {
-        const [idle, addonChecks] = await Promise.all([
+        const [idle, addonChecks, catalogChecks] = await Promise.all([
           this.idleCleanup.snapshot(),
           this.addon.testAll({ query: this.store.state.current ? trackLabel(this.store.state.current) : '' }),
+          this.addon.testCatalogs(),
         ]);
         const current = this.store.state.current;
         const party = this.party.current;
@@ -207,6 +208,8 @@ export class CommandHandler {
             const status = check.status === 'pass' ? 'PASS' : check.status === 'reachable' ? 'REACHABLE' : 'FAIL';
             return `${label} — ${status} (${check.stage}): ${check.detail}`;
           }),
+          'Additional catalogue sources:',
+          ...catalogChecks.map((check) => check.name + ': ' + check.status.toUpperCase() + ' — ' + check.detail),
           `Playback: ${current ? trackLabel(current) : 'idle'}`,
           `Queue: ${this.store.state.queue.length} upcoming songs`,
           `Loop: ${this.store.state.loopMode || 'off'}`,

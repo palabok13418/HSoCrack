@@ -306,6 +306,65 @@ export class AddonClient {
   }
 }
 
+function jamendoLicenseAllowed(url) { return /^https?:\/\/creativecommons\.org\/licenses\/(?:by|by-sa|by-nc|by-nc-sa)\/\d+(?:\.\d+)?\/?$/i.test(String(url || '')); }
+export class JamendoClient {
+  constructor(clientId = '') { this.clientId = String(clientId || '').trim(); }
+  get configured() { return Boolean(this.clientId); }
+  async search(query, limit = 8, { timeoutMs = 15000 } = {}) {
+    if (!this.configured) return [];
+    const url = new URL('https://api.jamendo.com/v3.0/tracks/');
+    const params = { client_id: this.clientId, format: 'json', limit: String(Math.min(50, Math.max(1, limit))), search: sanitizeText(query, 180), type: 'single albumtrack', audioformat: 'mp32', imagesize: '300', include: 'licenses' };
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) throw new Error('Jamendo API returned HTTP ' + response.status + '.');
+    const payload = await response.json();
+    if (payload?.headers?.status !== 'success') throw new Error('Jamendo returned an unsuccessful API response.');
+    return (payload.results || []).filter((item) => item.audio && jamendoLicenseAllowed(item.license_ccurl)).map((item) => ({
+      id: 'jamendo:' + item.id, title: sanitizeText(item.name || '', 180), artist: sanitizeText(item.artist_name || '', 180),
+      album: sanitizeText(item.album_name || '', 180), duration: Number(item.duration) || null, artwork: item.album_image || item.image || null,
+      streamURL: item.audio, shareUrl: item.shareurl || null, licenseUrl: item.license_ccurl, source: 'Jamendo', audioQuality: 'MP3 VBR', _catalogProvider: 'jamendo',
+    })).filter((item) => item.title && item.artist).slice(0, limit);
+  }
+  async stream(track) { if (!track?.streamURL) throw new Error('Jamendo did not provide a full-track stream URL.'); return { url: remoteHttpUrl(track.streamURL), details: { provider: 'Jamendo', licenseUrl: track.licenseUrl } }; }
+  async test() {
+    if (!this.configured) return { name: 'Jamendo', status: 'not-configured', detail: 'Set JAMENDO_CLIENT_ID.' };
+    try { const items = await this.search('instrumental', 1, { timeoutMs: 7000 }); return { name: 'Jamendo', status: items.length ? 'pass' : 'reachable', detail: items.length ? 'Search and full-track stream URL available.' : 'API reachable; no licensed test result.' }; }
+    catch (error) { return { name: 'Jamendo', status: 'failed', detail: sanitizeText(error.message, 180) }; }
+  }
+}
+export class AudiusClient {
+  constructor(authorized = false) { this.authorized = authorized === true; }
+  get configured() { return this.authorized; }
+  async search(query, limit = 8, { timeoutMs = 15000 } = {}) {
+    if (!this.configured) return [];
+    const url = new URL('https://api.audius.co/v1/tracks/search');
+    url.searchParams.set('query', sanitizeText(query, 180)); url.searchParams.set('limit', String(Math.min(50, Math.max(1, limit)))); url.searchParams.set('app_name', 'HSoCrack');
+    const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) throw new Error('Audius API returned HTTP ' + response.status + '.');
+    const payload = await response.json();
+    return (payload.data || []).filter((item) => item.streamable !== false).map((item) => ({
+      id: 'audius:' + item.id, title: sanitizeText(item.title || '', 180), artist: sanitizeText(item.user?.name || item.user?.handle || '', 180),
+      album: sanitizeText(item.album_title || '', 180), duration: Number(item.duration) || null,
+      artwork: item.artwork?.['480x480'] || item.artwork?.['150x150'] || null, source: 'Audius',
+      shareUrl: item.permalink ? 'https://audius.co' + item.permalink : null, _catalogProvider: 'audius', _audiusId: item.id,
+    })).filter((item) => item.title && item.artist).slice(0, limit);
+  }
+  async stream(track) {
+    if (!this.configured) throw new Error('Audius relay requires confirmed redistribution permission.');
+    const id = track?._audiusId || String(track?.id || '').replace(/^audius:/, '');
+    if (!id) throw new Error('Audius track ID is missing.');
+    const url = new URL('https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream'); url.searchParams.set('app_name', 'HSoCrack');
+    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw new Error('Audius stream resolution returned HTTP ' + response.status + '.');
+    return { url: remoteHttpUrl(response.url), details: { provider: 'Audius' } };
+  }
+  async test() {
+    if (!this.configured) return { name: 'Audius', status: 'disabled', detail: 'Set AUDIUS_RESTREAM_AUTHORIZED=true only after confirming track redistribution rights.' };
+    try { const items = await this.search('instrumental', 1, { timeoutMs: 7000 }); return { name: 'Audius', status: items.length ? 'pass' : 'reachable', detail: items.length ? 'Search and stream resolution available.' : 'API reachable; no test result.' }; }
+    catch (error) { return { name: 'Audius', status: 'failed', detail: sanitizeText(error.message, 180) }; }
+  }
+}
+
 
 function normalizeTrackText(value) {
   return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -334,8 +393,10 @@ function partyArtistMatches(candidateArtist, wantedArtist) {
 
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
-  constructor(manifestUrls = []) {
+  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false } = {}) {
     this.clients = manifestUrls.filter(Boolean).map((url) => new AddonClient(url));
+    this.jamendo = new JamendoClient(jamendoClientId);
+    this.audius = new AudiusClient(audiusRestreamAuthorized);
     if (!this.clients.length) throw new Error('At least one addon manifest URL is required.');
     this.lastUsedIndex = 0;
   }
@@ -389,6 +450,8 @@ export class AddonChain {
     }));
   }
 
+  async testCatalogs() { return Promise.all([this.jamendo.test(), this.audius.test()]); }
+
   async search(query, limit = 8) {
     const failures = [];
     for (let index = 0; index < this.clients.length; index++) {
@@ -402,7 +465,8 @@ export class AddonChain {
         console.warn('[addon] Source ' + (index + 1) + ' search failed; trying the next configured source.');
       }
     }
-    throw new Error('All ' + this.clients.length + ' configured addons failed to find "' + sanitizeText(query, 100) + '". ' + failures.join(' | '));
+    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; try { const tracks = await client.search(query, limit); if (tracks.length) return tracks; failures.push(client.constructor.name + ': no results'); } catch (error) { failures.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
+    throw new Error('All configured song sources failed to find "' + sanitizeText(query, 100) + '". ' + failures.join(' | '));
   }
 
   async findMatchingTrack(title, artist = '', { durationMs = null } = {}) {
@@ -448,6 +512,8 @@ export class AddonChain {
       }
     }
 
+    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; for (const query of queries) { try { const candidates = await client.search(query.value, 12); const matches = candidates.filter((candidate) => partyTitleMatches(candidate.title, cleanTitle) && partyArtistMatches(candidate.artist, cleanArtist)); if (matches.length) return matches[0]; } catch (error) { attempts.push(client.constructor.name + ' (' + query.label + '): ' + sanitizeText(error.message, 140)); } } }
+
     throw new Error(
       `No addon match was found for party track “${cleanTitle}${cleanArtist ? ` — ${cleanArtist}` : ''}”. ` +
       attempts.join(' | '),
@@ -455,6 +521,8 @@ export class AddonChain {
   }
 
   async stream(track) {
+    if (track?._catalogProvider === 'jamendo') return this.jamendo.stream(track);
+    if (track?._catalogProvider === 'audius') return this.audius.stream(track);
     const preferred = Number.isInteger(track?._addonIndex) ? track._addonIndex : this.lastUsedIndex;
     const attempts = [];
     const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)];
@@ -484,6 +552,7 @@ export class AddonChain {
         console.warn('[addon] Source ' + (index + 1) + ' stream failed; trying the next configured source.');
       }
     }
-    throw new Error('Playback failed on all ' + this.clients.length + ' configured addons. ' + attempts.join(' | '));
+    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; try { const candidates = await client.search([track.title, track.artist].filter(Boolean).join(' '), 10); const match = candidates.find((candidate) => partyTitleMatches(candidate.title, track.title) && partyArtistMatches(candidate.artist, track.artist)); if (match) return await client.stream(match); } catch (error) { attempts.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
+    throw new Error('Playback failed on all configured song sources. ' + attempts.join(' | '));
   }
 }
