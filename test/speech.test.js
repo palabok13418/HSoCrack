@@ -51,3 +51,22 @@ test('keeps a guild enabled while its voice connection is reconnecting', async (
   assert.equal(speech.isEnabled('guild-one'), false);
   speech.close();
 });
+
+
+test('legacy single-connection speech binding remains active when enabled is set directly', () => {
+  const speech = new SpeechService({ modelPath: './models', onUtterance: async () => {} });
+  const connection = fakeConnection();
+  let captures = 0;
+  speech.enabled = true;
+  speech.recognizer = {};
+  speech.capture = () => {
+    captures++;
+    return Promise.resolve();
+  };
+
+  speech.bind(connection);
+  connection.receiver.speaking.emit('start', 'member-one');
+
+  assert.equal(captures, 1);
+  speech.close();
+});

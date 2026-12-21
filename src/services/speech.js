@@ -61,7 +61,7 @@ export class SpeechService {
     if (current?.handler) current.connection.receiver.speaking.removeListener('start', current.handler);
 
     const handler = (userId) => {
-      if (!this.enabledGuilds.has(id) || !this.recognizer) return;
+      if (!this.isEnabled(id) || !this.recognizer) return;
       console.info('[speech] Voice activity detected from ' + userId + ' in guild ' + id + '; capturing audio.');
       const key = id + ':' + userId;
       const now = Date.now();
