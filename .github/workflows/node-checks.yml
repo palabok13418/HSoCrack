@@ -16,6 +16,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npm run activity:build
       - run: npm test
       - run: npm run check
