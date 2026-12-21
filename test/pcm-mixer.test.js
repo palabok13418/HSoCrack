@@ -21,3 +21,25 @@ test('keeps a short in-memory tail and can replay it as decaying delayed reflect
   assert.ok(output?.length);
   assert.ok(output.readInt16LE(0) > 0, 'the first delayed reflection should be audible');
 });
+
+
+test('silences only the outgoing Discord PCM while preserving the internal audio history', async () => {
+  const mixer = new PcmMixer();
+  mixer.setMuted(true);
+  let output = null;
+  mixer.on('data', (chunk) => { output = Buffer.from(chunk); });
+  const input = Buffer.alloc(192);
+  for (let offset = 0; offset + 1 < input.length; offset += 2) input.writeInt16LE(12000, offset);
+  mixer.write(input);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.ok(output?.length);
+  assert.ok(output.every((byte) => byte === 0), 'muted Discord output should contain silence');
+  const internalHistory = mixer.getRecentAudio(1);
+  assert.equal(internalHistory.readInt16LE(0), 12000, 'internal history should retain the actual music signal');
+
+  mixer.setMuted(false);
+  mixer.write(input);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(output.some((byte) => byte !== 0), 'unmuting should restore PCM without restarting playback');
+});

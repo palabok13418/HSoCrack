@@ -179,6 +179,7 @@ export class AudioService {
     this.connection = null;
     this.currentProcess = null;
     this.mixer = null;
+    this.outputMuteUsers = new Set();
     this.ttsQueue = Promise.resolve();
     this.speakingDirect = false;
     this.pendingSpeech = [];
@@ -271,6 +272,42 @@ export class AudioService {
     } catch (error) {
       console.warn(`[channel-status] Playback update callback failed: ${error.message}`);
     }
+  }
+
+  isOutputMuted() {
+    return Boolean(this.outputMuteUsers?.size);
+  }
+
+  toggleOutputMuteForUser(userId) {
+    const id = String(userId || '').trim();
+    if (!id) throw new Error('A Discord user ID is required to mute output.');
+    this.outputMuteUsers ||= new Set();
+    const mutedForUser = !this.outputMuteUsers.has(id);
+    if (mutedForUser) this.outputMuteUsers.add(id);
+    else this.outputMuteUsers.delete(id);
+    const outputMuted = this.isOutputMuted();
+    this.mixer?.setMuted(outputMuted);
+    return { mutedForUser, outputMuted };
+  }
+
+  clearOutputMuteForUser(userId) {
+    const id = String(userId || '').trim();
+    if (!id || !this.outputMuteUsers?.delete(id)) return false;
+    this.mixer?.setMuted(this.isOutputMuted());
+    return true;
+  }
+
+  clearOutputMutes() {
+    if (!this.outputMuteUsers?.size) return false;
+    this.outputMuteUsers.clear();
+    this.mixer?.setMuted(false);
+    return true;
+  }
+
+  createPcmMixer() {
+    const mixer = new PcmMixer();
+    mixer.setMuted(this.isOutputMuted());
+    return mixer;
   }
 
   get ffmpeg() {
@@ -572,7 +609,7 @@ export class AudioService {
         console.warn('[ffmpeg] Decoder stopped before completing the stream.');
       }
     });
-    const mixer = new PcmMixer();
+    const mixer = this.createPcmMixer();
     if (this.pendingPartyTail?.length) {
       mixer.enqueueEchoTail(this.pendingPartyTail);
       this.pendingPartyTail = null;
@@ -944,7 +981,7 @@ export class AudioService {
       return false;
     }
 
-    const mixer = new PcmMixer();
+    const mixer = this.createPcmMixer();
     mixer.write(firstChunk);
     process.stdout.pipe(mixer);
     const resource = createAudioResource(mixer, {

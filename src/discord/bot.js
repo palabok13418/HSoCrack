@@ -36,6 +36,7 @@ export async function startBot(config) {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
   let partyPlaybackQueue = Promise.resolve();
+  party.onEnded = () => audio.clearOutputMutes();
   party.onQueue = () => {
     void audio.refreshAutoMix().catch((error) => {
       console.warn('[automix] BitChord queue preloading failed: ' + error.message);
@@ -129,6 +130,10 @@ export async function startBot(config) {
   });
   client.on('voiceStateUpdate', (oldState, newState) => {
     const fixedId = config.voiceChannelId();
+    if (oldState.channelId === fixedId && newState.channelId !== fixedId) {
+      if (newState.id === client.user?.id) audio.clearOutputMutes();
+      else audio.clearOutputMuteForUser(newState.id);
+    }
     if (oldState.channelId === fixedId || newState.channelId === fixedId) {
       void idleCleanup.refresh().catch((error) => {
         console.warn(`[idle-cleanup] Voice-state check failed: ${error.message}`);

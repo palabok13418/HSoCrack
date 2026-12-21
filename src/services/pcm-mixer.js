@@ -14,6 +14,12 @@ export class PcmMixer extends Transform {
     this.historyChunks = [];
     this.historyBytes = 0;
     this.maxHistoryBytes = 4 * 192_000;
+    this.muted = false;
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    return this.muted;
   }
 
   enqueue(buffer) {
@@ -112,8 +118,10 @@ export class PcmMixer extends Transform {
     }
     this.echoLayers = this.echoLayers.filter((layer) =>
       layer.startByte + layer.buffer.length > this.outputBytePosition + output.length);
+    // Preserve the actual in-memory mix/history; silence only Discord output.
     this.rememberOutput(output);
     this.outputBytePosition += output.length;
+    if (this.muted) output.fill(0);
     callback(null, output);
   }
 }

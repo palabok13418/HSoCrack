@@ -101,6 +101,37 @@ export class CommandHandler {
       case 'stop':
         await this.audio.stop();
         return this.respond('Playback stopped and the queue was cleared.', source);
+      case 'mute': {
+        const party = this.party?.current;
+        if (!party?.code) throw new Error('/mute is only available while HSoCrack is hosting a BitChord party.');
+        const ownMemberId = String(party.ownMemberId || '');
+        if (!ownMemberId) throw new Error('HSoCrack could not verify its BitChord party membership. Try again after the party finishes syncing.');
+        const hasOtherPartyMember = Array.isArray(party.members) && party.members.some((entry) => {
+          const id = String(entry?.memberId || entry?.id || entry?.userId || '');
+          return Boolean(id && id !== ownMemberId);
+        });
+        if (!hasOtherPartyMember) throw new Error('/mute becomes available after at least one other person joins the BitChord party.');
+        const guild = this.client?.guilds?.cache?.get?.(this.config.guildId());
+        const voiceChannelId = member?.voice?.channelId || guild?.voiceStates?.cache?.get?.(userId)?.channelId || null;
+        if (voiceChannelId !== this.config.voiceChannelId()) throw new Error('Join HSoCrack’s configured Discord voice channel before using /mute.');
+        if (!this.store.state.current || !['playing', 'buffering'].includes(this.audio.player?.state?.status)) {
+          throw new Error('There is no active music stream to mute right now.');
+        }
+        const { mutedForUser, outputMuted } = this.audio.toggleOutputMuteForUser(userId);
+        if (mutedForUser) {
+          return this.respond(
+            'HSoCrack is now silent for everyone in the Discord voice channel. BitChord party playback keeps running. Your mute request clears automatically when you leave this voice channel; run /mute again to remove your request early.',
+            source,
+          );
+        }
+        if (outputMuted) {
+          return this.respond(
+            'Your mute request is cleared, but HSoCrack remains silent for the call while another member still has an active /mute request.',
+            source,
+          );
+        }
+        return this.respond('HSoCrack’s Discord audio is audible again. BitChord party playback was never paused.', source);
+      }
       case 'queue': {
         const party = this.party.current;
         const partyQueue = partyQueueUpcomingTracks(party?.queue);
@@ -356,6 +387,8 @@ export class CommandHandler {
 
       if (name === 'pause' || name === 'resume' || name === 'previous' || name === 'stop' || name === 'shuffle' || name === 'queue') {
         text = await this.execute(name, { member, userId, source: 'slash' });
+      } else if (name === 'mute') {
+        text = await this.execute('mute', { member, userId, source: 'slash' });
       } else if (name === 'loop') {
         text = await this.execute('loop', { member, userId, source: 'slash', args: { mode: interaction.options.getString('mode', true) } });
       } else if (name === 'seek') {

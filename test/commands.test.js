@@ -4,7 +4,7 @@ import { commandData } from '../src/discord/commands.js';
 
 test('publishes only the simplified slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
-    'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop', 'queue',
+    'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop', 'queue', 'mute',
     'end', 'start', 'status', 'save',
   ]);
 });

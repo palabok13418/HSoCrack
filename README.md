@@ -17,6 +17,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/previous` | Play the previous song in playback history. |
 | `/stop` | Stop playback and clear the queue. |
 | `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a BitChord party, this uses the live party queue shared by its devices. |
+| `/mute` | During a shared BitChord party, silence HSoCrack's Discord audio output for everyone in the fixed voice channel without pausing party playback. Each caller's mute request clears when they leave the voice channel; running `/mute` again toggles their request off. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a standard, invite-code BitChord party hosted by the bot, then post its QR code, party code, and app/site links in the configured announcement channel. |
 | `/end party` | End the bot-hosted BitChord party. |
@@ -81,7 +82,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Lyric Mixing is a sub-feature of AutoMix. For both songs, it tries syllable/rich-sync lyric sources in this order: lrc.red, PaxSenix, BiniLyrics, BetterLyrics, LyricsPlus, then Unison. It only accepts TTML with real timed spans; unsynced text and line-only results are rejected. The planner compares common words/phrases with each song's distinct words, looks for a safe end-of-phrase boundary in the outgoing song, and places the incoming lyric cue near a downbeat. Shared phrases can produce a call-and-response transition; otherwise it favors a phrase-contrast blend. Lyrics are processed transiently in memory and are not written to the bot's persistent state or printed in logs. If either song has no usable syllable timing, AutoMix keeps its existing beat/key/vocal plan rather than failing the transition.
 - During a BitChord party, the bot does not change the party server's shared song timing or tempo. While the current party song plays, it resolves and analyzes the next remote queue item and caches its stream URL; when BitChord announces that song, HSoCrack reuses the prepared track and cached URL and adds a short delayed tail from the previous Discord audio. The party clients remain in control of the shared playback clock.
 
-The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel.
+The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The `/mute` command silences only the bot's Discord-facing PCM output; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
 
 ## Requirements and setup
 

@@ -24,6 +24,7 @@ export const commandData = [
   new SlashCommandBuilder().setName('previous').setDescription('Play the previous song.'),
   new SlashCommandBuilder().setName('stop').setDescription('Stop playback and clear the queue.'),
   new SlashCommandBuilder().setName('queue').setDescription('Show the currently playing song and upcoming queue.'),
+  new SlashCommandBuilder().setName('mute').setDescription('Silence HSoCrack in the Discord voice channel during a shared BitChord party.'),
   new SlashCommandBuilder()
     .setName('end')
     .setDescription('End the current session.')

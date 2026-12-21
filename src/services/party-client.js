@@ -53,6 +53,7 @@ export class BitChordPartyClient {
     this.stopping = false;
     this.onPlayback = null;
     this.onQueue = null;
+    this.onEnded = null;
     this.lastPlaybackSeqByParty = new Map();
     this.inFlightPlaybackSeqByParty = new Map();
     this.capacityWaiters = new Map();
@@ -563,6 +564,7 @@ export class BitChordPartyClient {
     await this.store.update((state) => {
       if (state.party?.code === partyCode) state.party = null;
     });
+    this.onEnded?.();
     return true;
   }
 
@@ -606,6 +608,7 @@ export class BitChordPartyClient {
       await this.store.update((state) => {
         if (state.party?.code === party.code) state.party = null;
       });
+      this.onEnded?.();
     }
     return true;
   }
