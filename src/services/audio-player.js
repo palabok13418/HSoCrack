@@ -741,18 +741,20 @@ export class AudioService {
     }, delayMs);
     this.autoMixTimer.unref?.();
     console.info('[automix] Planned ' + plan.fadeSeconds.toFixed(1) +
-      's ' + (plan.fallback === 'same-track-repeat' ? 'same-track fallback crossfade' : 'beat-aligned overlap') +
+      's ' + (plan.fallback === 'same-track-repeat' ? 'same-track repeat crossfade' : 'beat-aligned overlap') +
       ' at ' + plan.mixStart.toFixed(1) +
       's | ' + (plan.outgoingKey || 'unknown key') + ' → ' +
       (plan.incomingKey || 'unknown key') +
       ' | stretch ' + plan.tempoRatio.toFixed(3) +
       (plan.vocalClash ? ' | vocal overlap treatment enabled' : '') +
-      (plan.lyricMix?.status === 'matched'
-        ? ' | lyric mix ' + plan.lyricMix.style + ' | ' +
-          plan.lyricMix.sharedWordCount + ' shared words, ' +
-          plan.lyricMix.outgoingUniqueWordCount + '/' +
-          plan.lyricMix.incomingUniqueWordCount + ' distinct'
-        : ' | syllable lyrics unavailable; using beat/key plan') + '.');
+      (plan.fallback === 'same-track-repeat'
+        ? ' | identical source; tempo correction is unnecessary'
+        : plan.lyricMix?.status === 'matched'
+          ? ' | lyric mix ' + plan.lyricMix.style + ' | ' +
+            plan.lyricMix.sharedWordCount + ' shared words, ' +
+            plan.lyricMix.outgoingUniqueWordCount + '/' +
+            plan.lyricMix.incomingUniqueWordCount + ' distinct'
+          : ' | syllable lyrics unavailable; using beat/key plan') + '.');
     return true;
   }
 
@@ -842,7 +844,7 @@ export class AudioService {
     const remaining = outgoingDuration - currentPosition;
     const elapsedAfterCue = Math.max(0, currentPosition - plan.mixStart);
     const cue = plan.incomingCue + elapsedAfterCue * plan.outgoingBpm / plan.incomingBpm;
-    if (!Number.isFinite(remaining) || remaining < 4 || remaining > 24 ||
+    if (!Number.isFinite(remaining) || remaining < 1 || remaining > 24 ||
         !Number.isFinite(cue) || cue >= incomingDuration - 5 ||
         !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) return false;
 
