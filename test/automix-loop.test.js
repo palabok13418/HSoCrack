@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AudioPlayerStatus } from '@discordjs/voice';
 import { AudioService, buildTrackRepeatFallbackPlan, isAutoMixIncomingValid } from '../src/services/audio-player.js';
 import { planBeatMatchedTransition } from '../src/services/automix.js';
 
