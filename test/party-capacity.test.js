@@ -142,7 +142,7 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
           token: 'saved-party-token',
           you: { memberId: 'host-member' },
           party: {
-            members: [{ memberId: 'host-member', displayName: 'HSoCrack', avatarUrl: discordAvatarUrl }],
+            members: [{ memberId: 'host-member', displayName: 'Updated Server Display Name', avatarUrl: discordAvatarUrl }],
           },
         };
       },
