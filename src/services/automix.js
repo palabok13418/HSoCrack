@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import ffmpegStatic from 'ffmpeg-static';
 import { BeatTracker, BEAT_SAMPLE_RATE } from './beat-tracker.js';
 import { analyzeMusicFeatures, harmonicCompatibility } from './music-analysis.js';
+import { LyricMixerService } from './lyric-mixer.js';
 
 const ANALYSIS_SECONDS = 30;
 const MIN_TRACK_SECONDS = 45;
@@ -92,7 +93,7 @@ function decodeF32(buffer) {
 }
 
 export class AutoMixService {
-  constructor({ modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1 }) {
+  constructor({ modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, lyricMixer = null }) {
     this.modelPath = modelPath;
     this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
@@ -102,13 +103,14 @@ export class AutoMixService {
     this.streamCacheTtlMs = 90_000;
     this.available = Boolean(modelPath && fs.existsSync(modelPath));
     this.lastError = null;
+    this.lyricMixer = lyricMixer || new LyricMixerService();
   }
 
   get status() {
     if (!this.available) return 'model file missing';
     if (this.tracker.loadError) return 'ONNX CPU runtime unavailable';
-    if (this.tracker.session) return 'model loaded';
-    return 'model available; lazy CPU inference with harmonic/vocal-band analysis';
+    if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled';
+    return 'model available; lazy CPU inference with harmonic/vocal-band and syllable lyric analysis';
   }
 
   async getStream(track) {
@@ -257,12 +259,56 @@ export class AutoMixService {
       this.analyze(incomingTrack, 'intro'),
     ]);
     if (!outgoing || !incoming) return null;
-    return planBeatMatchedTransition(outgoingTrack, incomingTrack, outgoing, incoming);
+    const base = planBeatMatchedTransition(outgoingTrack, incomingTrack, outgoing, incoming);
+    if (!base) return null;
+
+    let lyricMix = null;
+    try {
+      lyricMix = await this.lyricMixer.analyzePair(outgoingTrack, incomingTrack, { outgoing, incoming });
+    } catch (error) {
+      console.info('[automix/lyrics] Lyric analysis skipped: ' + String(error?.message || error).slice(0, 160));
+    }
+    if (!lyricMix) return { ...base, lyricMix: { status: 'unavailable' } };
+
+    const duration = Number(outgoingTrack.duration);
+    let mixStart = base.mixStart;
+    let fadeSeconds = base.fadeSeconds;
+    if (Number.isFinite(lyricMix.outgoingSafeStart) &&
+        lyricMix.outgoingSafeStart >= duration - 24 &&
+        lyricMix.outgoingSafeStart <= duration - 5) {
+      const lyricFade = duration - lyricMix.outgoingSafeStart;
+      if (lyricFade >= 5 && lyricFade <= 24) {
+        mixStart = lyricMix.outgoingSafeStart;
+        fadeSeconds = lyricFade;
+      }
+    }
+
+    let incomingCue = base.incomingCue;
+    const incomingDuration = Number(incomingTrack.duration);
+    if (Number.isFinite(lyricMix.incomingCue) &&
+        lyricMix.incomingCue >= 0 &&
+        lyricMix.incomingCue < incomingDuration - 5) {
+      incomingCue = lyricMix.incomingCue;
+    }
+
+    return {
+      ...base,
+      mixStart,
+      fadeSeconds,
+      incomingCue,
+      lyricMix: {
+        ...lyricMix,
+        status: 'matched',
+        appliedOutroBoundary: mixStart !== base.mixStart,
+        appliedIntroCue: incomingCue !== base.incomingCue,
+      },
+    };
   }
 
   async close() {
     await this.tracker.close();
     this.cache.clear();
     this.streamCache.clear();
+    this.lyricMixer?.clear?.();
   }
 }
