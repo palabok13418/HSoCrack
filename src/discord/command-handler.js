@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import QRCode from 'qrcode';
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
@@ -80,13 +80,7 @@ export class CommandHandler {
       ].join('\n'))
       .setImage(`attachment://${attachmentName}`);
 
-    const inviteButton = new ButtonBuilder()
-      .setLabel('Visit BitChord')
-      .setStyle(ButtonStyle.Link)
-      .setURL(bitChordInviteUrl);
-    const links = new ActionRowBuilder().addComponents(inviteButton);
-
-    return channel.send({ embeds: [embed], files: [attachment], components: [links] });
+    return channel.send({ embeds: [embed], files: [attachment] });
   }
 
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
