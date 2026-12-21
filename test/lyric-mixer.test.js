@@ -11,9 +11,9 @@ const sampleTtml = `<?xml version="1.0"?>
   <body><div>
     <p begin="00:00:01.000" end="00:00:02.000">
       <span begin="00:00:01.000" end="00:00:01.250">Hel</span>
-      <span begin="00:00:01.250" end="00:00:01.500">lo</span>
-      <span begin="00:00:01.500" end="00:00:01.700">world</span>
-      <span begin="00:00:01.700" end="00:00:01.850">again</span>
+      <span begin="00:00:01.250" end="00:00:01.500">lo </span>
+      <span begin="00:00:01.500" end="00:00:01.700">world </span>
+      <span begin="00:00:01.700" end="00:00:01.850">again </span>
       <span begin="00:00:01.850" end="00:00:02.000">now</span>
     </p>
   </div></body>
@@ -85,6 +85,7 @@ test('compares shared and unique lyric words and derives beat-aware phrase cues'
     startMs: startMs + index * 1000,
     endMs: startMs + (index + 1) * 1000,
     lineIndex,
+    endsWord: true,
   }));
   mixer.fetchTrack = async (track) => track.id === 'out'
     ? { provider: 'lrc.red', tokens: tokens(['hello', 'world', 'goodbye'], 7, 160000) }
