@@ -12,5 +12,5 @@ RUN apt-get update \
 COPY package*.json ./
 RUN npm install --omit=dev
 COPY . .
-RUN npm run activity:build && mkdir -p data
+RUN mkdir -p data
 CMD ["npm", "start"]

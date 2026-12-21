@@ -14,7 +14,7 @@ test('rejects a party capacity above the configured 8-member limit', async () =>
     appId: 'test-app',
     store: { state: { deviceId: 'device-id', party: null } },
   });
-  await assert.rejects(partyClient.create({ maxMembers: 9 }), /fixed at 8 members/);
+  await assert.rejects(partyClient.create({ maxMembers: 9 }), /capacity must use the configured setting/);
 });
 
 test('keeps the fixed 8-member capacity even with only the bot in voice', () => {

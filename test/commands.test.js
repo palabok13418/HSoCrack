@@ -5,13 +5,13 @@ import { commandData } from '../src/discord/commands.js';
 test('publishes only the simplified slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
     'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop', 'queue',
-    'end', 'start', 'status', 'activity', 'save',
+    'end', 'start', 'status', 'save',
   ]);
 });
 
-test('removes /lyrics and exposes the Discord Activity launcher', () => {
+test('does not expose the removed Activity or lyrics commands', () => {
+  assert.ok(!commandData.some((command) => command.name === 'activity'));
   assert.ok(!commandData.some((command) => command.name === 'lyrics'));
-  assert.ok(commandData.some((command) => command.name === 'activity'));
 });
 
 test('play accepts a search phrase for its interactive result menu', () => {

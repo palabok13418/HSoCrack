@@ -20,8 +20,6 @@ function int(value, fallback, min, max) {
 export const config = {
   token: () => required('DISCORD_TOKEN'),
   clientId: process.env.DISCORD_CLIENT_ID?.trim() || '1582977609359294616',
-  discordClientSecret: process.env.DISCORD_CLIENT_SECRET?.trim() || '',
-  activityPort: int(process.env.PORT, 3000, 1, 65535),
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || '1583972980982030448',
@@ -29,8 +27,6 @@ export const config = {
   jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
   audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
-  lrcRedContactEmail: process.env.LRC_RED_CONTACT_EMAIL?.trim() || '',
-  paxsenixApiKey: process.env.PAXSENIX_API_KEY?.trim() || '',
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
   addonQuality: process.env.ADDON_QUALITY?.trim() || '',
@@ -54,9 +50,6 @@ export function validateConfig() {
   if (!/^\d{15,25}$/.test(config.partyAnnouncementChannelId)) throw new Error('BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID is not a valid Discord ID.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
-  if (config.lrcRedContactEmail && (!config.lrcRedContactEmail.includes('@') || !config.lrcRedContactEmail.includes('.'))) {
-    throw new Error('LRC_RED_CONTACT_EMAIL must be a valid contact email for lrc.red.');
-  }
   try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }
   catch { throw new Error('IDLE_SAVE_TIMEZONE must be a valid IANA time zone.'); }
 }

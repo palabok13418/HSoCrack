@@ -105,7 +105,7 @@ export class BitChordPartyClient {
 
   async create({ maxMembers = MAX_PARTY_MEMBERS } = {}) {
     if (maxMembers !== MAX_PARTY_MEMBERS) {
-      throw new Error('BitChord party capacity is fixed at 8 members.');
+      throw new Error('BitChord party capacity must use the configured setting.');
     }
     if (this.current?.code && this.current?.token) {
       if (Number(this.current.maxMembers) !== MAX_PARTY_MEMBERS) {
@@ -161,7 +161,7 @@ export class BitChordPartyClient {
     }
     if (Number(party.maxMembers) === MAX_PARTY_MEMBERS) return true;
     if (!await this.waitForSocket(8000)) {
-      throw new Error('Could not connect to BitChord to apply the 8-member party limit.');
+      throw new Error('Could not connect to BitChord to apply the configured party capacity.');
     }
     const existing = this.capacityWaiters.get(party.code);
     if (existing) return existing.promise;
@@ -171,7 +171,7 @@ export class BitChordPartyClient {
       const timeout = setTimeout(() => {
         if (this.capacityWaiters.get(party.code) !== waiter) return;
         this.capacityWaiters.delete(party.code);
-        reject(new Error('BitChord did not confirm the 8-member party limit.'));
+        reject(new Error('BitChord did not confirm the configured party capacity.'));
       }, 6000);
       waiter = { maxMembers: MAX_PARTY_MEMBERS, resolve, reject, timeout, promise: null };
       this.capacityWaiters.set(party.code, waiter);
@@ -181,7 +181,7 @@ export class BitChordPartyClient {
     if (!this.control('setMaxMembers', { maxMembers: MAX_PARTY_MEMBERS })) {
       clearTimeout(waiter.timeout);
       this.capacityWaiters.delete(party.code);
-      throw new Error('Could not send the 8-member party limit to BitChord.');
+      throw new Error('Could not send the configured party capacity to BitChord.');
     }
     return promise;
   }
@@ -237,7 +237,7 @@ export class BitChordPartyClient {
       try {
         await this.ensureMaxMembers(MAX_PARTY_MEMBERS);
       } catch (error) {
-        console.warn(`[party] Could not restore the 8-member party limit: ${sanitizeText(error.message, 160)}`);
+        console.warn(`[party] Could not restore the configured party capacity: ${sanitizeText(error.message, 160)}`);
       }
     }
     return true;
@@ -315,7 +315,7 @@ export class BitChordPartyClient {
         if (frame.maxMembers === waiter.maxMembers) {
           this.settleCapacityWaiter(partyCode);
         } else {
-          this.settleCapacityWaiter(partyCode, new Error(`BitChord confirmed a ${frame.maxMembers}-member limit instead of 8.`));
+          this.settleCapacityWaiter(partyCode, new Error(`BitChord confirmed a different party capacity than requested.`));
         }
       }).catch((error) => {
         this.settleCapacityWaiter(partyCode, error);

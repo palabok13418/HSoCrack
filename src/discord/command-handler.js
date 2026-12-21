@@ -64,8 +64,7 @@ export class CommandHandler {
         '',
         'Scan the QR code to open this party in BitChord.',
       ].join('\n'))
-      .setImage(`attachment://${attachmentName}`)
-      .setFooter({ text: '8-member party limit' });
+      .setImage(`attachment://${attachmentName}`);
 
     const inviteButton = new ButtonBuilder()
       .setLabel('Visit BitChord')
@@ -289,19 +288,6 @@ export class CommandHandler {
     }
 
     const name = interaction.commandName;
-    if (name === 'activity') {
-      try {
-        await interaction.launchActivity();
-      } catch (error) {
-        console.warn('[activity] Activity launch failed: ' + sanitizeText(error?.message || error, 180));
-        await interaction.reply({
-          content: 'The HSoCrack Activity is not enabled yet. Enable Activities and configure its URL mapping in the Discord Developer Portal.',
-          ephemeral: true,
-        }).catch(() => {});
-      }
-      return;
-    }
-
     await interaction.deferReply({ ephemeral: true });
     try {
       const member = interaction.member;
