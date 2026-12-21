@@ -77,7 +77,7 @@ test('posts a scannable BitChord QR and both requested links without displaying 
   const embed = payload.embeds[0].toJSON();
   assert.ok(!embed.title);
   assert.ok(!embed.url);
-  assert.deepEqual(payload.components, []);
+  assert.equal(payload.components, undefined);
   assert.ok(!embed.description.includes('**Party code**'));
   assert.ok(!embed.description.includes(String.fromCharCode(96) + 'AB12CD' + String.fromCharCode(96)));
   assert.ok(embed.description.includes('[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)'));
