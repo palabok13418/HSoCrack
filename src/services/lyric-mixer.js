@@ -73,6 +73,15 @@ function plainText(fragment) {
     .trim();
 }
 
+function hasTrailingWordSpace(fragment) {
+  const value = decodeEntities(String(fragment || '')
+    .replace(/<br\b[^>]*\/?>/gi, ' ')
+    .replace(/<\/(?:span|ruby|rt|rp|p)>/gi, ' ')
+    .replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ');
+  return /\s$/u.test(value);
+}
+
 function splitTimedText(text, startMs, endMs, lineIndex) {
   const words = String(text || '').trim();
   if (!words || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
@@ -101,6 +110,7 @@ export function parseSyllableTtml(xml) {
       const prepared = spans.map((span) => ({
         attrs: attributes(span[1]),
         text: plainText(span[2]),
+        endsWord: hasTrailingWordSpace(span[2]),
       })).filter((span) => span.text);
       let cursor = lineStart ?? 0;
       for (let index = 0; index < prepared.length; index++) {
@@ -115,7 +125,10 @@ export function parseSyllableTtml(xml) {
         const end = explicitEnd ?? (explicitDuration != null ? start + explicitDuration :
           (nextStart != null ? nextStart : lineEnd));
         if (end != null && end > start) {
-          tokens.push(...splitTimedText(span.text, start, end, lineIndex));
+          tokens.push(...splitTimedText(span.text, start, end, lineIndex).map((token) => ({
+            ...token,
+            endsWord: span.endsWord,
+          })));
           cursor = end;
         }
       }
@@ -136,6 +149,42 @@ export function parseSyllableTtml(xml) {
 function normalizeWords(text) {
   return String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('en-US').match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function timedWords(tokens) {
+  const result = [];
+  let active = null;
+
+  const flush = () => {
+    if (!active) return;
+    for (const word of normalizeWords(active.text)) {
+      result.push({
+        text: word,
+        startMs: active.startMs,
+        endMs: active.endMs,
+        lineIndex: active.lineIndex,
+      });
+    }
+    active = null;
+  };
+
+  for (const token of tokens) {
+    if (active && active.lineIndex !== token.lineIndex) flush();
+    if (!active) {
+      active = {
+        text: token.text,
+        startMs: token.startMs,
+        endMs: token.endMs,
+        lineIndex: token.lineIndex,
+      };
+    } else {
+      active.text += token.text;
+      active.endMs = Math.max(active.endMs, token.endMs);
+    }
+    if (token.endsWord) flush();
+  }
+  flush();
+  return result;
 }
 
 function normalizedTitle(value) {
