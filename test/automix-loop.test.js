@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AudioService, isAutoMixIncomingValid } from '../src/services/audio-player.js';
+import { AudioService, buildTrackRepeatFallbackPlan, isAutoMixIncomingValid } from '../src/services/audio-player.js';
 import { planBeatMatchedTransition } from '../src/services/automix.js';
 
 test('accepts the current track as AutoMix incoming audio in track-repeat mode', () => {
@@ -59,4 +59,21 @@ test('builds a beat-matched plan when the repeated track is both outgoing and in
   assert.ok(plan, 'same-track repeat should still produce a transition plan');
   assert.equal(plan.outgoingId, 'repeat-me');
   assert.equal(plan.incomingId, 'repeat-me');
+});
+
+test('creates a conservative same-track fallback crossfade when beat analysis cannot plan', () => {
+  const plan = buildTrackRepeatFallbackPlan({ id: 'repeat-me', duration: 180 });
+
+  assert.ok(plan);
+  assert.equal(plan.fallback, 'same-track-repeat');
+  assert.equal(plan.outgoingId, 'repeat-me');
+  assert.equal(plan.incomingId, 'repeat-me');
+  assert.equal(plan.fadeSeconds, 8);
+  assert.equal(plan.mixStart, 172);
+  assert.equal(plan.incomingCue, 0.5);
+  assert.equal(plan.tempoRatio, 1);
+});
+
+test('does not force a repeat crossfade for tracks shorter than twenty seconds', () => {
+  assert.equal(buildTrackRepeatFallbackPlan({ id: 'short', duration: 19 }), null);
 });
