@@ -82,6 +82,8 @@ export function wavToDiscordPcm(input) {
 export const AUDIO_MAX_MISSED_FRAMES = 900;
 export const PCM_BYTES_PER_SECOND = 192_000;
 export const STREAM_PREBUFFER_BYTES = 96_000;
+export const AUTOMIX_PREBUFFER_BYTES = 192_000;
+export const AUTOMIX_MAX_ALIGNMENT_DRIFT_MS = 500;
 
 export function buildFfmpegAudioArgs(url, { startSeconds = 0 } = {}) {
   const args = ['-hide_banner', '-loglevel', 'error'];
@@ -99,6 +101,23 @@ export function buildFfmpegAudioArgs(url, { startSeconds = 0 } = {}) {
     '-f', 's16le', 'pipe:1',
   );
   return args;
+}
+
+
+export function alignAutoMixPrebuffer(buffer, driftSeconds, {
+  maxDriftMs = AUTOMIX_MAX_ALIGNMENT_DRIFT_MS,
+  minRemainingBytes = STREAM_PREBUFFER_BYTES,
+} = {}) {
+  if (!Buffer.isBuffer(buffer)) return null;
+  const drift = Number(driftSeconds);
+  if (!Number.isFinite(drift) || drift < 0 || drift * 1000 > maxDriftMs) return null;
+  const skippedBytes = Math.ceil((drift * PCM_BYTES_PER_SECOND) / 4) * 4;
+  if (buffer.length - skippedBytes < minRemainingBytes) return null;
+  return {
+    buffer: buffer.subarray(skippedBytes),
+    skippedBytes,
+    driftSeconds: drift,
+  };
 }
 
 export function waitForBufferedAudio(child, {
@@ -1139,7 +1158,10 @@ export class AudioService {
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
 
     const startedAt = Number(this.store.state.currentStartedAt) || 0;
-    const currentPosition = Math.max(0, (Date.now() - startedAt) / 1000);
+    const outgoingContext = this.liveStream;
+    const currentPosition = outgoingContext && this.isLiveStreamCurrent(outgoingContext)
+      ? this.getLivePlaybackPosition(outgoingContext)
+      : Math.max(0, (Date.now() - startedAt) / 1000);
     const outgoingDuration = Number(outgoing.duration);
     const incomingDuration = Number(incoming.duration);
     const remaining = outgoingDuration - currentPosition;
@@ -1181,6 +1203,7 @@ export class AudioService {
       '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
       '-f', 's16le', 'pipe:1',
     ];
+    const transitionSpawnedAt = Date.now();
     const process = spawn(this.ffmpeg, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -1197,10 +1220,38 @@ export class AudioService {
       }
     });
 
-    const firstChunk = await waitForFirstAudioChunk(process, {
-      timeoutMs: 15000,
-      label: 'AutoMix FFmpeg transition',
-    });
+    let transitionBuffer;
+    try {
+      transitionBuffer = await waitForBufferedAudio(process, {
+        targetBytes: AUTOMIX_PREBUFFER_BYTES,
+        timeoutMs: 10000,
+        label: 'AutoMix FFmpeg transition',
+      });
+    } catch (error) {
+      if (!process.killed && process.exitCode == null) process.kill('SIGKILL');
+      throw error;
+    }
+
+    const actualPosition = outgoingContext && this.isLiveStreamCurrent(outgoingContext)
+      ? this.getLivePlaybackPosition(outgoingContext)
+      : Math.max(0, (Date.now() - startedAt) / 1000);
+    const alignmentDrift = Math.max(0, actualPosition - currentPosition);
+    const aligned = alignAutoMixPrebuffer(transitionBuffer, alignmentDrift);
+    if (!aligned) {
+      if (!process.killed && process.exitCode == null) process.kill('SIGKILL');
+      console.info('[automix] Transition buffer arrived too late to align safely (' +
+        Math.round((Date.now() - transitionSpawnedAt)) + 'ms setup; ' +
+        Math.round(alignmentDrift * 1000) + 'ms playback drift). Keeping the original stream uninterrupted.');
+      return false;
+    }
+
+    const alignedIncomingCue = cue + alignmentDrift * tempoRatio;
+    const transitionRemaining = remaining - alignmentDrift;
+    if (transitionRemaining < 1 || alignedIncomingCue >= incomingDuration - 5) {
+      if (!process.killed && process.exitCode == null) process.kill('SIGKILL');
+      console.info('[automix] Transition buffer alignment left too little safe overlap; natural track-end playback will continue.');
+      return false;
+    }
 
     if (generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
@@ -1214,7 +1265,7 @@ export class AudioService {
     }
 
     const mixer = this.createPcmMixer();
-    mixer.write(firstChunk);
+    mixer.write(aligned.buffer);
     process.stdout.pipe(mixer);
     const resource = createAudioResource(mixer, {
       inputType: StreamType.Raw,
@@ -1228,7 +1279,7 @@ export class AudioService {
       state.history = [...(state.history || []), state.current].slice(-30);
       if (!isCurrentTrackRepeat(state, outgoing, incoming)) state.queue.shift();
       state.current = incoming;
-      state.currentStartedAt = Date.now() - Math.floor(cue * 1000);
+      state.currentStartedAt = Date.now() - Math.floor(alignedIncomingCue * 1000);
       state.currentPausedAt = null;
       applied = true;
     });
@@ -1248,11 +1299,12 @@ export class AudioService {
       previousProcess.kill('SIGKILL');
     }
     this.notifyPlaybackUpdate();
-    this.scheduleAutoMixTempoReset(incoming.id, remaining * 1000,
-      (tempoRatio - 1) * remaining * 1000);
+    this.scheduleAutoMixTempoReset(incoming.id, transitionRemaining * 1000,
+      (tempoRatio - 1) * transitionRemaining * 1000);
     console.info('[automix] Crossfading into ' + trackLabel(incoming) +
-      ' at ' + cue.toFixed(1) + 's; outgoing tail ' + remaining.toFixed(1) +
-      's; tempo stretch ' + tempoRatio.toFixed(3) + '.');
+      ' at ' + alignedIncomingCue.toFixed(1) + 's; outgoing tail ' + transitionRemaining.toFixed(1) +
+      's; PCM prebuffer ' + Math.round(aligned.buffer.length / PCM_BYTES_PER_SECOND * 1000) +
+      'ms; alignment correction ' + Math.round(alignmentDrift * 1000) + 'ms; tempo stretch ' + tempoRatio.toFixed(3) + '.');
     void this.refreshAutoMix();
     return true;
   }

@@ -4,6 +4,9 @@ import {
   AUDIO_MAX_MISSED_FRAMES,
   PCM_BYTES_PER_SECOND,
   STREAM_PREBUFFER_BYTES,
+  AUTOMIX_PREBUFFER_BYTES,
+  AUTOMIX_MAX_ALIGNMENT_DRIFT_MS,
+  alignAutoMixPrebuffer,
   buildFfmpegAudioArgs,
   AudioService,
 } from '../src/services/audio-player.js';
@@ -84,4 +87,20 @@ test('does not restart a live stream after playback has moved to another track',
 
   assert.equal(await service.repairLiveStream(context), false);
   assert.equal(lookups, 0);
+});
+
+
+test('aligns a prebuffered AutoMix transition to the outgoing stream clock', () => {
+  const input = Buffer.alloc(AUTOMIX_PREBUFFER_BYTES);
+  const aligned = alignAutoMixPrebuffer(input, 0.25);
+  assert.ok(aligned);
+  assert.equal(aligned.skippedBytes, 48_000);
+  assert.equal(aligned.buffer.length, 144_000);
+  assert.equal(aligned.driftSeconds, 0.25);
+});
+
+test('rejects a late AutoMix transition instead of switching to stale PCM', () => {
+  const input = Buffer.alloc(AUTOMIX_PREBUFFER_BYTES);
+  assert.equal(alignAutoMixPrebuffer(input, 0.6), null);
+  assert.equal(alignAutoMixPrebuffer(input, 0.25, { minRemainingBytes: 150_000 }), null);
 });

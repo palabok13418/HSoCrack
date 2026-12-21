@@ -1,4 +1,5 @@
 import { sanitizeText } from '../utils.js';
+import { YtMusicClient } from './ytmusic-client.js';
 
 function asSettingString(value) {
   if (value == null) return null;
@@ -393,10 +394,11 @@ function partyArtistMatches(candidateArtist, wantedArtist) {
 
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
-  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false } = {}) {
+  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false, ytmusicOptions = {} } = {}) {
     this.clients = manifestUrls.filter(Boolean).map((url) => new AddonClient(url));
     this.jamendo = new JamendoClient(jamendoClientId);
     this.audius = new AudiusClient(audiusRestreamAuthorized);
+    this.ytmusic = new YtMusicClient(ytmusicOptions);
     if (!this.clients.length) throw new Error('At least one addon manifest URL is required.');
     this.lastUsedIndex = 0;
   }
@@ -450,7 +452,7 @@ export class AddonChain {
     }));
   }
 
-  async testCatalogs() { return Promise.all([this.jamendo.test(), this.audius.test()]); }
+  async testCatalogs() { return Promise.all([this.jamendo.test(), this.audius.test(), this.ytmusic.test()]); }
 
   async search(query, limit = 8) {
     const failures = [];
@@ -465,7 +467,7 @@ export class AddonChain {
         console.warn('[addon] Source ' + (index + 1) + ' search failed; trying the next configured source.');
       }
     }
-    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; try { const tracks = await client.search(query, limit); if (tracks.length) return tracks; failures.push(client.constructor.name + ': no results'); } catch (error) { failures.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
+    for (const client of [this.jamendo, this.audius, this.ytmusic]) { if (!client.configured) continue; try { const tracks = await client.search(query, limit); if (tracks.length) return tracks; failures.push(client.constructor.name + ': no results'); } catch (error) { failures.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
     throw new Error('All configured song sources failed to find "' + sanitizeText(query, 100) + '". ' + failures.join(' | '));
   }
 
@@ -523,6 +525,7 @@ export class AddonChain {
   async stream(track, { timeoutMs = 30000, maxRetries = 2, maxSources = this.clients.length, includeCatalogFallback = true } = {}) {
     if (track?._catalogProvider === 'jamendo') return this.jamendo.stream(track);
     if (track?._catalogProvider === 'audius') return this.audius.stream(track, { timeoutMs });
+    if (track?._catalogProvider === 'ytmusic') return this.ytmusic.stream(track, { timeoutMs });
     const preferred = Number.isInteger(track?._addonIndex) ? track._addonIndex : this.lastUsedIndex;
     const attempts = [];
     const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)]

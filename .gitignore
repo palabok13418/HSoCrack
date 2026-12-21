@@ -1,5 +1,11 @@
+.venv/
+venv/
+__pycache__/
 node_modules/
 .env
+oauth.json
+secrets/
+*.cookies.txt
 .env.*
 !.env.example
 models/

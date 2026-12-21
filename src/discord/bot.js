@@ -18,7 +18,22 @@ export async function startBot(config) {
     GatewayIntentBits.GuildVoiceStates,
   ] });
 
-  const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], { jamendoClientId: config.jamendoClientId, audiusRestreamAuthorized: config.audiusRestreamAuthorized });
+  const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], {
+    jamendoClientId: config.jamendoClientId,
+    audiusRestreamAuthorized: config.audiusRestreamAuthorized,
+    ytmusicOptions: {
+      enabled: config.ytmusicEnabled,
+      pythonPath: config.ytmusicPython,
+      ytDlpPath: config.ytmusicYtDlpPath,
+      oauthFile: config.ytmusicOAuthFile,
+      oauthJson: config.ytmusicOAuthJson,
+      clientId: config.ytmusicClientId,
+      clientSecret: config.ytmusicClientSecret,
+      cookiesFile: config.ytmusicCookiesFile,
+      poToken: config.ytmusicPoToken,
+    },
+  });
+  if (addon.ytmusic.configured) console.info('[ytmusic] Optional YouTube Music search/stream provider enabled.');
   console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client, guildId: config.guildId() });
