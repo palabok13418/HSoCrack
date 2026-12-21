@@ -295,7 +295,7 @@ export class LyricMixerService {
         title: item.title || context.title,
         artist: item.artist || context.artist,
         duration: item.duration,
-      }, context) >= 0))
+      }, context) >= 0)
       .sort((a, b) => Number(b.timing_type === 'word') - Number(a.timing_type === 'word'))[0];
     const lyricsUrl = safeLyricsUrl(match?.lyricsUrl, ['lyrics-api.binimum.org']);
     if (!lyricsUrl) return null;
