@@ -11,132 +11,236 @@ import { IdleCleanupService } from '../services/idle-cleanup.js';
 import { AutoMixService } from '../services/automix.js';
 
 export async function startBot(config) {
-  const store = new StateStore(config.stateFile);
-  await store.load();
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildVoiceStates,
   ] });
 
-  const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], { jamendoClientId: config.jamendoClientId, audiusRestreamAuthorized: config.audiusRestreamAuthorized });
-  console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
-  if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
-  const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client, guildId: config.guildId() });
-  const autoMix = new AutoMixService({ modelPath: config.automixModelPath, ffmpegPath: config.ffmpegPath, addon, threads: 1 });
+  const servers = typeof config.guilds === 'function'
+    ? config.guilds()
+    : [{
+      index: 0,
+      guildId: config.guildId(),
+      voiceChannelId: config.voiceChannelId(),
+      partyAnnouncementChannelId: config.partyAnnouncementChannelId,
+      stateFile: config.stateFile,
+    }];
+  if (!servers.length || servers.length > 11) {
+    throw new Error('HSoCrack must be configured for one main Discord server and up to 10 additional servers.');
+  }
+
+  const addon = new AddonChain(
+    [config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])],
+    { jamendoClientId: config.jamendoClientId, audiusRestreamAuthorized: config.audiusRestreamAuthorized },
+  );
+  console.info('[addon] Configured ' + addon.clients.length + ' addon source(s) (primary + ' + (addon.clients.length - 1) + ' fallback(s)).');
+
+  const autoMix = new AutoMixService({
+    modelPath: config.automixModelPath,
+    ffmpegPath: config.ffmpegPath,
+    addon,
+    threads: 1,
+  });
   console.info('[automix] ' + autoMix.status + '.');
-  const audio = new AudioService({ client, config, store, addon, party, autoMix });
-  const channelStatus = new VoiceChannelStatusService({ client, config, store });
+
+  const sessions = new Map();
   const speech = new SpeechService({
     modelPath: config.voskModelPath,
-    onUtterance: async (userId, text) => handler.handleVoiceUtterance(userId, text),
+    onUtterance: async (userId, transcript, guildId) => {
+      const handler = sessions.get(String(guildId))?.handler;
+      if (handler) await handler.handleVoiceUtterance(userId, transcript);
+    },
   });
-  const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
-  const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup });
-  audio.onPlaybackUpdate = async () => {
-    await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
-  };
-  let partyPlaybackQueue = Promise.resolve();
-  party.onEnded = () => audio.clearOutputMutes();
-  party.onQueue = () => {
-    void audio.refreshAutoMix().catch((error) => {
-      console.warn('[automix] BitChord queue preloading failed: ' + error.message);
-    });
-  };
-  party.onPlayback = (playback) => {
-    // Return the rejecting task to BitChordPartyClient so it can retry this
-    // playback sequence, but keep the internal serial queue usable afterward.
-    const task = partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback));
-    partyPlaybackQueue = task.catch((error) => {
-      console.warn(`[party] Could not relay party track to Discord: ${error.message}`);
-    });
-    void task.then(() => audio.refreshAutoMix()).catch((error) => {
-      console.warn('[automix] Could not prepare the next BitChord track: ' + error.message);
-    });
-    return task;
-  };
 
-  let reconnecting = false;
-  const joinFixedVoice = async () => {
-    if (reconnecting) return;
-    reconnecting = true;
-    try {
-      await audio.connectToFixedChannel();
-    } catch (error) {
-      console.error(`[startup] Fixed voice channel connection failed: ${error.message}`);
-      const retry = setTimeout(() => { void joinFixedVoice(); }, 15000);
-      retry.unref?.();
-    } finally {
-      reconnecting = false;
-    }
-  };
+  for (const server of servers) {
+    const scopedConfig = {
+      ...config,
+      guildId: () => server.guildId,
+      voiceChannelId: () => server.voiceChannelId,
+      partyAnnouncementChannelId: server.partyAnnouncementChannelId || null,
+    };
+    const stateFile = server.stateFile || (
+      server.guildId === config.guildId()
+        ? config.stateFile
+        : config.stateFileForGuild(server.guildId)
+    );
+    const store = new StateStore(stateFile);
+    await store.load();
+
+    const party = new BitChordPartyClient({
+      server: config.partyServer,
+      appId: config.clientId,
+      store,
+      client,
+      guildId: server.guildId,
+    });
+    const audio = new AudioService({ client, config: scopedConfig, store, addon, party, autoMix });
+    const channelStatus = new VoiceChannelStatusService({ client, config: scopedConfig, store });
+    const idleCleanup = new IdleCleanupService({ client, config: scopedConfig, store, audio, party });
+    const handler = new CommandHandler({
+      client,
+      config: scopedConfig,
+      store,
+      audio,
+      addon,
+      party,
+      speech,
+      idleCleanup,
+    });
+    const session = {
+      guildId: server.guildId,
+      config: scopedConfig,
+      store,
+      party,
+      audio,
+      channelStatus,
+      idleCleanup,
+      handler,
+      speech,
+      reconnecting: false,
+      partyPlaybackQueue: Promise.resolve(),
+      joinFixedVoice: null,
+    };
+    sessions.set(server.guildId, session);
+
+    audio.onPlaybackUpdate = async () => {
+      await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
+    };
+    party.onEnded = () => audio.clearOutputMutes();
+    party.onQueue = () => {
+      void audio.refreshAutoMix().catch((error) => {
+        console.warn('[automix] BitChord queue preloading failed in guild ' + server.guildId + ': ' + error.message);
+      });
+    };
+    party.onPlayback = (playback) => {
+      // Keep each guild's party-to-Discord bridge serialized independently.
+      const task = session.partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback));
+      session.partyPlaybackQueue = task.catch((error) => {
+        console.warn('[party] Could not relay party track to Discord in guild ' + server.guildId + ': ' + error.message);
+      });
+      void task.then(() => audio.refreshAutoMix()).catch((error) => {
+        console.warn('[automix] Could not prepare the next BitChord track in guild ' + server.guildId + ': ' + error.message);
+      });
+      return task;
+    };
+
+    session.joinFixedVoice = async () => {
+      if (session.reconnecting) return;
+      session.reconnecting = true;
+      try {
+        await audio.connectToFixedChannel();
+      } catch (error) {
+        console.error('[startup] Fixed voice channel connection failed for guild ' + server.guildId + ': ' + error.message);
+        const retry = setTimeout(() => { void session.joinFixedVoice(); }, 15000);
+        retry.unref?.();
+      } finally {
+        session.reconnecting = false;
+      }
+    };
+
+    audio.onConnection = (connection) => {
+      if (speech.isEnabled(server.guildId)) speech.bind(connection, server.guildId);
+    };
+  }
+
+  const mainSession = sessions.get(config.guildId());
+  if (!mainSession) throw new Error('The main Discord server was not included in the configured server list.');
 
   client.once('ready', async () => {
-    console.info(`[discord] Logged in as ${client.user.tag}.`);
-    try {
-      const rest = new REST({ version: '10' }).setToken(config.token());
-      const route = Routes.applicationGuildCommands(config.clientId, config.guildId());
-      await rest.put(route, { body: commandData });
-      console.info(`[discord] Registered ${commandData.length} simplified slash commands for the fixed server.`);
-    } catch (error) {
-      console.error(`[discord] Slash-command registration failed: ${error.message}`);
-    }
+    console.info('[discord] Logged in as ' + client.user.tag + '.');
+    const rest = new REST({ version: '10' }).setToken(config.token());
 
-    await joinFixedVoice();
-    if (store.state.current) {
-      const interrupted = store.state.current;
-      await store.update((state) => {
-        state.queue.unshift(interrupted);
-        state.current = null;
-        state.currentStartedAt = null;
-        state.currentPausedAt = null;
-      });
-    }
-    await audio.playNext();
-    await channelStatus.sync();
-    if (store.state.party?.code) await party.reconnectOwnParty();
-
-    if (store.state.settings.voiceCommandsEnabled) {
+    for (const session of sessions.values()) {
       try {
-        await speech.enable(audio.connection);
+        const route = Routes.applicationGuildCommands(config.clientId, session.guildId);
+        await rest.put(route, { body: commandData });
+        console.info('[discord] Registered ' + commandData.length + ' slash commands for guild ' + session.guildId + '.');
       } catch (error) {
-        console.warn(`[speech] Saved voice-command setting could not be restored: ${error.message}`);
-        await store.update((state) => { state.settings.voiceCommandsEnabled = false; });
+        console.error('[discord] Slash-command registration failed for guild ' + session.guildId + ': ' + error.message);
       }
+    }
+
+    await Promise.all(Array.from(sessions.values(), (session) => session.joinFixedVoice()));
+
+    for (const session of sessions.values()) {
+      const { store, audio, party, channelStatus, idleCleanup, guildId } = session;
+      if (store.state.current) {
+        const interrupted = store.state.current;
+        await store.update((state) => {
+          state.queue.unshift(interrupted);
+          state.current = null;
+          state.currentStartedAt = null;
+          state.currentPausedAt = null;
+        });
+      }
+
+      await audio.playNext().catch((error) => {
+        console.warn('[audio] Could not restore queued playback in guild ' + guildId + ': ' + error.message);
+      });
+      await channelStatus.sync();
+      if (store.state.party?.code) {
+        await party.reconnectOwnParty().catch((error) => {
+          console.warn('[party] Could not reconnect saved party in guild ' + guildId + ': ' + error.message);
+        });
+      }
+
+      if (store.state.settings.voiceCommandsEnabled) {
+        try {
+          await speech.enable(audio.connection, guildId);
+        } catch (error) {
+          console.warn('[speech] Saved voice-command setting could not be restored for guild ' + guildId + ': ' + error.message);
+          await store.update((state) => { state.settings.voiceCommandsEnabled = false; });
+        }
+      }
+
+      await idleCleanup.start().catch((error) => {
+        console.warn('[idle-cleanup] Could not start for guild ' + guildId + ': ' + error.message);
+      });
     }
 
     try {
       const manifest = await addon.manifest();
-      console.info(`[addon] Connected to ${manifest.name || manifest.id} v${manifest.version || 'unknown'}.`);
+      console.info('[addon] Connected to ' + (manifest.name || manifest.id) + ' v' + (manifest.version || 'unknown') + '.');
     } catch (error) {
-      console.warn(`[addon] Manifest check failed: ${error.message}`);
+      console.warn('[addon] Manifest check failed: ' + error.message);
     }
-
-    await idleCleanup.start();
   });
 
-  audio.onConnection = (connection) => {
-    if (speech.enabled) speech.bind(connection);
-  };
-
   client.on('interactionCreate', (interaction) => {
-    void handler.handleInteraction(interaction).catch((error) => {
+    const session = sessions.get(String(interaction.guildId || ''));
+    if (!session) {
+      if (interaction?.isRepliable?.()) {
+        void interaction.reply({
+          content: 'This server is not configured for HSoCrack. Ask the bot administrator to add its server ID and voice channel to the environment settings.',
+          ephemeral: true,
+        }).catch(() => {});
+      }
+      return;
+    }
+    void session.handler.handleInteraction(interaction).catch((error) => {
       const code = Number(error?.code ?? error?.rawError?.code);
       if (code === 10062 || /unknown interaction/i.test(String(error?.message || ''))) {
         console.warn('[discord] Ignored stale interaction event (Discord error 10062).');
         return;
       }
-      console.error('[discord] Interaction event handler failed:', error);
+      console.error('[discord] Interaction event handler failed in guild ' + session.guildId + ':', error);
     });
   });
+
   client.on('voiceStateUpdate', (oldState, newState) => {
-    const fixedId = config.voiceChannelId();
+    const guildId = String(newState.guild?.id || oldState.guild?.id || '');
+    const session = sessions.get(guildId);
+    if (!session) return;
+    const fixedId = session.config.voiceChannelId();
+    const { audio, channelStatus, idleCleanup } = session;
+
     if (oldState.channelId === fixedId && newState.channelId !== fixedId) {
       if (newState.id === client.user?.id) audio.clearOutputMutes();
       else audio.clearOutputMuteForUser(newState.id);
     }
     if (oldState.channelId === fixedId || newState.channelId === fixedId) {
       void idleCleanup.refresh().catch((error) => {
-        console.warn(`[idle-cleanup] Voice-state check failed: ${error.message}`);
+        console.warn('[idle-cleanup] Voice-state check failed in guild ' + guildId + ': ' + error.message);
       });
     }
 
@@ -145,10 +249,11 @@ export async function startBot(config) {
       void channelStatus.sync();
       return;
     }
-    console.warn('[voice] Bot left its assigned channel; restoring the fixed connection.');
+
+    console.warn('[voice] Bot left its assigned channel in guild ' + guildId + '; restoring the fixed connection.');
     audio.connection?.destroy();
     audio.connection = null;
-    const retry = setTimeout(() => { void joinFixedVoice(); }, 2500);
+    const retry = setTimeout(() => { void session.joinFixedVoice(); }, 2500);
     retry.unref?.();
   });
 
@@ -158,11 +263,22 @@ export async function startBot(config) {
       console.warn('[discord] Discord rejected an expired interaction callback (10062).');
       return;
     }
-    console.error(`[discord] Client error${Number.isFinite(code) && code ? ' [' + code + ']' : ''}: ${error.message}`);
+    console.error('[discord] Client error' + (Number.isFinite(code) && code ? ' [' + code + ']' : '') + ': ' + error.message);
   });
   process.on('unhandledRejection', (error) => console.error('[process] Unhandled rejection:', error));
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup };
+  return {
+    client,
+    store: mainSession.store,
+    addon,
+    party: mainSession.party,
+    audio: mainSession.audio,
+    autoMix,
+    speech,
+    channelStatus: mainSession.channelStatus,
+    idleCleanup: mainSession.idleCleanup,
+    sessions,
+  };
 }
