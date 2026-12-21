@@ -459,9 +459,8 @@ export class LyricMixerService {
     ]);
     if (!outgoing || !incoming) return null;
 
-    const meaningful = (entry) => entry.tokens
-      .map((token) => normalizeWords(token.text))
-      .flat()
+    const meaningful = (entry) => timedWords(entry.tokens)
+      .map((token) => token.text)
       .filter((word) => word.length > 1 && !STOP_WORDS.has(word));
     const outgoingWords = meaningful(outgoing);
     const incomingWords = meaningful(incoming);
@@ -478,10 +477,14 @@ export class LyricMixerService {
       token.startMs >= Math.max(0, outgoingDurationMs - 24_000) &&
       token.startMs <= outgoingDurationMs);
     const incomingIntro = incoming.tokens.filter((token) => token.startMs <= 24_000);
-    const outgoingText = outgoingTail.map((token) => normalizeWords(token.text).join('')).filter(Boolean);
-    const incomingText = incomingIntro.map((token) => normalizeWords(token.text).join('')).filter(Boolean);
+    const outgoingTimedWords = timedWords(outgoingTail)
+      .filter((token) => token.text.length > 1 && !STOP_WORDS.has(token.text));
+    const incomingTimedWords = timedWords(incomingIntro)
+      .filter((token) => token.text.length > 1 && !STOP_WORDS.has(token.text));
+    const outgoingText = outgoingTimedWords.map((token) => token.text);
+    const incomingText = incomingTimedWords.map((token) => token.text);
 
-    let bestMatch = { length: 0, text: '' };
+    let bestMatch = { length: 0, text: '', incomingStartMs: null };
     let previous = new Uint16Array(incomingText.length + 1);
     for (let leftIndex = 0; leftIndex < outgoingText.length; leftIndex++) {
       const left = outgoingText[leftIndex];
@@ -494,6 +497,7 @@ export class LyricMixerService {
             bestMatch = {
               length,
               text: outgoingText.slice(leftIndex - length + 1, leftIndex + 1).join(' '),
+              incomingStartMs: incomingTimedWords[index - length].startMs,
             };
           }
         }
@@ -523,20 +527,25 @@ export class LyricMixerService {
     }
 
     const incomingLines = new Map();
-    for (const token of incoming.tokens) {
+    for (const token of timedWords(incoming.tokens)) {
       if (token.startMs > 18_000) continue;
       if (!incomingLines.has(token.lineIndex)) incomingLines.set(token.lineIndex, token.startMs);
     }
     const firstLyricStart = [...incomingLines.values()].sort((a, b) => a - b)[0];
+    const phraseCueTarget = bestMatch.length >= 2 &&
+      Number.isFinite(bestMatch.incomingStartMs) &&
+      bestMatch.incomingStartMs <= 18_000
+      ? bestMatch.incomingStartMs
+      : firstLyricStart;
     const incomingDownbeats = Array.isArray(beatAnalysis.incoming?.downbeats)
       ? beatAnalysis.incoming.downbeats
       : [];
     let incomingCue = null;
-    if (Number.isFinite(firstLyricStart) && incomingDownbeats.length) {
+    if (Number.isFinite(phraseCueTarget) && incomingDownbeats.length) {
       const nearest = incomingDownbeats
         .filter((time) => time >= 0 && time <= 18)
-        .sort((a, b) => Math.abs(a * 1000 - firstLyricStart) - Math.abs(b * 1000 - firstLyricStart))[0];
-      if (nearest != null && Math.abs(nearest * 1000 - firstLyricStart) <= 1800) incomingCue = nearest;
+        .sort((a, b) => Math.abs(a * 1000 - phraseCueTarget) - Math.abs(b * 1000 - phraseCueTarget))[0];
+      if (nearest != null && Math.abs(nearest * 1000 - phraseCueTarget) <= 1800) incomingCue = nearest;
     }
 
     return {
