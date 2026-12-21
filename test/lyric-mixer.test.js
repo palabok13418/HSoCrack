@@ -80,13 +80,14 @@ test('falls through lrc.red and PaxSenix to BiniLyrics rich-sync TTML', async ()
 
 test('compares shared and unique lyric words and derives beat-aware phrase cues', async () => {
   const mixer = new LyricMixerService();
-  const tokens = (words, lineIndex, startMs) => words.map((word, index) => ({
-    text: word,
-    startMs: startMs + index * 1000,
-    endMs: startMs + (index + 1) * 1000,
-    lineIndex,
-    endsWord: true,
-  }));
+  const tokens = (words, lineIndex, startMs) => words.flatMap((word, index) => {
+    const split = Math.max(1, Math.ceil(word.length / 2));
+    const start = startMs + index * 1000;
+    return [
+      { text: word.slice(0, split), startMs: start, endMs: start + 450, lineIndex, endsWord: false },
+      { text: word.slice(split) + ' ', startMs: start + 450, endMs: start + 1000, lineIndex, endsWord: true },
+    ];
+  });
   mixer.fetchTrack = async (track) => track.id === 'out'
     ? { provider: 'lrc.red', tokens: tokens(['hello', 'world', 'goodbye'], 7, 160000) }
     : { provider: 'Unison', tokens: tokens(['hello', 'world', 'sunrise'], 2, 1000) };
