@@ -53,10 +53,9 @@ export class SpeechService {
     console.info('[speech] Local Vosk ONNX model loaded through sherpa-onnx.');
   }
 
-  bind(connection, guildId = connection?.joinConfig?.guildId) {
+  bind(connection, guildId = connection?.joinConfig?.guildId || '__default__') {
     if (!connection) return;
-    const id = String(guildId || '').trim();
-    if (!id) throw new Error('A Discord guild ID is required to bind voice recognition.');
+    const id = String(guildId || connection?.joinConfig?.guildId || '__default__').trim();
     const current = this.connections.get(id);
     if (current?.connection === connection) return;
     if (current?.handler) current.connection.receiver.speaking.removeListener('start', current.handler);
@@ -79,13 +78,13 @@ export class SpeechService {
   }
 
   isEnabled(guildId) {
-    if (guildId == null) return this.enabledGuilds.size > 0;
-    return this.enabledGuilds.has(String(guildId));
+    if (guildId == null) return this.enabledGuilds.size > 0 || this.enabled;
+    const id = String(guildId);
+    return this.enabledGuilds.has(id) || (id === '__default__' && this.enabled);
   }
 
-  async enable(connection, guildId = connection?.joinConfig?.guildId) {
-    const id = String(guildId || '').trim();
-    if (!id) throw new Error('A Discord guild ID is required to enable voice recognition.');
+  async enable(connection, guildId = connection?.joinConfig?.guildId || '__default__') {
+    const id = String(guildId || connection?.joinConfig?.guildId || '__default__').trim();
     await this.load();
     if (connection) this.bind(connection, id);
     // The guild remains enabled even when its voice connection is still
@@ -102,7 +101,9 @@ export class SpeechService {
   }
 
   async capture(connection, userId, guildId) {
-    const id = String(guildId || '');
+    const boundGuildId = Array.from(this.connections.entries())
+      .find(([, binding]) => binding.connection === connection)?.[0];
+    const id = String(guildId || boundGuildId || '__default__');
     if (!this.isEnabled(id) || !this.recognizer || this.connections.get(id)?.connection !== connection) return;
 
     // VoiceReceiver.subscribe() returns the existing stream for a user while
