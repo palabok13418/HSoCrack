@@ -706,7 +706,14 @@ export class AudioService {
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
-    if (!plan) return false;
+    if (!plan) {
+      const detail = this.autoMix?.lastError?.message
+        ? ' Analysis issue: ' + sanitizeText(this.autoMix.lastError.message, 160)
+        : ' Beat confidence, tempo compatibility, or harmonic compatibility did not meet the transition thresholds.';
+      console.info('[automix] No safe overlap plan for ' + trackLabel(outgoing) +
+        ' → ' + trackLabel(incoming) + '.' + detail + ' Normal track-end playback will be used.');
+      return false;
+    }
 
     const elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
     const delayMs = Math.max(0, (plan.mixStart - elapsed) * 1000);
@@ -846,7 +853,13 @@ export class AudioService {
     const cue = plan.incomingCue + elapsedAfterCue * plan.outgoingBpm / plan.incomingBpm;
     if (!Number.isFinite(remaining) || remaining < 1 || remaining > 24 ||
         !Number.isFinite(cue) || cue >= incomingDuration - 5 ||
-        !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) return false;
+        !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) {
+      console.info('[automix] Transition missed its handoff window for ' + trackLabel(outgoing) +
+        ' (remaining ' + (Number.isFinite(remaining) ? remaining.toFixed(2) : 'unknown') +
+        's, incoming cue ' + (Number.isFinite(cue) ? cue.toFixed(2) : 'unknown') +
+        's). Natural track-end playback will continue.');
+      return false;
+    }
 
     const tempoRatio = Math.max(0.92, Math.min(1.08, Number(plan.tempoRatio) || 1));
     const filter = buildAutoMixFilterGraph({
@@ -891,6 +904,7 @@ export class AudioService {
         this.store.state.currentPausedAt || this.party?.current ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) {
       process.kill('SIGKILL');
+      console.info('[automix] Transition canceled because playback, repeat mode, or the upcoming queue changed during decoder startup.');
       return false;
     }
 
