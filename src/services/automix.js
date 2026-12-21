@@ -145,7 +145,7 @@ export class AutoMixService {
   }
 
   async decodeSegment(url, startSeconds, outputSeek = false) {
-    const args = ['-hide_banner', '-loglevel', 'error'];
+    const args = ['-hide_banner', '-loglevel', 'error', '-threads', '1', '-filter_threads', '1'];
     if (startSeconds > 0 && !outputSeek) args.push('-ss', String(startSeconds));
     args.push('-i', url);
     if (startSeconds > 0 && outputSeek) args.push('-ss', String(startSeconds));
