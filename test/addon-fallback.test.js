@@ -36,7 +36,7 @@ test('addon chain reports a clear failure when all three sources fail', async ()
   }));
   await assert.rejects(
     chain.stream({ id: 'x', title: 'Song', artist: 'Artist', _addonIndex: 0 }),
-    /all 3 configured addons/i,
+    /all configured song sources/i,
   );
 });
 
