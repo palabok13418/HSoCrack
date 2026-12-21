@@ -3,7 +3,7 @@ import path from 'node:path';
 
 function required(name) {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) throw new Error('Missing required environment variable: ' + name);
   return value;
 }
 
@@ -17,12 +17,66 @@ function int(value, fallback, min, max) {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
+const DISCORD_ID_PATTERN = /^\d{15,25}$/;
+const DEFAULT_PARTY_ANNOUNCEMENT_CHANNEL_ID = '1583972980982030448';
+
+export function getConfiguredGuilds(env = process.env) {
+  const guilds = [];
+  const seenGuildIds = new Set();
+  const seenVoiceChannels = new Set();
+
+  for (let index = 0; index <= 10; index++) {
+    const suffix = index === 0 ? '' : '_' + index;
+    const guildVariable = 'DISCORD_GUILD_ID' + suffix;
+    const voiceVariable = 'DISCORD_VOICE_CHANNEL_ID' + suffix;
+    const announcementVariable = 'BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID' + suffix;
+    const guildId = String(env[guildVariable] || '').trim();
+    const voiceChannelId = String(env[voiceVariable] || '').trim();
+    const partyAnnouncementChannelId = index === 0
+      ? String(env[announcementVariable] || DEFAULT_PARTY_ANNOUNCEMENT_CHANNEL_ID).trim()
+      : String(env[announcementVariable] || '').trim();
+
+    if (!guildId) {
+      if (index === 0) throw new Error('Missing required environment variable: DISCORD_GUILD_ID');
+      if (voiceChannelId || partyAnnouncementChannelId) {
+        throw new Error(guildVariable + ' is empty, but ' + voiceVariable + ' or ' + announcementVariable + ' is set.');
+      }
+      continue;
+    }
+
+    if (!DISCORD_ID_PATTERN.test(guildId)) throw new Error(guildVariable + ' is not a valid Discord ID.');
+    if (!voiceChannelId) throw new Error('Set ' + voiceVariable + ' for configured server ' + guildId + '.');
+    if (!DISCORD_ID_PATTERN.test(voiceChannelId)) throw new Error(voiceVariable + ' is not a valid Discord ID.');
+    if (partyAnnouncementChannelId && !DISCORD_ID_PATTERN.test(partyAnnouncementChannelId)) {
+      throw new Error(announcementVariable + ' is not a valid Discord ID.');
+    }
+    if (seenGuildIds.has(guildId)) throw new Error(guildVariable + ' duplicates a Discord server already configured.');
+    if (seenVoiceChannels.has(voiceChannelId)) throw new Error(voiceVariable + ' duplicates a voice channel already assigned to another server.');
+
+    seenGuildIds.add(guildId);
+    seenVoiceChannels.add(voiceChannelId);
+    guilds.push({ index, guildId, voiceChannelId, partyAnnouncementChannelId });
+  }
+
+  return guilds;
+}
+
 export const config = {
   token: () => required('DISCORD_TOKEN'),
   clientId: process.env.DISCORD_CLIENT_ID?.trim() || '1582977609359294616',
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
-  partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || '1583972980982030448',
+  guilds: () => getConfiguredGuilds().map((server) => ({
+    ...server,
+    stateFile: config.stateFileForGuild(server.guildId),
+  })),
+  stateFileForGuild: (guildId) => {
+    if (String(guildId) === required('DISCORD_GUILD_ID')) return config.stateFile;
+    const extension = path.extname(config.stateFile) || '.json';
+    const baseName = path.basename(config.stateFile, path.extname(config.stateFile));
+    return path.join(path.dirname(config.stateFile), baseName + '.' + String(guildId) + extension);
+  },
+  partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || DEFAULT_PARTY_ANNOUNCEMENT_CHANNEL_ID,
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
   audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',
@@ -44,11 +98,9 @@ export const config = {
 
 export function validateConfig() {
   config.token();
-  config.voiceChannelId();
-  if (!/^\d{15,25}$/.test(config.clientId)) throw new Error('DISCORD_CLIENT_ID must be a Discord application ID.');
-  if (!/^\d{15,25}$/.test(config.guildId())) throw new Error('DISCORD_GUILD_ID is not a valid Discord ID.');
-  if (!/^\d{15,25}$/.test(config.voiceChannelId())) throw new Error('DISCORD_VOICE_CHANNEL_ID is not a valid Discord ID.');
-  if (!/^\d{15,25}$/.test(config.partyAnnouncementChannelId)) throw new Error('BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID is not a valid Discord ID.');
+  if (!DISCORD_ID_PATTERN.test(config.clientId)) throw new Error('DISCORD_CLIENT_ID must be a Discord application ID.');
+  const servers = getConfiguredGuilds();
+  if (!servers.length || servers.length > 11) throw new Error('Configure one main Discord server and no more than 10 additional servers.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
   try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }
