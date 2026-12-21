@@ -254,11 +254,13 @@ export class AutoMixService {
   }
 
   async plan(outgoingTrack, incomingTrack) {
-    const [outgoing, incoming] = await Promise.all([
-      this.analyze(outgoingTrack, 'outro'),
-      this.analyze(incomingTrack, 'intro'),
-    ]);
-    if (!outgoing || !incoming) return null;
+    // Keep only one analysis decode/inference active at a time. Running two
+    // FFmpeg samples and ONNX sessions together can starve the live decoder on
+    // smaller hosts and cause audible stutter while a queue item is added.
+    const outgoing = await this.analyze(outgoingTrack, 'outro');
+    if (!outgoing) return null;
+    const incoming = await this.analyze(incomingTrack, 'intro');
+    if (!incoming) return null;
     const base = planBeatMatchedTransition(outgoingTrack, incomingTrack, outgoing, incoming);
     if (!base) return null;
 
