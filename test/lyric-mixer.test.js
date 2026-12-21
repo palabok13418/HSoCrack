@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LyricMixerService,
+  parseLyricTime,
+  parseSyllableTtml,
+} from '../src/services/lyric-mixer.js';
+
+const sampleTtml = `<?xml version="1.0"?>
+<tt xmlns="http://www.w3.org/ns/ttml">
+  <body><div>
+    <p begin="00:00:01.000" end="00:00:02.000">
+      <span begin="00:00:01.000" end="00:00:01.250">Hel</span>
+      <span begin="00:00:01.250" end="00:00:01.500">lo</span>
+      <span begin="00:00:01.500" end="00:00:01.750">world</span>
+    </p>
+  </div></body>
+</tt>`;
+
+test('parses TTML clock, short-clock, seconds, and milliseconds', () => {
+  assert.equal(parseLyricTime('00:00:02.500'), 2500);
+  assert.equal(parseLyricTime('01:02.250'), 62250);
+  assert.equal(parseLyricTime('1.25s'), 1250);
+  assert.equal(parseLyricTime('250ms'), 250);
+  assert.equal(parseLyricTime('unknown'), null);
+});
+
+test('extracts real timed spans from TTML without fabricating line-level timing', () => {
+  const tokens = parseSyllableTtml(sampleTtml);
+  assert.equal(tokens.length, 3);
+  assert.deepEqual(tokens.map((token) => token.text), ['Hel', 'lo', 'world']);
+  assert.equal(tokens[0].startMs, 1000);
+  assert.equal(tokens[2].endMs, 1750);
+  assert.equal(tokens[0].lineIndex, 0);
+});
+
+test('does not convert line-only TTML into invented syllable timing', () => {
+  const lineOnly = '<tt><body><div><p begin="1s" end="4s">Hello there</p></div></body></tt>';
+  assert.deepEqual(parseSyllableTtml(lineOnly), []);
+});
+
+test('falls through lrc.red and PaxSenix to BiniLyrics rich-sync TTML', async () => {
+  const calls = [];
+  const fetchImpl = async (input) => {
+    const url = String(input);
+    calls.push(url);
+    let body = '{}';
+    if (url.includes('lrc.red/search.json')) body = JSON.stringify({ hits: [] });
+    else if (url.includes('itunes.apple.com/search')) body = JSON.stringify({ results: [] });
+    else if (url.includes('lyrics-api.binimum.org/?')) {
+      body = JSON.stringify({
+        results: [{
+          title: 'Test Song',
+          artist: 'Test Artist',
+          timing_type: 'word',
+          duration: 180,
+          lyricsUrl: 'https://lyrics-api.binimum.org/sample.ttml',
+        }],
+      });
+    } else if (url.endsWith('/sample.ttml')) body = sampleTtml;
+    else throw new Error('Unexpected test URL: ' + url);
+    return { ok: true, status: 200, text: async () => body };
+  };
+
+  const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
+  const result = await mixer.fetchTrack({
+    id: 'test-track',
+    title: 'Test Song',
+    artist: 'Test Artist',
+    duration: 180,
+  });
+  assert.equal(result.provider, 'BiniLyrics');
+  assert.equal(result.tokens.length, 3);
+  assert.ok(calls.some((url) => url.includes('lrc.red/search.json')));
+  assert.ok(calls.some((url) => url.includes('itunes.apple.com/search')));
+  assert.ok(calls.some((url) => url.endsWith('/sample.ttml')));
+});
+
+test('compares shared and unique lyric words and derives beat-aware phrase cues', async () => {
+  const mixer = new LyricMixerService();
+  const tokens = (words, lineIndex, startMs) => words.map((word, index) => ({
+    text: word,
+    startMs: startMs + index * 1000,
+    endMs: startMs + (index + 1) * 1000,
+    lineIndex,
+  }));
+  mixer.fetchTrack = async (track) => track.id === 'out'
+    ? { provider: 'lrc.red', tokens: tokens(['hello', 'world', 'goodbye'], 7, 160000) }
+    : { provider: 'Unison', tokens: tokens(['hello', 'world', 'sunrise'], 2, 1000) };
+
+  const result = await mixer.analyzePair(
+    { id: 'out', duration: 180 },
+    { id: 'in', duration: 200 },
+    {
+      outgoing: { downbeats: [160, 164, 168, 172] },
+      incoming: { downbeats: [0.5, 2.5, 4.5] },
+    },
+  );
+
+  assert.equal(result.style, 'call-and-response');
+  assert.equal(result.sharedWordCount, 2);
+  assert.equal(result.outgoingUniqueWordCount, 1);
+  assert.equal(result.incomingUniqueWordCount, 1);
+  assert.equal(result.sharedSequenceLength, 2);
+  assert.equal(result.outgoingSafeStart, 164);
+  assert.equal(result.incomingCue, 0.5);
+  assert.equal(result.outgoingProvider, 'lrc.red');
+  assert.equal(result.incomingProvider, 'Unison');
+});
