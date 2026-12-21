@@ -117,18 +117,19 @@ test('schedules repeated-track crossfade immediately without waiting for beat an
   service.clearAutoMixTimer();
 });
 
-test('serializes outgoing and incoming analysis to reduce live-playback CPU spikes', async () => {
+test('serializes all AutoMix pair analyses across rapid callers', async () => {
   const events = [];
   let active = 0;
   let maxActive = 0;
   const service = Object.create(AutoMixService.prototype);
-  service.analyze = async (_track, section) => {
+  service.planQueue = Promise.resolve();
+  service.analyze = async (track, section) => {
     active++;
     maxActive = Math.max(maxActive, active);
-    events.push('start:' + section);
+    events.push('start:' + track.id + ':' + section);
     await Promise.resolve();
     active--;
-    events.push('end:' + section);
+    events.push('end:' + track.id + ':' + section);
     return {
       bpm: 120,
       confidence: 0.9,
@@ -143,15 +144,24 @@ test('serializes outgoing and incoming analysis to reduce live-playback CPU spik
   };
   service.lyricMixer = { async analyzePair() { return null; } };
 
-  const plan = await service.plan(
-    { id: 'outgoing', duration: 180 },
-    { id: 'incoming', duration: 210 },
-  );
+  const plans = await Promise.all([
+    service.plan(
+      { id: 'outgoing-a', duration: 180 },
+      { id: 'incoming-a', duration: 210 },
+    ),
+    service.plan(
+      { id: 'outgoing-b', duration: 190 },
+      { id: 'incoming-b', duration: 220 },
+    ),
+  ]);
 
-  assert.ok(plan);
+  assert.equal(plans.length, 2);
+  assert.ok(plans.every(Boolean));
   assert.equal(maxActive, 1);
   assert.deepEqual(events, [
-    'start:outro', 'end:outro',
-    'start:intro', 'end:intro',
+    'start:outgoing-a:outro', 'end:outgoing-a:outro',
+    'start:incoming-a:intro', 'end:incoming-a:intro',
+    'start:outgoing-b:outro', 'end:outgoing-b:outro',
+    'start:incoming-b:intro', 'end:incoming-b:intro',
   ]);
 });
