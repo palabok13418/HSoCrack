@@ -40,11 +40,12 @@ export function partyCapacityForVoiceChannel(channel) {
 }
 
 export class BitChordPartyClient {
-  constructor({ server, appId, store, client }) {
+  constructor({ server, appId, store, client, guildId }) {
     this.server = server.replace(/\/$/, '');
     this.appId = appId;
     this.store = store;
     this.client = client;
+    this.guildId = guildId;
     this.socket = null;
     this.pingTimer = null;
     this.reconnectTimer = null;
@@ -59,7 +60,24 @@ export class BitChordPartyClient {
 
   get current() { return this.store.state.party; }
 
-  identityPayload() {
+  async discordDisplayName() {
+    const user = this.client?.user;
+    const guild = this.guildId
+      ? this.client?.guilds?.cache?.get?.(this.guildId)
+      : this.client?.guilds?.cache?.first?.();
+    let member = guild?.members?.me || guild?.members?.cache?.get?.(user?.id);
+    if (!member && typeof guild?.members?.fetchMe === 'function') {
+      try {
+        member = await guild.members.fetchMe();
+      } catch {
+        // The global Discord display name remains a safe fallback if the
+        // bot's guild-member record is temporarily unavailable.
+      }
+    }
+    return sanitizeText(member?.displayName || user?.globalName || user?.username || 'HSoCrack', 80) || 'HSoCrack';
+  }
+
+  async identityPayload() {
     let avatarUrl;
     try {
       avatarUrl = this.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 });
@@ -70,7 +88,7 @@ export class BitChordPartyClient {
     return {
       userId: `discord-app:${this.appId}`,
       deviceId: this.store.state.deviceId || uuid(),
-      displayName: 'HSoCrack',
+      displayName: await this.discordDisplayName(),
       ...(typeof avatarUrl === 'string' && /^https?:\/\//i.test(avatarUrl) && avatarUrl.length <= 1000
         ? { avatarUrl }
         : {}),
@@ -87,7 +105,7 @@ export class BitChordPartyClient {
         accept: 'application/json',
         authorization: `Bearer ${party.token}`,
       },
-      body: JSON.stringify(this.identityPayload()),
+      body: JSON.stringify(await this.identityPayload()),
       signal: AbortSignal.timeout(10000),
     });
     const data = await response.json().catch(() => ({}));
@@ -115,7 +133,7 @@ export class BitChordPartyClient {
       return { ...this.current, alreadyExisted: true };
     }
     const request = {
-      ...this.identityPayload(),
+      ...(await this.identityPayload()),
       maxMembers: MAX_PARTY_MEMBERS,
     };
     const response = await fetch(`${this.server}/api/parties`, {
