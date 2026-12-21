@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
+import ffmpegStatic from 'ffmpeg-static';
 import { BeatTracker, BEAT_SAMPLE_RATE } from './beat-tracker.js';
 
 const ANALYSIS_SECONDS = 30;
@@ -56,7 +57,7 @@ function decodeF32(buffer) {
 export class AutoMixService {
   constructor({ modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1 }) {
     this.modelPath = modelPath;
-    this.ffmpegPath = ffmpegPath || 'ffmpeg';
+    this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
     this.tracker = new BeatTracker({ modelPath, threads });
     this.cache = new Map();
@@ -66,6 +67,7 @@ export class AutoMixService {
 
   get status() {
     if (!this.available) return 'model file missing';
+    if (this.tracker.loadError) return 'ONNX CPU runtime unavailable';
     if (this.tracker.session) return 'model loaded';
     return 'model available; lazy CPU loading';
   }

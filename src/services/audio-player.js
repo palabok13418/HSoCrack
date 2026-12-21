@@ -547,7 +547,7 @@ export class AudioService {
     const incomingDuration = Number(incoming.duration);
     const remaining = outgoingDuration - currentPosition;
     const elapsedAfterCue = Math.max(0, currentPosition - plan.mixStart);
-    const cue = plan.incomingCue + elapsedAfterCue * plan.incomingBpm / plan.outgoingBpm;
+    const cue = plan.incomingCue + elapsedAfterCue * plan.outgoingBpm / plan.incomingBpm;
     if (!Number.isFinite(remaining) || remaining < 4 || remaining > 24 ||
         !Number.isFinite(cue) || cue >= incomingDuration - 5 ||
         !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) return false;

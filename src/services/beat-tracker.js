@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import * as ort from 'onnxruntime-node';
 
 export const BEAT_SAMPLE_RATE = 22_050;
 export const BEAT_FFT_SIZE = 1024;
@@ -226,12 +225,24 @@ export class BeatTracker {
     this.threads = Math.max(1, Math.min(4, Math.trunc(threads) || 1));
     this.sessionPromise = null;
     this.session = null;
+    this.ortPromise = null;
+    this.ort = null;
+    this.loadError = null;
   }
 
   async load() {
     if (this.session) return this.session;
     if (!this.sessionPromise) {
       this.sessionPromise = (async () => {
+        if (!this.ortPromise) {
+          this.ortPromise = import('onnxruntime-node').then((module) => module.default || module).catch((error) => {
+            this.ortPromise = null;
+            this.loadError = error;
+            throw new Error('ONNX Runtime Node is unavailable: ' + error.message);
+          });
+        }
+        const ort = await this.ortPromise;
+        this.ort = ort;
         if (!this.modelPath || !fs.existsSync(this.modelPath)) {
           throw new Error(`Beat This! model file is missing: ${this.modelPath || '(no model path configured)'}`);
         }
@@ -249,9 +260,11 @@ export class BeatTracker {
           throw new Error('Beat This! ONNX model has an unexpected input/output contract.');
         }
         this.session = session;
+        this.loadError = null;
         return session;
       })().catch((error) => {
         this.sessionPromise = null;
+        this.loadError = error;
         throw error;
       });
     }
@@ -259,8 +272,8 @@ export class BeatTracker {
   }
 
   async analyze(samples, { offsetSeconds = 0 } = {}) {
-    const spectrogram = await createLogMelSpectrogram(samples);
     const session = await this.load();
+    const spectrogram = await createLogMelSpectrogram(samples);
     const beatLogits = new Float32Array(spectrogram.frames);
     const downbeatLogits = new Float32Array(spectrogram.frames);
     const inputName = session.inputNames[0];
@@ -272,7 +285,7 @@ export class BeatTracker {
       const length = Math.min(CHUNK_FRAMES, spectrogram.frames - start);
       if (length <= 2 * BORDER_FRAMES && start > 0) break;
       const chunk = spectrogram.values.slice(start * BEAT_MEL_BANDS, (start + length) * BEAT_MEL_BANDS);
-      const input = new ort.Tensor('float32', chunk, [1, length, BEAT_MEL_BANDS]);
+      const input = new this.ort.Tensor('float32', chunk, [1, length, BEAT_MEL_BANDS]);
       const outputs = await session.run({ [inputName]: input });
       const beatValues = outputs[beatName]?.data;
       const downbeatValues = outputs[downbeatName]?.data;

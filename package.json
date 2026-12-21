@@ -26,7 +26,9 @@
     "unzipper": "0.12.3",
     "ws": "8.18.3",
     "sherpa-onnx-node": "2.0.4",
-    "text2wav": "0.0.14",
+    "text2wav": "0.0.14"
+  },
+  "optionalDependencies": {
     "onnxruntime-node": "1.31.1"
   }
 }

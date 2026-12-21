@@ -88,7 +88,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (provided by `ffmpeg-static` by default).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
-- `onnxruntime-node` and `assets/automix/model_beat_this_final0_q8.onnx` for local CPU beat/downbeat detection.
+- The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
 - `onnxruntime-node` and `assets/automix/model_beat_this_final0_q8.onnx` for CPU beat/downbeat detection.
 
 1. Copy `.env.example` to `.env`.
