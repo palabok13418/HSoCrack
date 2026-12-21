@@ -20,6 +20,8 @@ export class SpeechService {
     this.sherpa = null;
     this.connection = null;
     this.speakingHandler = null;
+    this.connections = new Map();
+    this.enabledGuilds = new Set();
     this.activeCaptures = new Set();
     this.lastSpeechAt = new Map();
   }
@@ -51,47 +53,63 @@ export class SpeechService {
     console.info('[speech] Local Vosk ONNX model loaded through sherpa-onnx.');
   }
 
-  bind(connection) {
-    if (!connection || this.connection === connection) return;
+  bind(connection, guildId = connection?.joinConfig?.guildId) {
+    if (!connection) return;
+    const id = String(guildId || '').trim();
+    if (!id) throw new Error('A Discord guild ID is required to bind voice recognition.');
+    const current = this.connections.get(id);
+    if (current?.connection === connection) return;
+    if (current?.handler) current.connection.receiver.speaking.removeListener('start', current.handler);
 
-    // A reconnect creates a new receiver. Detach from the old speaking map so
-    // repeated reconnects cannot leave stale handlers behind.
-    if (this.connection && this.speakingHandler) {
-      this.connection.receiver.speaking.removeListener('start', this.speakingHandler);
-    }
-
-    this.connection = connection;
-    this.speakingHandler = (userId) => {
-      if (!this.enabled || !this.recognizer) return;
-      console.info(`[speech] Voice activity detected from ${userId}; capturing audio.`);
+    const handler = (userId) => {
+      if (!this.enabledGuilds.has(id) || !this.recognizer) return;
+      console.info('[speech] Voice activity detected from ' + userId + ' in guild ' + id + '; capturing audio.');
+      const key = id + ':' + userId;
       const now = Date.now();
-      if (now - (this.lastSpeechAt.get(userId) || 0) < 350) return;
-      this.lastSpeechAt.set(userId, now);
-      this.capture(connection, userId).catch((error) => {
-        console.warn(`[speech] Capture failed: ${error.message}`);
+      if (now - (this.lastSpeechAt.get(key) || 0) < 350) return;
+      this.lastSpeechAt.set(key, now);
+      this.capture(connection, userId, id).catch((error) => {
+        console.warn('[speech] Capture failed: ' + error.message);
       });
     };
-    connection.receiver.speaking.on('start', this.speakingHandler);
+    this.connections.set(id, { connection, handler });
+    this.connection = connection;
+    this.speakingHandler = handler;
+    connection.receiver.speaking.on('start', handler);
   }
 
-  async enable(connection) {
+  isEnabled(guildId) {
+    if (guildId == null) return this.enabledGuilds.size > 0;
+    return this.enabledGuilds.has(String(guildId));
+  }
+
+  async enable(connection, guildId = connection?.joinConfig?.guildId) {
+    const id = String(guildId || '').trim();
+    if (!id) throw new Error('A Discord guild ID is required to enable voice recognition.');
     await this.load();
-    if (connection) this.bind(connection);
-    this.enabled = true;
-    console.info('[speech] Voice commands enabled; listening for the single wake phrase “Hey Bit”.');
+    if (connection) this.bind(connection, id);
+    if (!this.connections.has(id)) throw new Error('The bot is not connected to a voice channel in this server.');
+    this.enabledGuilds.add(id);
+    this.enabled = this.enabledGuilds.size > 0;
+    console.info('[speech] Voice commands enabled for guild ' + id + '; listening for the single wake phrase “Hey Bit”.');
   }
 
-  disable() {
-    this.enabled = false;
+  disable(guildId) {
+    if (guildId == null) this.enabledGuilds.clear();
+    else this.enabledGuilds.delete(String(guildId));
+    this.enabled = this.enabledGuilds.size > 0;
   }
 
-  async capture(connection, userId) {
-    if (!this.enabled || !this.recognizer || connection !== this.connection) return;
+  async capture(connection, userId, guildId) {
+    const id = String(guildId || '');
+    if (!this.isEnabled(id) || !this.recognizer || this.connections.get(id)?.connection !== connection) return;
 
     // VoiceReceiver.subscribe() returns the existing stream for a user while
-    // that subscription is open. Do not attach a second set of listeners to it.
-    if (this.activeCaptures.has(userId)) return;
-    this.activeCaptures.add(userId);
+    // that subscription is open. Scope the lock by guild because the same
+    // Discord user can speak in two different server voice calls.
+    const captureKey = id + ':' + userId;
+    if (this.activeCaptures.has(captureKey)) return;
+    this.activeCaptures.add(captureKey);
 
     let opus;
     let decoder;
@@ -138,7 +156,7 @@ export class SpeechService {
         opus.pipe(decoder);
       });
 
-      if (!this.enabled || connection !== this.connection || total < 6000) return;
+      if (!this.isEnabled(id) || this.connections.get(id)?.connection !== connection || total < 6000) return;
 
       const stream = this.recognizer.createStream();
       stream.acceptWaveform({
@@ -149,7 +167,7 @@ export class SpeechService {
       const transcript = String(result?.text || '').trim();
       if (transcript) {
         console.info(`[speech] Recognized ${userId}: ${transcript.slice(0, 180)}`);
-        await this.onUtterance(userId, transcript);
+        await this.onUtterance(userId, transcript, id);
       } else {
         console.info(`[speech] No speech transcription returned for ${userId}.`);
       }
@@ -165,19 +183,21 @@ export class SpeechService {
         opus.destroy();
       }
       if (decoder && !decoder.destroyed) decoder.destroy();
-      this.activeCaptures.delete(userId);
+      this.activeCaptures.delete(captureKey);
     }
   }
 
   close() {
     this.disable();
-    if (this.connection && this.speakingHandler) {
-      this.connection.receiver.speaking.removeListener('start', this.speakingHandler);
+    for (const { connection, handler } of this.connections.values()) {
+      if (handler) connection.receiver.speaking.removeListener('start', handler);
     }
+    this.connections.clear();
+    this.connection = null;
     this.speakingHandler = null;
     this.recognizer = null;
     this.sherpa = null;
-    this.connection = null;
     this.lastSpeechAt.clear();
+    this.activeCaptures.clear();
   }
 }
