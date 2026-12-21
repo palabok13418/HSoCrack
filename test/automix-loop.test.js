@@ -77,3 +77,41 @@ test('creates a conservative same-track fallback crossfade when beat analysis ca
 test('does not force a repeat crossfade for tracks shorter than twenty seconds', () => {
   assert.equal(buildTrackRepeatFallbackPlan({ id: 'short', duration: 19 }), null);
 });
+
+test('schedules repeated-track crossfade immediately without waiting for beat analysis', async () => {
+  const current = { id: 'repeat-now', title: 'Repeat Now', duration: 180 };
+  let analysisCalls = 0;
+  const service = Object.create(AudioService.prototype);
+  service.store = {
+    state: {
+      current,
+      queue: [],
+      loopMode: 'track',
+      currentStartedAt: Date.now() - 1000,
+      currentPausedAt: null,
+    },
+  };
+  service.autoMix = {
+    available: true,
+    async plan() {
+      analysisCalls++;
+      throw new Error('Track repeat should not wait for full beat analysis.');
+    },
+  };
+  service.party = { current: null };
+  service.player = { state: { status: AudioPlayerStatus.Playing } };
+  service.autoMixTimer = null;
+  service.autoMixPrefetchTimer = null;
+  service.autoMixGeneration = 0;
+  service.partyAutoMixRefreshTimer = null;
+  service.partyAutoMixRefreshKey = null;
+  service.speakingDirect = false;
+  service.mixer = null;
+
+  const scheduled = await service.refreshAutoMix();
+
+  assert.equal(scheduled, true);
+  assert.equal(analysisCalls, 0);
+  assert.ok(service.autoMixTimer, 'a transition timer should be scheduled');
+  service.clearAutoMixTimer();
+});
