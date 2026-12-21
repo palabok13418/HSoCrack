@@ -91,6 +91,29 @@ export function isAutoMixIncomingValid(state, outgoing, incoming) {
     state?.queue?.[0]?.id === incoming?.id;
 }
 
+export function buildTrackRepeatFallbackPlan(track) {
+  const duration = Number(track?.duration);
+  const id = String(track?.id || track?.videoId || '');
+  if (!id || !Number.isFinite(duration) || duration < 20) return null;
+  const fadeSeconds = Math.min(8, Math.max(4, duration * 0.12));
+  return {
+    outgoingId: id,
+    incomingId: id,
+    mixStart: duration - fadeSeconds,
+    incomingCue: 0.5,
+    fadeSeconds,
+    outgoingBpm: 120,
+    incomingBpm: 120,
+    tempoDifference: 0,
+    tempoRatio: 1,
+    harmony: { known: false, score: 1 },
+    vocalClash: false,
+    outgoingKey: null,
+    incomingKey: null,
+    fallback: 'same-track-repeat',
+  };
+}
+
 export class AudioService {
   constructor({ client, config, store, addon, party, autoMix = null }) {
     this.client = client;
@@ -565,7 +588,9 @@ export class AudioService {
     if (!partyMode) this.clearPartyAutoMixRefresh();
     const generation = this.autoMixGeneration;
     const outgoing = this.store.state.current;
-    if (!this.autoMix?.available || !outgoing ||
+    const repeatMode = this.store.state.loopMode === 'track';
+    const beatAnalysisAvailable = Boolean(this.autoMix?.available);
+    if ((!beatAnalysisAvailable && (!repeatMode || partyMode)) || !outgoing ||
         this.store.state.currentPausedAt || this.speakingDirect ||
         ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(this.player.state.status)) {
       return false;
@@ -649,7 +674,14 @@ export class AudioService {
     if (!incoming || !startedAt || incoming._partyInbound || outgoing._partyInbound ||
         this.mixer?.current || this.mixer?.speech?.length) return false;
 
-    const plan = await this.autoMix.plan(outgoing, incoming);
+    let plan = beatAnalysisAvailable ? await this.autoMix.plan(outgoing, incoming) : null;
+    if (!plan && isCurrentTrackRepeat(this.store.state, outgoing, incoming)) {
+      plan = buildTrackRepeatFallbackPlan(outgoing);
+      if (plan) {
+        console.warn('[automix] Beat analysis did not produce a safe repeat plan; using a conservative ' +
+          plan.fadeSeconds.toFixed(1) + 's same-track crossfade instead.');
+      }
+    }
     if (generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
