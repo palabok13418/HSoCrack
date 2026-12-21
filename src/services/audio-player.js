@@ -79,6 +79,18 @@ export function wavToDiscordPcm(input) {
   return output;
 }
 
+function isCurrentTrackRepeat(state, outgoing, incoming) {
+  return state?.loopMode === 'track' &&
+    Boolean(outgoing?.id) &&
+    incoming?.id === outgoing.id &&
+    state.current?.id === outgoing.id;
+}
+
+function isAutoMixIncomingValid(state, outgoing, incoming) {
+  return isCurrentTrackRepeat(state, outgoing, incoming) ||
+    state?.queue?.[0]?.id === incoming?.id;
+}
+
 export class AudioService {
   constructor({ client, config, store, addon, party, autoMix = null }) {
     this.client = client;
@@ -349,7 +361,10 @@ export class AudioService {
       await this.playNext();
     } else {
       this.party.control('queueAdd', { tracks: [this.toPartyTrack(track)], playNext: next });
-      void this.refreshAutoMix();
+      // The party server broadcasts its authoritative queue snapshot. Its onQueue
+      // handler performs the preload once the new item is visible; starting a
+      // second analysis here can compete with live playback and cause stutter.
+      if (!this.party?.current) void this.refreshAutoMix();
     }
     return track;
   }
@@ -629,7 +644,7 @@ export class AudioService {
 
     this.partyAutoMixPreparedKey = null;
     this.preparedPartyTrack = null;
-    const incoming = this.store.state.queue?.[0];
+    const incoming = this.store.state.loopMode === 'track' ? outgoing : this.store.state.queue?.[0];
     const startedAt = Number(this.store.state.currentStartedAt) || 0;
     if (!incoming || !startedAt || incoming._partyInbound || outgoing._partyInbound ||
         this.mixer?.current || this.mixer?.speech?.length) return false;
@@ -637,7 +652,7 @@ export class AudioService {
     const plan = await this.autoMix.plan(outgoing, incoming);
     if (generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
-        this.store.state.queue?.[0]?.id !== incoming.id ||
+        !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
     if (!plan) return false;
@@ -730,7 +745,7 @@ export class AudioService {
   async beginAutoMixTransition(plan, outgoing, incoming, generation) {
     if (generation !== this.autoMixGeneration || this.party?.current ||
         this.store.state.current?.id !== outgoing.id ||
-        this.store.state.queue?.[0]?.id !== incoming.id ||
+        !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt) return false;
 
     // Resolve both signed source URLs before taking the handoff position. The
@@ -742,7 +757,7 @@ export class AudioService {
     if (!outgoingStream?.url || !incomingStream?.url ||
         generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
-        this.store.state.queue?.[0]?.id !== incoming.id ||
+        !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
 
@@ -845,7 +860,7 @@ export class AudioService {
       if (generation !== this.autoMixGeneration ||
           state.current?.id !== outgoing.id || state.queue?.[0]?.id !== incoming.id) return;
       state.history = [...(state.history || []), state.current].slice(-30);
-      state.queue.shift();
+      if (!isCurrentTrackRepeat(state, outgoing, incoming)) state.queue.shift();
       state.current = incoming;
       state.currentStartedAt = Date.now() - Math.floor(cue * 1000);
       state.currentPausedAt = null;
