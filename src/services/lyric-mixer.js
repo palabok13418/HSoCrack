@@ -428,12 +428,14 @@ export class LyricMixerService {
         try {
           const payload = await load();
           const ttml = extractTtml(payload);
-          if (!ttml) continue;
-          const tokens = parseSyllableTtml(ttml);
-          if (tokens.length < 5) continue;
-          const result = { provider, tokens, duration: context.duration, videoId: context.videoId };
-          this.lastProvider = provider;
-          return result;
+          if (ttml) {
+            const tokens = parseSyllableTtml(ttml);
+            if (tokens.length >= 5) {
+              const result = { provider, tokens, duration: context.duration, videoId: context.videoId };
+              this.lastProvider = provider;
+              return result;
+            }
+          }
         } catch (error) {
           console.info('[automix/lyrics] ' + provider + ' unavailable: ' + String(error?.message || error).slice(0, 140));
         }
@@ -527,8 +529,8 @@ export class LyricMixerService {
     }
 
     const incomingLines = new Map();
-    for (const token of timedWords(incoming.tokens)) {
-      if (token.startMs > 18_000) continue;
+    const earlyIncomingWords = timedWords(incoming.tokens).filter((token) => token.startMs <= 18_000);
+    for (const token of earlyIncomingWords) {
       if (!incomingLines.has(token.lineIndex)) incomingLines.set(token.lineIndex, token.startMs);
     }
     const firstLyricStart = [...incomingLines.values()].sort((a, b) => a - b)[0];
