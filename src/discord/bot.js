@@ -8,6 +8,7 @@ import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
 import { VoiceChannelStatusService } from '../services/voice-channel-status.js';
 import { IdleCleanupService } from '../services/idle-cleanup.js';
+import { AutoMixService } from '../services/automix.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -21,7 +22,9 @@ export async function startBot(config) {
   console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client });
-  const audio = new AudioService({ client, config, store, addon, party });
+  const autoMix = new AutoMixService({ modelPath: config.automixModelPath, ffmpegPath: config.ffmpegPath, addon, threads: 1 });
+  console.info('[automix] ' + autoMix.status + '.');
+  const audio = new AudioService({ client, config, store, addon, party, autoMix });
   const channelStatus = new VoiceChannelStatusService({ client, config, store });
   const speech = new SpeechService({
     modelPath: config.voskModelPath,
@@ -132,5 +135,5 @@ export async function startBot(config) {
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, speech, channelStatus, idleCleanup };
+  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup };
 }

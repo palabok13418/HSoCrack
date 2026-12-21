@@ -79,12 +79,15 @@ export function wavToDiscordPcm(input) {
 }
 
 export class AudioService {
-  constructor({ client, config, store, addon, party }) {
+  constructor({ client, config, store, addon, party, autoMix = null }) {
     this.client = client;
     this.config = config;
     this.store = store;
     this.addon = addon;
     this.party = party;
+    this.autoMix = autoMix;
+    this.autoMixTimer = null;
+    this.autoMixGeneration = 0;
     this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
     this.connection = null;
     this.currentProcess = null;
@@ -113,6 +116,7 @@ export class AudioService {
         await this.playNext();
         return;
       }
+      this.clearAutoMixTimer();
       if (this.currentProcess) this.stopProcess();
       const ended = this.store.state.current;
       await this.store.update((state) => {
@@ -320,6 +324,7 @@ export class AudioService {
       await this.playNext();
     } else {
       this.party.control('queueAdd', { tracks: [this.toPartyTrack(track)], playNext: next });
+      void this.refreshAutoMix();
     }
     return track;
   }
@@ -395,6 +400,8 @@ export class AudioService {
     if (generation === this.playbackGeneration &&
         this.player.state.status === AudioPlayerStatus.Idle && this.store.state.queue.length) {
       await this.playNext();
+    } else if (generation === this.playbackGeneration) {
+      void this.refreshAutoMix();
     }
   }
 
@@ -469,6 +476,193 @@ export class AudioService {
     console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}; first chunk ${firstChunk.length} bytes).`);
   }
 
+
+  clearAutoMixTimer() {
+    this.autoMixGeneration += 1;
+    if (this.autoMixTimer) clearTimeout(this.autoMixTimer);
+    this.autoMixTimer = null;
+  }
+
+  async refreshAutoMix() {
+    this.clearAutoMixTimer();
+    const generation = this.autoMixGeneration;
+    const outgoing = this.store.state.current;
+    const incoming = this.store.state.queue?.[0];
+    const startedAt = Number(this.store.state.currentStartedAt) || 0;
+    const playerStatus = this.player.state.status;
+
+    if (!this.autoMix?.available || this.party?.current || !outgoing || !incoming ||
+        outgoing._partyInbound || incoming._partyInbound || !startedAt ||
+        this.store.state.currentPausedAt || this.speakingDirect ||
+        this.mixer?.current || this.mixer?.speech?.length ||
+        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(playerStatus)) {
+      return false;
+    }
+
+    const plan = await this.autoMix.plan(outgoing, incoming);
+    if (generation !== this.autoMixGeneration ||
+        this.store.state.current?.id !== outgoing.id ||
+        this.store.state.queue?.[0]?.id !== incoming.id ||
+        this.store.state.currentPausedAt || this.party?.current ||
+        this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
+    if (!plan) return false;
+
+    const elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
+    const delayMs = Math.max(0, (plan.mixStart - elapsed) * 1000);
+    this.autoMixTimer = setTimeout(() => {
+      this.autoMixTimer = null;
+      void this.beginAutoMixTransition(plan, outgoing, incoming, generation).catch((error) => {
+        console.warn('[automix] Beat-matched transition skipped: ' + sanitizeText(error?.message || error, 200));
+      });
+    }, delayMs);
+    this.autoMixTimer.unref?.();
+    console.info('[automix] Planned ' + plan.fadeSeconds.toFixed(1) +
+      's beat-aligned overlap at ' + plan.mixStart.toFixed(1) +
+      's (' + plan.outgoingBpm.toFixed(1) + ' BPM).');
+    return true;
+  }
+
+  async beginAutoMixTransition(plan, outgoing, incoming, generation) {
+    if (generation !== this.autoMixGeneration || this.party?.current ||
+        this.store.state.current?.id !== outgoing.id ||
+        this.store.state.queue?.[0]?.id !== incoming.id ||
+        this.store.state.currentPausedAt) return false;
+
+    // Resolve both signed source URLs before taking the handoff position. The
+    // current FFmpeg decoder remains audible while these requests complete.
+    const [outgoingStream, incomingStream] = await Promise.all([
+      this.addon.stream(outgoing),
+      this.addon.stream(incoming),
+    ]);
+    if (!outgoingStream?.url || !incomingStream?.url ||
+        generation !== this.autoMixGeneration ||
+        this.store.state.current?.id !== outgoing.id ||
+        this.store.state.queue?.[0]?.id !== incoming.id ||
+        this.store.state.currentPausedAt || this.party?.current ||
+        this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
+
+    const startedAt = Number(this.store.state.currentStartedAt) || 0;
+    const currentPosition = Math.max(0, (Date.now() - startedAt) / 1000);
+    const outgoingDuration = Number(outgoing.duration);
+    const incomingDuration = Number(incoming.duration);
+    const remaining = outgoingDuration - currentPosition;
+    const elapsedAfterCue = Math.max(0, currentPosition - plan.mixStart);
+    const cue = plan.incomingCue + elapsedAfterCue * plan.incomingBpm / plan.outgoingBpm;
+    if (!Number.isFinite(remaining) || remaining < 4 || remaining > 24 ||
+        !Number.isFinite(cue) || cue >= incomingDuration - 5 ||
+        !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) return false;
+
+    const filter = [
+      '[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[outgoing]',
+      '[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[incoming]',
+      '[outgoing][incoming]acrossfade=d=' + remaining.toFixed(3) + ':c1=qsin:c2=qsin[mixed]',
+    ].join(';');
+    const args = [
+      '-hide_banner', '-loglevel', 'error',
+      '-ss', String(currentPosition), '-re', '-i', outgoingStream.url,
+      '-ss', String(cue), '-re', '-i', incomingStream.url,
+      '-filter_complex', filter,
+      '-map', '[mixed]',
+      '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
+      '-f', 's16le', 'pipe:1',
+    ];
+    const process = spawn(this.ffmpeg, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    process.stderr.on('data', (data) => {
+      const message = sanitizeText(data.toString(), 260);
+      if (message) console.warn('[automix/ffmpeg] ' + message);
+    });
+    process.on('error', (error) => console.warn('[automix/ffmpeg] Failed to start: ' + error.message));
+    process.on('close', (code, signal) => {
+      if (code !== 0 && this.currentProcess === process) {
+        console.warn('[automix/ffmpeg] Transition decoder closed (code=' +
+          (code ?? 'null') + ', signal=' + (signal || 'none') + ').');
+      }
+    });
+
+    const firstChunk = await new Promise((resolve, reject) => {
+      let settled = false;
+      let timer;
+      const cleanup = () => {
+        clearTimeout(timer);
+        process.stdout.removeListener('data', onData);
+        process.removeListener('error', onError);
+        process.removeListener('close', onClose);
+      };
+      const finish = (error, chunk) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve(chunk);
+      };
+      const onData = (chunk) => {
+        if (chunk?.length) {
+          process.stdout.pause();
+          finish(null, chunk);
+        }
+      };
+      const onError = (error) => finish(new Error('AutoMix FFmpeg could not start: ' + error.message));
+      const onClose = (code, signal) => finish(new Error(code === 0
+        ? 'The AutoMix transition ended before producing audio.'
+        : 'AutoMix FFmpeg exited before audio (code ' + (code ?? 'null') + ', signal ' + (signal || 'none') + ').'));
+      timer = setTimeout(() => finish(new Error('Timed out waiting for the AutoMix transition audio.')), 15000);
+      process.stdout.once('data', onData);
+      process.once('error', onError);
+      process.once('close', onClose);
+    }).catch((error) => {
+      if (!process.killed) process.kill('SIGKILL');
+      throw error;
+    });
+
+    if (generation !== this.autoMixGeneration ||
+        this.store.state.current?.id !== outgoing.id ||
+        this.store.state.queue?.[0]?.id !== incoming.id ||
+        this.store.state.currentPausedAt || this.party?.current ||
+        this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) {
+      process.kill('SIGKILL');
+      return false;
+    }
+
+    const mixer = new PcmMixer();
+    mixer.write(firstChunk);
+    process.stdout.pipe(mixer);
+    const resource = createAudioResource(mixer, {
+      inputType: StreamType.Raw,
+      metadata: incoming,
+    });
+    const previousProcess = this.currentProcess;
+    let applied = false;
+    await this.store.update((state) => {
+      if (generation !== this.autoMixGeneration ||
+          state.current?.id !== outgoing.id || state.queue?.[0]?.id !== incoming.id) return;
+      state.history = [...(state.history || []), state.current].slice(-30);
+      state.queue.shift();
+      state.current = incoming;
+      state.currentStartedAt = Date.now() - Math.floor(cue * 1000);
+      state.currentPausedAt = null;
+      applied = true;
+    });
+    if (!applied || generation !== this.autoMixGeneration ||
+        this.store.state.current?.id !== incoming.id) {
+      process.kill('SIGKILL');
+      return false;
+    }
+    this.currentProcess = process;
+    this.mixer = mixer;
+    this.player.play(resource);
+    if (previousProcess && previousProcess !== process && !previousProcess.killed) {
+      previousProcess.kill('SIGKILL');
+    }
+    this.notifyPlaybackUpdate();
+    console.info('[automix] Crossfading into ' + trackLabel(incoming) +
+      ' at ' + cue.toFixed(1) + 's; outgoing tail ' + remaining.toFixed(1) + 's.');
+    void this.refreshAutoMix();
+    return true;
+  }
+
   stopProcess() {
     const process = this.currentProcess;
     this.currentProcess = null;
@@ -477,6 +671,7 @@ export class AudioService {
   }
 
   stopPlayer() {
+    this.clearAutoMixTimer();
     this.playbackGeneration += 1;
     if (this.player.state.status !== AudioPlayerStatus.Idle) this.suppressIdle = true;
     this.stopProcess();
@@ -488,6 +683,7 @@ export class AudioService {
     if (changed) {
       await this.store.update((state) => { state.currentPausedAt = Date.now(); });
       if (syncParty) this.party.control('pause');
+      this.clearAutoMixTimer();
       this.notifyPlaybackUpdate();
     }
     return changed;
@@ -505,6 +701,7 @@ export class AudioService {
       });
       if (syncParty) this.party.control('play');
       this.notifyPlaybackUpdate();
+      void this.refreshAutoMix();
     }
     return changed;
   }
@@ -599,6 +796,7 @@ export class AudioService {
     });
     this.notifyPlaybackUpdate();
     if (syncParty) this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
+    void this.refreshAutoMix();
     return true;
   }
 
@@ -616,10 +814,12 @@ export class AudioService {
     const [removed] = this.store.state.queue.splice(index - 1, 1);
     await this.store.save();
     this.party.control('queueRemove', { videoId: String(removed.id || ''), index: index - 1 });
+    if (index === 1) void this.refreshAutoMix();
     return removed;
   }
 
   async clearQueue() {
+    this.clearAutoMixTimer();
     await this.store.update((state) => { state.queue = []; });
     this.party.control('queueClear');
   }
@@ -631,6 +831,7 @@ export class AudioService {
     queue.splice(to - 1, 0, item);
     await this.store.save();
     this.party.control('queueMove', { fromIndex: from - 1, toIndex: to - 1, videoId: String(item.id || '') });
+    void this.refreshAutoMix();
     return true;
   }
 

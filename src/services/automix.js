@@ -1,0 +1,189 @@
+import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { BeatTracker, BEAT_SAMPLE_RATE } from './beat-tracker.js';
+
+const ANALYSIS_SECONDS = 30;
+const MIN_TRACK_SECONDS = 45;
+const MAX_ANALYSIS_BYTES = ANALYSIS_SECONDS * BEAT_SAMPLE_RATE * 4 + 64 * 1024;
+
+export function planBeatMatchedTransition(outgoingTrack, incomingTrack, outgoing, incoming) {
+  const outgoingDuration = Number(outgoingTrack?.duration);
+  const incomingDuration = Number(incomingTrack?.duration);
+  if (!Number.isFinite(outgoingDuration) || !Number.isFinite(incomingDuration) ||
+      outgoingDuration < MIN_TRACK_SECONDS || incomingDuration < MIN_TRACK_SECONDS) return null;
+  if (!outgoing?.bpm || !incoming?.bpm || outgoing.confidence < 0.55 || incoming.confidence < 0.55) return null;
+  if (!outgoing.downbeats?.length || !incoming.downbeats?.length) return null;
+
+  // Keep both grids close enough that the overlap does not audibly drift.
+  const tempoDifference = Math.abs(outgoing.bpm - incoming.bpm) / outgoing.bpm;
+  if (tempoDifference > 0.015) return null;
+
+  const targetOverlap = Math.max(8, Math.min(24, 8 * 4 * 60 / outgoing.bpm));
+  const targetStart = outgoingDuration - targetOverlap;
+  const possibleStarts = outgoing.downbeats.filter((time) =>
+    time >= Math.max(0, outgoingDuration - 24) && time <= outgoingDuration - 5);
+  if (!possibleStarts.length) return null;
+
+  const mixStart = possibleStarts.reduce((best, time) =>
+    Math.abs(time - targetStart) < Math.abs(best - targetStart) ? time : best, possibleStarts[0]);
+  const fadeSeconds = outgoingDuration - mixStart;
+  if (fadeSeconds < 5 || fadeSeconds > 24) return null;
+
+  const incomingCue = incoming.downbeats.find((time) => time >= 0.2 && time <= 18);
+  if (!Number.isFinite(incomingCue) || incomingCue >= incomingDuration - 5) return null;
+
+  return {
+    outgoingId: String(outgoingTrack.id || outgoingTrack.videoId || ''),
+    incomingId: String(incomingTrack.id || incomingTrack.videoId || ''),
+    mixStart,
+    incomingCue,
+    fadeSeconds,
+    outgoingBpm: outgoing.bpm,
+    incomingBpm: incoming.bpm,
+    tempoDifference,
+  };
+}
+
+function decodeF32(buffer) {
+  const usableBytes = buffer.length - (buffer.length % 4);
+  const samples = new Float32Array(usableBytes / 4);
+  for (let offset = 0; offset < usableBytes; offset += 4) {
+    samples[offset / 4] = buffer.readFloatLE(offset);
+  }
+  return samples;
+}
+
+export class AutoMixService {
+  constructor({ modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1 }) {
+    this.modelPath = modelPath;
+    this.ffmpegPath = ffmpegPath || 'ffmpeg';
+    this.addon = addon;
+    this.tracker = new BeatTracker({ modelPath, threads });
+    this.cache = new Map();
+    this.available = Boolean(modelPath && fs.existsSync(modelPath));
+    this.lastError = null;
+  }
+
+  get status() {
+    if (!this.available) return 'model file missing';
+    if (this.tracker.session) return 'model loaded';
+    return 'model available; lazy CPU loading';
+  }
+
+  async decodeSegment(url, startSeconds, outputSeek = false) {
+    const args = ['-hide_banner', '-loglevel', 'error'];
+    if (startSeconds > 0 && !outputSeek) args.push('-ss', String(startSeconds));
+    args.push('-i', url);
+    if (startSeconds > 0 && outputSeek) args.push('-ss', String(startSeconds));
+    args.push(
+      '-t', String(ANALYSIS_SECONDS),
+      '-vn', '-sn', '-dn',
+      '-ac', '1', '-ar', String(BEAT_SAMPLE_RATE),
+      '-c:a', 'pcm_f32le',
+      '-f', 'f32le', 'pipe:1',
+    );
+
+    return new Promise((resolve, reject) => {
+      const child = spawn(this.ffmpegPath, args, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+      const chunks = [];
+      let bytes = 0;
+      let settled = false;
+      let stderr = '';
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        child.kill('SIGKILL');
+        reject(new Error('Timed out decoding the short audio sample for AutoMix.'));
+      }, 30_000);
+      const finish = (error, result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) reject(error);
+        else resolve(result);
+      };
+
+      child.stdout.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > MAX_ANALYSIS_BYTES) {
+          child.kill('SIGKILL');
+          finish(new Error('AutoMix audio sample exceeded its memory limit.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      child.stderr.on('data', (chunk) => {
+        stderr = (stderr + chunk.toString()).slice(-1200);
+      });
+      child.once('error', (error) => finish(new Error('Could not start FFmpeg for AutoMix: ' + error.message)));
+      child.once('close', (code) => {
+        if (settled) return;
+        if (code !== 0) {
+          finish(new Error('FFmpeg could not decode an AutoMix sample' + (stderr.trim() ? ': ' + stderr.trim() : '.')));
+          return;
+        }
+        const pcm = decodeF32(Buffer.concat(chunks, bytes));
+        if (pcm.length < BEAT_SAMPLE_RATE * 12) {
+          finish(new Error('The decoded AutoMix sample was too short to find a reliable beat grid.'));
+          return;
+        }
+        finish(null, pcm);
+      });
+    });
+  }
+
+  async analyze(track, section) {
+    if (!this.available) return null;
+    const id = String(track?.id || track?.videoId || '');
+    const duration = Number(track?.duration);
+    if (!id || !Number.isFinite(duration) || duration < MIN_TRACK_SECONDS) return null;
+    const key = id + ':' + section;
+    if (this.cache.has(key)) return this.cache.get(key);
+
+    const task = (async () => {
+      const stream = await this.addon.stream(track);
+      if (!stream?.url) throw new Error('The addon did not provide a stream URL for AutoMix analysis.');
+      const offset = section === 'outro' ? Math.max(0, duration - ANALYSIS_SECONDS) : 0;
+      let samples;
+      try {
+        samples = await this.decodeSegment(stream.url, offset);
+      } catch (seekError) {
+        if (offset <= 0) throw seekError;
+        console.info('[automix] Retrying outro sample with decode-based seeking.');
+        samples = await this.decodeSegment(stream.url, offset, true);
+      }
+      const grid = await this.tracker.analyze(samples, { offsetSeconds: offset });
+      return { ...grid, offsetSeconds: offset, analyzedSeconds: samples.length / BEAT_SAMPLE_RATE };
+    })();
+
+    this.cache.set(key, task);
+    try {
+      const result = await task;
+      this.lastError = null;
+      while (this.cache.size > 16) this.cache.delete(this.cache.keys().next().value);
+      return result;
+    } catch (error) {
+      if (this.cache.get(key) === task) this.cache.delete(key);
+      this.lastError = error;
+      console.warn('[automix] Track analysis unavailable: ' + error.message);
+      return null;
+    }
+  }
+
+  async plan(outgoingTrack, incomingTrack) {
+    const [outgoing, incoming] = await Promise.all([
+      this.analyze(outgoingTrack, 'outro'),
+      this.analyze(incomingTrack, 'intro'),
+    ]);
+    if (!outgoing || !incoming) return null;
+    return planBeatMatchedTransition(outgoingTrack, incomingTrack, outgoing, incoming);
+  }
+
+  async close() {
+    await this.tracker.close();
+    this.cache.clear();
+  }
+}

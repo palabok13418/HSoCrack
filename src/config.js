@@ -35,6 +35,7 @@ export const config = {
   emptyVoiceTimeoutMs: int(process.env.EMPTY_VOICE_TIMEOUT_MINUTES, 10, 5, 10) * 60_000,
   idleSaveTimeZone: process.env.IDLE_SAVE_TIMEZONE?.trim() || 'America/Los_Angeles',
   voskModelPath: path.resolve(process.env.VOSK_MODEL_PATH || './models/vosk-model-small-en-us-0.15-onnx-int8'),
+  automixModelPath: path.resolve(process.env.AUTOMIX_MODEL_PATH || './assets/automix/model_beat_this_final0_q8.onnx'),
   voiceCommandsInitiallyEnabled: bool(process.env.VOICE_COMMANDS_ENABLED, true),
   ttsEnabled: bool(process.env.TTS_ENABLED, true),
   stateFile: path.resolve(process.env.STATE_FILE || './data/state.json'),

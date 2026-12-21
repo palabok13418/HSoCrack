@@ -77,6 +77,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
+- AutoMix analyses a short outro sample from the current track and an intro sample from the next track with the local Beat This! ONNX model. When both beat grids are confident and the tempos are within 1.5%, FFmpeg creates a downbeat-aligned equal-power crossfade. It uses CPU inference, is bypassed during BitChord party playback, and leaves ordinary playback unchanged when a reliable match cannot be made.
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel.
 
@@ -87,6 +88,8 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (provided by `ffmpeg-static` by default).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
+- `onnxruntime-node` and `assets/automix/model_beat_this_final0_q8.onnx` for local CPU beat/downbeat detection.
+- `onnxruntime-node` and `assets/automix/model_beat_this_final0_q8.onnx` for CPU beat/downbeat detection.
 
 1. Copy `.env.example` to `.env`.
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
