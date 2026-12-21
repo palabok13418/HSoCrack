@@ -17,14 +17,14 @@ function makeHandler({ announcementChannel } = {}) {
   };
   const partyState = {
     code: 'AB12CD',
-    maxMembers: 8,
+    maxMembers: 10,
     inviteUrl: 'https://api.bitchord.kushagrasingh.in/invite/AB12CD',
     announcementMessageId: null,
   };
   const party = {
     current: null,
     async create(options) {
-      assert.equal(options.maxMembers, 8);
+      assert.equal(options.maxMembers, 10);
       const existed = Boolean(this.current);
       this.current = this.current || { ...partyState };
       store.state.party = this.current;
@@ -114,7 +114,7 @@ test('does not send the QR announcement to a channel outside the configured guil
   await assert.rejects(
     handler.publishPartyAnnouncement({
       code: 'AB12CD',
-      maxMembers: 8,
+      maxMembers: 10,
       inviteUrl: 'https://api.bitchord.kushagrasingh.in/invite/AB12CD',
     }),
     /outside the configured Discord server/,
