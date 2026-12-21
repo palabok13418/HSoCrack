@@ -165,3 +165,46 @@ test('serializes all AutoMix pair analyses across rapid callers', async () => {
     'start:incoming-b:intro', 'end:incoming-b:intro',
   ]);
 });
+
+test('freezes AutoMix during Discord auto-pause and shifts the playback clock on resume', async () => {
+  const startedAt = Date.now() - 60000;
+  const state = { currentStartedAt: startedAt };
+  let resumeCalls = 0;
+  let refreshCalls = 0;
+  const service = Object.create(AudioService.prototype);
+  service.store = {
+    state,
+    async update(mutator) { mutator(this.state); },
+  };
+  service.autoPausedAt = Date.now() - 5000;
+  service.resumeAutoMixTempoReset = () => { resumeCalls++; };
+  service.refreshAutoMix = async () => { refreshCalls++; return true; };
+
+  await service.handlePlayerStateChange(
+    { status: AudioPlayerStatus.AutoPaused },
+    { status: AudioPlayerStatus.Playing },
+  );
+
+  assert.ok(state.currentStartedAt >= startedAt + 4900);
+  assert.equal(service.autoPausedAt, null);
+  assert.equal(resumeCalls, 1);
+  assert.equal(refreshCalls, 1);
+});
+
+test('cancels an AutoMix timer and freezes tempo correction when Discord auto-pauses', async () => {
+  let clearCalls = 0;
+  let freezeCalls = 0;
+  const service = Object.create(AudioService.prototype);
+  service.autoPausedAt = null;
+  service.clearAutoMixTimer = () => { clearCalls++; };
+  service.freezeAutoMixTempoReset = () => { freezeCalls++; };
+
+  await service.handlePlayerStateChange(
+    { status: AudioPlayerStatus.Playing },
+    { status: AudioPlayerStatus.AutoPaused },
+  );
+
+  assert.ok(service.autoPausedAt > 0);
+  assert.equal(clearCalls, 1);
+  assert.equal(freezeCalls, 1);
+});
