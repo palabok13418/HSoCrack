@@ -606,7 +606,13 @@ export class AudioService {
             ? ' | key ' + (prepared.plan.outgoingKey || 'unknown') + ' → ' +
               (prepared.plan.incomingKey || 'unknown') + ' | tempo ratio ' +
               prepared.plan.tempoRatio.toFixed(3)
-            : ' | safe transition analysis unavailable; party playback remains unchanged') + '.');
+            : ' | safe transition analysis unavailable; party playback remains unchanged') +
+          (prepared.plan?.lyricMix?.status === 'matched'
+            ? ' | lyric mix ' + prepared.plan.lyricMix.style + ' | ' +
+              prepared.plan.lyricMix.sharedWordCount + ' shared words, ' +
+              prepared.plan.lyricMix.outgoingUniqueWordCount + '/' +
+              prepared.plan.lyricMix.incomingUniqueWordCount + ' distinct'
+            : '') + '.');
         return Boolean(prepared.stream);
       } catch (error) {
         console.warn('[automix] Could not preload the BitChord next track: ' +
@@ -647,7 +653,13 @@ export class AudioService {
       's | ' + (plan.outgoingKey || 'unknown key') + ' → ' +
       (plan.incomingKey || 'unknown key') +
       ' | stretch ' + plan.tempoRatio.toFixed(3) +
-      (plan.vocalClash ? ' | vocal overlap treatment enabled' : '') + '.');
+      (plan.vocalClash ? ' | vocal overlap treatment enabled' : '') +
+      (plan.lyricMix?.status === 'matched'
+        ? ' | lyric mix ' + plan.lyricMix.style + ' | ' +
+          plan.lyricMix.sharedWordCount + ' shared words, ' +
+          plan.lyricMix.outgoingUniqueWordCount + '/' +
+          plan.lyricMix.incomingUniqueWordCount + ' distinct'
+        : ' | syllable lyrics unavailable; using beat/key plan') + '.');
     return true;
   }
 
