@@ -117,7 +117,16 @@ export async function startBot(config) {
     if (speech.enabled) speech.bind(connection);
   };
 
-  client.on('interactionCreate', (interaction) => handler.handleInteraction(interaction));
+  client.on('interactionCreate', (interaction) => {
+    void handler.handleInteraction(interaction).catch((error) => {
+      const code = Number(error?.code ?? error?.rawError?.code);
+      if (code === 10062 || /unknown interaction/i.test(String(error?.message || ''))) {
+        console.warn('[discord] Ignored stale interaction event (Discord error 10062).');
+        return;
+      }
+      console.error('[discord] Interaction event handler failed:', error);
+    });
+  });
   client.on('voiceStateUpdate', (oldState, newState) => {
     const fixedId = config.voiceChannelId();
     if (oldState.channelId === fixedId || newState.channelId === fixedId) {
@@ -138,7 +147,14 @@ export async function startBot(config) {
     retry.unref?.();
   });
 
-  client.on('error', (error) => console.error(`[discord] Client error: ${error.message}`));
+  client.on('error', (error) => {
+    const code = Number(error?.code ?? error?.rawError?.code);
+    if (code === 10062 || /unknown interaction/i.test(String(error?.message || ''))) {
+      console.warn('[discord] Discord rejected an expired interaction callback (10062).');
+      return;
+    }
+    console.error(`[discord] Client error${Number.isFinite(code) && code ? ' [' + code + ']' : ''}: ${error.message}`);
+  });
   process.on('unhandledRejection', (error) => console.error('[process] Unhandled rejection:', error));
   process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
 
