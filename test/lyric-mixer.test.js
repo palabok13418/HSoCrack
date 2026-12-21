@@ -12,7 +12,9 @@ const sampleTtml = `<?xml version="1.0"?>
     <p begin="00:00:01.000" end="00:00:02.000">
       <span begin="00:00:01.000" end="00:00:01.250">Hel</span>
       <span begin="00:00:01.250" end="00:00:01.500">lo</span>
-      <span begin="00:00:01.500" end="00:00:01.750">world</span>
+      <span begin="00:00:01.500" end="00:00:01.700">world</span>
+      <span begin="00:00:01.700" end="00:00:01.850">again</span>
+      <span begin="00:00:01.850" end="00:00:02.000">now</span>
     </p>
   </div></body>
 </tt>`;
@@ -27,10 +29,10 @@ test('parses TTML clock, short-clock, seconds, and milliseconds', () => {
 
 test('extracts real timed spans from TTML without fabricating line-level timing', () => {
   const tokens = parseSyllableTtml(sampleTtml);
-  assert.equal(tokens.length, 3);
-  assert.deepEqual(tokens.map((token) => token.text), ['Hel', 'lo', 'world']);
+  assert.equal(tokens.length, 5);
+  assert.deepEqual(tokens.map((token) => token.text), ['Hel', 'lo', 'world', 'again', 'now']);
   assert.equal(tokens[0].startMs, 1000);
-  assert.equal(tokens[2].endMs, 1750);
+  assert.equal(tokens[4].endMs, 2000);
   assert.equal(tokens[0].lineIndex, 0);
 });
 
@@ -70,7 +72,7 @@ test('falls through lrc.red and PaxSenix to BiniLyrics rich-sync TTML', async ()
     duration: 180,
   });
   assert.equal(result.provider, 'BiniLyrics');
-  assert.equal(result.tokens.length, 3);
+  assert.equal(result.tokens.length, 5);
   assert.ok(calls.some((url) => url.includes('lrc.red/search.json')));
   assert.ok(calls.some((url) => url.includes('itunes.apple.com/search')));
   assert.ok(calls.some((url) => url.endsWith('/sample.ttml')));
