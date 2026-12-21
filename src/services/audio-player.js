@@ -79,6 +79,86 @@ export function wavToDiscordPcm(input) {
   return output;
 }
 
+export const AUDIO_MAX_MISSED_FRAMES = 900;
+export const PCM_BYTES_PER_SECOND = 192_000;
+export const STREAM_PREBUFFER_BYTES = 96_000;
+
+export function buildFfmpegAudioArgs(url, { startSeconds = 0 } = {}) {
+  const args = ['-hide_banner', '-loglevel', 'error'];
+  if (Number.isFinite(startSeconds) && startSeconds > 0) args.push('-ss', String(startSeconds));
+  args.push(
+    '-reconnect', '1',
+    '-reconnect_streamed', '1',
+    '-reconnect_on_network_error', '1',
+    '-reconnect_on_http_error', '429,500,502,503,504',
+    '-reconnect_delay_max', '1',
+    '-reconnect_max_retries', '1',
+    '-rw_timeout', '1000000',
+    '-threads', '1', '-i', url,
+    '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
+    '-f', 's16le', 'pipe:1',
+  );
+  return args;
+}
+
+export function waitForBufferedAudio(child, {
+  targetBytes = STREAM_PREBUFFER_BYTES,
+  timeoutMs = 12000,
+  label = 'FFmpeg',
+} = {}) {
+  const requiredBytes = Math.max(4, Math.ceil(Number(targetBytes) / 4) * 4);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let closed = false;
+    let bytes = 0;
+    const chunks = [];
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.stdout?.removeListener('data', onData);
+      child.removeListener('error', onError);
+      child.removeListener('close', onClose);
+    };
+    const finish = (error, buffer) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) {
+        if (!closed && child.exitCode == null && !child.killed) child.kill('SIGKILL');
+        reject(error);
+      } else {
+        resolve(buffer);
+      }
+    };
+    const onData = (chunk) => {
+      if (!chunk?.length) return;
+      chunks.push(Buffer.from(chunk));
+      bytes += chunk.length;
+      if (bytes >= requiredBytes) {
+        child.stdout.pause();
+        const buffered = Buffer.concat(chunks);
+        const alignedBytes = buffered.length - (buffered.length % 4);
+        if (alignedBytes < requiredBytes) {
+          finish(new Error(label + ' produced an incomplete PCM frame while buffering.'));
+          return;
+        }
+        finish(null, Buffer.from(buffered.subarray(0, alignedBytes)));
+      }
+    };
+    const onError = (error) => finish(new Error(label + ' could not start: ' + error.message));
+    const onClose = (code, signal) => {
+      closed = true;
+      finish(new Error(code === 0
+        ? label + ' exited before the audio buffer was ready.'
+        : label + ' exited before the audio buffer was ready (code ' + (code ?? 'null') +
+          ', signal ' + (signal || 'none') + ').'));
+    };
+    const timer = setTimeout(() => finish(new Error('Timed out waiting for a stable audio buffer from ' + label + '.')), timeoutMs);
+    child.stdout.on('data', onData);
+    child.once('error', onError);
+    child.once('close', onClose);
+  });
+}
+
 export function waitForFirstAudioChunk(child, { timeoutMs = 12000, label = 'FFmpeg' } = {}) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -175,10 +255,11 @@ export class AudioService {
     this.pendingPartyTail = null;
     this.autoMixTempoResetTimer = null;
     this.autoMixTempoReset = null;
-    this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
+    this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause, maxMissedFrames: AUDIO_MAX_MISSED_FRAMES } });
     this.connection = null;
     this.currentProcess = null;
     this.mixer = null;
+    this.liveStream = null;
     this.outputMuteUsers = new Set();
     this.ttsQueue = Promise.resolve();
     this.speakingDirect = false;
@@ -597,7 +678,7 @@ export class AudioService {
     return Math.max(context.trackStartSeconds || 0, (pauseAt - startedAt) / 1000);
   }
 
-  async attachTrackDecoder(context, url, decoderStartSeconds) {
+  async attachTrackDecoder(context, url, decoderStartSeconds, { bufferTimeoutMs = 12000 } = {}) {
     const child = spawn(this.ffmpeg, buildFfmpegAudioArgs(url, { startSeconds: decoderStartSeconds }), {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -649,7 +730,7 @@ export class AudioService {
     try {
       initialBuffer = await waitForBufferedAudio(child, {
         targetBytes: STREAM_PREBUFFER_BYTES,
-        timeoutMs: 12000,
+        timeoutMs: bufferTimeoutMs,
         label: 'FFmpeg',
       });
     } catch (error) {
@@ -678,24 +759,31 @@ export class AudioService {
     }
 
     context.repairing = true;
-    const maxAttempts = 3;
+    context.repairCycles = (context.repairCycles || 0) + 1;
+    if (context.repairCycles > 5) {
+      console.error('[audio] Repeated live stream failures exceeded the repair limit for ' + trackLabel(context.track) + '.');
+      if (!context.mixer.destroyed && !context.mixer.writableEnded) context.mixer.end();
+      this.liveStream = null;
+      return false;
+    }
+    const maxAttempts = 2;
     let lastError = reason;
     try {
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         if (!this.isLiveStreamCurrent(context)) return false;
-        await new Promise((resolve) => setTimeout(resolve, [180, 420, 850][attempt]));
+        await new Promise((resolve) => setTimeout(resolve, [180, 420][attempt]));
         if (!this.isLiveStreamCurrent(context)) return false;
 
         try {
           // Ask the addon for a fresh signed URL after the decoder has failed.
-          const fresh = await this.addon.stream(context.track);
+          const fresh = await this.addon.stream(context.track, { timeoutMs: 1500, maxRetries: 0, maxSources: 2, includeCatalogFallback: false });
           if (!fresh?.url) throw new Error('The addon did not return a replacement audio URL.');
 
           // Append replacement PCM after the frames already queued in the mixer.
           const queuedBytes = Math.max(0, Number(context.mixer.readableLength) || 0) +
             Math.max(0, Number(context.mixer.writableLength) || 0);
           const startAt = this.getLivePlaybackPosition(context) + queuedBytes / PCM_BYTES_PER_SECOND;
-          await this.attachTrackDecoder(context, fresh.url, startAt);
+          await this.attachTrackDecoder(context, fresh.url, startAt, { bufferTimeoutMs: 4000 });
           console.info('[audio] Live stream repaired for ' + trackLabel(context.track) +
             ' at ' + startAt.toFixed(2) + 's.');
 
@@ -747,6 +835,7 @@ export class AudioService {
       repairing: false,
       repairPending: false,
       started: false,
+      repairCycles: 0,
     };
     this.liveStream = context;
 
@@ -1077,14 +1166,14 @@ export class AudioService {
       '-reconnect', '1', '-reconnect_streamed', '1',
       '-reconnect_on_network_error', '1',
       '-reconnect_on_http_error', '429,500,502,503,504',
-      '-reconnect_delay_max', '1', '-reconnect_max_retries', '3',
-      '-rw_timeout', '4000000',
+      '-reconnect_delay_max', '1', '-reconnect_max_retries', '1',
+      '-rw_timeout', '1000000',
       '-threads', '1', '-ss', String(currentPosition), '-i', outgoingStream.url,
       '-reconnect', '1', '-reconnect_streamed', '1',
       '-reconnect_on_network_error', '1',
       '-reconnect_on_http_error', '429,500,502,503,504',
-      '-reconnect_delay_max', '1', '-reconnect_max_retries', '3',
-      '-rw_timeout', '4000000',
+      '-reconnect_delay_max', '1', '-reconnect_max_retries', '1',
+      '-rw_timeout', '1000000',
       '-threads', '1', '-ss', String(cue), '-i', incomingStream.url,
       '-filter_threads', '1', '-filter_complex_threads', '1',
       '-filter_complex', filter,

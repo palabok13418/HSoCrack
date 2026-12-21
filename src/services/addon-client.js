@@ -116,7 +116,7 @@ export class AddonClient {
     return url.toString();
   }
   async requestJson(url, options = {}) {
-    const { timeoutMs = 20000, ...fetchOptions } = options;
+    const { timeoutMs = 20000, maxRetries = 2, ...fetchOptions } = options;
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
@@ -136,7 +136,7 @@ export class AddonClient {
           error?.name === 'AbortError' ||
           error?.name === 'TimeoutError' ||
           ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH'].includes(error?.cause?.code || error?.code);
-        if (retryable && attempt < 2) {
+        if (retryable && attempt < maxRetries) {
           await sleep(500 * (2 ** attempt));
           continue;
         }
@@ -147,7 +147,7 @@ export class AddonClient {
         throw new Error(`Addon connection failed (${host}; ${sanitizeText(reason, 80)}). Check FadeHost DNS/network access and confirm the addon server is online.`);
       }
 
-      if (response.status === 429 && attempt < 2) {
+      if (response.status === 429 && attempt < maxRetries) {
         await sleep(retryDelay(response, attempt));
         continue;
       }
@@ -180,10 +180,10 @@ export class AddonClient {
     }
   }
 
-  async manifest({ refresh = false, timeoutMs = 20000 } = {}) {
+  async manifest({ refresh = false, timeoutMs = 20000, maxRetries = 2 } = {}) {
     if (refresh) this._manifestPromise = null;
     if (!this._manifestPromise) {
-      this._manifestPromise = this.requestJson(this.manifestUrl, { timeoutMs }).then((manifest) => {
+      this._manifestPromise = this.requestJson(this.manifestUrl, { timeoutMs, maxRetries }).then((manifest) => {
         if (!manifest || typeof manifest !== 'object' || !manifest.id) throw new Error('The supplied URL did not return a valid BitChord addon manifest.');
         if (manifest.bitchordAuth === true || manifest.requiresBitChordAuth === true) {
           throw new Error('This addon declares bitchordAuth and requires genuine BitChord Android device attestation. HSoCrack cannot fake that hardware-backed identity.');
@@ -204,8 +204,8 @@ export class AddonClient {
     return this._manifestPromise;
   }
 
-  async defaultSettings({ timeoutMs = 20000 } = {}) {
-    const manifest = await this.manifest({ timeoutMs });
+  async defaultSettings({ timeoutMs = 20000, maxRetries = 2 } = {}) {
+    const manifest = await this.manifest({ timeoutMs, maxRetries });
     const output = {};
     for (const setting of manifest.settings || []) {
       const defaultValue = setting?.default ?? setting?.defaultValue;
@@ -263,12 +263,12 @@ export class AddonClient {
     this.selectedQuality = clean;
   }
 
-  async search(query, limit = 8, { timeoutMs = 30000 } = {}) {
+  async search(query, limit = 8, { timeoutMs = 30000, maxRetries = 2 } = {}) {
     const clean = sanitizeText(query, 180);
     if (!clean) throw new Error('Enter a song or artist to search for.');
-    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
+    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs, maxRetries }));
     params.set('q', clean);
-    const result = await this.requestJson(this.endpointUrl('search', params), { timeoutMs });
+    const result = await this.requestJson(this.endpointUrl('search', params), { timeoutMs, maxRetries });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map((track) => ({
       id: String(track.id || ''),
@@ -291,13 +291,13 @@ export class AddonClient {
     })).filter((track) => (track.id || track.streamURL) && !isDolbyAtmos(track)).slice(0, limit);
   }
 
-  async stream(track, { timeoutMs = 30000 } = {}) {
+  async stream(track, { timeoutMs = 30000, maxRetries = 2 } = {}) {
     if (isDolbyAtmos(track)) throw new Error('This result is Dolby Atmos. The Discord bot only plays stereo audio.');
     if (track.streamURL) return { url: remoteHttpUrl(track.streamURL), details: null };
     if (!track.id) throw new Error('This search result has no addon track ID.');
-    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs }));
+    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs, maxRetries }));
     const url = this.endpointUrl(`stream/${encodeURIComponent(track.id)}`, params);
-    const result = await this.requestJson(url, { timeoutMs });
+    const result = await this.requestJson(url, { timeoutMs, maxRetries });
     if (result.error) throw new Error(sanitizeText(result.error, 220));
     if (isDolbyAtmos(result)) throw new Error('The addon returned a Dolby Atmos stream. A stereo rendition is required for Discord.');
     if (!result.url) throw new Error('The addon did not return a playable stream URL.');
@@ -349,12 +349,12 @@ export class AudiusClient {
       shareUrl: item.permalink ? 'https://audius.co' + item.permalink : null, _catalogProvider: 'audius', _audiusId: item.id,
     })).filter((item) => item.title && item.artist).slice(0, limit);
   }
-  async stream(track) {
+  async stream(track, { timeoutMs = 20000 } = {}) {
     if (!this.configured) throw new Error('Audius relay requires confirmed redistribution permission.');
     const id = track?._audiusId || String(track?.id || '').replace(/^audius:/, '');
     if (!id) throw new Error('Audius track ID is missing.');
     const url = new URL('https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream'); url.searchParams.set('app_name', 'HSoCrack');
-    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error('Audius stream resolution returned HTTP ' + response.status + '.');
     return { url: remoteHttpUrl(response.url), details: { provider: 'Audius' } };
   }
@@ -520,30 +520,31 @@ export class AddonChain {
     );
   }
 
-  async stream(track) {
+  async stream(track, { timeoutMs = 30000, maxRetries = 2, maxSources = this.clients.length, includeCatalogFallback = true } = {}) {
     if (track?._catalogProvider === 'jamendo') return this.jamendo.stream(track);
-    if (track?._catalogProvider === 'audius') return this.audius.stream(track);
+    if (track?._catalogProvider === 'audius') return this.audius.stream(track, { timeoutMs });
     const preferred = Number.isInteger(track?._addonIndex) ? track._addonIndex : this.lastUsedIndex;
     const attempts = [];
-    const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)];
+    const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)]
+      .slice(0, Math.max(1, Math.min(this.clients.length, Number(maxSources) || this.clients.length)));
     for (const index of order) {
       const client = this.clients[index];
       try {
         if (index === preferred) {
-          const stream = await client.stream(track);
+          const stream = await client.stream(track, { timeoutMs, maxRetries });
           this.lastUsedIndex = index;
           return stream;
         }
         // Track IDs are provider-specific; re-search and verify title + artist.
         const query = (track.title || '') + ' ' + (track.artist || '');
-        const candidates = await client.search(query.trim(), 8);
+        const candidates = await client.search(query.trim(), 8, { timeoutMs, maxRetries });
         const wantedTitle = normalizeTrackText(track.title);
         const wantedArtist = normalizeTrackText(track.artist);
         const match = candidates.find((candidate) =>
           normalizeTrackText(candidate.title) === wantedTitle &&
           normalizeTrackText(candidate.artist) === wantedArtist);
         if (!match) { attempts.push('source ' + (index + 1) + ': matching track not found'); continue; }
-        const stream = await client.stream(match);
+        const stream = await client.stream(match, { timeoutMs, maxRetries });
         this.lastUsedIndex = index;
         console.info('[addon] Playback recovered with fallback source ' + (index + 1) + '.');
         return stream;
@@ -552,7 +553,18 @@ export class AddonChain {
         console.warn('[addon] Source ' + (index + 1) + ' stream failed; trying the next configured source.');
       }
     }
-    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; try { const candidates = await client.search([track.title, track.artist].filter(Boolean).join(' '), 10); const match = candidates.find((candidate) => partyTitleMatches(candidate.title, track.title) && partyArtistMatches(candidate.artist, track.artist)); if (match) return await client.stream(match); } catch (error) { attempts.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
+    if (includeCatalogFallback) {
+      for (const client of [this.jamendo, this.audius]) {
+        if (!client.configured) continue;
+        try {
+          const candidates = await client.search([track.title, track.artist].filter(Boolean).join(' '), 10, { timeoutMs });
+          const match = candidates.find((candidate) => partyTitleMatches(candidate.title, track.title) && partyArtistMatches(candidate.artist, track.artist));
+          if (match) return await client.stream(match, { timeoutMs });
+        } catch (error) {
+          attempts.push(client.constructor.name + ': ' + sanitizeText(error.message, 140));
+        }
+      }
+    }
     throw new Error('Playback failed on all configured song sources. ' + attempts.join(' | '));
   }
 }

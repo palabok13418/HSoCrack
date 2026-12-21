@@ -23,7 +23,7 @@ test('configures FFmpeg to reconnect transient HTTP stream failures', () => {
 });
 
 test('keeps playback alive long enough for short source interruptions to recover', () => {
-  assert.equal(AUDIO_MAX_MISSED_FRAMES, 400);
+  assert.equal(AUDIO_MAX_MISSED_FRAMES, 900);
   assert.equal(STREAM_PREBUFFER_BYTES, 96_000);
   assert.equal(PCM_BYTES_PER_SECOND, 192_000);
 });
@@ -49,9 +49,15 @@ test('repairs a failed live decoder with a refreshed URL after already-buffered 
   let lookups = 0;
   let attached = null;
   service.addon = {
-    async stream(value) {
+    async stream(value, options) {
       lookups++;
       assert.equal(value, track);
+      assert.deepEqual(options, {
+        timeoutMs: 1500,
+        maxRetries: 0,
+        maxSources: 2,
+        includeCatalogFallback: false,
+      });
       return { url: 'https://stream.example/refreshed' };
     },
   };

@@ -176,3 +176,23 @@ test('does not append manifest.json twice when given an explicit manifest URL', 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('allows live stream recovery to disable request retries for a strict timeout budget', async () => {
+  const addon = new AddonClient('https://example.test/manifest.json');
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new TypeError('temporary network failure');
+  };
+  try {
+    await assert.rejects(
+      addon.requestJson('https://example.test/stream', { timeoutMs: 25, maxRetries: 0 }),
+      /Addon connection failed/,
+    );
+    assert.equal(calls, 1, 'live recovery should not multiply a bounded network timeout with hidden retries');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

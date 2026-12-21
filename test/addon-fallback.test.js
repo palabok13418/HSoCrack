@@ -96,3 +96,47 @@ test('party lookup skips unavailable addon endpoints and finds a result on the n
   assert.equal(match._addonIndex, 2);
   assert.deepEqual(queries.map(([source]) => source), ['source 1', 'source 2', 'source 3']);
 });
+
+
+test('live audio repair bounds provider lookups and skips catalogue fallbacks', async () => {
+  const chain = new AddonChain([
+    'https://primary.example/manifest.json',
+    'https://fallback.example/manifest.json',
+    'https://unused.example/manifest.json',
+  ]);
+  const calls = [];
+  chain.clients = [
+    {
+      async stream(_track, options) {
+        calls.push(['primary-stream', options]);
+        throw new Error('temporary stream failure');
+      },
+    },
+    {
+      async search(query, limit, options) {
+        calls.push(['fallback-search', query, limit, options]);
+        return [{ id: 'fallback-id', title: 'Song', artist: 'Artist' }];
+      },
+      async stream(track, options) {
+        calls.push(['fallback-stream', track.id, options]);
+        return { url: 'https://audio.example/repaired.mp3' };
+      },
+    },
+    {
+      async search() { calls.push(['unused-search']); return []; },
+      async stream() { calls.push(['unused-stream']); throw new Error('must not be reached'); },
+    },
+  ];
+
+  const result = await chain.stream(
+    { id: 'original-id', title: 'Song', artist: 'Artist', _addonIndex: 0 },
+    { timeoutMs: 1500, maxRetries: 0, maxSources: 2, includeCatalogFallback: false },
+  );
+
+  assert.equal(result.url, 'https://audio.example/repaired.mp3');
+  assert.deepEqual(calls, [
+    ['primary-stream', { timeoutMs: 1500, maxRetries: 0 }],
+    ['fallback-search', 'Song Artist', 8, { timeoutMs: 1500, maxRetries: 0 }],
+    ['fallback-stream', 'fallback-id', { timeoutMs: 1500, maxRetries: 0 }],
+  ]);
+});
