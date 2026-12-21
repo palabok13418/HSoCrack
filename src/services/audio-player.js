@@ -86,7 +86,7 @@ function isCurrentTrackRepeat(state, outgoing, incoming) {
     state.current?.id === outgoing.id;
 }
 
-function isAutoMixIncomingValid(state, outgoing, incoming) {
+export function isAutoMixIncomingValid(state, outgoing, incoming) {
   return isCurrentTrackRepeat(state, outgoing, incoming) ||
     state?.queue?.[0]?.id === incoming?.id;
 }
@@ -858,7 +858,7 @@ export class AudioService {
     let applied = false;
     await this.store.update((state) => {
       if (generation !== this.autoMixGeneration ||
-          state.current?.id !== outgoing.id || state.queue?.[0]?.id !== incoming.id) return;
+          state.current?.id !== outgoing.id || !isAutoMixIncomingValid(state, outgoing, incoming)) return;
       state.history = [...(state.history || []), state.current].slice(-30);
       if (!isCurrentTrackRepeat(state, outgoing, incoming)) state.queue.shift();
       state.current = incoming;
