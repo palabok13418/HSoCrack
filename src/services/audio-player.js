@@ -449,6 +449,10 @@ export class AudioService {
       console.info(`[ffmpeg] Decoder process started (pid=${process.pid ?? 'unknown'}).`);
     });
     process.on('close', (code, signal) => {
+      if (process.intentionalAutoMixHandoff && signal === 'SIGKILL') {
+        console.info('[ffmpeg] Previous decoder stopped after AutoMix took over.');
+        return;
+      }
       console.warn(`[ffmpeg] Decoder process closed (code=${code ?? 'null'}, signal=${signal || 'none'}).`);
       if (this.currentProcess === process && code !== 0) {
         console.warn('[ffmpeg] Decoder stopped before completing the stream.');
@@ -856,6 +860,9 @@ export class AudioService {
     this.mixer = mixer;
     this.player.play(resource);
     if (previousProcess && previousProcess !== process && !previousProcess.killed) {
+      // AutoMix has already started the replacement crossfade process; this
+      // SIGKILL is an intentional decoder handoff, not a playback failure.
+      previousProcess.intentionalAutoMixHandoff = true;
       previousProcess.kill('SIGKILL');
     }
     this.notifyPlaybackUpdate();
