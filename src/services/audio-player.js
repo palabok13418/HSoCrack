@@ -79,6 +79,48 @@ export function wavToDiscordPcm(input) {
   return output;
 }
 
+export function waitForFirstAudioChunk(child, { timeoutMs = 12000, label = 'FFmpeg' } = {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let closed = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.stdout?.removeListener('data', onData);
+      child.removeListener('error', onError);
+      child.removeListener('close', onClose);
+    };
+    const finish = (error, chunk) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) {
+        if (!closed && child.exitCode == null && !child.killed) child.kill('SIGKILL');
+        reject(error);
+      } else {
+        resolve(chunk);
+      }
+    };
+    const onData = (chunk) => {
+      if (chunk?.length) {
+        child.stdout.pause();
+        finish(null, chunk);
+      }
+    };
+    const onError = (error) => finish(new Error(label + ' could not start: ' + error.message));
+    const onClose = (code, signal) => {
+      closed = true;
+      finish(new Error(code === 0
+        ? label + ' exited before producing audio.'
+        : label + ' exited before producing audio (code ' + (code ?? 'null') +
+          ', signal ' + (signal || 'none') + ').'));
+    };
+    const timer = setTimeout(() => finish(new Error('Timed out waiting for audio from ' + label + '.')), timeoutMs);
+    child.stdout.once('data', onData);
+    child.once('error', onError);
+    child.once('close', onClose);
+  });
+}
+
 function isCurrentTrackRepeat(state, outgoing, incoming) {
   return state?.loopMode === 'track' &&
     Boolean(outgoing?.id) &&
@@ -123,6 +165,7 @@ export class AudioService {
     this.party = party;
     this.autoMix = autoMix;
     this.autoMixTimer = null;
+    this.autoMixPrefetchTimer = null;
     this.autoMixGeneration = 0;
     this.partyAutoMixRefreshTimer = null;
     this.partyAutoMixRefreshKey = null;
@@ -472,7 +515,7 @@ export class AudioService {
     const args = ['-hide_banner', '-loglevel', 'error'];
     if (Number.isFinite(startSeconds) && startSeconds > 0) args.push('-ss', String(startSeconds));
     args.push(
-      '-re', '-i', url,
+      '-threads', '1', '-re', '-i', url,
       '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
       '-f', 's16le', 'pipe:1',
     );
@@ -507,39 +550,15 @@ export class AudioService {
       metadata: track,
     });
 
-    // Wait for FFmpeg's first decoded PCM chunk before declaring playback ready.
-    // The stdout listener is installed before piping, so no first chunk is lost.
-    const firstChunk = await new Promise((resolve, reject) => {
-      let settled = false;
-      let timer;
-      const cleanup = () => {
-        clearTimeout(timer);
-        process.stdout.removeListener('data', onData);
-        process.removeListener('error', onError);
-        process.removeListener('close', onClose);
-      };
-      const finish = (error, chunk) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error);
-        else resolve(chunk);
-      };
-      const onData = (chunk) => {
-        if (chunk?.length) {
-          process.stdout.pause();
-          finish(null, chunk);
-        }
-      };
-      const onError = (error) => finish(new Error(`FFmpeg could not start: ${error.message}`));
-      const onClose = (code, signal) => finish(new Error(code === 0
-        ? 'The addon stream ended before FFmpeg produced audio.'
-        : `FFmpeg exited before producing audio (code ${code ?? 'null'}, signal ${signal || 'none'}).`));
-      timer = setTimeout(() => finish(new Error('Timed out waiting for audio from FFmpeg.')), 12000);
-      process.stdout.once('data', onData);
-      process.once('error', onError);
-      process.once('close', onClose);
-    });
+    // Kill a stalled decoder rather than leaving an orphan process behind.
+    let firstChunk;
+    try {
+      firstChunk = await waitForFirstAudioChunk(process, { timeoutMs: 12000, label: 'FFmpeg' });
+    } catch (error) {
+      if (this.currentProcess === process) this.currentProcess = null;
+      if (this.mixer === mixer) this.mixer = null;
+      throw error;
+    }
 
     mixer.write(firstChunk);
     process.stdout.pipe(mixer);
@@ -551,7 +570,9 @@ export class AudioService {
   clearAutoMixTimer() {
     this.autoMixGeneration += 1;
     if (this.autoMixTimer) clearTimeout(this.autoMixTimer);
+    if (this.autoMixPrefetchTimer) clearTimeout(this.autoMixPrefetchTimer);
     this.autoMixTimer = null;
+    this.autoMixPrefetchTimer = null;
   }
 
   clearPartyAutoMixRefresh() {
@@ -674,14 +695,12 @@ export class AudioService {
     if (!incoming || !startedAt || incoming._partyInbound || outgoing._partyInbound ||
         this.mixer?.current || this.mixer?.speech?.length) return false;
 
-    let plan = beatAnalysisAvailable ? await this.autoMix.plan(outgoing, incoming) : null;
-    if (!plan && isCurrentTrackRepeat(this.store.state, outgoing, incoming)) {
-      plan = buildTrackRepeatFallbackPlan(outgoing);
-      if (plan) {
-        console.warn('[automix] Beat analysis did not produce a safe repeat plan; using a conservative ' +
-          plan.fadeSeconds.toFixed(1) + 's same-track crossfade instead.');
-      }
-    }
+    // The outgoing and incoming source are identical in track-repeat mode.
+    // Do not wait for two 30-second analysis passes before scheduling it.
+    const repeatingCurrent = isCurrentTrackRepeat(this.store.state, outgoing, incoming);
+    const plan = repeatingCurrent
+      ? buildTrackRepeatFallbackPlan(outgoing)
+      : beatAnalysisAvailable ? await this.autoMix.plan(outgoing, incoming) : null;
     if (generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
@@ -691,6 +710,28 @@ export class AudioService {
 
     const elapsed = Math.max(0, (Date.now() - startedAt) / 1000);
     const delayMs = Math.max(0, (plan.mixStart - elapsed) * 1000);
+
+    // Refresh expiring signed URLs 30 seconds before handoff. Initial analysis
+    // may finish several minutes before the planned transition.
+    if (this.autoMix?.getStream) {
+      const prefetchDelayMs = Math.max(0, delayMs - 30000);
+      this.autoMixPrefetchTimer = setTimeout(() => {
+        this.autoMixPrefetchTimer = null;
+        if (generation !== this.autoMixGeneration ||
+            this.store.state.current?.id !== outgoing.id ||
+            !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
+            this.store.state.currentPausedAt || this.party?.current) return;
+        Promise.all([
+          this.autoMix.getStream(outgoing),
+          this.autoMix.getStream(incoming),
+        ]).catch((error) => {
+          console.warn('[automix] Stream prefetch failed; handoff will retry: ' +
+            sanitizeText(error?.message || error, 160));
+        });
+      }, prefetchDelayMs);
+      this.autoMixPrefetchTimer.unref?.();
+    }
+
     this.autoMixTimer = setTimeout(() => {
       this.autoMixTimer = null;
       void this.beginAutoMixTransition(plan, outgoing, incoming, generation).catch((error) => {
@@ -700,7 +741,8 @@ export class AudioService {
     }, delayMs);
     this.autoMixTimer.unref?.();
     console.info('[automix] Planned ' + plan.fadeSeconds.toFixed(1) +
-      's beat-aligned overlap at ' + plan.mixStart.toFixed(1) +
+      's ' + (plan.fallback === 'same-track-repeat' ? 'same-track fallback crossfade' : 'beat-aligned overlap') +
+      ' at ' + plan.mixStart.toFixed(1) +
       's | ' + (plan.outgoingKey || 'unknown key') + ' → ' +
       (plan.incomingKey || 'unknown key') +
       ' | stretch ' + plan.tempoRatio.toFixed(3) +
@@ -812,8 +854,9 @@ export class AudioService {
     });
     const args = [
       '-hide_banner', '-loglevel', 'error',
-      '-ss', String(currentPosition), '-i', outgoingStream.url,
-      '-ss', String(cue), '-i', incomingStream.url,
+      '-threads', '1', '-ss', String(currentPosition), '-i', outgoingStream.url,
+      '-threads', '1', '-ss', String(cue), '-i', incomingStream.url,
+      '-filter_threads', '1', '-filter_complex_threads', '1',
       '-filter_complex', filter,
       '-map', '[mixed]',
       '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
@@ -835,44 +878,14 @@ export class AudioService {
       }
     });
 
-    const firstChunk = await new Promise((resolve, reject) => {
-      let settled = false;
-      let timer;
-      const cleanup = () => {
-        clearTimeout(timer);
-        process.stdout.removeListener('data', onData);
-        process.removeListener('error', onError);
-        process.removeListener('close', onClose);
-      };
-      const finish = (error, chunk) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error);
-        else resolve(chunk);
-      };
-      const onData = (chunk) => {
-        if (chunk?.length) {
-          process.stdout.pause();
-          finish(null, chunk);
-        }
-      };
-      const onError = (error) => finish(new Error('AutoMix FFmpeg could not start: ' + error.message));
-      const onClose = (code, signal) => finish(new Error(code === 0
-        ? 'The AutoMix transition ended before producing audio.'
-        : 'AutoMix FFmpeg exited before audio (code ' + (code ?? 'null') + ', signal ' + (signal || 'none') + ').'));
-      timer = setTimeout(() => finish(new Error('Timed out waiting for the AutoMix transition audio.')), 15000);
-      process.stdout.once('data', onData);
-      process.once('error', onError);
-      process.once('close', onClose);
-    }).catch((error) => {
-      if (!process.killed) process.kill('SIGKILL');
-      throw error;
+    const firstChunk = await waitForFirstAudioChunk(process, {
+      timeoutMs: 15000,
+      label: 'AutoMix FFmpeg transition',
     });
 
     if (generation !== this.autoMixGeneration ||
         this.store.state.current?.id !== outgoing.id ||
-        this.store.state.queue?.[0]?.id !== incoming.id ||
+        !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) {
       process.kill('SIGKILL');
