@@ -101,6 +101,7 @@ export class AutoMixService {
     this.cache = new Map();
     this.streamCache = new Map();
     this.streamCacheTtlMs = 90_000;
+    this.planQueue = Promise.resolve();
     this.available = Boolean(modelPath && fs.existsSync(modelPath));
     this.lastError = null;
     this.lyricMixer = lyricMixer || new LyricMixerService();
@@ -253,7 +254,18 @@ export class AutoMixService {
     }
   }
 
-  async plan(outgoingTrack, incomingTrack) {
+  plan(outgoingTrack, incomingTrack) {
+    // Serialize different callers too: rapid party queue updates can request
+    // overlapping pairs even though each individual pair is analyzed in order.
+    const run = (this.planQueue || Promise.resolve()).then(
+      () => this.planPair(outgoingTrack, incomingTrack),
+      () => this.planPair(outgoingTrack, incomingTrack),
+    );
+    this.planQueue = run.catch(() => null);
+    return run;
+  }
+
+  async planPair(outgoingTrack, incomingTrack) {
     // Keep only one analysis decode/inference active at a time. Running two
     // FFmpeg samples and ONNX sessions together can starve the live decoder on
     // smaller hosts and cause audible stutter while a queue item is added.
