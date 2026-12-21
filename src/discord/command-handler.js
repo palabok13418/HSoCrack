@@ -10,6 +10,20 @@ const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.j
 
 const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
 
+export function isUnknownInteractionError(error) {
+  const code = Number(error?.code ?? error?.rawError?.code ?? error?.data?.code);
+  return code === 10062 || /unknown interaction/i.test(String(error?.message || ''));
+}
+
+function interactionLabel(interaction) {
+  const kind = interaction?.isChatInputCommand?.()
+    ? '/' + String(interaction.commandName || 'unknown')
+    : interaction?.isStringSelectMenu?.()
+      ? 'select-menu'
+      : 'component';
+  return kind + ' id=' + String(interaction?.id || 'unknown');
+}
+
 export class CommandHandler {
   constructor({ client, config, store, audio, addon, party, speech, idleCleanup }) {
     Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup });
@@ -279,6 +293,42 @@ export class CommandHandler {
   }
 
   async handleInteraction(interaction) {
+    try {
+      return await this.processInteraction(interaction);
+    } catch (error) {
+      if (isUnknownInteractionError(error)) {
+        console.warn('[discord] Ignored expired interaction response: ' + interactionLabel(interaction) +
+          ' (Discord error 10062; acknowledgement window or interaction token expired).');
+        return false;
+      }
+
+      console.error('[discord] Interaction handler failed for ' + interactionLabel(interaction) +
+        ': ' + sanitizeText(error?.message || error, 300));
+      if (interaction?.isRepliable?.()) {
+        const payload = { content: '⚠️ The command could not be completed. Please try again.' };
+        if (interaction.deferred || interaction.replied) {
+          await interaction.editReply(payload).catch((replyError) => {
+            if (isUnknownInteractionError(replyError)) {
+              console.warn('[discord] Error reply skipped because the interaction expired: ' + interactionLabel(interaction));
+            } else {
+              console.warn('[discord] Could not send interaction error reply: ' + sanitizeText(replyError?.message || replyError, 220));
+            }
+          });
+        } else {
+          await interaction.reply({ ...payload, ephemeral: true }).catch((replyError) => {
+            if (isUnknownInteractionError(replyError)) {
+              console.warn('[discord] Initial interaction reply expired: ' + interactionLabel(interaction));
+            } else {
+              console.warn('[discord] Could not acknowledge interaction: ' + sanitizeText(replyError?.message || replyError, 220));
+            }
+          });
+        }
+      }
+      return false;
+    }
+  }
+
+  async processInteraction(interaction) {
     if (interaction.isStringSelectMenu?.()) {
       if (await this.handleSelectMenu(interaction)) return;
     }
@@ -334,7 +384,19 @@ export class CommandHandler {
       const embed = new EmbedBuilder().setColor(0xfd3f57).setDescription(String(text).slice(0, 3900));
       await interaction.editReply({ embeds: [embed], components: [] });
     } catch (error) {
-      await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, embeds: [], components: [] }).catch(() => {});
+      if (isUnknownInteractionError(error)) {
+        console.warn('[discord] Command result could not be delivered because the interaction expired: ' +
+          interactionLabel(interaction));
+        return;
+      }
+      await interaction.editReply({ content: `⚠️ ${sanitizeText(error.message, 1500)}`, embeds: [], components: [] }).catch((replyError) => {
+        if (isUnknownInteractionError(replyError)) {
+          console.warn('[discord] Command error reply skipped because the interaction expired: ' +
+            interactionLabel(interaction));
+        } else {
+          console.warn('[discord] Command error reply failed: ' + sanitizeText(replyError?.message || replyError, 220));
+        }
+      });
     }
   }
 
