@@ -119,10 +119,11 @@ export function parseSyllableTtml(xml) {
           cursor = end;
         }
       }
-      continue;
+      return;
     }
 
-    // Line-only TTML is not fine-grained enough for lyric mixing. We deliberately
+    // Line-only TTML
+    // The paragraph callback ends here; no syllable timings are invented. is not fine-grained enough for lyric mixing. We deliberately
     // do not invent syllable times from the enclosing paragraph.
   });
 
