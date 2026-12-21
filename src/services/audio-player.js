@@ -183,6 +183,7 @@ export class AudioService {
     this.speakingDirect = false;
     this.pendingSpeech = [];
     this.suppressIdle = false;
+    this.autoPausedAt = null;
     this.starting = false;
     this.startingGeneration = null;
     this.playbackGeneration = 0;
@@ -222,12 +223,44 @@ export class AudioService {
     this.player.on(AudioPlayerStatus.Idle, this._idleHandler);
     this.player.on('stateChange', (oldState, newState) => {
       if (oldState.status !== newState.status) console.info(`[audio] Player ${oldState.status} -> ${newState.status}.`);
+      void this.handlePlayerStateChange(oldState, newState).catch((error) => {
+        console.warn('[audio] Could not reconcile automatic pause timing: ' + error.message);
+      });
     });
     this.player.on('error', (error) => {
       console.error(`[audio] Player error: ${error.message}`);
       this.stopProcess();
       void this.playNext();
     });
+  }
+
+  async handlePlayerStateChange(oldState, newState) {
+    if (newState?.status === AudioPlayerStatus.AutoPaused) {
+      if (!this.autoPausedAt) this.autoPausedAt = Date.now();
+      this.clearAutoMixTimer();
+      this.freezeAutoMixTempoReset();
+      return;
+    }
+
+    if (oldState?.status === AudioPlayerStatus.AutoPaused &&
+        newState?.status === AudioPlayerStatus.Playing) {
+      const pausedFor = this.autoPausedAt
+        ? Math.max(0, Date.now() - this.autoPausedAt)
+        : 0;
+      this.autoPausedAt = null;
+      if (pausedFor > 0) {
+        await this.store.update((state) => {
+          if (Number(state.currentStartedAt)) state.currentStartedAt += pausedFor;
+        });
+      }
+      this.resumeAutoMixTempoReset();
+      void this.refreshAutoMix().catch((error) => {
+        console.warn('[automix] Could not reschedule after Discord auto-pause: ' + error.message);
+      });
+      return;
+    }
+
+    if (newState?.status === AudioPlayerStatus.Idle) this.autoPausedAt = null;
   }
 
   notifyPlaybackUpdate() {
@@ -705,6 +738,7 @@ export class AudioService {
         this.store.state.current?.id !== outgoing.id ||
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
+        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(this.player.state.status) ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) return false;
     if (!plan) {
       const detail = this.autoMix?.lastError?.message
@@ -829,7 +863,8 @@ export class AudioService {
     if (generation !== this.autoMixGeneration || this.party?.current ||
         this.store.state.current?.id !== outgoing.id ||
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
-        this.store.state.currentPausedAt) return false;
+        this.store.state.currentPausedAt ||
+        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(this.player.state.status)) return false;
 
     // Resolve both signed source URLs before taking the handoff position. The
     // current FFmpeg decoder remains audible while these requests complete.
@@ -902,6 +937,7 @@ export class AudioService {
         this.store.state.current?.id !== outgoing.id ||
         !isAutoMixIncomingValid(this.store.state, outgoing, incoming) ||
         this.store.state.currentPausedAt || this.party?.current ||
+        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(this.player.state.status) ||
         this.speakingDirect || this.mixer?.current || this.mixer?.speech?.length) {
       process.kill('SIGKILL');
       console.info('[automix] Transition canceled because playback, repeat mode, or the upcoming queue changed during decoder startup.');
