@@ -170,3 +170,98 @@ test('raises an existing BitChord party to 8 and waits for server confirmation',
   assert.equal(await partyClient.ensureMaxMembers(), true);
   assert.equal(store.state.party.maxMembers, 8);
 });
+
+test('deletes the linked Discord announcement when the BitChord party ends', async (t) => {
+  const deleted = [];
+  const fetched = [];
+  const state = {
+    deviceId: 'discord-device',
+    party: {
+      code: 'AB12CD',
+      token: 'party-token',
+      announcementChannelId: '1583972980982030448',
+      announcementMessageId: 'announcement-message',
+    },
+  };
+  const store = {
+    state,
+    async update(mutator) { await mutator(this.state); },
+  };
+  const client = {
+    channels: {
+      async fetch(channelId) {
+        fetched.push(channelId);
+        return {
+          messages: {
+            async fetch(messageId) {
+              fetched.push(messageId);
+              return {
+                async delete() { deleted.push(messageId); },
+              };
+            },
+          },
+        };
+      },
+    },
+  };
+  const partyClient = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'test-app',
+    store,
+    client,
+  });
+  partyClient.waitForSocket = async () => false;
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://party.example/api/parties/AB12CD/leave');
+    assert.equal(options.method, 'POST');
+    return { ok: true };
+  });
+
+  assert.equal(await partyClient.end(), true);
+  assert.deepEqual(fetched, ['1583972980982030448', 'announcement-message']);
+  assert.deepEqual(deleted, ['announcement-message']);
+  assert.equal(store.state.party, null);
+});
+
+test('removes the announcement when the BitChord server reports that the party ended', async () => {
+  const deleted = [];
+  const state = {
+    party: {
+      code: 'AB12CD',
+      token: 'party-token',
+      announcementChannelId: '1583972980982030448',
+      announcementMessageId: 'announcement-message',
+    },
+  };
+  const store = {
+    state,
+    async update(mutator) { await mutator(this.state); },
+  };
+  const client = {
+    channels: {
+      async fetch(channelId) {
+        assert.equal(channelId, '1583972980982030448');
+        return {
+          messages: {
+            async fetch(messageId) {
+              assert.equal(messageId, 'announcement-message');
+              return { async delete() { deleted.push(messageId); } };
+            },
+          },
+        };
+      },
+    },
+  };
+  const partyClient = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'test-app',
+    store,
+    client,
+  });
+
+  assert.equal(await partyClient.handleServerEndedParty('AB12CD'), true);
+  assert.deepEqual(deleted, ['announcement-message']);
+  assert.equal(store.state.party, null);
+});
+
