@@ -216,9 +216,7 @@ export class BitChordPartyClient {
     }
     if (response.status === 404 || response.status === 401) {
       console.warn(`[party] Saved party ${party.code} is no longer valid (HTTP ${response.status}); clearing the stale session. Use /party create to start a new one.`);
-      await this.store.update((state) => {
-        if (state.party?.code === party.code) state.party = null;
-      });
+      await this.handleServerEndedParty(party.code);
       return false;
     }
     if (!response.ok) {
@@ -341,7 +339,10 @@ export class BitChordPartyClient {
       console.warn(`[party] Server error: ${sanitizeText(frame.message || frame.error, 150)}`);
     }
     if (frame.type === 'bye') {
-      console.warn('[party] The BitChord party server ended this membership.');
+      console.warn('[party] The BitChord party server ended this membership; removing its announcement.');
+      void this.handleServerEndedParty(partyCode).catch((error) => {
+        console.warn(`[party] Could not finish server-ended party cleanup: ${sanitizeText(error?.message || error, 180)}`);
+      });
     }
   }
 
@@ -485,6 +486,54 @@ export class BitChordPartyClient {
     });
   }
 
+  async deleteAnnouncement(party) {
+    const channelId = party?.announcementChannelId;
+    const messageId = party?.announcementMessageId;
+    if (!channelId || !messageId || !this.client?.channels?.fetch) return false;
+
+    try {
+      const channel = await this.client.channels.fetch(channelId);
+      if (!channel?.messages?.fetch) {
+        throw new Error('The saved announcement channel does not support message lookup.');
+      }
+      let message;
+      try {
+        message = await channel.messages.fetch(messageId);
+      } catch (error) {
+        // The message may already have been manually deleted.
+        if (Number(error?.code) === 10008) return true;
+        throw error;
+      }
+      await message.delete();
+      console.info(`[party] Deleted the announcement message for party ${party.code}.`);
+      return true;
+    } catch (error) {
+      // A deleted channel also means there is no remaining announcement to clean up.
+      if (Number(error?.code) === 10003) return true;
+      console.warn(`[party] Could not delete the announcement for party ${party?.code || 'unknown'}: ${sanitizeText(error?.message || error, 180)}`);
+      return false;
+    }
+  }
+
+  async handleServerEndedParty(partyCode) {
+    const party = this.current;
+    if (!party?.code || party.code !== partyCode || this.stopping) return false;
+
+    this.stopping = true;
+    clearTimeout(this.reconnectTimer);
+    clearInterval(this.pingTimer);
+    this.socket?.close(1000, 'BitChord party ended by server');
+    this.socket = null;
+
+    await this.deleteAnnouncement(party);
+    this.lastPlaybackSeqByParty.delete(partyCode);
+    this.inFlightPlaybackSeqByParty.delete(partyCode);
+    this.settleCapacityWaiter(partyCode, new Error('The BitChord party ended before its capacity was confirmed.'));
+    await this.store.update((state) => {
+      if (state.party?.code === partyCode) state.party = null;
+    });
+    return true;
+  }
 
   async end() {
     const party = this.current;
@@ -519,10 +568,13 @@ export class BitChordPartyClient {
         console.warn(`[party] Leave request returned ${response.status}: ${body.message || body.error || 'unknown error'}`);
       }
     } finally {
+      await this.deleteAnnouncement(party);
       this.lastPlaybackSeqByParty.delete(party.code);
       this.inFlightPlaybackSeqByParty.delete(party.code);
       this.settleCapacityWaiter(party.code, new Error('The BitChord party ended before its capacity was confirmed.'));
-      await this.store.update((state) => { state.party = null; });
+      await this.store.update((state) => {
+        if (state.party?.code === party.code) state.party = null;
+      });
     }
     return true;
   }
