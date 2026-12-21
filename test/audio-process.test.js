@@ -52,3 +52,28 @@ test('waitForFirstAudioChunk does not kill a decoder that already exited', async
   assert.equal(child.killed, false);
   child.stdout.destroy();
 });
+
+
+test('waitForBufferedAudio accumulates a stable PCM prebuffer before resolving', async () => {
+  const { waitForBufferedAudio } = await import('../src/services/audio-player.js');
+  const child = fakeChild();
+  const pending = waitForBufferedAudio(child, { targetBytes: 8, timeoutMs: 100, label: 'test decoder' });
+  child.stdout.write(Buffer.from([1, 2, 3, 4]));
+  child.stdout.write(Buffer.from([5, 6, 7, 8]));
+
+  const buffered = await pending;
+  assert.deepEqual(buffered, Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]));
+  assert.equal(child.stdout.isPaused(), true);
+  child.stdout.destroy();
+});
+
+test('waitForBufferedAudio rejects when the decoder closes before the target buffer', async () => {
+  const { waitForBufferedAudio } = await import('../src/services/audio-player.js');
+  const child = fakeChild();
+  const pending = waitForBufferedAudio(child, { targetBytes: 16, timeoutMs: 100, label: 'test decoder' });
+  child.stdout.write(Buffer.from([1, 2, 3, 4]));
+  child.emit('close', 1, 'SIGTERM');
+
+  await assert.rejects(pending, /exited before the audio buffer was ready/);
+  child.stdout.destroy();
+});

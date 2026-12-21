@@ -43,3 +43,20 @@ test('silences only the outgoing Discord PCM while preserving the internal audio
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(output.some((byte) => byte !== 0), 'unmuting should restore PCM without restarting playback');
 });
+
+
+test('allocates a 1.5 second PCM jitter buffer by default', () => {
+  const mixer = new PcmMixer();
+  assert.equal(mixer.bufferMilliseconds, 1500);
+  assert.equal(mixer.readableHighWaterMark, 288000);
+  assert.equal(mixer.writableHighWaterMark, 288000);
+  mixer.destroy();
+});
+
+test('allows a smaller configured PCM jitter buffer', () => {
+  const mixer = new PcmMixer({ bufferMilliseconds: 500 });
+  assert.equal(mixer.bufferMilliseconds, 500);
+  assert.equal(mixer.readableHighWaterMark, 96000);
+  assert.equal(mixer.writableHighWaterMark, 96000);
+  mixer.destroy();
+});

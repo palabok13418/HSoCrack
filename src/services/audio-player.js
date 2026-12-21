@@ -206,7 +206,7 @@ export class AudioService {
         return;
       }
       this.clearAutoMixTimer();
-      if (this.currentProcess) this.stopProcess();
+      if (this.currentProcess || this.liveStream || this.mixer) this.stopProcess();
       const ended = this.store.state.current;
       await this.store.update((state) => {
         if (ended) {
@@ -581,34 +581,149 @@ export class AudioService {
     }
   }
 
-  async startStream(url, track, { startSeconds = 0 } = {}) {
-    const args = ['-hide_banner', '-loglevel', 'error'];
-    if (Number.isFinite(startSeconds) && startSeconds > 0) args.push('-ss', String(startSeconds));
-    args.push(
-      '-threads', '1', '-re', '-i', url,
-      '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
-      '-f', 's16le', 'pipe:1',
-    );
-    const process = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    this.currentProcess = process;
-    process.stderr.on('data', (data) => {
+  isLiveStreamCurrent(context) {
+    return Boolean(context && this.liveStream === context &&
+      context.generation === this.playbackGeneration &&
+      this.store.state.current?.id === context.track?.id);
+  }
+
+  getLivePlaybackPosition(context) {
+    const playedMs = Number(this.player?.state?.playbackDuration);
+    if (Number.isFinite(playedMs) && playedMs >= 0) {
+      return Math.max(context.trackStartSeconds || 0, (context.trackStartSeconds || 0) + playedMs / 1000);
+    }
+    const startedAt = Number(this.store.state.currentStartedAt) || context.startedAt || Date.now();
+    const pauseAt = Number(this.store.state.currentPausedAt) || Date.now();
+    return Math.max(context.trackStartSeconds || 0, (pauseAt - startedAt) / 1000);
+  }
+
+  async attachTrackDecoder(context, url, decoderStartSeconds) {
+    const child = spawn(this.ffmpeg, buildFfmpegAudioArgs(url, { startSeconds: decoderStartSeconds }), {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    context.process = child;
+    this.currentProcess = child;
+
+    child.stderr.on('data', (data) => {
       const message = sanitizeText(data.toString(), 260);
       if (message) console.warn(`[ffmpeg] ${message}`);
     });
-    process.on('error', (error) => console.error(`[ffmpeg] Failed to start: ${error.message}`));
-    process.on('spawn', () => {
-      console.info(`[ffmpeg] Decoder process started (pid=${process.pid ?? 'unknown'}).`);
+    child.once('error', (error) => {
+      console.warn('[ffmpeg] Decoder process error: ' + sanitizeText(error?.message || error, 180));
     });
-    process.on('close', (code, signal) => {
-      if (process.intentionalAutoMixHandoff && signal === 'SIGKILL') {
+    child.once('spawn', () => {
+      console.info(`[ffmpeg] Decoder process started (pid=${child.pid ?? 'unknown'}).`);
+    });
+    child.once('close', (code, signal) => {
+      if (child.intentionalAutoMixHandoff && signal === 'SIGKILL') {
         console.info('[ffmpeg] Previous decoder stopped after AutoMix took over.');
         return;
       }
-      console.warn(`[ffmpeg] Decoder process closed (code=${code ?? 'null'}, signal=${signal || 'none'}).`);
-      if (this.currentProcess === process && code !== 0) {
-        console.warn('[ffmpeg] Decoder stopped before completing the stream.');
+      if (!this.isLiveStreamCurrent(context) || context.process !== child) return;
+      context.process = null;
+      if (this.currentProcess === child) this.currentProcess = null;
+      if (!context.started) return;
+
+      const position = this.getLivePlaybackPosition(context);
+      const duration = Number(context.track?.duration);
+      const endedNaturally = code === 0 &&
+        (!Number.isFinite(duration) || duration <= 0 || position >= duration - 1.5);
+      if (endedNaturally) {
+        console.info('[ffmpeg] Track decoder reached the end of the audio stream.');
+        if (this.liveStream === context) this.liveStream = null;
+        if (!context.mixer.destroyed && !context.mixer.writableEnded) context.mixer.end();
+        return;
       }
+
+      const detail = 'code=' + (code ?? 'null') + ', signal=' + (signal || 'none');
+      console.warn('[ffmpeg] Stream ended before the track completed (' + detail + '); attempting live recovery.');
+      if (context.repairing) {
+        context.repairPending = true;
+        return;
+      }
+      void this.repairLiveStream(context, detail);
     });
+
+    let initialBuffer;
+    try {
+      initialBuffer = await waitForBufferedAudio(child, {
+        targetBytes: STREAM_PREBUFFER_BYTES,
+        timeoutMs: 12000,
+        label: 'FFmpeg',
+      });
+    } catch (error) {
+      if (context.process === child) context.process = null;
+      if (this.currentProcess === child) this.currentProcess = null;
+      if (!child.killed && child.exitCode == null) child.kill('SIGKILL');
+      throw error;
+    }
+
+    if (!this.isLiveStreamCurrent(context) || context.process !== child) {
+      if (!child.killed && child.exitCode == null) child.kill('SIGKILL');
+      throw new Error('The audio decoder was superseded before its buffer was ready.');
+    }
+
+    context.mixer.write(initialBuffer);
+    child.stdout.pipe(context.mixer, { end: false });
+    context.url = url;
+    return child;
+  }
+
+  async repairLiveStream(context, reason = 'stream interruption') {
+    if (!this.isLiveStreamCurrent(context)) return false;
+    if (context.repairing) {
+      context.repairPending = true;
+      return false;
+    }
+
+    context.repairing = true;
+    const maxAttempts = 3;
+    let lastError = reason;
+    try {
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (!this.isLiveStreamCurrent(context)) return false;
+        await new Promise((resolve) => setTimeout(resolve, [180, 420, 850][attempt]));
+        if (!this.isLiveStreamCurrent(context)) return false;
+
+        try {
+          // Ask the addon for a fresh signed URL after the decoder has failed.
+          const fresh = await this.addon.stream(context.track);
+          if (!fresh?.url) throw new Error('The addon did not return a replacement audio URL.');
+
+          // Append replacement PCM after the frames already queued in the mixer.
+          const queuedBytes = Math.max(0, Number(context.mixer.readableLength) || 0) +
+            Math.max(0, Number(context.mixer.writableLength) || 0);
+          const startAt = this.getLivePlaybackPosition(context) + queuedBytes / PCM_BYTES_PER_SECOND;
+          await this.attachTrackDecoder(context, fresh.url, startAt);
+          console.info('[audio] Live stream repaired for ' + trackLabel(context.track) +
+            ' at ' + startAt.toFixed(2) + 's.');
+
+          if (context.repairPending) {
+            context.repairPending = false;
+            queueMicrotask(() => void this.repairLiveStream(context, 'decoder ended during recovery'));
+          }
+          return true;
+        } catch (error) {
+          lastError = error;
+          console.warn('[audio] Live stream recovery attempt ' + (attempt + 1) + '/' +
+            maxAttempts + ' failed: ' + sanitizeText(error?.message || error, 180));
+        }
+      }
+    } finally {
+      context.repairing = false;
+    }
+
+    if (this.isLiveStreamCurrent(context)) {
+      console.error('[audio] Live recovery exhausted for ' + trackLabel(context.track) +
+        ': ' + sanitizeText(lastError?.message || lastError, 180));
+      if (!context.mixer.destroyed && !context.mixer.writableEnded) context.mixer.end();
+      this.liveStream = null;
+    }
+    return false;
+  }
+
+  async startStream(url, track, { startSeconds = 0 } = {}) {
     const mixer = this.createPcmMixer();
     if (this.pendingPartyTail?.length) {
       mixer.enqueueEchoTail(this.pendingPartyTail);
@@ -619,21 +734,39 @@ export class AudioService {
       inputType: StreamType.Raw,
       metadata: track,
     });
+    const normalizedStart = Math.max(0, Number(startSeconds) || 0);
+    const context = {
+      track,
+      mixer,
+      resource,
+      url,
+      trackStartSeconds: normalizedStart,
+      startedAt: Date.now() - normalizedStart * 1000,
+      generation: this.playbackGeneration,
+      process: null,
+      repairing: false,
+      repairPending: false,
+      started: false,
+    };
+    this.liveStream = context;
 
-    // Kill a stalled decoder rather than leaving an orphan process behind.
-    let firstChunk;
     try {
-      firstChunk = await waitForFirstAudioChunk(process, { timeoutMs: 12000, label: 'FFmpeg' });
+      await this.attachTrackDecoder(context, url, normalizedStart);
+      if (!this.isLiveStreamCurrent(context)) throw new Error('The audio stream was superseded before playback started.');
+      this.player.play(resource);
+      context.started = true;
+      console.info('[audio] Buffered PCM stream ready: ' + trackLabel(track) +
+        ' (' + formatDuration(track.duration) + '; ' + STREAM_PREBUFFER_BYTES + ' bytes prebuffered).');
     } catch (error) {
-      if (this.currentProcess === process) this.currentProcess = null;
+      if (context.process && !context.process.killed && context.process.exitCode == null) {
+        context.process.kill('SIGKILL');
+      }
+      if (this.liveStream === context) this.liveStream = null;
+      if (this.currentProcess === context.process) this.currentProcess = null;
       if (this.mixer === mixer) this.mixer = null;
+      if (!mixer.destroyed) mixer.destroy();
       throw error;
     }
-
-    mixer.write(firstChunk);
-    process.stdout.pipe(mixer);
-    this.player.play(resource);
-    console.info(`[audio] PCM stream ready: ${trackLabel(track)} (${formatDuration(track.duration)}; first chunk ${firstChunk.length} bytes).`);
   }
 
 
@@ -941,7 +1074,17 @@ export class AudioService {
     });
     const args = [
       '-hide_banner', '-loglevel', 'error',
+      '-reconnect', '1', '-reconnect_streamed', '1',
+      '-reconnect_on_network_error', '1',
+      '-reconnect_on_http_error', '429,500,502,503,504',
+      '-reconnect_delay_max', '1', '-reconnect_max_retries', '3',
+      '-rw_timeout', '4000000',
       '-threads', '1', '-ss', String(currentPosition), '-i', outgoingStream.url,
+      '-reconnect', '1', '-reconnect_streamed', '1',
+      '-reconnect_on_network_error', '1',
+      '-reconnect_on_http_error', '429,500,502,503,504',
+      '-reconnect_delay_max', '1', '-reconnect_max_retries', '3',
+      '-rw_timeout', '4000000',
       '-threads', '1', '-ss', String(cue), '-i', incomingStream.url,
       '-filter_threads', '1', '-filter_complex_threads', '1',
       '-filter_complex', filter,
@@ -1005,6 +1148,7 @@ export class AudioService {
       process.kill('SIGKILL');
       return false;
     }
+    this.liveStream = null;
     this.currentProcess = process;
     this.mixer = mixer;
     this.player.play(resource);
@@ -1026,6 +1170,9 @@ export class AudioService {
 
   stopProcess() {
     const process = this.currentProcess;
+    const liveStream = this.liveStream;
+    this.liveStream = null;
+    if (liveStream) liveStream.cancelled = true;
     this.currentProcess = null;
     this.mixer = null;
     if (process && !process.killed) process.kill('SIGKILL');

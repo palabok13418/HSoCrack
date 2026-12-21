@@ -4,8 +4,15 @@ import { Transform } from 'node:stream';
 // Audio is never written to disk. Input/output is signed 16-bit little-endian,
 // 48 kHz stereo (the Discord voice raw PCM format).
 export class PcmMixer extends Transform {
-  constructor() {
-    super();
+  constructor({ bufferMilliseconds = 1500 } = {}) {
+    const bufferBytes = Math.max(1920, Math.floor(Number(bufferMilliseconds) * 192));
+    // Keep decoded PCM ahead of Discord's 20 ms playback clock so brief
+    // network/decoder jitter does not immediately drain the audio resource.
+    super({
+      readableHighWaterMark: bufferBytes,
+      writableHighWaterMark: bufferBytes,
+    });
+    this.bufferMilliseconds = bufferBytes / 192;
     this.speech = [];
     this.current = null;
     this.offset = 0;
