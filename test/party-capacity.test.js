@@ -2,23 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BitChordPartyClient, partyCapacityForVoiceChannel } from '../src/services/party-client.js';
 
-test('always creates an 8-member party regardless of voice-channel population', () => {
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 2 } }), 8);
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 5 } }), 8);
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 8);
+test('always creates a 10-member party regardless of voice-channel population', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 2 } }), 10);
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 5 } }), 10);
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 28 } }), 10);
 });
 
-test('rejects a party capacity above the configured 8-member limit', async () => {
+test('rejects a party capacity above the configured 10-member limit', async () => {
   const partyClient = new BitChordPartyClient({
     server: 'https://party.example',
     appId: 'test-app',
     store: { state: { deviceId: 'device-id', party: null } },
   });
-  await assert.rejects(partyClient.create({ maxMembers: 9 }), /capacity must use the configured setting/);
+  await assert.rejects(partyClient.create({ maxMembers: 11 }), /capacity must use the configured setting/);
 });
 
-test('keeps the fixed 8-member capacity even with only the bot in voice', () => {
-  assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 8);
+test('keeps the fixed 10-member capacity even with only the bot in voice', () => {
+  assert.equal(partyCapacityForVoiceChannel({ members: { size: 1 } }), 10);
 });
 
 test('rejects a missing configured voice channel', () => {
@@ -71,21 +71,21 @@ test('includes maxMembers in the party creation payload', async (t) => {
           code: 'AB12CD',
           token: 'party-token',
           you: { memberId: 'host-member' },
-          party: { maxMembers: 8, members: [] },
+          party: { maxMembers: 10, members: [] },
         };
       },
     };
   });
 
-  const created = await partyClient.create({ maxMembers: 8 });
-  assert.equal(requestBody.maxMembers, 8);
+  const created = await partyClient.create({ maxMembers: 10 });
+  assert.equal(requestBody.maxMembers, 10);
   assert.equal(requestBody.displayName, 'HSoCrack Server Display Name');
   assert.equal(requestBody.avatarUrl, discordAvatarUrl);
   assert.equal(requestBody.userId, 'discord-app:test-app');
   assert.equal(requestBody.deviceId, 'discord-device');
-  assert.equal(created.maxMembers, 8);
+  assert.equal(created.maxMembers, 10);
   assert.equal(created.inviteUrl, 'https://party.example/invite/AB12CD');
-  assert.equal(store.state.party.maxMembers, 8);
+  assert.equal(store.state.party.maxMembers, 10);
 });
 
 
@@ -162,7 +162,7 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
 });
 
 
-test('raises an existing BitChord party to 8 and waits for server confirmation', async () => {
+test('raises an existing BitChord party to 10 and waits for server confirmation', async () => {
   const store = {
     state: {
       party: {
@@ -182,17 +182,17 @@ test('raises an existing BitChord party to 8 and waits for server confirmation',
   partyClient.waitForSocket = async () => true;
   partyClient.control = (action, fields) => {
     assert.equal(action, 'setMaxMembers');
-    assert.deepEqual(fields, { maxMembers: 8 });
+    assert.deepEqual(fields, { maxMembers: 10 });
     queueMicrotask(() => partyClient.handleFrame({
       type: 'members',
       members: [],
-      maxMembers: 8,
+      maxMembers: 10,
     }, 'AB12CD'));
     return true;
   };
 
   assert.equal(await partyClient.ensureMaxMembers(), true);
-  assert.equal(store.state.party.maxMembers, 8);
+  assert.equal(store.state.party.maxMembers, 10);
 });
 
 test('deletes the linked Discord announcement when the BitChord party ends', async (t) => {

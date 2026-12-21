@@ -53,7 +53,6 @@ export class CommandHandler {
 
   async publishPartyAnnouncement(party) {
     const channelId = this.config.partyAnnouncementChannelId;
-    if (!channelId) return null;
     const channel = await this.client.channels.fetch(channelId);
     if (!channel?.isTextBased?.() || typeof channel.send !== 'function' ||
         channel.guild?.id !== this.config.guildId()) {
@@ -185,7 +184,7 @@ export class CommandHandler {
         const party = await this.party.create({ maxMembers });
         await this.idleCleanup.refresh();
 
-        if (this.config.partyAnnouncementChannelId && !this.party.current?.announcementMessageId) {
+        if (!this.party.current?.announcementMessageId) {
           try {
             const announcement = await this.publishPartyAnnouncement(party);
             if (announcement?.id) {
@@ -197,16 +196,12 @@ export class CommandHandler {
               });
             }
           } catch (error) {
-            console.warn('[party] Could not post the QR announcement in channel ' + this.config.partyAnnouncementChannelId + ': ' + sanitizeText(error?.message || error, 180));
-            throw new Error('BitChord party ' + party.code + ' was created, but its announcement could not be posted. Check the bot permissions in <#' + this.config.partyAnnouncementChannelId + '> and run /start party again to retry.');
+            console.warn(`[party] Could not post the QR announcement in channel ${this.config.partyAnnouncementChannelId}: ${sanitizeText(error?.message || error, 180)}`);
+            throw new Error(`BitChord party ${party.code} was created, but its announcement could not be posted. Check the bot's permissions in <#${this.config.partyAnnouncementChannelId}> and run /start party again to retry.`);
           }
         }
 
-        const partyInviteUrl = 'https://bitchord-8bw.pages.dev/invite/' + encodeURIComponent(party.code);
-        const confirmation = this.config.partyAnnouncementChannelId
-          ? 'BitChord party created.'
-          : 'BitChord party created.\nParty code: ' + party.code + '\nInvite: ' + partyInviteUrl;
-        return this.respond(confirmation, source);
+        return this.respond('BitChord party created.', source);
       }
       case 'party-end': {
         await this.requireControl(member, 'party');
@@ -254,7 +249,7 @@ export class CommandHandler {
           `Playback: ${current ? trackLabel(current) : 'idle'}`,
           `Queue: ${this.store.state.queue.length} upcoming songs`,
           `Loop: ${this.store.state.loopMode || 'off'}`,
-          `Voice recognition: ${(this.speech.isEnabled?.(this.config.guildId()) ?? this.speech.enabled) ? 'ONNX model active (wake phrase: Hey Bit)' : 'disabled'}`,
+          `Voice recognition: ${this.speech.enabled ? 'ONNX model active (wake phrase: Hey Bit)' : 'disabled'}`,
           `AutoMix: ${this.audio.autoMix?.status || 'unavailable'} (beat, harmonic-key and vocal-band analysis)`,
           `BitChord party: ${party ? party.code : 'not created'}`,
           `Empty-channel reset: ${idle.timeoutMinutes} minutes after the last member leaves`,
@@ -364,7 +359,7 @@ export class CommandHandler {
     }
     if (!interaction.isChatInputCommand()) return;
     if (interaction.guildId !== this.config.guildId()) {
-      await interaction.reply({ content: 'This server is not configured for HSoCrack.', ephemeral: true }).catch(() => {});
+      await interaction.reply({ content: 'This bot is configured for one fixed server.', ephemeral: true }).catch(() => {});
       return;
     }
 
@@ -402,12 +397,8 @@ export class CommandHandler {
         const subcommand = interaction.options.getSubcommand();
         text = await this.execute(subcommand === 'everything' ? 'end-everything' : 'party-end', { member, userId, source: 'slash' });
       } else if (name === 'start') {
-        const result = await this.execute('party-create', { member, userId, source: 'slash' });
-        if (this.config.partyAnnouncementChannelId) {
-          await interaction.deleteReply().catch(() => {});
-        } else {
-          await interaction.editReply({ content: String(result).slice(0, 1900), embeds: [], components: [] });
-        }
+        await this.execute('party-create', { member, userId, source: 'slash' });
+        await interaction.deleteReply().catch(() => {});
         return;
       } else if (name === 'save') {
         text = await this.execute('save', { member, userId, source: 'slash' });

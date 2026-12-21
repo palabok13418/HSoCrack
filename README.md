@@ -17,32 +17,18 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/previous` | Play the previous song in playback history. |
 | `/stop` | Stop playback and clear the queue. |
 | `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a BitChord party, this uses the live party queue shared by its devices. |
-| `/mute` | During a shared BitChord party, silence HSoCrack's Discord audio output for everyone in that server's fixed voice channel without pausing party playback. Each caller's mute request clears when they leave that channel; running `/mute` again toggles their request off. |
+| `/mute` | During a shared BitChord party, silence HSoCrack's Discord audio output for everyone in the fixed voice channel without pausing party playback. Each caller's mute request clears when they leave the voice channel; running `/mute` again toggles their request off. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a standard, invite-code BitChord party hosted by the bot, then post its QR code, party code, and app/site links in the configured announcement channel. |
 | `/end party` | End the bot-hosted BitChord party. |
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
-| `/save` | Any member of a configured server can protect that server's playback state from automatic cleanup until the next midnight in the configured time zone. |
+| `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
 `/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
 
-## Multi-server configuration
-
-HSoCrack can run in the **main server plus up to 10 additional Discord servers**. Each server has its own permanent voice channel, independent playback queue and history, separate saved state file, BitChord party session, mute requests, voice-channel status, and automatic empty-channel cleanup. A command in one server never controls another server's playback.
-
-The main server keeps the original variables:
-
-- `DISCORD_GUILD_ID`
-- `DISCORD_VOICE_CHANNEL_ID`
-- `BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID`
-
-For each additional server, use a matching numeric suffix from `_1` through `_10`, for example `DISCORD_GUILD_ID_1` with `DISCORD_VOICE_CHANNEL_ID_1`. **Every configured guild ID requires its matching voice-channel ID.** The optional `BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID_N` sets where that server's party QR announcement is posted. When it is blank, `/start party` returns the party code and invite link privately instead.
-
-The main server continues using `STATE_FILE` (by default `data/state.json`). Additional servers automatically use separate files named `state.<guild-id>.json` in the same directory. Keep the data directory persistent on FadeHost so each server's queue, settings, and party session survive restarts. The bot registers the slash commands separately in every configured server and rejects commands from servers that are not on the allowlist.
-
 ## Automatic empty-channel cleanup
 
-The bot watches each server's configured, fixed voice channel independently. If HSoCrack is the **only participant left** in that server's channel and there is playback state or a hosted party, that server's **10-minute** countdown begins.
+The bot watches its configured, fixed voice channel. If the bot is the **only participant left** in the fixed voice channel and there is playback state or a hosted party, a **10-minute** countdown begins.
 
 When the countdown expires, the bot:
 - Stops the current stream.
@@ -52,7 +38,7 @@ When the countdown expires, the bot:
 
 If any other member joins the fixed voice channel before the countdown expires, the countdown is cancelled. If the bot is moved or disconnected from that channel, it does not count time while it is absent.
 
-Set `EMPTY_VOICE_TIMEOUT_MINUTES` to a value from **5 to 10** (default `10`). The `/save` command is available to any member of the server where it is run. It protects playback until the next midnight in `IDLE_SAVE_TIMEZONE`, which defaults to `America/Los_Angeles`. After that time, if the bot is still alone, a fresh empty-channel countdown begins. The save expiry is persisted across bot restarts.
+Set `EMPTY_VOICE_TIMEOUT_MINUTES` to a value from **5 to 10** (default `10`). The `/save` command is available to any member of the configured Discord server. It protects playback until the next midnight in `IDLE_SAVE_TIMEZONE`, which defaults to `America/Los_Angeles`. After that time, if the bot is still alone, a fresh empty-channel countdown begins. The save expiry is persisted across bot restarts.
 
 ## Voice commands
 
@@ -82,7 +68,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 
 ## Playback and addon behavior
 
-- Fixed voice channels: the bot joins the configured channel in every allowed server on startup and reconnects independently if moved or disconnected. There are no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
+- Fixed voice channel: the bot joins the configured channel on startup and reconnects if moved or disconnected. There are no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
 - Ordered song-source chain: primary Ephemera plus up to two optional BitChord addon manifests, followed by Jamendo and Audius when enabled. Search and party-title matching continue across sources; stream failures trigger a fresh title-and-artist lookup and only a matching recording is played.
 - Jamendo: optional full-length MP3 VBR fallback using `JAMENDO_CLIENT_ID` from [Jamendo's developer portal](https://devportal.jamendo.com/). Only supported Creative Commons licences are selected. The API is for non-commercial use; follow each track's attribution/licence conditions. Its catalogue does not include every mainstream release.
 - Audius: optional additional source. Discord voice redistribution is disabled by default; set `AUDIUS_RESTREAM_AUTHORIZED=true` only after verifying permission to relay selected tracks. A public stream URL is not itself redistribution permission.
@@ -90,32 +76,32 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
-- Persistent queue, playback history, settings, party membership, and `/save` expiry are stored separately for each server. The main server uses `data/state.json`; additional servers use `data/state.<guild-id>.json`.
+- Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
 - AutoMix analyzes 30-second outro/intro excerpts with the Beat This! ONNX beat/downbeat model plus a separate chroma-based musical-key estimate and vocal-band DSP pass. It only blends confident beat grids, rejects confidently distant Camelot keys, shortens overlaps when both excerpts have high vocal-band activity, and uses pitch-preserving FFmpeg tempo correction up to 8% during the overlap before restoring normal speed. The outgoing tail gets a decaying reverb/delay, and the incoming track is briefly ducked when vocal-band activity overlaps. These key/vocal metrics are conservative spectral heuristics, not a second neural model or true vocal stem separation.
 - Lyric Mixing is a sub-feature of AutoMix. For both songs, it tries syllable/rich-sync lyric sources in this order: lrc.red, PaxSenix, BiniLyrics, BetterLyrics, LyricsPlus, then Unison. It only accepts TTML with real timed spans; unsynced text and line-only results are rejected. The planner compares common words/phrases with each song's distinct words, looks for a safe end-of-phrase boundary in the outgoing song, and places the incoming lyric cue near a downbeat. Shared phrases can produce a call-and-response transition; otherwise it favors a phrase-contrast blend. Lyrics are processed transiently in memory and are not written to the bot's persistent state or printed in logs. If either song has no usable syllable timing, AutoMix keeps its existing beat/key/vocal plan rather than failing the transition.
 - During a BitChord party, the bot does not change the party server's shared song timing or tempo. While the current party song plays, it resolves and analyzes the next remote queue item and caches its stream URL; when BitChord announces that song, HSoCrack reuses the prepared track and cached URL and adds a short delayed tail from the previous Discord audio. The party clients remain in control of the shared playback clock.
 
-The bot updates each server's fixed voice-channel status to `{Song Name} • {Artist Name}` when that server's current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in every configured channel. The `/mute` command silences only the bot's Discord-facing PCM output for the server where it was used; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
+The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The `/mute` command silences only the bot's Discord-facing PCM output; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
 
 ## Requirements and setup
 
 - Node.js 22.12 or newer.
 - A Discord bot application and bot token.
-- One main Discord server ID and its voice-channel ID; up to 10 additional server/voice-channel pairs are optional.
+- A fixed Discord server ID and voice-channel ID.
 - FFmpeg (provided by `ffmpeg-static` by default).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
 
 1. Copy `.env.example` to `.env`.
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
-3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID` for the main server. Add matching `DISCORD_GUILD_ID_N` and `DISCORD_VOICE_CHANNEL_ID_N` pairs for any additional servers (suffixes `_1` through `_10`). Set `BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID_N` only when you want that server's QR announcement posted to a channel.
+3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in FadeHost environment variables; never paste them into chat or commit them.
 5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
 
-The bot registers these slash commands automatically in every configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. The BitChord announcement channel also needs View Channel, Send Messages, Embed Links, and Attach Files. It does not need Message Content Intent because text commands have been removed.
+The bot registers these slash commands automatically to the one configured server on startup. The OAuth2 install link needs the `bot` and `applications.commands` scopes. Required bot permissions include View Channel, Connect, Speak, and Set Voice Channel Status. The BitChord announcement channel also needs View Channel, Send Messages, Embed Links, and Attach Files. It does not need Message Content Intent because text commands have been removed.
 
 ## Addon troubleshooting
 
@@ -128,9 +114,9 @@ Use only sources that explicitly permit server-side/headless clients. Search con
 
 ## BitChord party behavior
 
-The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot creates a standard BitChord party through the normal `POST /api/parties` endpoint and joins as its host device. After a new party is created, HSoCrack posts a PNG QR code and an embed containing one clickable link to that party's invite page plus **[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)** in Discord channel `1583972980982030448` by default. The QR embed has no heading or image alt text, and the invite link appears only once (there is no duplicate invite button). Discord does not support assigning a custom link directly to the embedded QR image. Set `BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID` to override it for the main server, and use the matching suffixed variable for additional servers. The bot needs View Channel, Send Messages, Embed Links, and Attach Files permissions in each configured announcement channel. If an additional server has no announcement channel configured, the bot sends its party code and invite link in the command's private reply. The announcement is recorded in party state so repeated `/start party` commands do not post duplicates; when an announcement fails, running the command again retries it. The slash command's temporary success reply is deleted after the announcement is posted. Its BitChord member name is **HSoCrack**, and its member avatar is taken directly from the Discord bot account's current profile picture. The avatar is requested as a 256 px PNG; when HSoCrack reconnects to a saved party, it refreshes the same member identity using the saved party token rather than adding another device. The returned invite link opens the regular BitChord invite page and deep-links into the BitChord app, so you can join the room with its code. HSoCrack reconnects only to the party it created; it does not take over or join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
+The configured default party API is `https://api.bitchord.kushagrasingh.in`. The bot creates a standard BitChord party through the normal `POST /api/parties` endpoint and joins as its host device. After a new party is created, HSoCrack posts a PNG QR code and an embed containing one clickable link to that party's invite page plus **[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)** in Discord channel `1583972980982030448` by default. The QR embed has no heading or image alt text, and the invite link appears only once (there is no duplicate invite button). Discord does not support assigning a custom link directly to the embedded QR image. Set `BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID` to override it. The bot needs View Channel, Send Messages, Embed Links, and Attach Files permissions in that channel. The announcement is recorded in party state so repeated `/start party` commands do not post duplicates; when an announcement fails, running the command again retries it. The slash command's temporary success reply is deleted after the announcement is posted. Its BitChord member name is **HSoCrack**, and its member avatar is taken directly from the Discord bot account's current profile picture. The avatar is requested as a 256 px PNG; when HSoCrack reconnects to a saved party, it refreshes the same member identity using the saved party token rather than adding another device. The returned invite link opens the regular BitChord invite page and deep-links into the BitChord app, so you can join the room with its code. HSoCrack reconnects only to the party it created; it does not take over or join a party created by another user. Party members' devices must be able to resolve the track ID through an installed source for synchronized playback to work on those devices.
 
-When another BitChord member starts or changes the party's current song, HSoCrack reads the party playback state, searches each configured addon using title-plus-artist and title-only queries, and tolerates standard featured-artist/version metadata, and plays that audio into the fixed Discord voice channel assigned to that same server's session. Remote pause, resume, and seek changes are mirrored when the matching track is loaded. Queue snapshots and queue changes are also read from the hosted party, so `/queue` reflects additions and reordering made on BitChord devices; playback state updates keep the active queue index current. HSoCrack does not send an empty `setQueue` frame when a party starts: the current Go backend can serialise that as `items: null` instead of the required empty array. When clearing an existing remote queue, HSoCrack uses BitChord's `queueClear` action so the backend retains an array. The bot ignores its own echoed BitChord updates so the Discord-to-party and party-to-Discord paths do not loop. The bot does not capture or relay BitChord's device audio; it resolves a separate stream through the configured addons.
+When another BitChord member starts or changes the party's current song, HSoCrack reads the party playback state, searches each configured addon using title-plus-artist and title-only queries, and tolerates standard featured-artist/version metadata, and plays that audio into its fixed Discord voice channel. Remote pause, resume, and seek changes are mirrored when the matching track is loaded. Queue snapshots and queue changes are also read from the hosted party, so `/queue` reflects additions and reordering made on BitChord devices; playback state updates keep the active queue index current. HSoCrack does not send an empty `setQueue` frame when a party starts: the current Go backend can serialise that as `items: null` instead of the required empty array. When clearing an existing remote queue, HSoCrack uses BitChord's `queueClear` action so the backend retains an array. The bot ignores its own echoed BitChord updates so the Discord-to-party and party-to-Discord paths do not loop. The bot does not capture or relay BitChord's device audio; it resolves a separate stream through the configured addons.
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 

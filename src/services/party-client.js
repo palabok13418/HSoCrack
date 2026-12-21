@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
 import { uuid, sleep, sanitizeText } from '../utils.js';
 
-const MAX_PARTY_MEMBERS = 8;
+const MAX_PARTY_MEMBERS = 10;
 
 function normalizePartyQueue(queue) {
   if (!queue || (queue.items != null && !Array.isArray(queue.items))) return null;
@@ -35,7 +35,7 @@ export function partyCapacityForVoiceChannel(channel) {
   if (!channel) {
     throw new Error('Could not read the configured voice channel. Make sure the bot is connected and try again.');
   }
-  // Every bot-hosted room uses the same fixed eight-device capacity.
+  // Every bot-hosted room uses the same fixed ten-device capacity.
   return MAX_PARTY_MEMBERS;
 }
 
@@ -173,7 +173,7 @@ export class BitChordPartyClient {
 
   async ensureMaxMembers(maxMembers = MAX_PARTY_MEMBERS) {
     if (maxMembers !== MAX_PARTY_MEMBERS) {
-      throw new Error('BitChord party capacity is fixed at 8 members.');
+      throw new Error('BitChord party capacity is fixed at 10 members.');
     }
     const party = this.current;
     if (!party?.code || !party?.token) {

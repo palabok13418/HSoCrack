@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CommandHandler } from '../src/discord/command-handler.js';
 
-function makeHandler({ announcementChannel, announcementChannelId = '1583972980982030448' } = {}) {
+function makeHandler({ announcementChannel } = {}) {
   const guildId = '111111111111111111';
   const voiceChannelId = '222222222222222222';
+  const announcementChannelId = '1583972980982030448';
   const voiceChannel = {
     guild: { id: guildId },
     members: { size: 5 },
@@ -45,7 +46,7 @@ function makeHandler({ announcementChannel, announcementChannelId = '15839729809
       async fetch(id) {
         fetches.push(id);
         if (id === voiceChannelId) return voiceChannel;
-        if (announcementChannelId && id === announcementChannelId) return destination;
+        if (id === announcementChannelId) return destination;
         throw new Error('Unexpected channel lookup: ' + id);
       },
     },
@@ -91,16 +92,6 @@ test('posts a scannable BitChord QR and both requested links without displaying 
   assert.equal(store.state.party.announcementMessageId, '333333333333333333');
   assert.equal(store.state.party.announcementChannelId, announcementChannelId);
   assert.equal(response, 'BitChord party created.');
-});
-
-test('returns the party code and invite privately when no announcement channel is configured', async () => {
-  const { handler, fetches, sent } = makeHandler({ announcementChannelId: null });
-  const response = await handler.execute('party-create', { source: 'slash' });
-
-  assert.deepEqual(fetches, ['222222222222222222']);
-  assert.equal(sent.length, 0);
-  assert.match(response, /Party code: AB12CD/);
-  assert.match(response, /https:\/\/bitchord-8bw\.pages\.dev\/invite\/AB12CD/);
 });
 
 test('does not repost an announcement when /start party is run for an already-announced room', async () => {
