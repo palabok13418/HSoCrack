@@ -88,7 +88,8 @@ export class SpeechService {
     if (!id) throw new Error('A Discord guild ID is required to enable voice recognition.');
     await this.load();
     if (connection) this.bind(connection, id);
-    if (!this.connections.has(id)) throw new Error('The bot is not connected to a voice channel in this server.');
+    // The guild remains enabled even when its voice connection is still
+    // retrying; AudioService.onConnection will bind the receiver on reconnect.
     this.enabledGuilds.add(id);
     this.enabled = this.enabledGuilds.size > 0;
     console.info('[speech] Voice commands enabled for guild ' + id + '; listening for the single wake phrase “Hey Bit”.');
