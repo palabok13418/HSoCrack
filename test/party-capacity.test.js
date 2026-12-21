@@ -34,9 +34,20 @@ test('includes maxMembers in the party creation payload', async (t) => {
   const discordAvatarUrl = 'https://cdn.discordapp.com/avatars/123456/abcdef.png?size=256';
   const client = {
     user: {
+      id: 'bot-user-id',
+      username: 'bot_account_username',
+      globalName: 'Global Bot Display Name',
       displayAvatarURL(options) {
         assert.deepEqual(options, { extension: 'png', size: 256 });
         return discordAvatarUrl;
+      },
+    },
+    guilds: {
+      cache: {
+        get(id) {
+          assert.equal(id, 'target-guild-id');
+          return { members: { me: { displayName: 'HSoCrack Server Display Name' } } };
+        },
       },
     },
   };
@@ -45,6 +56,7 @@ test('includes maxMembers in the party creation payload', async (t) => {
     appId: 'test-app',
     store,
     client,
+    guildId: 'target-guild-id',
   });
   partyClient.connect = () => {};
 
@@ -67,7 +79,7 @@ test('includes maxMembers in the party creation payload', async (t) => {
 
   const created = await partyClient.create({ maxMembers: 8 });
   assert.equal(requestBody.maxMembers, 8);
-  assert.equal(requestBody.displayName, 'HSoCrack');
+  assert.equal(requestBody.displayName, 'HSoCrack Server Display Name');
   assert.equal(requestBody.avatarUrl, discordAvatarUrl);
   assert.equal(requestBody.userId, 'discord-app:test-app');
   assert.equal(requestBody.deviceId, 'discord-device');
@@ -94,7 +106,18 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
   };
   const client = {
     user: {
+      id: 'bot-user-id',
+      username: 'bot_account_username',
+      globalName: 'Global Bot Display Name',
       displayAvatarURL() { return discordAvatarUrl; },
+    },
+    guilds: {
+      cache: {
+        get(id) {
+          assert.equal(id, 'target-guild-id');
+          return { members: { me: { displayName: 'Updated Server Display Name' } } };
+        },
+      },
     },
   };
   const partyClient = new BitChordPartyClient({
@@ -102,6 +125,7 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
     appId: 'test-app',
     store,
     client,
+    guildId: 'target-guild-id',
   });
 
   let requestUrl;
@@ -130,10 +154,10 @@ test('refreshes the saved BitChord member identity from the current Discord bot 
   assert.equal(requestOptions.method, 'POST');
   assert.equal(requestOptions.headers.authorization, 'Bearer saved-party-token');
   const payload = JSON.parse(requestOptions.body);
-  assert.equal(payload.displayName, 'HSoCrack');
+  assert.equal(payload.displayName, 'Updated Server Display Name');
   assert.equal(payload.avatarUrl, discordAvatarUrl);
   assert.deepEqual(store.state.party.members, [
-    { memberId: 'host-member', displayName: 'HSoCrack', avatarUrl: discordAvatarUrl },
+    { memberId: 'host-member', displayName: 'Updated Server Display Name', avatarUrl: discordAvatarUrl },
   ]);
 });
 
