@@ -55,14 +55,12 @@ export class CommandHandler {
     const attachment = new AttachmentBuilder(qrBuffer, {
       name: attachmentName,
     });
+    const bitChordInviteUrl = 'https://bitchord-8bw.pages.dev/invite/' + encodeURIComponent(party.code);
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
       .setDescription([
-        '**Party code**',
-        `\`${party.code}\``,
-        `[Open Party Invite](${party.inviteUrl})`,
         '[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)',
-        '[Visit BitChord](https://bitchord-8bw.pages.dev/home)',
+        `[Visit BitChord](${bitChordInviteUrl})`,
         '',
         'Scan the QR code to open this party in BitChord.',
       ].join('\n'))
@@ -70,9 +68,9 @@ export class CommandHandler {
       .setFooter({ text: '8-member party limit' });
 
     const inviteButton = new ButtonBuilder()
-      .setLabel('Open Party Invite')
+      .setLabel('Visit BitChord')
       .setStyle(ButtonStyle.Link)
-      .setURL(party.inviteUrl);
+      .setURL(bitChordInviteUrl);
     const links = new ActionRowBuilder().addComponents(inviteButton);
 
     return channel.send({ embeds: [embed], files: [attachment], components: [links] });
