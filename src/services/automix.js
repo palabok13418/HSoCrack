@@ -75,7 +75,7 @@ export function buildAutoMixFilterGraph({ fadeSeconds, tempoRatio = 1, vocalClas
       'aecho=0.88:0.58:70|155|310:0.22|0.14|0.075[outgoing]',
     '[1:a]aresample=48000,asetpts=PTS-STARTPTS,' +
       'atempo@beat=' + rate.toFixed(5) + ',' +
-      "asendcmd=c='" + resetAt + ' atempo@beat tempo 1.0,volume@duck volume 1.0'," +
+      "asendcmd=c='" + resetAt + " atempo@beat tempo 1.0,volume@duck volume 1.0'," +
       'volume@duck=' + duck.toFixed(3) +
       ',aformat=sample_fmts=fltp:channel_layouts=stereo[incoming]',
     '[outgoing][incoming]acrossfade=d=' + resetAt + ':c1=qsin:c2=qsin[mixed]',
