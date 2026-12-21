@@ -66,6 +66,9 @@ export async function startBot(config) {
     );
     const store = new StateStore(stateFile);
     await store.load();
+    if (server.index === 0 && store.state.settings.quality) {
+      addon.setQuality(store.state.settings.quality);
+    }
 
     const party = new BitChordPartyClient({
       server: config.partyServer,
