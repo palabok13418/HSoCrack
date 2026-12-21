@@ -1,15 +1,13 @@
 # AutoMix model
 
-The Beat This! beat/downbeat model is stored here for local CPU inference by HSoCrack.
+The Beat This! model supplies frame-level beat and downbeat logits. It does not predict musical key or vocals and is not a complete AutoMix system by itself.
 
-Expected filename:
+Expected filename: `model_beat_this_final0_q8.onnx`
 
-`model_beat_this_final0_q8.onnx`
+Expected repository path: `assets/automix/model_beat_this_final0_q8.onnx`
 
-Expected path:
+HSoCrack builds the model's required 128-band log-mel input from mono 22.05 kHz PCM and runs CPU ONNX inference. A separate spectral pass estimates chroma-based musical key and vocal-band activity; these are conservative DSP heuristics, not neural source separation.
 
-`assets/automix/model_beat_this_final0_q8.onnx`
+For normal queue playback, the planner checks beat confidence, Camelot-key compatibility, vocal-band overlap, and tempo compatibility. During the overlap it can apply up to 8% pitch-preserving tempo correction, a short equal-power crossfade, an outgoing reverb/delay tail, and temporary incoming ducking, then returns the incoming track to its original speed.
 
-The model produces frame-level beat and downbeat logits. HSoCrack builds the required 128-band log-mel input from mono 22.05 kHz PCM and uses the resulting grid to plan safe, equal-power queue transitions. The model is loaded lazily; it is not downloaded at runtime.
-
-The Beat This! model is based on the MIT-licensed research release. The model alone is not an AutoMix engine; transition planning and FFmpeg crossfading are implemented by HSoCrack.
+During a BitChord party, HSoCrack resolves and analyzes the next remote queue item while the current party track is playing and caches its stream URL. The party server remains authoritative for shared timing and song changes. When the party announces the next song, HSoCrack reuses its prepared match and cached URL, then adds a short decaying delay tail to the Discord mirror.

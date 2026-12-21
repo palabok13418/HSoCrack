@@ -211,7 +211,7 @@ export class CommandHandler {
           `Queue: ${this.store.state.queue.length} upcoming songs`,
           `Loop: ${this.store.state.loopMode || 'off'}`,
           `Voice recognition: ${this.speech.enabled ? 'ONNX model active (wake phrase: Hey Bit)' : 'disabled'}`,
-          `AutoMix: ${this.audio.autoMix?.status || 'unavailable'}`,
+          `AutoMix: ${this.audio.autoMix?.status || 'unavailable'} (beat, harmonic-key and vocal-band analysis)`,
           `BitChord party: ${party ? party.code : 'not created'}`,
           `Empty-channel reset: ${idle.timeoutMinutes} minutes after the last member leaves`,
         ];

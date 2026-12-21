@@ -4,7 +4,8 @@ import { createAudioPlayer, createAudioResource, entersState, joinVoiceChannel, 
 import prism from 'prism-media';
 import ffmpegStatic from 'ffmpeg-static';
 import { PcmMixer } from './pcm-mixer.js';
-import { formatDuration, trackLabel, sanitizeText } from '../utils.js';
+import { buildAutoMixFilterGraph } from './automix.js';
+import { formatDuration, trackLabel, sanitizeText, partyQueueUpcomingTracks } from '../utils.js';
 import text2wav from 'text2wav';
 
 
@@ -88,6 +89,14 @@ export class AudioService {
     this.autoMix = autoMix;
     this.autoMixTimer = null;
     this.autoMixGeneration = 0;
+    this.partyAutoMixRefreshTimer = null;
+    this.partyAutoMixRefreshKey = null;
+    this.partyAutoMixPreparingKey = null;
+    this.partyAutoMixPreparedKey = null;
+    this.preparedPartyTrack = null;
+    this.pendingPartyTail = null;
+    this.autoMixTempoResetTimer = null;
+    this.autoMixTempoReset = null;
     this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
     this.connection = null;
     this.currentProcess = null;
@@ -261,9 +270,22 @@ export class AudioService {
 
     if (this.loadedPartyTrackIdentity !== identity || !this.store.state.current ||
         this.player.state.status === AudioPlayerStatus.Idle) {
-      const match = await this.addon.findMatchingTrack(remoteTrack.title, remoteTrack.artist || '', {
-        durationMs: remoteTrack.durationMs,
-      });
+      const prepared = this.preparedPartyTrack;
+      const canReusePrepared = prepared?.partyCode === this.party?.current?.code &&
+        prepared?.remoteVideoId === remoteTrack.videoId &&
+        normalizeAudioText(prepared.track?.title) === normalizeAudioText(remoteTrack.title) &&
+        (!remoteTrack.artist || normalizeAudioText(prepared.track?.artist) === normalizeAudioText(remoteTrack.artist));
+      const match = canReusePrepared
+        ? prepared.track
+        : await this.addon.findMatchingTrack(remoteTrack.title, remoteTrack.artist || '', {
+          durationMs: remoteTrack.durationMs,
+        });
+      if (canReusePrepared) {
+        console.info('[automix] Reusing the preloaded BitChord track stream: ' + trackLabel(match) + '.');
+      }
+      this.preparedPartyTrack = null;
+      this.partyAutoMixPreparedKey = null;
+      this.clearPartyAutoMixRefresh();
       const positionMs = Math.max(0, Number(playback.effectivePositionMs ?? playback.positionMs) || 0);
       await this.playPartyTrack(match, { positionMs });
       if (this.store.state.current?.id !== match.id) {
@@ -288,6 +310,9 @@ export class AudioService {
   }
 
   async playPartyTrack(track, { positionMs = 0 } = {}) {
+    this.pendingPartyTail = !this.speakingDirect && !this.mixer?.current && !this.mixer?.speech?.length
+      ? this.mixer?.getRecentAudio?.(900) || null
+      : null;
     const inboundTrack = {
       ...track,
       _partyInbound: true,
@@ -362,7 +387,7 @@ export class AudioService {
     this.notifyPlaybackUpdate();
     try {
       console.info(`[audio] Resolving addon stream for ${trackLabel(next)}.`);
-      const stream = await this.addon.stream(next);
+      const stream = this.autoMix ? await this.autoMix.getStream(next) : await this.addon.stream(next);
       if (generation !== this.playbackGeneration) return;
       let streamHost = 'unknown host';
       try { streamHost = new URL(stream.url).host; } catch { /* URL validation runs in AddonClient. */ }
@@ -430,6 +455,10 @@ export class AudioService {
       }
     });
     const mixer = new PcmMixer();
+    if (this.pendingPartyTail?.length) {
+      mixer.enqueueEchoTail(this.pendingPartyTail);
+      this.pendingPartyTail = null;
+    }
     this.mixer = mixer;
     const resource = createAudioResource(mixer, {
       inputType: StreamType.Raw,
@@ -483,21 +512,117 @@ export class AudioService {
     this.autoMixTimer = null;
   }
 
+  clearPartyAutoMixRefresh() {
+    if (this.partyAutoMixRefreshTimer) clearTimeout(this.partyAutoMixRefreshTimer);
+    this.partyAutoMixRefreshTimer = null;
+    this.partyAutoMixRefreshKey = null;
+  }
+
+  schedulePartyAutoMixRefresh(prepareKey, secondsRemaining) {
+    if (!Number.isFinite(secondsRemaining) || secondsRemaining <= 35) {
+      this.clearPartyAutoMixRefresh();
+      return;
+    }
+    if (this.partyAutoMixRefreshTimer) clearTimeout(this.partyAutoMixRefreshTimer);
+    this.partyAutoMixRefreshTimer = null;
+    this.partyAutoMixRefreshKey = prepareKey;
+    const delay = Math.max(1000, (secondsRemaining - 35) * 1000);
+    this.partyAutoMixRefreshTimer = setTimeout(() => {
+      this.partyAutoMixRefreshTimer = null;
+      this.partyAutoMixRefreshKey = null;
+      if (!this.party?.current || this.store.state.current?.id == null) return;
+      this.partyAutoMixPreparedKey = null;
+      this.preparedPartyTrack = null;
+      void this.refreshAutoMix().catch((error) => {
+        console.warn('[automix] Could not refresh the BitChord preload: ' + error.message);
+      });
+    }, delay);
+    this.partyAutoMixRefreshTimer.unref?.();
+  }
+
   async refreshAutoMix() {
-    this.clearAutoMixTimer();
+    const partyMode = Boolean(this.party?.current);
+    if (!partyMode || this.autoMixTimer) this.clearAutoMixTimer();
+    if (!partyMode) this.clearPartyAutoMixRefresh();
     const generation = this.autoMixGeneration;
     const outgoing = this.store.state.current;
-    const incoming = this.store.state.queue?.[0];
-    const startedAt = Number(this.store.state.currentStartedAt) || 0;
-    const playerStatus = this.player.state.status;
-
-    if (!this.autoMix?.available || this.party?.current || !outgoing || !incoming ||
-        outgoing._partyInbound || incoming._partyInbound || !startedAt ||
+    if (!this.autoMix?.available || !outgoing ||
         this.store.state.currentPausedAt || this.speakingDirect ||
-        this.mixer?.current || this.mixer?.speech?.length ||
-        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(playerStatus)) {
+        ![AudioPlayerStatus.Playing, AudioPlayerStatus.Buffering].includes(this.player.state.status)) {
       return false;
     }
+
+    // In a BitChord party, the party server remains the timing authority.
+    // Resolve and analyze the next remote queue item while this song plays;
+    // the cached URL is then reused when the server announces that item.
+    if (this.party?.current) {
+      const remoteNext = partyQueueUpcomingTracks(this.party.current.queue)?.[0];
+      if (!remoteNext?.title) {
+        this.clearPartyAutoMixRefresh();
+        this.partyAutoMixPreparedKey = null;
+        this.preparedPartyTrack = null;
+        return false;
+      }
+      const partyCode = this.party.current.code;
+      const queueSeq = Number(this.party.current.queue?.seq) || 0;
+      const prepareKey = [partyCode, queueSeq, outgoing.id, remoteNext.id].join(':');
+      const startedAt = Number(this.store.state.currentStartedAt) || 0;
+      const remaining = Number(outgoing.duration) > 0 && startedAt
+        ? Number(outgoing.duration) - Math.max(0, (Date.now() - startedAt) / 1000)
+        : 0;
+      if (this.partyAutoMixPreparedKey === prepareKey) {
+        this.schedulePartyAutoMixRefresh(prepareKey, remaining);
+        return false;
+      }
+      if (this.partyAutoMixPreparingKey === prepareKey) return false;
+
+      this.partyAutoMixPreparingKey = prepareKey;
+      try {
+        const incoming = await this.addon.findMatchingTrack(
+          remoteNext.title,
+          remoteNext.artist || '',
+          { durationMs: Math.max(0, Number(remoteNext.duration) || 0) * 1000 },
+        );
+        if (generation !== this.autoMixGeneration ||
+            this.store.state.current?.id !== outgoing.id ||
+            this.party?.current?.code !== partyCode ||
+            partyQueueUpcomingTracks(this.party.current.queue)?.[0]?.id !== remoteNext.id) return false;
+
+        const prepared = await this.autoMix.preparePair(outgoing, incoming);
+        if (generation !== this.autoMixGeneration ||
+            this.store.state.current?.id !== outgoing.id ||
+            this.party?.current?.code !== partyCode ||
+            partyQueueUpcomingTracks(this.party.current.queue)?.[0]?.id !== remoteNext.id) return false;
+        this.partyAutoMixPreparedKey = prepareKey;
+        this.schedulePartyAutoMixRefresh(prepareKey, remaining);
+        this.preparedPartyTrack = {
+          partyCode,
+          remoteVideoId: remoteNext.id,
+          track: incoming,
+          plan: prepared.plan,
+        };
+        console.info('[automix] Preloaded BitChord next track: ' + trackLabel(incoming) +
+          (prepared.plan
+            ? ' | key ' + (prepared.plan.outgoingKey || 'unknown') + ' → ' +
+              (prepared.plan.incomingKey || 'unknown') + ' | tempo ratio ' +
+              prepared.plan.tempoRatio.toFixed(3)
+            : ' | safe transition analysis unavailable; party playback remains unchanged') + '.');
+        return Boolean(prepared.stream);
+      } catch (error) {
+        console.warn('[automix] Could not preload the BitChord next track: ' +
+          sanitizeText(error?.message || error, 180));
+        return false;
+      } finally {
+        if (this.partyAutoMixPreparingKey === prepareKey) this.partyAutoMixPreparingKey = null;
+      }
+    }
+
+    this.partyAutoMixPreparedKey = null;
+    this.preparedPartyTrack = null;
+    const incoming = this.store.state.queue?.[0];
+    const startedAt = Number(this.store.state.currentStartedAt) || 0;
+    if (!incoming || !startedAt || incoming._partyInbound || outgoing._partyInbound ||
+        this.mixer?.current || this.mixer?.speech?.length) return false;
 
     const plan = await this.autoMix.plan(outgoing, incoming);
     if (generation !== this.autoMixGeneration ||
@@ -512,14 +637,78 @@ export class AudioService {
     this.autoMixTimer = setTimeout(() => {
       this.autoMixTimer = null;
       void this.beginAutoMixTransition(plan, outgoing, incoming, generation).catch((error) => {
-        console.warn('[automix] Beat-matched transition skipped: ' + sanitizeText(error?.message || error, 200));
+        console.warn('[automix] Beat-matched transition skipped: ' +
+          sanitizeText(error?.message || error, 200));
       });
     }, delayMs);
     this.autoMixTimer.unref?.();
     console.info('[automix] Planned ' + plan.fadeSeconds.toFixed(1) +
       's beat-aligned overlap at ' + plan.mixStart.toFixed(1) +
-      's (' + plan.outgoingBpm.toFixed(1) + ' BPM).');
+      's | ' + (plan.outgoingKey || 'unknown key') + ' → ' +
+      (plan.incomingKey || 'unknown key') +
+      ' | stretch ' + plan.tempoRatio.toFixed(3) +
+      (plan.vocalClash ? ' | vocal overlap treatment enabled' : '') + '.');
     return true;
+  }
+
+  clearAutoMixTempoReset() {
+    if (this.autoMixTempoResetTimer) clearTimeout(this.autoMixTempoResetTimer);
+    this.autoMixTempoResetTimer = null;
+    this.autoMixTempoReset = null;
+  }
+
+  armAutoMixTempoReset() {
+    const reset = this.autoMixTempoReset;
+    if (!reset || reset.remainingMs <= 0) {
+      if (reset) void this.applyAutoMixTempoReset(reset);
+      return;
+    }
+    reset.startedAt = Date.now();
+    this.autoMixTempoResetTimer = setTimeout(() => {
+      this.autoMixTempoResetTimer = null;
+      const active = this.autoMixTempoReset;
+      if (active) {
+        active.remainingMs = 0;
+        void this.applyAutoMixTempoReset(active);
+      }
+    }, reset.remainingMs);
+    this.autoMixTempoResetTimer.unref?.();
+  }
+
+  async applyAutoMixTempoReset(reset) {
+    if (this.autoMixTempoReset !== reset) return;
+    this.autoMixTempoReset = null;
+    if (this.store.state.current?.id !== reset.trackId) return;
+    await this.store.update((state) => {
+      if (state.current?.id === reset.trackId && Number(state.currentStartedAt)) {
+        state.currentStartedAt -= reset.extraMs;
+      }
+    });
+    this.notifyPlaybackUpdate();
+  }
+
+  freezeAutoMixTempoReset() {
+    const reset = this.autoMixTempoReset;
+    if (!reset || !this.autoMixTempoResetTimer) return;
+    clearTimeout(this.autoMixTempoResetTimer);
+    this.autoMixTempoResetTimer = null;
+    reset.remainingMs = Math.max(0, reset.remainingMs - (Date.now() - reset.startedAt));
+  }
+
+  scheduleAutoMixTempoReset(trackId, durationMs, extraMs) {
+    this.clearAutoMixTempoReset();
+    if (Math.abs(extraMs) < 20) return;
+    this.autoMixTempoReset = {
+      trackId,
+      remainingMs: Math.max(0, durationMs),
+      extraMs,
+      startedAt: 0,
+    };
+    this.armAutoMixTempoReset();
+  }
+
+  resumeAutoMixTempoReset() {
+    if (this.autoMixTempoReset && !this.autoMixTempoResetTimer) this.armAutoMixTempoReset();
   }
 
   async beginAutoMixTransition(plan, outgoing, incoming, generation) {
@@ -531,8 +720,8 @@ export class AudioService {
     // Resolve both signed source URLs before taking the handoff position. The
     // current FFmpeg decoder remains audible while these requests complete.
     const [outgoingStream, incomingStream] = await Promise.all([
-      this.addon.stream(outgoing),
-      this.addon.stream(incoming),
+      this.autoMix ? this.autoMix.getStream(outgoing) : this.addon.stream(outgoing),
+      this.autoMix ? this.autoMix.getStream(incoming) : this.addon.stream(incoming),
     ]);
     if (!outgoingStream?.url || !incomingStream?.url ||
         generation !== this.autoMixGeneration ||
@@ -552,15 +741,16 @@ export class AudioService {
         !Number.isFinite(cue) || cue >= incomingDuration - 5 ||
         !Number.isFinite(currentPosition) || currentPosition >= outgoingDuration - 1) return false;
 
-    const filter = [
-      '[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[outgoing]',
-      '[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[incoming]',
-      '[outgoing][incoming]acrossfade=d=' + remaining.toFixed(3) + ':c1=qsin:c2=qsin[mixed]',
-    ].join(';');
+    const tempoRatio = Math.max(0.92, Math.min(1.08, Number(plan.tempoRatio) || 1));
+    const filter = buildAutoMixFilterGraph({
+      fadeSeconds: remaining,
+      tempoRatio,
+      vocalClash: Boolean(plan.vocalClash),
+    });
     const args = [
       '-hide_banner', '-loglevel', 'error',
-      '-ss', String(currentPosition), '-re', '-i', outgoingStream.url,
-      '-ss', String(cue), '-re', '-i', incomingStream.url,
+      '-ss', String(currentPosition), '-i', outgoingStream.url,
+      '-ss', String(cue), '-i', incomingStream.url,
       '-filter_complex', filter,
       '-map', '[mixed]',
       '-vn', '-sn', '-dn', '-ac', '2', '-ar', '48000',
@@ -657,8 +847,11 @@ export class AudioService {
       previousProcess.kill('SIGKILL');
     }
     this.notifyPlaybackUpdate();
+    this.scheduleAutoMixTempoReset(incoming.id, remaining * 1000,
+      (tempoRatio - 1) * remaining * 1000);
     console.info('[automix] Crossfading into ' + trackLabel(incoming) +
-      ' at ' + cue.toFixed(1) + 's; outgoing tail ' + remaining.toFixed(1) + 's.');
+      ' at ' + cue.toFixed(1) + 's; outgoing tail ' + remaining.toFixed(1) +
+      's; tempo stretch ' + tempoRatio.toFixed(3) + '.');
     void this.refreshAutoMix();
     return true;
   }
@@ -672,6 +865,8 @@ export class AudioService {
 
   stopPlayer() {
     this.clearAutoMixTimer();
+    this.clearPartyAutoMixRefresh();
+    this.clearAutoMixTempoReset();
     this.playbackGeneration += 1;
     if (this.player.state.status !== AudioPlayerStatus.Idle) this.suppressIdle = true;
     this.stopProcess();
@@ -684,6 +879,7 @@ export class AudioService {
       await this.store.update((state) => { state.currentPausedAt = Date.now(); });
       if (syncParty) this.party.control('pause');
       this.clearAutoMixTimer();
+      this.freezeAutoMixTempoReset();
       this.notifyPlaybackUpdate();
     }
     return changed;
@@ -700,6 +896,7 @@ export class AudioService {
         state.currentPausedAt = null;
       });
       if (syncParty) this.party.control('play');
+      this.resumeAutoMixTempoReset();
       this.notifyPlaybackUpdate();
       void this.refreshAutoMix();
     }

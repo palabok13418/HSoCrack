@@ -206,3 +206,52 @@ test('normalises a legacy null queue items field to an empty local queue', () =>
   assert.equal(store.state.party.queue.index, -1);
 });
 
+test('notifies the AutoMix preloader after party queue and playback-cursor updates', async () => {
+  const store = makeStore();
+  const client = new BitChordPartyClient({
+    server: 'https://party.example',
+    appId: 'app-id',
+    store,
+  });
+  const received = [];
+  client.onQueue = (queue) => {
+    received.push({
+      seq: queue?.seq,
+      index: queue?.index,
+      next: partyQueueUpcomingTracks(queue)?.[0]?.id || null,
+    });
+  };
+
+  client.handleFrame({
+    type: 'welcome',
+    party: {
+      members: [],
+      playback: {
+        seq: 1,
+        queueIndex: -1,
+        track: { videoId: 'current-id', title: 'Current', artist: 'Artist' },
+      },
+      queue: {
+        seq: 2,
+        index: -1,
+        items: [
+          { videoId: 'next-id', title: 'Next', artist: 'Artist', durationMs: 190000 },
+        ],
+      },
+    },
+  }, 'ABC123');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(received.at(-1), { seq: 2, index: -1, next: 'next-id' });
+
+  client.handleFrame({
+    type: 'state',
+    playback: {
+      seq: 2,
+      queueIndex: 0,
+      isPlaying: true,
+      track: { videoId: 'next-id', title: 'Next', artist: 'Artist' },
+    },
+  }, 'ABC123');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(received.at(-1), { seq: 2, index: 0, next: null });
+});

@@ -36,12 +36,20 @@ export async function startBot(config) {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
   let partyPlaybackQueue = Promise.resolve();
+  party.onQueue = () => {
+    void audio.refreshAutoMix().catch((error) => {
+      console.warn('[automix] BitChord queue preloading failed: ' + error.message);
+    });
+  };
   party.onPlayback = (playback) => {
     // Return the rejecting task to BitChordPartyClient so it can retry this
     // playback sequence, but keep the internal serial queue usable afterward.
     const task = partyPlaybackQueue.then(() => audio.handlePartyPlayback(playback));
     partyPlaybackQueue = task.catch((error) => {
       console.warn(`[party] Could not relay party track to Discord: ${error.message}`);
+    });
+    void task.then(() => audio.refreshAutoMix()).catch((error) => {
+      console.warn('[automix] Could not prepare the next BitChord track: ' + error.message);
     });
     return task;
   };

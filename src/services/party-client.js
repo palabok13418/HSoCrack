@@ -51,6 +51,7 @@ export class BitChordPartyClient {
     this.reconnectDelay = 1000;
     this.stopping = false;
     this.onPlayback = null;
+    this.onQueue = null;
     this.lastPlaybackSeqByParty = new Map();
     this.inFlightPlaybackSeqByParty = new Map();
     this.capacityWaiters = new Map();
@@ -299,6 +300,10 @@ export class BitChordPartyClient {
         if (frame.party.playback && typeof frame.party.playback === 'object') {
           state.party.playback = frame.party.playback;
         }
+      }).then(() => {
+        this.onQueue?.(this.current?.queue || null);
+      }).catch((error) => {
+        console.warn('[party] Could not refresh the party queue snapshot: ' + sanitizeText(error?.message || error, 180));
       });
       this.forwardPlayback(frame.party.playback, partyCode);
       return;
@@ -355,6 +360,10 @@ export class BitChordPartyClient {
       if (Number.isSafeInteger(previousSeq) && snapshot.seq < previousSeq) return;
       state.party.queue = snapshot;
       if (state.party.needsInitialSnapshot === true) state.party.needsInitialSnapshot = false;
+    }).then(() => {
+      this.onQueue?.(this.current?.queue || null);
+    }).catch((error) => {
+      console.warn('[party] Could not store the updated party queue: ' + sanitizeText(error?.message || error, 180));
     });
     return true;
   }
@@ -371,6 +380,10 @@ export class BitChordPartyClient {
       if (state.party.queue && Number.isSafeInteger(queueIndex)) {
         state.party.queue.index = Math.max(-1, queueIndex);
       }
+    }).then(() => {
+      this.onQueue?.(this.current?.queue || null);
+    }).catch((error) => {
+      console.warn('[party] Could not store the party playback cursor: ' + sanitizeText(error?.message || error, 180));
     });
     return true;
   }
