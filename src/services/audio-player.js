@@ -1038,6 +1038,12 @@ export class AudioService {
 
   async setLoop(mode) {
     await this.store.update((state) => { state.loopMode = mode; });
+    // Repeat mode changes the identity of AutoMix's incoming track. Rebuild
+    // the plan immediately instead of waiting for the current track to end.
+    void this.refreshAutoMix().catch((error) => {
+      console.warn('[automix] Could not refresh after changing repeat mode: ' +
+        sanitizeText(error?.message || error, 180));
+    });
   }
 
   async removeQueue(index) {
