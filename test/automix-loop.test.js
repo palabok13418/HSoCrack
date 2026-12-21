@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioPlayerStatus } from '@discordjs/voice';
 import { AudioService, buildTrackRepeatFallbackPlan, isAutoMixIncomingValid } from '../src/services/audio-player.js';
-import { planBeatMatchedTransition } from '../src/services/automix.js';
+import { AutoMixService, planBeatMatchedTransition } from '../src/services/automix.js';
 
 test('accepts the current track as AutoMix incoming audio in track-repeat mode', () => {
   const current = { id: 'repeat-me', title: 'Repeat Me' };
@@ -115,4 +115,43 @@ test('schedules repeated-track crossfade immediately without waiting for beat an
   assert.equal(analysisCalls, 0);
   assert.ok(service.autoMixTimer, 'a transition timer should be scheduled');
   service.clearAutoMixTimer();
+});
+
+test('serializes outgoing and incoming analysis to reduce live-playback CPU spikes', async () => {
+  const events = [];
+  let active = 0;
+  let maxActive = 0;
+  const service = Object.create(AutoMixService.prototype);
+  service.analyze = async (_track, section) => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    events.push('start:' + section);
+    await Promise.resolve();
+    active--;
+    events.push('end:' + section);
+    return {
+      bpm: 120,
+      confidence: 0.9,
+      downbeats: section === 'outro'
+        ? Array.from({ length: 90 }, (_, index) => 0.5 + index * 2)
+        : [0.5, 8.5, 16.5],
+      camelot: null,
+      mode: null,
+      keyConfidence: 0,
+      vocalBandActivity: 0.1,
+    };
+  };
+  service.lyricMixer = { async analyzePair() { return null; } };
+
+  const plan = await service.plan(
+    { id: 'outgoing', duration: 180 },
+    { id: 'incoming', duration: 210 },
+  );
+
+  assert.ok(plan);
+  assert.equal(maxActive, 1);
+  assert.deepEqual(events, [
+    'start:outro', 'end:outro',
+    'start:intro', 'end:intro',
+  ]);
 });
