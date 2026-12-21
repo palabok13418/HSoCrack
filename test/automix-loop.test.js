@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioService, isAutoMixIncomingValid } from '../src/services/audio-player.js';
+import { planBeatMatchedTransition } from '../src/services/automix.js';
 
 test('accepts the current track as AutoMix incoming audio in track-repeat mode', () => {
   const current = { id: 'repeat-me', title: 'Repeat Me' };
@@ -38,4 +39,24 @@ test('changing repeat mode immediately requests a fresh AutoMix plan', async () 
 
   assert.equal(state.loopMode, 'track');
   assert.equal(refreshCount, 1);
+});
+
+test('builds a beat-matched plan when the repeated track is both outgoing and incoming', () => {
+  const track = { id: 'repeat-me', duration: 180 };
+  const outgoing = {
+    bpm: 120, confidence: 0.9,
+    downbeats: Array.from({ length: 90 }, (_, index) => 0.5 + index * 2),
+    camelot: 8, mode: 'major', keyConfidence: 0.8, vocalBandActivity: 0.2,
+  };
+  const incoming = {
+    bpm: 120, confidence: 0.9,
+    downbeats: [0.5, 8.5, 16.5],
+    camelot: 8, mode: 'major', keyConfidence: 0.8, vocalBandActivity: 0.2,
+  };
+
+  const plan = planBeatMatchedTransition(track, track, outgoing, incoming);
+
+  assert.ok(plan, 'same-track repeat should still produce a transition plan');
+  assert.equal(plan.outgoingId, 'repeat-me');
+  assert.equal(plan.incomingId, 'repeat-me');
 });
