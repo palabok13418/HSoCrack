@@ -74,20 +74,11 @@ function plainText(fragment) {
 }
 
 function splitTimedText(text, startMs, endMs, lineIndex) {
-  const words = String(text || '').trim().split(/\s+/u).filter(Boolean);
-  if (!words.length || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
-  const duration = endMs - startMs;
-  const weights = words.map((word) => Math.max(1, Array.from(word).length));
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  let cursor = startMs;
-  return words.map((word, index) => {
-    const next = index === words.length - 1
-      ? endMs
-      : cursor + duration * weights[index] / totalWeight;
-    const token = { text: word, startMs: cursor, endMs: Math.max(cursor + 1, next), lineIndex };
-    cursor = next;
-    return token;
-  });
+  const words = String(text || '').trim();
+  if (!words || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
+  // Keep the provider's actual timed span intact. Never manufacture per-word
+  // timing by dividing a phrase's interval into estimated slices.
+  return [{ text: words, startMs, endMs, lineIndex }];
 }
 
 export function parseSyllableTtml(xml) {
@@ -300,11 +291,11 @@ export class LyricMixerService {
     const payload = await this.request(url.href, { expect: 'json' });
     const matches = Array.isArray(payload.results) ? payload.results : [];
     const match = matches
-      .filter((item) => Number.isFinite(lyricMatchScore({
+      .filter((item) => lyricMatchScore({
         title: item.title || context.title,
         artist: item.artist || context.artist,
         duration: item.duration,
-      }, context)))
+      }, context) >= 0))
       .sort((a, b) => Number(b.timing_type === 'word') - Number(a.timing_type === 'word'))[0];
     const lyricsUrl = safeLyricsUrl(match?.lyricsUrl, ['lyrics-api.binimum.org']);
     if (!lyricsUrl) return null;
@@ -442,7 +433,8 @@ export class LyricMixerService {
 
     let bestMatch = { length: 0, text: '' };
     let previous = new Uint16Array(incomingText.length + 1);
-    for (const left of outgoingText) {
+    for (let leftIndex = 0; leftIndex < outgoingText.length; leftIndex++) {
+      const left = outgoingText[leftIndex];
       const current = new Uint16Array(incomingText.length + 1);
       for (let index = 1; index <= incomingText.length; index++) {
         if (left && left === incomingText[index - 1]) {
@@ -451,7 +443,7 @@ export class LyricMixerService {
             const length = current[index];
             bestMatch = {
               length,
-              text: outgoingText.slice(Math.max(0, outgoingText.indexOf(left) - length + 1), outgoingText.indexOf(left) + 1).join(' '),
+              text: outgoingText.slice(leftIndex - length + 1, leftIndex + 1).join(' '),
             };
           }
         }
