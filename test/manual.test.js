@@ -18,7 +18,7 @@ test('publishes exactly the requested commands as separate embeds', () => {
   assert.equal(embeds.length, EXPECTED_COMMANDS.length + 1);
   assert.deepEqual(embeds.slice(0, EXPECTED_COMMANDS.length).map((embed) => embed.title), EXPECTED_COMMANDS);
   assert.equal(embeds.at(-1).title, 'Activities');
-  assert.match(embeds.at(-1).description, /0\\.0\\.0\\.0/);
+  assert.ok(embeds.at(-1).description.includes('0.0.0.0'));
   assert.equal(BOT_MANUAL_TITLE, '/play');
   assert.ok(BOT_MANUAL_LEGACY_TITLES.includes('Shared sessions and useful extras'));
 
