@@ -82,7 +82,7 @@ jobs:
           if ! gh release view "$RELEASE_TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" --repo "$REPOSITORY" \
               --title "HSoCrack FFmpeg DASH runtime" \
-              --notes "Pinned Linux FFmpeg executables extracted from the checksum-verified BtbN 9.1 GPL builds. Both binaries are verified to expose the DASH demuxer and pass a PCM smoke test." \
+              --notes "Pinned Linux x64 FFmpeg executable extracted from the checksum-verified BtbN 9.1 GPL build. It is verified to expose the DASH demuxer and pass a PCM smoke test." \
               --prerelease
           fi
           gh release upload "$RELEASE_TAG" --repo "$REPOSITORY" --clobber \
