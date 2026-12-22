@@ -116,22 +116,25 @@ export class CommandHandler {
     // and accepts the same custom-server query as the bitchord://party intent.
     const bitChordAppInviteUrl = 'https://bitchord.kushagrasingh.in/invite/' +
       encodeURIComponent(party.code) + '?server=' + encodeURIComponent(this.config.partyServer);
+    const downloadButton = new ButtonBuilder()
+      .setLabel('Download BitChord App')
+      .setStyle(ButtonStyle.Link)
+      .setURL('https://github.com/kushagrasinghx/BitChord/releases');
+    const visitButton = new ButtonBuilder()
+      .setLabel('Visit BitChord')
+      .setStyle(ButtonStyle.Link)
+      .setURL(bitChordInviteUrl);
     const appButton = new ButtonBuilder()
       .setLabel('BitChord App')
       .setStyle(ButtonStyle.Link)
       .setURL(bitChordAppInviteUrl);
-    const appButtonRow = new ActionRowBuilder().addComponents(appButton);
+    const buttonRow = new ActionRowBuilder().addComponents(downloadButton, visitButton, appButton);
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
-      .setDescription([
-        '[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)',
-        `[Visit BitChord](${bitChordInviteUrl})`,
-        '',
-        'Scan the QR code to open this party in BitChord.',
-      ].join('\n'))
+      .setDescription('Scan the QR code to open this party in BitChord.')
       .setImage(`attachment://${attachmentName}`);
 
-    return channel.send({ embeds: [embed], files: [attachment], components: [appButtonRow] });
+    return channel.send({ embeds: [embed], files: [attachment], components: [buttonRow] });
   }
 
   async publishManual() {
