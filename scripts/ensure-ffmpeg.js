@@ -51,7 +51,7 @@ function supportsDashDemuxer(command, spawn) {
     maxBuffer: 2 * 1024 * 1024,
   });
   const output = String(demuxers.stdout || '') + String(demuxers.stderr || '');
-  return !demuxers.error && demuxers.status === 0 && /^\\s*D\\s+dash\\s/m.test(output);
+  return !demuxers.error && demuxers.status === 0 && /^\s*D\s+dash\s/m.test(output);
 }
 
 function commandWorks(command, spawn, requireDash = false) {
@@ -87,10 +87,6 @@ function versionLine(binaryPath, build, spawn) {
   if (result.error || result.status !== 0 || !output.includes(build.versionNeedle)) return null;
 
   if (!supportsDashDemuxer(binaryPath, spawn)) return null;
-  const demuxerOutput = String(demuxers.stdout || '') + String(demuxers.stderr || '');
-  if (demuxers.error || demuxers.status !== 0 || !/^\s*D\s+dash\s/m.test(demuxerOutput)) {
-    return null;
-  }
 
   const smoke = spawn(binaryPath, [
     '-hide_banner', '-loglevel', 'error',
