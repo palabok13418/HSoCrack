@@ -74,7 +74,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Jamendo: optional full-length MP3 VBR fallback using `JAMENDO_CLIENT_ID` from [Jamendo's developer portal](https://devportal.jamendo.com/). Only supported Creative Commons licences are selected. The API is for non-commercial use; follow each track's attribution/licence conditions. Its catalogue does not include every mainstream release.
 - Audius: optional additional source. Discord voice redistribution is disabled by default; set `AUDIUS_RESTREAM_AUTHORIZED=true` only after verifying permission to relay selected tracks. A public stream URL is not itself redistribution permission.
 - BitChord-compatible addon transport: BitChord-style User-Agent, manifest-declared setting defaults, encoded search/stream parameters, redirect handling, and bounded `429 Retry-After` backoff.
-- FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Discord voice encodes the output for its voice connection.
+- FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Linux uses a checksum-pinned BtbN static build installed and smoke-tested at startup; Windows/macOS use `ffmpeg-static`. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
 - Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
@@ -91,7 +91,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 - Node.js 22.12+ or Node.js 24.x. Kravn's Node.js 24 image is the recommended choice.
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
-- FFmpeg (provided by `ffmpeg-static` by default).
+- FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
