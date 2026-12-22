@@ -1,0 +1,1 @@
+import{Dr as e,Po as t,wa as n}from"./index--1h_SGaA.js";var r=t();function i(){return r.jsxs(r.Fragment,{children:[r.jsx(n,{title:`Page not found`}),r.jsxs(`p`,{className:`mx-(--body-gutter) my-2 type-title-3 text-secondary`,children:[`This page doesn’t exist. `,r.jsx(e,{to:`/home`,className:`text-key hover:underline`,children:`Go to Home`})]})]})}export{i as default};
