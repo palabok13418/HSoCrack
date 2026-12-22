@@ -123,6 +123,12 @@ async function installLinuxFfmpeg({
 
   fs.mkdirSync(packageDirectory, { recursive: true });
 
+  // This is a replacement, not a second installed copy. Remove an older
+  // unverified/legacy binary before downloading the 171 MB DASH-capable file,
+  // so the upgrade fits Kravn's restricted disk quota.
+  fs.rmSync(binaryPath, { force: true });
+  fs.rmSync(markerPath, { force: true });
+
   // Clean only temporary folders owned by this bootstrap, including leftovers
   // from earlier XZ-based installers that may have been killed by Kravn.
   try {
