@@ -31,6 +31,10 @@ The remaining settings have defaults in `.env.example`. In particular, the BitCh
 
 Kravn's Startup token field can provide the bot token; make sure it maps to `DISCORD_TOKEN`.
 
+## FFmpeg audio playback
+
+HSoCrack uses the `ffmpeg-static` dependency for audio decoding. On startup, the launcher checks that the Linux/Windows binary exists, retries the package's official installer if it is missing, and passes the verified absolute path to the bot. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. If the installer reports a download failure, check the Kravn console for the HTTP/network error before setting a custom path.
+
 ## Start with the low-resource profile
 
 Kravn's free plan currently lists 384 MB RAM, 1 GB disk, and 30% of one CPU core. Start with these features disabled:

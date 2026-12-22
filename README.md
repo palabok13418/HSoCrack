@@ -125,6 +125,9 @@ The bot can end a party by removing its host membership and kicking current list
 
 ## Kravn hosting
 
+At startup, HSoCrack verifies the local `ffmpeg-static` executable and retries that package's installer if the binary is missing. The verified absolute path is passed to the bot, avoiding reliance on a host-level `ffmpeg` command or an invalid `FFMPEG_BIN` override. If the download cannot complete, the console reports the installer failure; set `FFMPEG_PATH` only when you have a separate FFmpeg executable installed.
+
+
 HSoCrack is a Node.js-only project. On Kravn, select **Node.js 24**, deploy the public GitHub repository from the `main` branch, and let Kravn install the `package.json` dependencies. The package main entry is `scripts/start.js`, and the configured start command is `npm start`. Do not upload `node_modules`.
 
 Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. Normal music playback, BitChord parties, slash commands, and synced `/lyrics` do not depend on either feature. Turn the optional ONNX/voice features on only after checking the panel's resource monitor.

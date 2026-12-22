@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyText2WavPatch } from './patch-text2wav.js';
+import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
 
 try {
   await applyText2WavPatch();
@@ -12,6 +13,7 @@ try {
 
 const root = process.cwd();
 const env = { ...process.env };
+ensureBundledFfmpeg({ root, env });
 
 if (process.platform === 'linux') {
   const platformPackage = process.arch === 'arm64'
