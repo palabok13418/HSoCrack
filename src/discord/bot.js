@@ -28,7 +28,7 @@ export async function startBot(config) {
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client, guildId: config.guildId() });
   const lyrics = new LyricMixerService();
-  const playlistResolver = new PlaylistResolver({ appleMusicDeveloperToken: config.appleMusicDeveloperToken });
+  const playlistResolver = new PlaylistResolver();
   const autoMix = new AutoMixService({ enabled: config.autoMixEnabled, modelPath: config.automixModelPath, ffmpegPath: config.ffmpegPath, addon, threads: 1, lyricMixer: lyrics });
   console.info('[automix] ' + autoMix.status + '.');
   const audio = new AudioService({ client, config, store, addon, party, autoMix });
