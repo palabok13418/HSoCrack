@@ -6,8 +6,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
 import tar from 'tar-stream';
-import xzDecompress from 'xz-decompress';
-const { XzReadableStream } = xzDecompress;
+import xz from '@napi-rs/lzma/xz';
+const { createDecompressStream } = xz;
 
 const BTBN_RELEASE_TAG = 'autobuild-2026-12-21-12-44';
 export const BTBN_LINUX_BUILDS = Object.freeze({
@@ -142,9 +142,11 @@ async function extractBtbNFfmpegArchive(archivePath, destinationPath) {
       .catch((error) => next(error));
   });
 
-  const compressedInput = Readable.toWeb(fs.createReadStream(archivePath));
-  const decompressedTar = Readable.fromWeb(new XzReadableStream(compressedInput));
-  await pipeline(decompressedTar, extractor);
+  await pipeline(
+    fs.createReadStream(archivePath),
+    createDecompressStream(),
+    extractor,
+  );
 
   if (!found) {
     throw new Error('BtbN archive did not contain a regular bin/ffmpeg executable.');
