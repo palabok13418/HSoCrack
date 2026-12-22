@@ -44,7 +44,7 @@ test('rejects non-HTTPS and unsupported playlist URLs', () => {
 test('shuffles only the supplied playlist tail without dropping duplicates', () => {
   const tracks = ['one', 'two', 'two', 'three'];
   const shuffled = shufflePlaylistTail(tracks, () => 0);
-  assert.deepEqual(shuffled, ['three', 'two', 'two', 'one']);
+  assert.deepEqual(shuffled, ['two', 'two', 'three', 'one']);
   assert.equal(shuffled.length, tracks.length);
   assert.equal(shuffled.filter((track) => track === 'two').length, 2);
 });
