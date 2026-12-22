@@ -63,7 +63,6 @@ export const config = {
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
   audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',
-  appleMusicDeveloperToken: process.env.APPLE_MUSIC_DEVELOPER_TOKEN?.trim() || '',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
