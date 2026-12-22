@@ -22,7 +22,7 @@ export default defineConfig(() => ({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   optimizeDeps: { exclude: ['essentia.js'] },
-  worker: { format: 'es' },
+  worker: { format: 'es' as const },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
