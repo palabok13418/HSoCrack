@@ -6,6 +6,7 @@ const EXPECTED_COMMANDS = [
   '/play',
   '/end everything',
   '/stop',
+  '/fwd',
   '/lyrics',
   '/start party',
   '/end party',
