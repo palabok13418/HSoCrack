@@ -80,7 +80,7 @@ function versionLine(binaryPath, build, spawn) {
     maxBuffer: 2 * 1024 * 1024,
   });
   const demuxerOutput = String(demuxers.stdout || '') + String(demuxers.stderr || '');
-  if (demuxers.error || demuxers.status !== 0 || !/^\\s*D\\s+dash\\s/m.test(demuxerOutput)) {
+  if (demuxers.error || demuxers.status !== 0 || !/^\s*D\s+dash\s/m.test(demuxerOutput)) {
     return null;
   }
 
