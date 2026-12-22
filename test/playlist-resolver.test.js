@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   identifyPlaylistProvider,
+  parseAppleMusicPlaylistPage,
   PlaylistResolver,
   shufflePlaylistTail,
 } from '../src/services/playlist-resolver.js';
@@ -106,54 +107,116 @@ test('reads Spotify playlist metadata through the Spotify URL info client', asyn
   ]);
 });
 
-test('reads an Apple Music public catalog playlist and follows track pagination', async () => {
+test('reads Apple Music tracks from the public playlist page without a developer token', async () => {
   const requests = [];
-  const resolver = new PlaylistResolver({
-    appleMusicDeveloperToken: 'test-developer-token',
-    fetchImpl: async (url, options) => {
-      requests.push({ url: String(url), authorization: options.headers.authorization });
-      if (requests.length === 1) {
-        return jsonResponse({
-          data: [{
-            attributes: { name: 'Apple Test Playlist', trackCount: 2 },
-            relationships: {
-              tracks: {
-                data: [{
-                  type: 'songs',
-                  id: 'apple-one',
-                  attributes: { name: 'Apple One', artistName: 'Artist One', durationInMillis: 195000 },
-                }],
-                next: '/v1/catalog/us/playlists/pl.test/tracks?offset=1',
+  const pagePayload = {
+    data: [{
+      data: {
+        sections: [
+          {
+            itemKind: 'containerDetailHeaderLockup',
+            items: [{ title: 'Apple Public Playlist' }],
+          },
+          {
+            itemKind: 'trackLockup',
+            items: [
+              {
+                title: 'Apple One',
+                artistName: 'Artist One',
+                duration: 195000,
+                contentDescriptor: { identifiers: { storeAdamID: 'apple-one' } },
               },
-            },
-          }],
-        });
-      }
-      return jsonResponse({
-        data: [{
-          type: 'songs',
-          id: 'apple-two',
-          attributes: { name: 'Apple Two', artistName: 'Artist Two', durationInMillis: 185000 },
-        }],
-        next: null,
-      });
+              {
+                title: 'Apple Two',
+                subtitleLinks: [{ title: 'Artist Two' }],
+                tertiaryLinks: [{ title: 'Album Two' }],
+                duration: 185000,
+                contentDescriptor: { identifiers: { storeAdamID: 'apple-two' } },
+              },
+            ],
+          },
+        ],
+      },
+    }],
+  };
+  const html = '<!doctype html><html><head><meta property="og:title" content="Apple Public Playlist - Apple Music"></head><body>' +
+    '<script type="application/json" id="serialized-server-data">' + JSON.stringify(pagePayload) + '</script>' +
+    '</body></html>';
+  const resolver = new PlaylistResolver({
+    fetchImpl: async (url, options) => {
+      requests.push({ url: String(url), options });
+      return {
+        ok: true,
+        status: 200,
+        url: String(url),
+        async text() { return html; },
+      };
     },
   });
 
-  const playlist = await resolver.resolve('https://music.apple.com/us/playlist/test/pl.test', { limit: 10 });
-  assert.equal(playlist.title, 'Apple Test Playlist');
+  const playlist = await resolver.resolve('https://music.apple.com/us/playlist/test/pl.u-12345', { limit: 10 });
+  assert.equal(playlist.title, 'Apple Public Playlist');
   assert.equal(playlist.totalCount, 2);
-  assert.equal(playlist.tracks.length, 2);
-  assert.deepEqual(playlist.tracks.map((track) => track.title), ['Apple One', 'Apple Two']);
-  assert.equal(requests.length, 2);
-  assert.ok(requests.every((request) => request.authorization === 'Bearer test-developer-token'));
+  assert.equal(playlist.truncated, false);
+  assert.deepEqual(playlist.tracks.map((track) => [track.title, track.artist, track.durationSeconds, track.sourceId]), [
+    ['Apple One', 'Artist One', 195, 'apple-one'],
+    ['Apple Two', 'Artist Two', 185, 'apple-two'],
+  ]);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, 'https://music.apple.com/us/playlist/test/pl.u-12345');
+  assert.equal(requests[0].options.redirect, 'follow');
+  assert.equal(requests[0].options.headers.accept.includes('text/html'), true);
 });
 
-test('explains that Apple Music catalog imports need a developer token', async () => {
-  const resolver = new PlaylistResolver({ fetchImpl: async () => assert.fail('must not request without a token') });
+test('parses public Apple Music playlist JSON with the Apple page title as fallback', () => {
+  const html = '<meta content="Fallback Playlist - Apple Music" property="og:title">' +
+    '<script id="serialized-server-data">' + JSON.stringify({
+      data: [{
+        data: {
+          sections: [{
+            itemKind: 'trackLockup',
+            items: [{
+              title: 'Fallback Song',
+              artistName: 'Fallback Artist',
+              duration: 212000,
+            }],
+          }],
+        },
+      }],
+    }) + '</script>';
+  const playlist = parseAppleMusicPlaylistPage(html);
+  assert.equal(playlist.title, 'Fallback Playlist');
+  assert.equal(playlist.tracks[0].title, 'Fallback Song');
+  assert.equal(playlist.tracks[0].durationSeconds, 212);
+});
+
+test('reports when an Apple Music page does not expose public playlist track data', async () => {
+  const resolver = new PlaylistResolver({
+    fetchImpl: async (url) => ({
+      ok: true,
+      status: 200,
+      url: String(url),
+      async text() { return '<html><title>Playlist</title></html>'; },
+    }),
+  });
   await assert.rejects(
-    resolver.resolve('https://music.apple.com/us/playlist/test/pl.test'),
-    /APPLE_MUSIC_DEVELOPER_TOKEN/,
+    resolver.resolve('https://music.apple.com/us/playlist/private/pl.u-private'),
+    /public page did not include its playlist data/,
+  );
+});
+
+test('stops an Apple Music public playlist if its page redirects off Apple Music', async () => {
+  const resolver = new PlaylistResolver({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      url: 'https://example.com/redirected',
+      async text() { return '<html></html>'; },
+    }),
+  });
+  await assert.rejects(
+    resolver.resolve('https://music.apple.com/us/playlist/test/pl.u-test'),
+    /unexpected website/,
   );
 });
 
