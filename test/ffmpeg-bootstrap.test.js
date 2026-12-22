@@ -40,7 +40,11 @@ test('uses the verified bundled FFmpeg binary even when FFMPEG_BIN is a bare com
       env,
       platform: 'linux',
       logger,
-      spawn() { installerCalls += 1; return { status: 1 }; },
+      spawn(command) {
+        if (command === 'ffmpeg') return { status: null, error: Object.assign(new Error('not found'), { code: 'ENOENT' }) };
+        installerCalls += 1;
+        return { status: 1 };
+      },
     });
     assert.equal(result, path.join(directory, 'ffmpeg'));
     assert.equal(env.FFMPEG_BIN, result);
@@ -64,6 +68,9 @@ test('retries the ffmpeg-static installer and exports the installed absolute pat
       platform: 'linux',
       logger,
       spawn(command, args, options) {
+        if (command === 'ffmpeg') {
+          return { status: null, error: Object.assign(new Error('not found'), { code: 'ENOENT' }) };
+        }
         calls += 1;
         assert.equal(command, process.execPath);
         assert.equal(args[0], path.join(directory, 'install.js'));
@@ -87,7 +94,7 @@ test('reports a missing installer without claiming FFmpeg is ready', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-ffmpeg-missing-'));
   try {
     createPackage(root, { installer: false });
-    const env = { FFMPEG_BIN: 'ffmpeg' };
+    const env = {};
     const logger = createLogger();
     const result = ensureBundledFfmpeg({ root, env, platform: 'linux', logger });
     assert.equal(result, null);

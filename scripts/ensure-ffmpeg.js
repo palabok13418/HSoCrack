@@ -28,7 +28,7 @@ function makeExecutable(filePath, platform) {
 }
 
 function isPathLike(value) {
-  return path.isAbsolute(value) || value.includes('/') || value.includes('\\\\');
+  return path.isAbsolute(value) || value.includes('/') || value.includes(String.fromCharCode(92));
 }
 
 /**
