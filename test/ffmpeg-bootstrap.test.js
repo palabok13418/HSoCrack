@@ -126,7 +126,7 @@ test('rejects a stale FFMPEG_PATH=ffmpeg override and installs BtbN on Linux', a
       fetchImpl: async () => new Response(payload, { status: 200 }),
       spawn(command, args) {
         if (command === 'ffmpeg') return notFound();
-        if (command === 'tar' && args[0] === '-tJf') return { status: 0, stdout: entry + '\\n', stderr: '' };
+        if (command === 'tar' && args[0] === '-tJf') return { status: 0, stdout: entry + '\n', stderr: '' };
         if (command === 'tar' && args[0] === '-xJf') {
           const directoryArg = args[args.indexOf('-C') + 1];
           const extracted = path.join(directoryArg, ...entry.split('/'));
@@ -137,7 +137,7 @@ test('rejects a stale FFMPEG_PATH=ffmpeg override and installs BtbN on Linux', a
         }
         if (String(command).endsWith(path.join('bin', 'ffmpeg')) || command === path.join(directory, 'ffmpeg')) {
           return args[0] === '-version'
-            ? { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\\n', stderr: '' }
+            ? { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\n', stderr: '' }
             : { status: 0, stdout: '', stderr: '' };
         }
         return notFound();
