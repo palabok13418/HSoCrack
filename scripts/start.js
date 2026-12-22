@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { applyText2WavPatch } from './patch-text2wav.js';
 import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
+import '../src/config.js'; // Load the same private env files before resolving FFmpeg.
 
 try {
   await applyText2WavPatch();
@@ -13,7 +14,11 @@ try {
 
 const root = process.cwd();
 const env = { ...process.env };
-await ensureBundledFfmpeg({ root, env });
+const ffmpegPath = await ensureBundledFfmpeg({ root, env });
+if (!ffmpegPath) {
+  console.error('[runtime] FFmpeg setup failed. See the [ffmpeg] error above; refusing to start a bot that cannot play audio.');
+  process.exit(1);
+}
 
 if (process.platform === 'linux') {
   const platformPackage = process.arch === 'arm64'
