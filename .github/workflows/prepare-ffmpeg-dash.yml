@@ -87,4 +87,3 @@ jobs:
           fi
           gh release upload "$RELEASE_TAG" --repo "$REPOSITORY" --clobber \
             dist/ffmpeg-linux-x64 dist/ffmpeg-linux-x64.sha256 \
-            dist/ffmpeg-linux-arm64 dist/ffmpeg-linux-arm64.sha256
