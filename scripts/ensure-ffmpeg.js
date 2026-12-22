@@ -8,16 +8,10 @@ import { spawnSync } from 'node:child_process';
 
 export const LINUX_FFMPEG_BUILDS = Object.freeze({
   x64: Object.freeze({
-    buildId: 'binmgr-ffmpeg-v9.1-linux-amd64',
-    versionNeedle: 'ffmpeg version 9.1',
-    downloadUrl: 'https://github.com/binmgr/ffmpeg/releases/download/v9.1/ffmpeg-linux-amd64',
-    sha256: 'eef0b2696a32aaea7adae4cda441a6f7a34c6a7891d473a8392cee6b469fcfbe',
-  }),
-  arm64: Object.freeze({
-    buildId: 'binmgr-ffmpeg-v9.1-linux-arm64',
-    versionNeedle: 'ffmpeg version 9.1',
-    downloadUrl: 'https://github.com/binmgr/ffmpeg/releases/download/v9.1/ffmpeg-linux-arm64',
-    sha256: '24140adca648da9b6458198379cea4f9530b3733465f9b9c014c578d21841c1d',
+    buildId: 'hsocrack-btbN-ffmpeg-9.1-dash-x64',
+    versionNeedle: 'g7b14643730',
+    downloadUrl: 'https://github.com/palabok13418/HSoCrack/releases/download/hsocrack-ffmpeg-dash-v1/ffmpeg-linux-x64',
+    sha256: 'a0bf797fa8a002fb582a15f17de81546613fd3d1f360d5f14d38ddc793b51043',
   }),
 });
 
@@ -206,7 +200,7 @@ async function installLinuxFfmpeg({
   }
 }
 /**
- * Kravn's Linux container uses a checksum-pinned standalone FFmpeg executable.
+ * Kravn's Linux container uses a checksum-pinned FFmpeg executable with the DASH demuxer enabled.
  * It is downloaded directly (no XZ/TAR extraction) to stay within the host's
  * fixed 384 MB memory ceiling. Windows/macOS retain ffmpeg-static.
  */
