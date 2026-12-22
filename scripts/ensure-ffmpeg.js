@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
+import tar from 'tar-stream';
+import { XzReadableStream } from 'xz-decompress';
 
 const BTBN_RELEASE_TAG = 'autobuild-2026-12-21-12-44';
 export const BTBN_LINUX_BUILDS = Object.freeze({
@@ -100,6 +102,54 @@ async function sha256File(filePath) {
   return hash.digest('hex');
 }
 
+async function extractBtbNFfmpegArchive(archivePath, destinationPath) {
+  const extractor = tar.extract();
+  let found = false;
+  let seen = false;
+
+  extractor.on('entry', (header, entryStream, next) => {
+    const entryName = String(header?.name || '').replace(/\\/g, '/').replace(/^\.\//, '');
+    const isFfmpeg = (entryName === 'bin/ffmpeg' || entryName.endsWith('/bin/ffmpeg')) &&
+      ['file', 'contiguous-file', undefined].includes(header?.type);
+
+    if (!isFfmpeg) {
+      entryStream.once('end', next);
+      entryStream.resume();
+      return;
+    }
+
+    if (seen) {
+      entryStream.resume();
+      next(new Error('BtbN archive contains more than one bin/ffmpeg executable.'));
+      return;
+    }
+    seen = true;
+
+    const size = Number(header.size);
+    if (!Number.isFinite(size) || size < 1 || size > 256 * 1024 * 1024) {
+      entryStream.resume();
+      next(new Error('BtbN FFmpeg executable has an invalid or unsafe archive size.'));
+      return;
+    }
+
+    const output = fs.createWriteStream(destinationPath, { flags: 'wx', mode: 0o755 });
+    pipeline(entryStream, output)
+      .then(() => {
+        found = true;
+        next();
+      })
+      .catch((error) => next(error));
+  });
+
+  const compressedInput = Readable.toWeb(fs.createReadStream(archivePath));
+  const decompressedTar = Readable.fromWeb(new XzReadableStream(compressedInput));
+  await pipeline(decompressedTar, extractor);
+
+  if (!found) {
+    throw new Error('BtbN archive did not contain a regular bin/ffmpeg executable.');
+  }
+}
+
 function assertCommandSucceeded(result, action) {
   if (result.error) throw new Error(action + ' could not run: ' + result.error.message);
   if (result.status !== 0) {
@@ -147,27 +197,9 @@ async function installBtbNLinuxFfmpeg({
       throw new Error('BtbN archive SHA-256 mismatch; refusing to install an unverified binary.');
     }
 
-    const listing = spawn('tar', ['-tJf', archivePath], {
-      encoding: 'utf8',
-      timeout: 180000,
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    assertCommandSucceeded(listing, 'BtbN archive inspection');
-    const entry = String(listing.stdout || '').split(/\r?\n/)
-      .map((value) => value.trim())
-      .find((value) => value && /(^|\/)bin\/ffmpeg$/.test(value));
-    if (!entry || path.posix.isAbsolute(entry) || entry.split('/').includes('..')) {
-      throw new Error('BtbN archive does not contain a safe bin/ffmpeg executable path.');
-    }
+    const extractedBinary = path.join(temporaryDirectory, 'ffmpeg');
+    await extractBtbNFfmpegArchive(archivePath, extractedBinary);
 
-    const extraction = spawn('tar', ['-xJf', archivePath, '-C', temporaryDirectory], {
-      encoding: 'utf8',
-      timeout: 180000,
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    assertCommandSucceeded(extraction, 'BtbN archive extraction');
-
-    const extractedBinary = path.join(temporaryDirectory, ...entry.replace(/^\.\/+/, '').split('/'));
     const extractedVersion = versionLine(extractedBinary, build, spawn);
     if (!extractedVersion) {
       throw new Error('Downloaded BtbN FFmpeg did not pass its version and PCM smoke tests.');
