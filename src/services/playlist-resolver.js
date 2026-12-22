@@ -207,6 +207,7 @@ export class PlaylistResolver {
     let totalCount = null;
     const tracks = [];
 
+    let firstPage = true;
     while (nextUrl && tracks.length < limit) {
       if (nextUrl.protocol !== 'https:' || nextUrl.hostname !== 'api.music.apple.com') {
         throw new Error('Apple Music returned an unexpected pagination URL; the import was stopped.');
@@ -219,12 +220,21 @@ export class PlaylistResolver {
         signal: AbortSignal.timeout(PLAYLIST_IMPORT_TIMEOUT_MS),
       });
       const payload = await readJsonResponse(response, 'Apple Music');
-      const playlist = payload?.data?.[0];
-      if (!playlist && !tracks.length) throw new Error('Apple Music could not find that public catalog playlist.');
-      title = sanitizeText(playlist?.attributes?.name || title, 180);
-      totalCount = Number(playlist?.attributes?.trackCount) || totalCount;
-      const relationship = playlist?.relationships?.tracks;
-      const items = Array.isArray(relationship?.data) ? relationship.data : [];
+      let items = [];
+      let next = null;
+      if (firstPage) {
+        const playlist = payload?.data?.[0];
+        if (!playlist) throw new Error('Apple Music could not find that public catalog playlist.');
+        title = sanitizeText(playlist.attributes?.name || title, 180);
+        totalCount = Number(playlist.attributes?.trackCount) || totalCount;
+        const relationship = playlist.relationships?.tracks;
+        items = Array.isArray(relationship?.data) ? relationship.data : [];
+        next = relationship?.next || null;
+        firstPage = false;
+      } else {
+        items = Array.isArray(payload?.data) ? payload.data : [];
+        next = payload?.next || null;
+      }
       for (const item of items) {
         if (item.type && item.type !== 'songs') continue;
         const attributes = item.attributes || {};
@@ -237,7 +247,6 @@ export class PlaylistResolver {
         if (track) tracks.push(track);
         if (tracks.length >= limit) break;
       }
-      const next = relationship?.next;
       nextUrl = next ? new URL(next, APPLE_API_ORIGIN) : null;
     }
 
