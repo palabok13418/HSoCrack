@@ -1,0 +1,93 @@
+name: Prepare FFmpeg DASH binaries
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/prepare-ffmpeg-dash.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            archive: ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1.tar.xz
+            archive_sha256: 5275b84d8a028681a927140c44e28d0d46fb9f2f15a9894bceb1daa074f1b211
+            binary: ffmpeg-linux-x64
+          - arch: arm64
+            archive: ffmpeg-n9.1-55-g7b14643730-linuxarm64-gpl-9.1.tar.xz
+            archive_sha256: 93b5b18e3aba8dd2e50c265d66ae923f3f57d597f2634d0a94f830d45129deda
+            binary: ffmpeg-linux-arm64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Download and verify upstream BtbN archive
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          ARCHIVE_SHA256: ${{ matrix.archive_sha256 }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-21-12-44/$ARCHIVE" \
+            --output "$RUNNER_TEMP/$ARCHIVE"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$RUNNER_TEMP/$ARCHIVE" | sha256sum --check
+      - name: Extract and verify DASH-capable executable
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          member="$(tar -tJf "$RUNNER_TEMP/$ARCHIVE" | grep -E '(^|/)bin/ffmpeg$' | head -n 1)"
+          test -n "$member"
+          tar -xJOf "$RUNNER_TEMP/$ARCHIVE" "$member" > "dist/$BINARY"
+          chmod 0755 "dist/$BINARY"
+          "dist/$BINARY" -version | tee "$RUNNER_TEMP/ffmpeg-version.txt"
+          grep -q 'g7b14643730' "$RUNNER_TEMP/ffmpeg-version.txt"
+          "dist/$BINARY" -demuxers > "$RUNNER_TEMP/ffmpeg-demuxers.txt"
+          grep -Eiq '^[[:space:]]D[[:space:]]+dash[[:space:]]' "$RUNNER_TEMP/ffmpeg-demuxers.txt"
+          "dist/$BINARY" -hide_banner -loglevel error \
+            -f lavfi -i anullsrc=r=48000:cl=stereo -t 0.1 \
+            -ac 2 -ar 48000 -f s16le /dev/null
+          sha256sum "dist/$BINARY" > "dist/$BINARY.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish pinned binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: hsocrack-ffmpeg-dash-v1
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$REPOSITORY" \
+              --title "HSoCrack FFmpeg DASH runtime" \
+              --notes "Pinned Linux FFmpeg executables extracted from the checksum-verified BtbN 9.1 GPL builds. Both binaries are verified to expose the DASH demuxer and pass a PCM smoke test." \
+              --prerelease
+          fi
+          gh release upload "$RELEASE_TAG" --repo "$REPOSITORY" --clobber \
+            dist/ffmpeg-linux-x64 dist/ffmpeg-linux-x64.sha256 \
+            dist/ffmpeg-linux-arm64 dist/ffmpeg-linux-arm64.sha256
