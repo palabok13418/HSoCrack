@@ -13,7 +13,7 @@ try {
 
 const root = process.cwd();
 const env = { ...process.env };
-ensureBundledFfmpeg({ root, env });
+await ensureBundledFfmpeg({ root, env });
 
 if (process.platform === 'linux') {
   const platformPackage = process.arch === 'arm64'
