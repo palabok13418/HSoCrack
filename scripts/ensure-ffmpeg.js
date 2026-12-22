@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
 import tar from 'tar-stream';
@@ -97,19 +97,20 @@ function versionLine(binaryPath, build, spawn) {
   return output.split(/\r?\n/).find((line) => line.toLowerCase().includes('ffmpeg version')) || 'verified build';
 }
 
-async function sha256File(filePath) {
-  const hash = createHash('sha256');
-  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
-  return hash.digest('hex');
-}
-
-async function extractBtbNFfmpegArchive(archivePath, destinationPath) {
+async function extractBtbNFfmpegArchive(archiveStream, destinationPath, expectedSha256) {
   const extractor = tar.extract();
+  const hash = createHash('sha256');
+  const hashTap = new Transform({
+    transform(chunk, encoding, callback) {
+      hash.update(chunk);
+      callback(null, chunk);
+    },
+  });
   let found = false;
   let seen = false;
 
   extractor.on('entry', (header, entryStream, next) => {
-    const entryName = String(header?.name || '').replace(/\\/g, '/').replace(/^\.\//, '');
+    const entryName = String(header?.name || '').replace(/\\\\/g, '/').replace(/^\\.\\//, '');
     const isFfmpeg = (entryName === 'bin/ffmpeg' || entryName.endsWith('/bin/ffmpeg')) &&
       ['file', 'contiguous-file', undefined].includes(header?.type);
 
@@ -142,17 +143,18 @@ async function extractBtbNFfmpegArchive(archivePath, destinationPath) {
       .catch((error) => next(error));
   });
 
-  await pipeline(
-    fs.createReadStream(archivePath),
-    createDecompressStream(),
-    extractor,
-  );
+  // Hash the compressed response as it streams through. This avoids storing
+  // both the .tar.xz archive and the extracted executable on Kravn's small disk.
+  await pipeline(archiveStream, hashTap, createDecompressStream(), extractor);
 
+  const actualSha = hash.digest('hex');
+  if (actualSha !== expectedSha256) {
+    throw new Error('BtbN archive SHA-256 mismatch; refusing to install an unverified binary.');
+  }
   if (!found) {
     throw new Error('BtbN archive did not contain a regular bin/ffmpeg executable.');
   }
 }
-
 function assertCommandSucceeded(result, action) {
   if (result.error) throw new Error(action + ' could not run: ' + result.error.message);
   if (result.status !== 0) {
@@ -179,8 +181,33 @@ async function installBtbNLinuxFfmpeg({
     }
   }
 
-  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btb-ffmpeg-'));
-  const archivePath = path.join(temporaryDirectory, build.archive);
+  fs.mkdirSync(packageDirectory, { recursive: true });
+
+  // Remove abandoned temp folders from older/crashed installer attempts. These
+  // names are exclusively owned by this installer.
+  try {
+    for (const entry of fs.readdirSync(os.tmpdir(), { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('hsocrack-btb-ffmpeg-')) {
+        fs.rmSync(path.join(os.tmpdir(), entry.name), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // Cleanup is best-effort; the active install below still reports real errors.
+  }
+  try {
+    for (const entry of fs.readdirSync(packageDirectory, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('.install-')) {
+        fs.rmSync(path.join(packageDirectory, entry.name), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // Cleanup is best-effort.
+  }
+
+  // Stage the single extracted executable on the same filesystem as the final
+  // path, so installation can use an atomic rename instead of a second copy.
+  const temporaryDirectory = fs.mkdtempSync(path.join(packageDirectory, '.install-'));
+  const extractedBinary = path.join(temporaryDirectory, 'ffmpeg');
   const archiveUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/' +
     BTBN_RELEASE_TAG + '/' + build.archive;
 
@@ -193,29 +220,25 @@ async function installBtbNLinuxFfmpeg({
     if (!response?.ok || !response.body) {
       throw new Error('BtbN download returned HTTP ' + (response?.status ?? 'no response') + '.');
     }
-    await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(archivePath));
 
-    const actualSha = await sha256File(archivePath);
-    if (actualSha !== build.sha256) {
-      throw new Error('BtbN archive SHA-256 mismatch; refusing to install an unverified binary.');
-    }
-
-    const extractedBinary = path.join(temporaryDirectory, 'ffmpeg');
-    await extractBtbNFfmpegArchive(archivePath, extractedBinary);
+    await extractBtbNFfmpegArchive(
+      Readable.fromWeb(response.body),
+      extractedBinary,
+      build.sha256,
+    );
 
     const extractedVersion = versionLine(extractedBinary, build, spawn);
     if (!extractedVersion) {
       throw new Error('Downloaded BtbN FFmpeg did not pass its version and PCM smoke tests.');
     }
 
-    fs.mkdirSync(packageDirectory, { recursive: true });
-    fs.copyFileSync(extractedBinary, binaryPath);
+    fs.renameSync(extractedBinary, binaryPath);
     fs.chmodSync(binaryPath, 0o755);
     const installedVersion = versionLine(binaryPath, build, spawn);
     if (!installedVersion) {
       throw new Error('Installed BtbN FFmpeg failed its post-install verification.');
     }
-    fs.writeFileSync(markerPath, build.buildId + '\n', 'utf8');
+    fs.writeFileSync(markerPath, build.buildId + '\\n', 'utf8');
     logger.info?.('[ffmpeg] Installed and verified BtbN Linux static build: ' + installedVersion);
     return binaryPath;
   } finally {
