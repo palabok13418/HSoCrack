@@ -454,19 +454,12 @@ export class LyricMixerService {
       return makeResult(payload?.data);
     }
 
-    const search = new URL('lyrics/search', UNISON);
-    search.searchParams.set('song', context.title);
-    search.searchParams.set('artist', context.artist);
-    if (context.album) search.searchParams.set('album', context.album);
-    if (context.duration) search.searchParams.set('duration', String(Math.round(context.duration)));
-    search.searchParams.set('limit', '5');
-    const payload = await this.request(search.href, { expect: 'json' });
-    const entries = payload.data || [];
-    for (const entry of (Array.isArray(entries) ? entries : [entries])) {
-      const result = makeResult(entry);
-      if (result) return result;
-    }
-    return null;
+    base.searchParams.set('song', context.title);
+    base.searchParams.set('artist', context.artist);
+    if (context.album) base.searchParams.set('album', context.album);
+    if (context.duration) base.searchParams.set('duration', String(Math.round(context.duration)));
+    const payload = await this.request(base.href, { expect: 'json' });
+    return makeResult(payload?.data);
   }
 
   async fetchTrack(track) {

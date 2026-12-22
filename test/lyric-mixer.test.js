@@ -56,7 +56,7 @@ test('falls back to Unison rich-sync and preserves its contributor attribution',
     else if (url.includes('lyrics-api.binimum.org/?')) body = JSON.stringify({ results: [] });
     else if (url.includes('api.betterlyrics.org/getLyrics')) body = JSON.stringify({});
     else if (url.includes('/v2/lyrics/get')) body = JSON.stringify({});
-    else if (url.includes('unison.betterlyrics.org/lyrics/search')) {
+    else if (new URL(url).hostname === 'unison.betterlyrics.org' && new URL(url).pathname === '/lyrics' && new URL(url).searchParams.has('song')) {
       body = JSON.stringify({
         success: true,
         data: [{
@@ -81,7 +81,7 @@ test('falls back to Unison rich-sync and preserves its contributor attribution',
   assert.equal(result.provider, 'Unison');
   assert.equal(result.attribution.videoId, 'Ugr4KKK_SqY');
   assert.equal(result.attribution.submitter.displayName, 'Lyric Contributor');
-  assert.ok(calls.some((url) => url.includes('unison.betterlyrics.org/lyrics/search')));
+  assert.ok(calls.some((url) => new URL(url).hostname === 'unison.betterlyrics.org' && new URL(url).pathname === '/lyrics' && new URL(url).searchParams.get('song') === 'Test Song'));
 });
 
 test('does not convert line-only TTML into invented syllable timing', () => {
