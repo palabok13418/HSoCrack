@@ -179,7 +179,9 @@ export class CommandHandler {
   getPlaybackPositionMs() {
     const startedAt = Number(this.store.state.currentStartedAt);
     if (!Number.isFinite(startedAt) || startedAt <= 0) return 0;
-    const anchor = Number(this.store.state.currentPausedAt) || Date.now();
+    const explicitPause = Number(this.store.state.currentPausedAt);
+    const autoPause = Number(this.audio?.autoPausedAt);
+    const anchor = explicitPause || (Number.isFinite(autoPause) && autoPause > 0 ? autoPause : Date.now());
     return Math.max(0, anchor - startedAt);
   }
 
@@ -231,7 +233,7 @@ export class CommandHandler {
 
     const initialPosition = this.getPlaybackPositionMs();
     const initialIndex = this.getLiveLyricLineIndex(result.lines, initialPosition);
-    const initialPaused = Boolean(this.store.state.currentPausedAt);
+    const initialPaused = Boolean(this.store.state.currentPausedAt) || this.audio?.player?.state?.status === 'autopaused';
     await interaction.editReply({
       embeds: [this.buildLiveLyricsEmbed(result, source, initialIndex, initialPosition, initialPaused)],
       components: [],
@@ -265,7 +267,7 @@ export class CommandHandler {
       try {
         await interaction.editReply({
           embeds: [this.buildLiveLyricsEmbed(result, source, -1, this.getPlaybackPositionMs(),
-            Boolean(this.store.state.currentPausedAt), message)],
+            Boolean(this.store.state.currentPausedAt) || this.audio?.player?.state?.status === 'autopaused', message)],
           components: [],
         });
       } catch { /* The interaction token may have expired. */ }
@@ -290,7 +292,7 @@ export class CommandHandler {
         }
         const positionMs = this.getPlaybackPositionMs();
         const lineIndex = this.getLiveLyricLineIndex(result.lines, positionMs);
-        const paused = Boolean(this.store.state.currentPausedAt);
+        const paused = Boolean(this.store.state.currentPausedAt) || this.audio?.player?.state?.status === 'autopaused';
         const key = lineIndex + ':' + paused;
         if (key !== display.lastKey) {
           const elapsedSinceEdit = Date.now() - display.lastEditAt;
