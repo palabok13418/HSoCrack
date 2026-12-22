@@ -22,21 +22,12 @@ export async function startBot(config) {
   const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], {
     jamendoClientId: config.jamendoClientId,
     audiusRestreamAuthorized: config.audiusRestreamAuthorized,
-    ytmusicOptions: {
-      enabled: config.ytmusicEnabled,
-      pythonPath: config.ytmusicPython,
-      oauthFile: config.ytmusicOAuthFile,
-      oauthJson: config.ytmusicOAuthJson,
-      clientId: config.ytmusicClientId,
-      clientSecret: config.ytmusicClientSecret,
-    },
   });
-  if (addon.ytmusic.configured) console.info('[ytmusic] Optional YouTube Music catalogue provider enabled.');
   console.info(`[addon] Configured ${addon.clients.length} addon source(s) (primary + ${addon.clients.length - 1} fallback(s)).`);
   if (store.state.settings.quality) addon.setQuality(store.state.settings.quality);
   const party = new BitChordPartyClient({ server: config.partyServer, appId: config.clientId, store, client, guildId: config.guildId() });
   const lyrics = new LyricMixerService();
-  const autoMix = new AutoMixService({ modelPath: config.automixModelPath, ffmpegPath: config.ffmpegPath, addon, threads: 1, lyricMixer: lyrics });
+  const autoMix = new AutoMixService({ enabled: config.autoMixEnabled, modelPath: config.automixModelPath, ffmpegPath: config.ffmpegPath, addon, threads: 1, lyricMixer: lyrics });
   console.info('[automix] ' + autoMix.status + '.');
   const audio = new AudioService({ client, config, store, addon, party, autoMix });
   const channelStatus = new VoiceChannelStatusService({ client, config, store });

@@ -5,6 +5,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import {
   buildAutoMixFilterGraph,
   planBeatMatchedTransition,
+  AutoMixService,
 } from '../src/services/automix.js';
 
 function grid({
@@ -158,4 +159,16 @@ test('the composed transition graph is accepted by the bundled FFmpeg filters', 
     '-f', 'null', '-',
   ], { encoding: 'utf8', timeout: 20_000 });
   assert.equal(result.status, 0, result.stderr || result.error?.message || 'FFmpeg filter graph failed.');
+});
+
+
+test('keeps AutoMix disabled when a low-resource host opts out', () => {
+  const service = new AutoMixService({
+    enabled: false,
+    modelPath: './assets/automix/model_beat_this_final0_q8.onnx',
+    addon: {},
+  });
+  assert.equal(service.enabled, false);
+  assert.equal(service.available, false);
+  assert.match(service.status, /disabled.*AUTOMIX_ENABLED=false/i);
 });

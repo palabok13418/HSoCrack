@@ -17,7 +17,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/previous` | Play the previous song in playback history. |
 | `/stop` | Stop playback and clear the queue. |
 | `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a shared party, this uses the live party queue. |
-| `/lyrics` | Show lyrics for the current song using synced lyrics when available, with plain lyrics as a fallback. |
+| `/lyrics` | Show timestamped synced lyrics for the current song. Plain-text-only results are not shown. |
 | `/mute` | During a shared BitChord party, silence HSoCrack's Discord audio output for everyone in the fixed voice channel without pausing party playback. Each caller's mute request clears when they leave the voice channel; running `/mute` again toggles their request off. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a standard, invite-code BitChord party hosted by the bot, then post its QR code, party code, and app/site links in the configured announcement channel. |
@@ -59,7 +59,7 @@ Say the command after the wake phrase, for example:
 - “Hey Bit, save.”
 - “Hey Bit, status.”
 
-If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is enabled with `VOICE_COMMANDS_ENABLED=true`; download the small ONNX model during deployment with:
+If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is disabled by default for low-memory hosts. To enable it, set `VOICE_COMMANDS_ENABLED=true` and download the small ONNX model with:
 
 ```bash
 npm run model:download
@@ -70,10 +70,9 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 ## Playback and addon behavior
 
 - Fixed voice channel: the bot joins the configured channel on startup and reconnects if moved or disconnected. There are no join, leave, voice-channel setup, text-channel setup, or 24/7 toggle commands.
-- Ordered song-source chain: primary Ephemera plus up to two optional BitChord addon manifests, followed by Jamendo, Audius, and optional YouTube Music when enabled. Search and party-title matching continue across sources; stream failures trigger a fresh title-and-artist lookup and only a matching recording is played.
+- Ordered song-source chain: primary Ephemera plus up to two optional BitChord addon manifests, followed by optional Jamendo and Audius catalogue fallbacks. Search and party-title matching continue across sources; stream failures trigger a fresh title-and-artist lookup and only a matching recording is played.
 - Jamendo: optional full-length MP3 VBR fallback using `JAMENDO_CLIENT_ID` from [Jamendo's developer portal](https://devportal.jamendo.com/). Only supported Creative Commons licences are selected. The API is for non-commercial use; follow each track's attribution/licence conditions. Its catalogue does not include every mainstream release.
 - Audius: optional additional source. Discord voice redistribution is disabled by default; set `AUDIUS_RESTREAM_AUTHORIZED=true` only after verifying permission to relay selected tracks. A public stream URL is not itself redistribution permission.
-- YouTube Music: optional catalogue and account provider using the Python `ytmusicapi` package. It can search songs and verify account-library access when OAuth is configured. `ytmusicapi` is an unofficial client that emulates YouTube Music web requests, not an official Google-supported API; its compatibility and permitted use can change. HSoCrack does not extract or relay YouTube audio into Discord. A selected result is playable only when a separately configured source independently supplies a matching stream. Keep OAuth JSON and client credentials in private host storage, never in the repository or chat.
 - BitChord-compatible addon transport: BitChord-style User-Agent, manifest-declared setting defaults, encoded search/stream parameters, redirect handling, and bounded `429 Retry-After` backoff.
 - FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
@@ -89,18 +88,18 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Requirements and setup
 
-- Node.js 22.12 or newer.
+- Node.js 22.12+ or Node.js 24.x. Kravn's Node.js 24 image is the recommended choice.
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (provided by `ffmpeg-static` by default).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
-- Optional YouTube Music catalogue/account support requires Python 3 and `ytmusicapi` from `requirements.txt`; the main bot remains Node.js.
+- HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
 1. Copy `.env.example` to `.env`.
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.
 3. Set `DISCORD_GUILD_ID` and `DISCORD_VOICE_CHANNEL_ID`.
-4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in FadeHost environment variables; never paste them into chat or commit them.
+4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Kravn Startup environment variables; never paste them into chat or commit them.
 5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
@@ -109,9 +108,9 @@ The bot registers these slash commands automatically to the one configured serve
 
 ## Addon troubleshooting
 
-- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from FadeHost, and that its DNS, TLS certificate, and service are healthy.
-- **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from FadeHost. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
-- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in FadeHost.
+- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from Kravn, and that its DNS, TLS certificate, and service are healthy.
+- **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from Kravn. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
+- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in Kravn.
 - **`bitchordAuth` / Android attestation required:** This is not a public addon-protocol source for a headless bot. HSoCrack intentionally does not spoof or forge Android hardware-backed attestation. Remove that addon from the configured fallback list unless its provider offers an official server-side authentication method intended for bots.
 
 Use only sources that explicitly permit server-side/headless clients. Search continues to the next configured source when a previous source is unreachable, denied, or unsupported.
@@ -124,8 +123,14 @@ When another BitChord member starts or changes the party's current song, HSoCrac
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
+## Kravn hosting
+
+HSoCrack is a Node.js-only project. On Kravn, select **Node.js 24**, deploy the public GitHub repository from the `main` branch, and let Kravn install the `package.json` dependencies. The package main entry is `scripts/start.js`, and the configured start command is `npm start`. Do not upload `node_modules`.
+
+Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. Normal music playback, BitChord parties, slash commands, and synced `/lyrics` do not depend on either feature. Turn the optional ONNX/voice features on only after checking the panel's resource monitor.
+
+See [the Kravn deployment guide](deploy/KRAVN.md) for the exact startup settings and environment variables.
+
 ## Tests and hosting
 
-Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, speech recognition on the hosting machine, and the external BitChord party server require runtime credentials or network access and are not verified by source-level tests.
-
-For deployment notes, see [deploy/QUAXLY.md](deploy/QUAXLY.md). Keep personal addon URLs, `.env`, Discord tokens, and party membership tokens private.
+Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, optional speech recognition, and the external BitChord party server require runtime credentials or network access and are not verified by source-level tests. Keep personal addon URLs, `.env`, Discord tokens, and party membership tokens private.

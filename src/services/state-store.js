@@ -19,7 +19,7 @@ const DEFAULT_STATE = () => ({
     djRoleId: process.env.DJ_ROLE_ID || '',
     permissionMode: 'dj_only',
     quality: process.env.ADDON_QUALITY || '',
-    voiceCommandsEnabled: process.env.VOICE_COMMANDS_ENABLED == null || process.env.VOICE_COMMANDS_ENABLED.trim() === '' || ['1', 'true', 'yes', 'on'].includes(process.env.VOICE_COMMANDS_ENABLED.toLowerCase()),
+    voiceCommandsEnabled: process.env.VOICE_COMMANDS_ENABLED != null && process.env.VOICE_COMMANDS_ENABLED.trim() !== '' && ['1', 'true', 'yes', 'on'].includes(process.env.VOICE_COMMANDS_ENABLED.trim().toLowerCase()),
   },
   party: null,
 });
@@ -39,9 +39,8 @@ export class StateStore {
       const defaults = DEFAULT_STATE();
       const settings = { ...defaults.settings, ...(parsed.settings || {}) };
       const voiceCommandsEnv = process.env.VOICE_COMMANDS_ENABLED;
-      settings.voiceCommandsEnabled = voiceCommandsEnv == null || voiceCommandsEnv.trim() === ''
-        ? true
-        : ['1', 'true', 'yes', 'on'].includes(voiceCommandsEnv.trim().toLowerCase());
+      settings.voiceCommandsEnabled = voiceCommandsEnv != null && voiceCommandsEnv.trim() !== '' &&
+        ['1', 'true', 'yes', 'on'].includes(voiceCommandsEnv.trim().toLowerCase());
       this.state = {
         ...defaults,
         ...parsed,

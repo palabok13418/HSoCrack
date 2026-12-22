@@ -1,5 +1,4 @@
 import { sanitizeText } from '../utils.js';
-import { YtMusicClient } from './ytmusic-client.js';
 
 function asSettingString(value) {
   if (value == null) return null;
@@ -145,7 +144,7 @@ export class AddonClient {
         try { host = new URL(url).host; } catch { /* Keep the generic label. */ }
         const code = error?.cause?.code || error?.code;
         const reason = code || (error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'request timed out' : 'network request failed');
-        throw new Error(`Addon connection failed (${host}; ${sanitizeText(reason, 80)}). Check FadeHost DNS/network access and confirm the addon server is online.`);
+        throw new Error(`Addon connection failed (${host}; ${sanitizeText(reason, 80)}). Check the hosting provider's outbound network access and confirm the addon server is online.`);
       }
 
       if (response.status === 429 && attempt < maxRetries) {
@@ -394,11 +393,10 @@ function partyArtistMatches(candidateArtist, wantedArtist) {
 
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
-  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false, ytmusicOptions = {} } = {}) {
+  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false } = {}) {
     this.clients = manifestUrls.filter(Boolean).map((url) => new AddonClient(url));
     this.jamendo = new JamendoClient(jamendoClientId);
     this.audius = new AudiusClient(audiusRestreamAuthorized);
-    this.ytmusic = new YtMusicClient(ytmusicOptions);
     if (!this.clients.length) throw new Error('At least one addon manifest URL is required.');
     this.lastUsedIndex = 0;
   }
@@ -452,7 +450,7 @@ export class AddonChain {
     }));
   }
 
-  async testCatalogs() { return Promise.all([this.jamendo.test(), this.audius.test(), this.ytmusic.test()]); }
+  async testCatalogs() { return Promise.all([this.jamendo.test(), this.audius.test()]); }
 
   async search(query, limit = 8) {
     const failures = [];
@@ -467,7 +465,7 @@ export class AddonChain {
         console.warn('[addon] Source ' + (index + 1) + ' search failed; trying the next configured source.');
       }
     }
-    for (const client of [this.jamendo, this.audius, this.ytmusic]) { if (!client.configured) continue; try { const tracks = await client.search(query, limit); if (tracks.length) return tracks; failures.push(client.constructor.name + ': no results'); } catch (error) { failures.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
+    for (const client of [this.jamendo, this.audius]) { if (!client.configured) continue; try { const tracks = await client.search(query, limit); if (tracks.length) return tracks; failures.push(client.constructor.name + ': no results'); } catch (error) { failures.push(client.constructor.name + ': ' + sanitizeText(error.message, 140)); } }
     throw new Error('All configured song sources failed to find "' + sanitizeText(query, 100) + '". ' + failures.join(' | '));
   }
 
@@ -522,47 +520,9 @@ export class AddonChain {
     );
   }
 
-  async streamYtMusicCatalogTrack(track, { timeoutMs = 30000, maxRetries = 2 } = {}) {
-    const query = [track?.title, track?.artist].filter(Boolean).join(' ').trim();
-    if (!query) throw new Error('YouTube Music catalogue result is missing its title or artist.');
-    const attempts = [];
-    for (let index = 0; index < this.clients.length; index++) {
-      const client = this.clients[index];
-      try {
-        const candidates = await client.search(query, 10, { timeoutMs, maxRetries });
-        const match = candidates.find((candidate) =>
-          partyTitleMatches(candidate.title, track.title) &&
-          partyArtistMatches(candidate.artist, track.artist));
-        if (!match) { attempts.push('source ' + (index + 1) + ': no title/artist match'); continue; }
-        const stream = await client.stream(match, { timeoutMs, maxRetries });
-        console.info('[ytmusic] Matching audio supplied by a separately configured source ' + (index + 1) + '.');
-        return stream;
-      } catch (error) {
-        attempts.push('source ' + (index + 1) + ': ' + sanitizeText(error?.message || error, 140));
-      }
-    }
-    for (const client of [this.jamendo, this.audius]) {
-      if (!client.configured) continue;
-      try {
-        const candidates = await client.search(query, 10, { timeoutMs });
-        const match = candidates.find((candidate) =>
-          partyTitleMatches(candidate.title, track.title) &&
-          partyArtistMatches(candidate.artist, track.artist));
-        if (match) return await client.stream(match, { timeoutMs });
-      } catch (error) {
-        attempts.push(client.constructor.name + ': ' + sanitizeText(error?.message || error, 140));
-      }
-    }
-    throw new Error(
-      'YouTube Music supplied catalogue information, but no independent configured source supplied a matching playable stream. ' +
-      'Open the song in YouTube Music: ' + String(track.shareUrl || 'https://music.youtube.com') +
-      (attempts.length ? '. Source checks: ' + attempts.join(' | ') : '.'),
-    );
-  }
   async stream(track, { timeoutMs = 30000, maxRetries = 2, maxSources = this.clients.length, includeCatalogFallback = true } = {}) {
     if (track?._catalogProvider === 'jamendo') return this.jamendo.stream(track);
     if (track?._catalogProvider === 'audius') return this.audius.stream(track, { timeoutMs });
-    if (track?._catalogProvider === 'ytmusic') return this.streamYtMusicCatalogTrack(track, { timeoutMs, maxRetries });
     const preferred = Number.isInteger(track?._addonIndex) ? track._addonIndex : this.lastUsedIndex;
     const attempts = [];
     const order = [preferred, ...this.clients.map((_, index) => index).filter((index) => index !== preferred)]

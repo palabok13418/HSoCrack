@@ -1,0 +1,64 @@
+# Kravn deployment
+
+HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not select the Python image.
+
+## Startup settings
+
+- **Language:** Node.js
+- **Version:** Node.js 24 (Node.js 22 is also supported)
+- **Main file:** leave blank to use `package.json`'s `main` field, or set it to `scripts/start.js`
+- **Start command:** `npm start`
+- **Repository:** `https://github.com/palabok13418/HSoCrack`
+- **Branch:** `main`
+- **GitHub token:** leave empty while the repository remains public
+
+Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
+
+## Required environment
+
+Create a private `.env` file in the bot's Files tab or use the private environment settings in the panel. Never commit the real bot token or private addon URL to GitHub.
+
+Required values:
+
+```dotenv
+DISCORD_TOKEN=your_discord_bot_token
+DISCORD_GUILD_ID=your_server_id
+DISCORD_VOICE_CHANNEL_ID=your_fixed_voice_channel_id
+ADDON_MANIFEST_URL=your_private_addon_manifest_url
+```
+
+The remaining settings have defaults in `.env.example`. In particular, the BitChord party API and the announcement/manual channel IDs are already configured for this bot unless you override them.
+
+Kravn can also supply the Discord token through its Startup token field. The application reads `DISCORD_TOKEN`.
+
+## Start with the low-resource profile
+
+Kravn's free plan currently lists 384 MB RAM, 1 GB disk, and 30% of one CPU core. Start with these features disabled:
+
+```dotenv
+AUTOMIX_ENABLED=false
+VOICE_COMMANDS_ENABLED=false
+```
+
+Music playback, the Discord slash commands, BitChord party hosting/relay, and the synced `/lyrics` command remain available. The synced lyric provider chain does not rely on the AutoMix ONNX model.
+
+AutoMix uses local ONNX beat analysis and FFmpeg transition processing. Voice control uses a local Vosk ONNX model and the Node.js `sherpa-onnx-node` native binding. Both can add memory and CPU load. Enable them only after watching Kravn's resource monitor while the bot is actively playing music.
+
+To enable voice control later, install/download the Vosk model from the console with `npm run model:download`, then set `VOICE_COMMANDS_ENABLED=true`. To enable AutoMix, set `AUTOMIX_ENABLED=true`. Restart the bot after changing environment variables.
+
+## Deploy and verify
+
+1. Link the public GitHub repository in Kravn's Startup tab and select branch `main`.
+2. Add the required environment variables privately.
+3. Select Node.js 24 and start the bot with `npm start`.
+4. Confirm the console reports a Discord login and a connection to the configured voice channel.
+5. Run `/status` in Discord. Confirm the bot version, voice connection, addon health, and playback status.
+
+Run `npm test` and `npm run check` before pushing future changes. The GitHub workflow tests both Node.js 22 and 24.
+
+## Important hosting notes
+
+- Kravn pulls the selected Git branch when the bot restarts. Push updates to `main`, then restart the bot from the panel.
+- Keep `.env`, tokens, private addon URLs, and party credentials out of GitHub.
+- The app is a Discord bot only; it does not start a separate website or proxy.
+- If the bot restarts or is killed, check the Kravn RAM/CPU monitor before enabling optional ONNX features.

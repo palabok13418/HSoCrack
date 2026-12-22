@@ -1,11 +1,11 @@
 {
-  "name": "bitchord-discord-bot",
+  "name": "hsocrack-discord-bot",
   "version": "1.0.0",
   "private": true,
   "description": "A Discord music bot using the BitChord addon protocol and Listen Together party API.",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "^22.12.0 || ^24.0.0"
   },
   "scripts": {
     "start": "node scripts/start.js",
@@ -13,7 +13,7 @@
     "register": "node scripts/register-commands.js",
     "model:download": "node scripts/download-vosk-model.js",
     "test": "node --test",
-    "check": "node --check scripts/patch-text2wav.js && node --check scripts/download-vosk-model.js && node --check src/index.js && node --check src/discord/commands.js && node --check src/discord/bot.js && node --check src/discord/command-handler.js && node --check src/discord/manual.js && node --check src/services/lrclib.js && node --check src/services/addon-client.js && node --check src/services/ytmusic-client.js && node --check src/services/audio-player.js && node --check src/services/beat-tracker.js && node --check src/services/music-analysis.js && node --check src/services/lyric-mixer.js && node --check src/services/automix.js && node --check src/services/speech.js && node --check src/services/party-client.js && node --check src/services/voice-channel-status.js && node --check src/services/idle-cleanup.js && node --check src/services/voice-command-parser.js && node --check scripts/start.js"
+    "check": "node --check scripts/patch-text2wav.js && node --check scripts/download-vosk-model.js && node --check src/index.js && node --check src/discord/commands.js && node --check src/discord/bot.js && node --check src/discord/command-handler.js && node --check src/discord/manual.js && node --check src/services/lrclib.js && node --check src/services/addon-client.js && node --check src/services/audio-player.js && node --check src/services/beat-tracker.js && node --check src/services/music-analysis.js && node --check src/services/lyric-mixer.js && node --check src/services/automix.js && node --check src/services/speech.js && node --check src/services/party-client.js && node --check src/services/voice-channel-status.js && node --check src/services/idle-cleanup.js && node --check src/services/voice-command-parser.js && node --check scripts/start.js"
   },
   "dependencies": {
     "@discordjs/voice": "0.19.2",
@@ -25,10 +25,11 @@
     "prism-media": "1.3.5",
     "unzipper": "0.12.3",
     "ws": "8.18.3",
-    "sherpa-onnx-node": "2.0.4",
     "text2wav": "0.0.14"
   },
   "optionalDependencies": {
-    "onnxruntime-node": "1.31.1"
-  }
+    "onnxruntime-node": "1.31.1",
+    "sherpa-onnx-node": "2.0.4"
+  },
+  "main": "scripts/start.js"
 }

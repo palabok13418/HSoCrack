@@ -93,7 +93,7 @@ function decodeF32(buffer) {
 }
 
 export class AutoMixService {
-  constructor({ modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, lyricMixer = null }) {
+  constructor({ enabled = true, modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, lyricMixer = null }) {
     this.modelPath = modelPath;
     this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
@@ -102,12 +102,14 @@ export class AutoMixService {
     this.streamCache = new Map();
     this.streamCacheTtlMs = 90_000;
     this.planQueue = Promise.resolve();
-    this.available = Boolean(modelPath && fs.existsSync(modelPath));
+    this.enabled = enabled === true;
+    this.available = this.enabled && Boolean(modelPath && fs.existsSync(modelPath));
     this.lastError = null;
     this.lyricMixer = lyricMixer || new LyricMixerService();
   }
 
   get status() {
+    if (!this.enabled) return 'disabled by host settings (AUTOMIX_ENABLED=false)';
     if (!this.available) return 'model file missing';
     if (this.tracker.loadError) return 'ONNX CPU runtime unavailable';
     if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled';
