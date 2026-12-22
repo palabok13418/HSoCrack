@@ -158,6 +158,7 @@ test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar 
     assert.equal(env.FFMPEG_BIN, result);
     assert.equal(fs.readFileSync(result, 'utf8'), 'fake-ffmpeg-executable\n');
     assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
+    assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.install-')), false);
     assert.match(logger.infoMessages.join(' '), /Installed and verified BtbN Linux static build/);
     assert.equal(logger.errorMessages.length, 0);
   } finally {
@@ -233,6 +234,7 @@ test('refuses to install a BtbN archive whose SHA-256 does not match', async () 
     assert.equal(result, null);
     assert.equal(tarCalls, 0);
     assert.equal(Object.hasOwn(env, 'FFMPEG_BIN'), false);
+    assert.equal(fs.readdirSync(path.join(root, 'node_modules', 'ffmpeg-static')).some((name) => name.startsWith('.install-')), false);
     assert.match(logger.errorMessages.join(' '), /SHA-256 mismatch/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
