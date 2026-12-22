@@ -33,7 +33,7 @@ Kravn's Startup token field can provide the bot token; make sure it maps to `DIS
 
 ## FFmpeg audio playback
 
-HSoCrack uses the `ffmpeg-static` dependency for audio decoding. On startup, the launcher checks that the Linux/Windows binary exists, retries the package's official installer if it is missing, and passes the verified absolute path to the bot. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. If the installer reports a download failure, check the Kravn console for the HTTP/network error before setting a custom path.
+On Linux, HSoCrack installs a checksum-pinned BtbN FFmpeg 9.1 static build at startup and verifies it with a SHA-256 check plus a local PCM smoke test. This avoids the DNS-related SIGSEGV found with the John Van Sickle binary bundled by `ffmpeg-static` on some container hosts. Windows and macOS continue using `ffmpeg-static`. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. The first Linux startup downloads the verified build from the BtbN FFmpeg-Builds GitHub release.
 
 ## Start with the low-resource profile
 
