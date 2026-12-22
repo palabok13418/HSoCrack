@@ -8,7 +8,8 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 
 | Command | Behavior |
 |---|---|
-| `/play song:` | Search the configured addon and show a dropdown of matching songs. Selecting one adds it to the queue; if nothing is playing, it starts playback. |
+| `/play song song:` | Search the configured addon and show a dropdown of matching songs. Selecting one adds it to the queue; if nothing is playing, it starts playback. |
+| `/play playlist url:` | Import a public Spotify, Apple Music, YouTube Music, or Tidal playlist. The first matched track stays first; the remaining matched tracks are shuffled and appended to the queue. Existing playback and queued songs are preserved. |
 | `/pause` | Pause playback. |
 | `/resume` | Resume paused playback. |
 | `/loop mode:` | Set repeat to Off, Current track, or Queue. |
@@ -25,7 +26,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
-`/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
+`/play song` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes. Playlist imports read public playlist metadata and resolve each track through the configured addon sources, so the playlist provider does not need to supply the audio stream. Imports respect the remaining queue capacity; entries that cannot be matched are skipped. Spotify's public embed lookup returns at most 100 tracks per playlist.
 
 ## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Automatic empty-channel cleanup
 
@@ -104,7 +105,7 @@ The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](htt
 2. On Kravn, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
 3. Set `DISCORD_VOICE_CHANNEL_ID` to the bot's permanent voice channel.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Kravn's panel or private `.env` file; never paste them into chat or commit them.
-5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`.
+5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`. To import Apple Music playlists, also set `APPLE_MUSIC_DEVELOPER_TOKEN` to a private Apple Music API developer token. Spotify, YouTube Music, and Tidal public playlist metadata do not use that token.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
 
