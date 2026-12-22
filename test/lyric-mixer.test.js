@@ -59,13 +59,13 @@ test('falls back to Unison rich-sync and preserves its contributor attribution',
     else if (new URL(url).hostname === 'unison.betterlyrics.org' && new URL(url).pathname === '/lyrics' && new URL(url).searchParams.has('song')) {
       body = JSON.stringify({
         success: true,
-        data: [{
+        data: {
           videoId: 'Ugr4KKK_SqY',
           format: 'ttml',
           syncType: 'richsync',
           lyrics: sampleTtml,
           submitter: { displayName: 'Lyric Contributor', keyId: 'a'.repeat(64) },
-        }],
+        },
       });
     } else throw new Error('Unexpected test URL: ' + url);
     return { ok: true, status: 200, text: async () => body };
@@ -82,6 +82,21 @@ test('falls back to Unison rich-sync and preserves its contributor attribution',
   assert.equal(result.attribution.videoId, 'Ugr4KKK_SqY');
   assert.equal(result.attribution.submitter.displayName, 'Lyric Contributor');
   assert.ok(calls.some((url) => new URL(url).hostname === 'unison.betterlyrics.org' && new URL(url).pathname === '/lyrics' && new URL(url).searchParams.get('song') === 'Test Song'));
+});
+
+test('parses namespaced TTML paragraph and span elements', () => {
+  const namespaced = `<tt:tt xmlns:tt="http://www.w3.org/ns/ttml"><tt:body><tt:div>
+    <tt:p begin="00:00:01.000" end="00:00:02.000">
+      <tt:span begin="00:00:01.000" end="00:00:01.250">Hel</tt:span>
+      <tt:span begin="00:00:01.250" end="00:00:01.500">lo </tt:span>
+      <tt:span begin="00:00:01.500" end="00:00:01.700">world </tt:span>
+      <tt:span begin="00:00:01.700" end="00:00:01.850">again </tt:span>
+      <tt:span begin="00:00:01.850" end="00:00:02.000">now</tt:span>
+    </tt:p>
+  </tt:div></tt:body></tt:tt>`;
+  assert.deepEqual(formatSyncedLyricPages({ tokens: parseSyllableTtml(namespaced) }), [
+    '[00:01] Hello world again now',
+  ]);
 });
 
 test('does not convert line-only TTML into invented syllable timing', () => {

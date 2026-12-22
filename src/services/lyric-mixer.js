@@ -447,19 +447,26 @@ export class LyricMixerService {
       };
     };
 
+    const takeResult = (payload) => {
+      const entries = Array.isArray(payload?.data) ? payload.data : [payload?.data];
+      for (const entry of entries) {
+        const result = makeResult(entry);
+        if (result) return result;
+      }
+      return null;
+    };
+
     const base = new URL('lyrics', UNISON);
     if (/^[A-Za-z0-9_-]{11}$/.test(context.videoId)) {
       base.searchParams.set('v', context.videoId);
-      const payload = await this.request(base.href, { expect: 'json' });
-      return makeResult(payload?.data);
+    } else {
+      base.searchParams.set('song', context.title);
+      base.searchParams.set('artist', context.artist);
+      if (context.album) base.searchParams.set('album', context.album);
+      if (context.duration) base.searchParams.set('duration', String(Math.round(context.duration)));
     }
-
-    base.searchParams.set('song', context.title);
-    base.searchParams.set('artist', context.artist);
-    if (context.album) base.searchParams.set('album', context.album);
-    if (context.duration) base.searchParams.set('duration', String(Math.round(context.duration)));
     const payload = await this.request(base.href, { expect: 'json' });
-    return makeResult(payload?.data);
+    return takeResult(payload);
   }
 
   async fetchTrack(track) {
