@@ -89,7 +89,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Activities hosting
 
-The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/). The activity web server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. Share the public URL above with members; do not use `0.0.0.0` as the browser address.
+The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/). It serves a lightweight, full-screen wrapper for the official BitChord web player at [bitchord-8bw.pages.dev](https://bitchord-8bw.pages.dev/). The embedded player runs directly from BitChord's origin and stays current with its web releases; HSoCrack does not copy or redistribute the BitChord frontend source. The Activity server binds to `0.0.0.0` on the port assigned by Kravn. A small link in the lower-right corner opens BitChord in its own tab.
 
 ## Requirements and setup
 
