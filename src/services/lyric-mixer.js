@@ -111,7 +111,7 @@ export function parseSyllableTtml(xml) {
         const end = span.index + span[0].length;
         const nextStart = spans[index + 1]?.index ?? body.length;
         const betweenSpans = body.slice(end, nextStart);
-        const separatorAfter = /\\s|<br\\b/i.test(betweenSpans);
+        const separatorAfter = /\s|<br\b/i.test(betweenSpans);
         return {
           attrs: attributes(span[1]),
           text: plainText(span[2]),
@@ -216,7 +216,7 @@ export function formatLiveLyricLines(result) {
           Number(next.startMs) - Number(token.endMs) >= 90;
         return String(token.text || '') + (token.endsWord === true || inferredWordBoundary ? ' ' : '');
       }).join('')
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
       const startMs = Math.min(...ordered.map((token) => Number(token.startMs)));
       const endMs = Math.max(...ordered.map((token) => Number(token.endMs)));
