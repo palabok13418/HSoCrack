@@ -44,8 +44,14 @@ export function identifyPlaylistProvider(rawUrl) {
   const segments = url.pathname.split('/').filter(Boolean);
 
   const spotifyPlaylistIndex = segments.indexOf('playlist');
-  const spotifyLocalePrefix = spotifyPlaylistIndex === 0 || /^intl-[a-z]{2}$/i.test(segments[0] || '');
-  if (host === 'open.spotify.com' && spotifyLocalePrefix && /^[A-Za-z0-9]+$/.test(segments[spotifyPlaylistIndex + 1] || '')) {
+  const spotifyPrefix = segments.slice(0, spotifyPlaylistIndex);
+  const validSpotifyPrefix = spotifyPlaylistIndex >= 0 && (
+    spotifyPrefix.length === 0 ||
+    (spotifyPrefix.length === 1 && /^intl-[a-z]{2}$/i.test(spotifyPrefix[0])) ||
+    (spotifyPrefix.length === 2 && spotifyPrefix[0] === 'user')
+  );
+  if (host === 'open.spotify.com' && validSpotifyPrefix &&
+      /^[A-Za-z0-9]+$/.test(segments[spotifyPlaylistIndex + 1] || '')) {
     return { provider: 'Spotify', url: url.toString(), id: segments[spotifyPlaylistIndex + 1] };
   }
   if (host === 'spotify.link') {
