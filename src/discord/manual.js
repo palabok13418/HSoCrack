@@ -9,7 +9,7 @@ export const BOT_MANUAL_LEGACY_TITLES = [
 const COMMANDS = [
   {
     name: '/play',
-    description: 'Search for a song, choose a result, and add it to playback. If nothing is playing, the selected song starts automatically.',
+    description: 'Use /play song to search for a track, or /play playlist to import a Spotify, Apple Music, YouTube Music, or Tidal playlist. Playlist songs are matched through the configured addons; the first match stays first and the remaining tracks are shuffled.',
   },
   {
     name: '/end everything',
