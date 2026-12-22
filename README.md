@@ -89,7 +89,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Activities hosting
 
-The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/). It serves a lightweight, full-screen wrapper for the official BitChord web player at [bitchord-8bw.pages.dev](https://bitchord-8bw.pages.dev/). The embedded player runs directly from BitChord's origin and stays current with its web releases; HSoCrack does not copy or redistribute the BitChord frontend source. The Activity server binds to `0.0.0.0` on the port assigned by Kravn. A small link in the lower-right corner opens BitChord in its own tab.
+The HSoCrack Activities page at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/) now serves the BitChord for PC web frontend directly from this repository. The upstream BitChord source is retained under `activity/` with its GPL-3.0 license and attribution. HSoCrack modifies the startup entry point to initialize Discord's Embedded App SDK with the bot application's public client ID and wait for `discordSdk.ready()` on Discord's `*.discordsays.com` Activity origin. The Activity web server serves the built Vite files on Kravn's assigned port. The current change ports the UI and adds the SDK handshake; BitChord's external YouTube and Listen Together network endpoints still require their separate URL mappings in the Discord Developer Portal before those network features can work inside Discord.
 
 ## Requirements and setup
 

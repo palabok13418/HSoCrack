@@ -50,7 +50,7 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57)
     .setTitle('Activities')
     .setDescription(
-      'Open the full-screen BitChord web player: [Open BitChord](https://7df9da61.bots.kravn.org/). The page loads the official BitChord web app inside the Activities window.',
+      'Open the BitChord web player: [Open BitChord](https://7df9da61.bots.kravn.org/). This Activity runs the ported BitChord frontend and connects to Discord through the Embedded App SDK.',
     );
   return [...commands, activities];
 }
