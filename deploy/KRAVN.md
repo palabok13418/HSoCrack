@@ -16,20 +16,20 @@ Kravn installs dependencies from `package.json` on the first start and when the 
 
 ## Required environment
 
-Create a private `.env` file in the bot's Files tab or use the private environment settings in the panel. Never commit the real bot token or private addon URL to GitHub.
+Create a private `.env` file in the bot's Files tab for the remaining settings, or use the private environment settings in the panel. Never commit the real bot token or private addon URL to GitHub.
 
-Required values:
+**Already configured in your Kravn website:** keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the panel. Do not duplicate either value in the `.env` file. HSoCrack reads these exact environment variable names at runtime. The panel must expose them to the Node.js process as `DISCORD_TOKEN` and `DISCORD_GUILD_ID`.
+
+Set these remaining required values in the private `.env` file or panel:
 
 ```dotenv
-DISCORD_TOKEN=your_discord_bot_token
-DISCORD_GUILD_ID=your_server_id
 DISCORD_VOICE_CHANNEL_ID=your_fixed_voice_channel_id
 ADDON_MANIFEST_URL=your_private_addon_manifest_url
 ```
 
 The remaining settings have defaults in `.env.example`. In particular, the BitChord party API and the announcement/manual channel IDs are already configured for this bot unless you override them.
 
-Kravn can also supply the Discord token through its Startup token field. The application reads `DISCORD_TOKEN`.
+Kravn's Startup token field can provide the bot token; make sure it maps to `DISCORD_TOKEN`.
 
 ## Start with the low-resource profile
 
