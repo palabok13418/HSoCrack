@@ -411,10 +411,11 @@ export class AudioService {
   }
 
   get ffmpeg() {
-    if (this.config.ffmpegPath) return this.config.ffmpegPath;
+    // The startup wrapper validates the selected executable and exports its
+    // absolute path. Prefer it over a stale/invalid dotenv FFMPEG_PATH value.
     if (process.env.FFMPEG_BIN) return process.env.FFMPEG_BIN;
-    // Linux startup supplies a checksum-verified BtbN binary. Do not fall back
-    // to ffmpeg-static's John Van Sickle build, which can SIGSEGV on URL DNS.
+    if (this.config.ffmpegPath) return this.config.ffmpegPath;
+    // Linux must not fall back to ffmpeg-static's John Van Sickle build.
     return process.platform === 'linux' ? 'ffmpeg' : (ffmpegStatic || 'ffmpeg');
   }
 
