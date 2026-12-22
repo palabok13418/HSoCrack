@@ -5,6 +5,7 @@ import {
   parseLyricTime,
   parseSyllableTtml,
   formatSyncedLyricPages,
+  formatLiveLyricLines,
 } from '../src/services/lyric-mixer.js';
 
 const sampleTtml = `<?xml version="1.0"?>
@@ -43,6 +44,17 @@ test('formats provider-timed spans as timestamped lyric lines', () => {
     '[00:01] Hello world again now',
   ]);
   assert.deepEqual(formatSyncedLyricPages({ tokens: [] }), []);
+});
+
+test('groups provider-timed spans into live lyric lines', () => {
+  const lines = formatLiveLyricLines({ tokens: parseSyllableTtml(sampleTtml) });
+  assert.deepEqual(lines, [{
+    lineIndex: 0,
+    startMs: 1000,
+    endMs: 2000,
+    text: 'Hello world again now',
+  }]);
+  assert.deepEqual(formatLiveLyricLines({ tokens: [] }), []);
 });
 
 test('falls back to Unison rich-sync and preserves its contributor attribution', async () => {
