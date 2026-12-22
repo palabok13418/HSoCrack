@@ -54,6 +54,30 @@ test('shuffles only the supplied playlist tail without dropping duplicates', () 
   assert.equal(shuffled.filter((track) => track === 'two').length, 2);
 });
 
+test('resolves Spotify short links before reading playlist metadata', async () => {
+  let requestedUrl = '';
+  const resolver = new PlaylistResolver({
+    fetchImpl: async (url, options) => {
+      assert.equal(String(url), 'https://spotify.link/short');
+      assert.equal(options.method, 'GET');
+      assert.equal(options.redirect, 'follow');
+      return {
+        url: 'https://open.spotify.com/intl-en/playlist/1234567890',
+        body: { async cancel() {} },
+      };
+    },
+    spotifyClientFactory: () => ({
+      async getDetails(url) {
+        requestedUrl = url;
+        return { preview: { title: 'Short Link Playlist' }, tracks: [{ name: 'Song', artist: 'Artist' }] };
+      },
+    }),
+  });
+
+  const playlist = await resolver.resolve('https://spotify.link/short');
+  assert.equal(requestedUrl, 'https://open.spotify.com/intl-en/playlist/1234567890');
+  assert.equal(playlist.title, 'Short Link Playlist');
+});
 test('reads Spotify playlist metadata through the Spotify URL info client', async () => {
   let requestedUrl = '';
   const resolver = new PlaylistResolver({
