@@ -108,6 +108,72 @@ test('reports a missing installer without claiming FFmpeg is ready', async () =>
   }
 });
 
+test('rejects a stale FFMPEG_PATH=ffmpeg override and installs BtbN on Linux', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-invalid-override-'));
+  try {
+    const directory = createPackage(root, { binary: true });
+    const payload = Buffer.from('mock verified BtbN archive');
+    const build = {
+      ...BTBN_LINUX_BUILDS.x64,
+      sha256: createHash('sha256').update(payload).digest('hex'),
+    };
+    const entry = 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1/bin/ffmpeg';
+    const env = { FFMPEG_PATH: 'ffmpeg' };
+    const logger = createLogger();
+    const result = await ensureBundledFfmpeg({
+      root, env, platform: 'linux', arch: 'x64', logger,
+      linuxBuilds: { x64: build },
+      fetchImpl: async () => new Response(payload, { status: 200 }),
+      spawn(command, args) {
+        if (command === 'ffmpeg') return notFound();
+        if (command === 'tar' && args[0] === '-tJf') return { status: 0, stdout: entry + '\\n', stderr: '' };
+        if (command === 'tar' && args[0] === '-xJf') {
+          const directoryArg = args[args.indexOf('-C') + 1];
+          const extracted = path.join(directoryArg, ...entry.split('/'));
+          fs.mkdirSync(path.dirname(extracted), { recursive: true });
+          fs.writeFileSync(extracted, 'mock BtbN executable');
+          fs.chmodSync(extracted, 0o755);
+          return { status: 0, stdout: '', stderr: '' };
+        }
+        if (String(command).endsWith(path.join('bin', 'ffmpeg')) || command === path.join(directory, 'ffmpeg')) {
+          return args[0] === '-version'
+            ? { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\\n', stderr: '' }
+            : { status: 0, stdout: '', stderr: '' };
+        }
+        return notFound();
+      },
+    });
+
+    assert.equal(result, path.join(directory, 'ffmpeg'));
+    assert.equal(env.FFMPEG_BIN, result);
+    assert.equal(env.FFMPEG_PATH, '');
+    assert.match(logger.warnMessages.join(' '), /Ignoring FFMPEG_PATH/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('accepts a configured FFmpeg command only after version and PCM smoke tests pass', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-ffmpeg-valid-override-'));
+  try {
+    const env = { FFMPEG_PATH: 'ffmpeg-custom' };
+    const result = await ensureBundledFfmpeg({
+      root,
+      env,
+      platform: 'linux',
+      arch: 'x64',
+      spawn(command) {
+        assert.equal(command, 'ffmpeg-custom');
+        return { status: 0, error: null };
+      },
+    });
+    assert.equal(result, 'ffmpeg-custom');
+    assert.equal(env.FFMPEG_BIN, 'ffmpeg-custom');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('installs the checksum-pinned BtbN Linux build and verifies its version plus PCM output', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-install-'));
   try {
@@ -118,7 +184,7 @@ test('installs the checksum-pinned BtbN Linux build and verifies its version plu
       sha256: createHash('sha256').update(payload).digest('hex'),
     };
     const entry = 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1/bin/ffmpeg';
-    const env = {};
+    const env = { FFMPEG_PATH: 'ffmpeg' };
     const logger = createLogger();
     const commands = [];
     const result = await ensureBundledFfmpeg({
@@ -158,6 +224,7 @@ test('installs the checksum-pinned BtbN Linux build and verifies its version plu
 
     assert.equal(result, path.join(directory, 'ffmpeg'));
     assert.equal(env.FFMPEG_BIN, result);
+    assert.equal(env.FFMPEG_PATH, '');
     assert.equal(fs.readFileSync(result, 'utf8'), 'mock BtbN executable');
     assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
     assert.ok(commands.some(({ command, args }) => command === 'tar' && args[0] === '-xJf'));
