@@ -20,7 +20,7 @@ Upload the private environment file in the same root folder as `package.json` fo
 
 **Already configured in your Kravn website:** keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the panel. Do not duplicate either value in the private environment file. HSoCrack reads these exact environment variable names at runtime. The panel must expose them to the Node.js process as `DISCORD_TOKEN` and `DISCORD_GUILD_ID`.
 
-Set these remaining required values in the private `.env` file or panel:
+Set these remaining required values in the private environment file or panel:
 
 ```dotenv
 DISCORD_VOICE_CHANNEL_ID=your_fixed_voice_channel_id

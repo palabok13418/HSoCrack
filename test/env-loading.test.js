@@ -10,8 +10,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const configUrl = pathToFileURL(path.join(root, 'src', 'config.js')).href;
 
 function runConfigImport(cwd, extraEnv = {}) {
-  const env = { ...process.env, ...extraEnv };
+  const env = { ...process.env };
   delete env.ENV_LOADER_TEST_VALUE;
+  delete env.DOTENV_CONFIG_PATH;
+  Object.assign(env, extraEnv);
   const result = spawnSync(
     process.execPath,
     ['--input-type=module', '-e', `await import(${JSON.stringify(configUrl)}); process.stdout.write(process.env.ENV_LOADER_TEST_VALUE ?? '');`],
