@@ -6,9 +6,47 @@ import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
-import { formatLrclibLyrics, splitLyricsIntoPages } from '../services/lrclib.js';
+import { formatSyncedLyricPages } from '../services/lyric-mixer.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
+
+const LYRIC_PROVIDER_SOURCES = {
+  'lrc.red': { url: 'https://lrc.red/', label: 'lrc.red' },
+  PaxSenix: { url: 'https://lyrics.paxsenix.org/', label: 'PaxSenix' },
+  BiniLyrics: { url: 'https://www.binimum.org/', label: 'BiniLyrics' },
+  BetterLyrics: { url: 'https://docs.betterlyrics.org/', label: 'Better Lyrics' },
+  LyricsPlus: { url: 'https://lyricsplus.binimum.org/', label: 'LyricsPlus' },
+  Unison: { url: 'https://unison.betterlyrics.org/', label: 'Unison' },
+};
+
+function lyricsSource(record) {
+  const provider = String(record?.provider || 'Synced lyrics');
+  const source = LYRIC_PROVIDER_SOURCES[provider] || { url: 'https://github.com/palabok13418/HSoCrack', label: provider };
+  if (provider !== 'Unison') {
+    return {
+      label: 'Synced lyrics · ' + source.label,
+      url: source.url,
+      credit: 'Lyrics via [' + source.label + '](' + source.url + ').',
+    };
+  }
+
+  const videoId = String(record?.attribution?.videoId || record?.videoId || '');
+  const songUrl = /^[A-Za-z0-9_-]{11}$/.test(videoId)
+    ? 'https://unison.betterlyrics.org/song/' + encodeURIComponent(videoId)
+    : source.url;
+  const submitter = record?.attribution?.submitter;
+  const displayName = sanitizeText(submitter?.displayName || 'community contributor', 80)
+    .replace(/[\[\]()*_~`|]/g, '');
+  const keyId = String(submitter?.keyId || '');
+  const contributorUrl = /^[a-f0-9]{32,64}$/i.test(keyId)
+    ? 'https://unison.betterlyrics.org/curator/' + encodeURIComponent(keyId)
+    : songUrl;
+  return {
+    label: 'Lyrics from Unison',
+    url: songUrl,
+    credit: '[Lyrics from Unison](' + songUrl + ') · [Submitted by ' + displayName + '](' + contributorUrl + ').',
+  };
+}
 
 const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
 
@@ -110,17 +148,23 @@ export class CommandHandler {
   async getCurrentLyrics() {
     const current = this.store.state.current;
     if (!current) throw new Error('Nothing is playing right now. Start a song, then run /lyrics.');
-    if (!this.lyrics) throw new Error('Lyrics are not available right now.');
-    const record = await this.lyrics.getLyrics(current);
-    if (!record || record.instrumental || (!record.syncedLyrics && !record.plainLyrics)) {
-      throw new Error('I could not find lyrics for the song that is playing.');
+    if (!this.lyrics?.fetchTrack) throw new Error('Synced lyrics are not available right now.');
+
+    const record = await this.lyrics.fetchTrack(current);
+    if (!record?.tokens?.length) {
+      throw new Error('I could not find synced lyrics for the song that is playing. Plain-text lyrics are not used.');
     }
-    const lyricsText = formatLrclibLyrics(record);
-    if (!lyricsText) throw new Error('I could not find usable lyrics for the song that is playing.');
+    const pages = formatSyncedLyricPages(record, 3400);
+    if (!pages.length) {
+      throw new Error('The available lyrics did not include usable timing information.');
+    }
     return {
-      title: record.trackName || current.title || 'Lyrics',
-      artist: record.artistName || current.artist || '',
-      pages: splitLyricsIntoPages(lyricsText),
+      title: current.title || current.name || 'Lyrics',
+      artist: current.artist || current.artists || '',
+      provider: record.provider || 'Synced lyrics',
+      videoId: record.videoId || current.videoId || '',
+      attribution: record.attribution || null,
+      pages,
     };
   }
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
@@ -415,12 +459,21 @@ export class CommandHandler {
       if (name === 'lyrics') {
         const result = await this.execute('lyrics', { member, userId, source: 'slash' });
         const pages = result.pages;
-        const first = new EmbedBuilder().setColor(0xfd3f57).setTitle(result.title).setDescription(pages[0]);
-        first.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + (pages.length > 1 ? 'Page 1/' + pages.length : 'Lyrics') });
+        const source = lyricsSource(result);
+        const first = new EmbedBuilder()
+          .setColor(0xfd3f57)
+          .setAuthor({ name: source.label, url: source.url })
+          .setTitle(result.title)
+          .setDescription(pages[0] + '\n\n' + source.credit);
+        first.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + (pages.length > 1 ? 'Page 1/' + pages.length : 'Timestamps are relative to the start of the song') });
         await interaction.editReply({ embeds: [first], components: [] });
         for (let index = 1; index < pages.length; index++) {
-          const embed = new EmbedBuilder().setColor(0xfd3f57).setTitle(result.title + ' (continued)').setDescription(pages[index]);
-          embed.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + 'Page ' + (index + 1) + '/' + pages.length });
+          const embed = new EmbedBuilder()
+            .setColor(0xfd3f57)
+            .setAuthor({ name: source.label, url: source.url })
+            .setTitle(result.title + ' (continued)')
+            .setDescription(pages[index]);
+          embed.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + 'Page ' + (index + 1) + '/' + pages.length + ' · timestamps are relative to the start of the song' });
           await interaction.followUp({ embeds: [embed], ephemeral: true });
         }
         return;

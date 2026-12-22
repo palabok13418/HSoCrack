@@ -187,6 +187,52 @@ function timedWords(tokens) {
   return result;
 }
 
+export function formatSyncedLyricPages(result, maxChars = 3400) {
+  if (!Array.isArray(result?.tokens) || !result.tokens.length) return [];
+
+  const grouped = new Map();
+  result.tokens.forEach((token, index) => {
+    if (!Number.isFinite(Number(token?.startMs)) || !Number.isFinite(Number(token?.endMs))) return;
+    const key = Number.isInteger(token.lineIndex) ? token.lineIndex : index;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(token);
+  });
+
+  const lines = [...grouped.values()]
+    .map((tokens) => {
+      const ordered = tokens.slice().sort((a, b) => a.startMs - b.startMs);
+      const hasWordBoundaries = ordered.some((token) => typeof token.endsWord === 'boolean');
+      const text = (hasWordBoundaries
+        ? ordered.map((token) => String(token.text || '') + (token.endsWord ? ' ' : '')).join('')
+        : ordered.map((token) => String(token.text || '')).join(' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      const startMs = Math.min(...ordered.map((token) => Number(token.startMs)));
+      if (!text || !Number.isFinite(startMs)) return null;
+      const totalSeconds = Math.max(0, Math.floor(startMs / 1000));
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = String(totalSeconds % 60).padStart(2, '0');
+      return { startMs, text: '[' + String(minutes).padStart(2, '0') + ':' + seconds + '] ' + text };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startMs - b.startMs)
+    .map((line) => line.text);
+
+  const limit = Math.max(500, Math.min(3900, Number(maxChars) || 3400));
+  const pages = [];
+  let page = '';
+  for (const line of lines) {
+    if (!page) page = line;
+    else if (page.length + 1 + line.length <= limit) page += '\n' + line;
+    else {
+      pages.push(page);
+      page = line;
+    }
+  }
+  if (page) pages.push(page);
+  return pages;
+}
+
 function normalizedTitle(value) {
   return normalizeWords(value).join('');
 }
@@ -383,29 +429,44 @@ export class LyricMixerService {
 
   async fromUnison(context) {
     if (!context.title || !context.artist) return null;
+    const makeResult = (entry) => {
+      if (entry?.format !== 'ttml' || entry?.syncType !== 'richsync') return null;
+      const ttml = extractTtml(entry.lyrics);
+      if (!ttml) return null;
+      return {
+        ttml,
+        attribution: {
+          videoId: String(entry.videoId || context.videoId || ''),
+          submitter: entry.submitter && typeof entry.submitter === 'object'
+            ? {
+                displayName: String(entry.submitter.displayName || ''),
+                keyId: String(entry.submitter.keyId || ''),
+              }
+            : null,
+        },
+      };
+    };
+
     const base = new URL('lyrics', UNISON);
     if (/^[A-Za-z0-9_-]{11}$/.test(context.videoId)) {
       base.searchParams.set('v', context.videoId);
-    } else {
-      const search = new URL('lyrics/search', UNISON);
-      search.searchParams.set('song', context.title);
-      search.searchParams.set('artist', context.artist);
-      if (context.album) search.searchParams.set('album', context.album);
-      if (context.duration) search.searchParams.set('duration', String(Math.round(context.duration)));
-      search.searchParams.set('limit', '5');
-      const payload = await this.request(search.href, { expect: 'json' });
-      const entries = payload.data || [];
-      for (const entry of (Array.isArray(entries) ? entries : [entries])) {
-        if (entry?.format === 'ttml' && entry?.syncType === 'richsync') {
-          const ttml = extractTtml(entry.lyrics);
-          if (ttml) return ttml;
-        }
-      }
-      return null;
+      const payload = await this.request(base.href, { expect: 'json' });
+      return makeResult(payload?.data);
     }
-    const payload = await this.request(base.href, { expect: 'json' });
-    if (payload?.data?.format !== 'ttml' || payload?.data?.syncType !== 'richsync') return null;
-    return extractTtml(payload.data.lyrics);
+
+    const search = new URL('lyrics/search', UNISON);
+    search.searchParams.set('song', context.title);
+    search.searchParams.set('artist', context.artist);
+    if (context.album) search.searchParams.set('album', context.album);
+    if (context.duration) search.searchParams.set('duration', String(Math.round(context.duration)));
+    search.searchParams.set('limit', '5');
+    const payload = await this.request(search.href, { expect: 'json' });
+    const entries = payload.data || [];
+    for (const entry of (Array.isArray(entries) ? entries : [entries])) {
+      const result = makeResult(entry);
+      if (result) return result;
+    }
+    return null;
   }
 
   async fetchTrack(track) {
@@ -431,7 +492,13 @@ export class LyricMixerService {
           if (ttml) {
             const tokens = parseSyllableTtml(ttml);
             if (tokens.length >= 5) {
-              const result = { provider, tokens, duration: context.duration, videoId: context.videoId };
+              const result = {
+                provider,
+                tokens,
+                duration: context.duration,
+                videoId: context.videoId,
+                attribution: payload && typeof payload === 'object' ? payload.attribution || null : null,
+              };
               this.lastProvider = provider;
               return result;
             }
@@ -446,6 +513,7 @@ export class LyricMixerService {
     this.cache.set(key, task);
     try {
       const result = await task;
+      if (!result && this.cache.get(key) === task) this.cache.delete(key);
       while (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value);
       return result;
     } catch (error) {

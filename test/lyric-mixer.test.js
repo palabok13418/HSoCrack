@@ -4,6 +4,7 @@ import {
   LyricMixerService,
   parseLyricTime,
   parseSyllableTtml,
+  formatSyncedLyricPages,
 } from '../src/services/lyric-mixer.js';
 
 const sampleTtml = `<?xml version="1.0"?>
@@ -34,6 +35,53 @@ test('extracts real timed spans from TTML without fabricating line-level timing'
   assert.equal(tokens[0].startMs, 1000);
   assert.equal(tokens[4].endMs, 2000);
   assert.equal(tokens[0].lineIndex, 0);
+});
+
+test('formats provider-timed spans as timestamped lyric lines', () => {
+  const tokens = parseSyllableTtml(sampleTtml);
+  assert.deepEqual(formatSyncedLyricPages({ tokens }), [
+    '[00:01] Hello world again now',
+  ]);
+  assert.deepEqual(formatSyncedLyricPages({ tokens: [] }), []);
+});
+
+test('falls back to Unison rich-sync and preserves its contributor attribution', async () => {
+  const calls = [];
+  const fetchImpl = async (input) => {
+    const url = String(input);
+    calls.push(url);
+    let body = '{}';
+    if (url.includes('lrc.red/search.json')) body = JSON.stringify({ hits: [] });
+    else if (url.includes('itunes.apple.com/search')) body = JSON.stringify({ results: [] });
+    else if (url.includes('lyrics-api.binimum.org/?')) body = JSON.stringify({ results: [] });
+    else if (url.includes('api.betterlyrics.org/getLyrics')) body = JSON.stringify({});
+    else if (url.includes('/v2/lyrics/get')) body = JSON.stringify({});
+    else if (url.includes('unison.betterlyrics.org/lyrics/search')) {
+      body = JSON.stringify({
+        success: true,
+        data: [{
+          videoId: 'Ugr4KKK_SqY',
+          format: 'ttml',
+          syncType: 'richsync',
+          lyrics: sampleTtml,
+          submitter: { displayName: 'Lyric Contributor', keyId: 'a'.repeat(64) },
+        }],
+      });
+    } else throw new Error('Unexpected test URL: ' + url);
+    return { ok: true, status: 200, text: async () => body };
+  };
+
+  const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
+  const result = await mixer.fetchTrack({
+    id: 'unison-track',
+    title: 'Test Song',
+    artist: 'Test Artist',
+    duration: 180,
+  });
+  assert.equal(result.provider, 'Unison');
+  assert.equal(result.attribution.videoId, 'Ugr4KKK_SqY');
+  assert.equal(result.attribution.submitter.displayName, 'Lyric Contributor');
+  assert.ok(calls.some((url) => url.includes('unison.betterlyrics.org/lyrics/search')));
 });
 
 test('does not convert line-only TTML into invented syllable timing', () => {
