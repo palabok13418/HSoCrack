@@ -5,23 +5,20 @@ import { createHash } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
-import tar from 'tar-stream';
-import xz from '@napi-rs/lzma/xz';
-const { createDecompressStream } = xz;
 
-const BTBN_RELEASE_TAG = 'autobuild-2026-12-21-12-44';
-export const BTBN_LINUX_BUILDS = Object.freeze({
+const LINUX_FFMPEG_RELEASE = 'v9.1';
+export const LINUX_FFMPEG_BUILDS = Object.freeze({
   x64: Object.freeze({
-    buildId: 'btbn-n9.1-55-g7b14643730-linux64-gpl',
-    versionNeedle: 'g7b14643730',
-    archive: 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1.tar.xz',
-    sha256: '5275b84d8a028681a927140c44e28d0d46fb9f2f15a9894bceb1daa074f1b211',
+    buildId: 'binmgr-ffmpeg-v9.1-linux-amd64',
+    versionNeedle: 'ffmpeg version 9.1',
+    downloadUrl: 'https://github.com/binmgr/ffmpeg/releases/download/v9.1/ffmpeg-linux-amd64',
+    sha256: 'eef0b2696a32aaea7adae4cda441a6f7a34c6a7891d473a8392cee6b469fcfbe',
   }),
   arm64: Object.freeze({
-    buildId: 'btbn-n9.1-55-g7b14643730-linuxarm64-gpl',
-    versionNeedle: 'g7b14643730',
-    archive: 'ffmpeg-n9.1-55-g7b14643730-linuxarm64-gpl-9.1.tar.xz',
-    sha256: '93b5b18e3aba8dd2e50c265d66ae923f3f57d597f2634d0a94f830d45129deda',
+    buildId: 'binmgr-ffmpeg-v9.1-linux-arm64',
+    versionNeedle: 'ffmpeg version 9.1',
+    downloadUrl: 'https://github.com/binmgr/ffmpeg/releases/download/v9.1/ffmpeg-linux-arm64',
+    sha256: '24140adca648da9b6458198379cea4f9530b3733465f9b9c014c578d21841c1d',
   }),
 });
 
@@ -97,74 +94,7 @@ function versionLine(binaryPath, build, spawn) {
   return output.split(/\r?\n/).find((line) => line.toLowerCase().includes('ffmpeg version')) || 'verified build';
 }
 
-async function extractBtbNFfmpegArchive(archiveStream, destinationPath, expectedSha256) {
-  const extractor = tar.extract();
-  const hash = createHash('sha256');
-  const hashTap = new Transform({
-    transform(chunk, encoding, callback) {
-      hash.update(chunk);
-      callback(null, chunk);
-    },
-  });
-  let found = false;
-  let seen = false;
-
-  extractor.on('entry', (header, entryStream, next) => {
-    let entryName = String(header?.name || '').split(String.fromCharCode(92)).join('/');
-    if (entryName.startsWith('./')) entryName = entryName.slice(2);
-    const isFfmpeg = (entryName === 'bin/ffmpeg' || entryName.endsWith('/bin/ffmpeg')) &&
-      ['file', 'contiguous-file', undefined].includes(header?.type);
-
-    if (!isFfmpeg) {
-      entryStream.once('end', next);
-      entryStream.resume();
-      return;
-    }
-
-    if (seen) {
-      entryStream.resume();
-      next(new Error('BtbN archive contains more than one bin/ffmpeg executable.'));
-      return;
-    }
-    seen = true;
-
-    const size = Number(header.size);
-    if (!Number.isFinite(size) || size < 1 || size > 256 * 1024 * 1024) {
-      entryStream.resume();
-      next(new Error('BtbN FFmpeg executable has an invalid or unsafe archive size.'));
-      return;
-    }
-
-    const output = fs.createWriteStream(destinationPath, { flags: 'wx', mode: 0o755 });
-    pipeline(entryStream, output)
-      .then(() => {
-        found = true;
-        next();
-      })
-      .catch((error) => next(error));
-  });
-
-  // Hash the compressed response as it streams through. This avoids storing
-  // both the .tar.xz archive and the extracted executable on Kravn's small disk.
-  await pipeline(archiveStream, hashTap, createDecompressStream(), extractor);
-
-  const actualSha = hash.digest('hex');
-  if (actualSha !== expectedSha256) {
-    throw new Error('BtbN archive SHA-256 mismatch; refusing to install an unverified binary.');
-  }
-  if (!found) {
-    throw new Error('BtbN archive did not contain a regular bin/ffmpeg executable.');
-  }
-}
-function assertCommandSucceeded(result, action) {
-  if (result.error) throw new Error(action + ' could not run: ' + result.error.message);
-  if (result.status !== 0) {
-    throw new Error(action + ' failed (code=' + (result.status ?? 'null') +
-      ', signal=' + (result.signal || 'none') + ').');
-  }
-}
-
-async function installBtbNLinuxFfmpeg({
+async function installLinuxFfmpeg({
   packageDirectory,
   binaryPath,
   build,
@@ -177,15 +107,15 @@ async function installBtbNLinuxFfmpeg({
       fs.readFileSync(markerPath, 'utf8').trim() === build.buildId) {
     const existingVersion = versionLine(binaryPath, build, spawn);
     if (existingVersion) {
-      logger.info?.('[ffmpeg] Verified BtbN Linux static build: ' + existingVersion);
+      logger.info?.('[ffmpeg] Verified Linux static build: ' + existingVersion);
       return binaryPath;
     }
   }
 
   fs.mkdirSync(packageDirectory, { recursive: true });
 
-  // Remove abandoned temp folders from older/crashed installer attempts. These
-  // names are exclusively owned by this installer.
+  // Clean only temporary folders owned by this bootstrap, including leftovers
+  // from earlier XZ-based installers that may have been killed by Kravn.
   try {
     for (const entry of fs.readdirSync(os.tmpdir(), { withFileTypes: true })) {
       if (entry.isDirectory() && entry.name.startsWith('hsocrack-btb-ffmpeg-')) {
@@ -193,7 +123,7 @@ async function installBtbNLinuxFfmpeg({
       }
     }
   } catch {
-    // Cleanup is best-effort; the active install below still reports real errors.
+    // Cleanup is best-effort.
   }
   try {
     for (const entry of fs.readdirSync(packageDirectory, { withFileTypes: true })) {
@@ -205,53 +135,65 @@ async function installBtbNLinuxFfmpeg({
     // Cleanup is best-effort.
   }
 
-  // Stage the single extracted executable on the same filesystem as the final
-  // path, so installation can use an atomic rename instead of a second copy.
+  // Download the standalone ELF executable directly. This avoids XZ/TAR
+  // decompression, which exceeds the 384 MB memory ceiling on small hosts.
   const temporaryDirectory = fs.mkdtempSync(path.join(packageDirectory, '.install-'));
-  const extractedBinary = path.join(temporaryDirectory, 'ffmpeg');
-  const archiveUrl = 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/' +
-    BTBN_RELEASE_TAG + '/' + build.archive;
-
+  const temporaryBinary = path.join(temporaryDirectory, 'ffmpeg');
   try {
-    logger.info?.('[ffmpeg] Installing the verified BtbN Linux static build for this host.');
-    const response = await fetchImpl(archiveUrl, {
+    logger.info?.('[ffmpeg] Downloading the pinned Linux static FFmpeg executable.');
+
+    const response = await fetchImpl(build.downloadUrl, {
       redirect: 'follow',
       signal: AbortSignal.timeout(300000),
     });
     if (!response?.ok || !response.body) {
-      throw new Error('BtbN download returned HTTP ' + (response?.status ?? 'no response') + '.');
+      throw new Error('Linux FFmpeg download returned HTTP ' + (response?.status ?? 'no response') + '.');
     }
 
-    await extractBtbNFfmpegArchive(
+    const hash = createHash('sha256');
+    const hashTap = new Transform({
+      transform(chunk, encoding, callback) {
+        hash.update(chunk);
+        callback(null, chunk);
+      },
+    });
+    await pipeline(
       Readable.fromWeb(response.body),
-      extractedBinary,
-      build.sha256,
+      hashTap,
+      fs.createWriteStream(temporaryBinary, { flags: 'wx', mode: 0o755 }),
     );
 
-    const extractedVersion = versionLine(extractedBinary, build, spawn);
-    if (!extractedVersion) {
-      throw new Error('Downloaded BtbN FFmpeg did not pass its version and PCM smoke tests.');
+    const actualSha = hash.digest('hex');
+    if (actualSha !== build.sha256) {
+      throw new Error('Linux FFmpeg SHA-256 mismatch; refusing to install an unverified binary.');
+    }
+    fs.chmodSync(temporaryBinary, 0o755);
+
+    const downloadedVersion = versionLine(temporaryBinary, build, spawn);
+    if (!downloadedVersion) {
+      throw new Error('Downloaded Linux FFmpeg did not pass its version and PCM smoke tests.');
     }
 
-    fs.renameSync(extractedBinary, binaryPath);
+    // The temp folder is in the destination filesystem, so this is an atomic
+    // rename and does not create a second full-size copy of the executable.
+    fs.renameSync(temporaryBinary, binaryPath);
     fs.chmodSync(binaryPath, 0o755);
     const installedVersion = versionLine(binaryPath, build, spawn);
     if (!installedVersion) {
-      throw new Error('Installed BtbN FFmpeg failed its post-install verification.');
+      throw new Error('Installed Linux FFmpeg failed its post-install verification.');
     }
+
     fs.writeFileSync(markerPath, build.buildId + '\n', 'utf8');
-    logger.info?.('[ffmpeg] Installed and verified BtbN Linux static build: ' + installedVersion);
+    logger.info?.('[ffmpeg] Installed and verified Linux static build: ' + installedVersion);
     return binaryPath;
   } finally {
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 }
-
 /**
- * Kravn's Linux container must not use ffmpeg-static's John Van Sickle binary:
- * that static build can segfault while resolving DNS for network stream URLs
- * on hosts without nscd. Linux therefore gets a checksum-pinned BtbN build.
- * Windows/macOS retain the normal ffmpeg-static binary.
+ * Kravn's Linux container uses a checksum-pinned standalone FFmpeg executable.
+ * It is downloaded directly (no XZ/TAR extraction) to stay within the host's
+ * fixed 384 MB memory ceiling. Windows/macOS retain ffmpeg-static.
  */
 export async function ensureBundledFfmpeg({
   root = process.cwd(),
@@ -261,7 +203,7 @@ export async function ensureBundledFfmpeg({
   spawn = spawnSync,
   fetchImpl = globalThis.fetch,
   logger = console,
-  linuxBuilds = BTBN_LINUX_BUILDS,
+  linuxBuilds = LINUX_FFMPEG_BUILDS,
 } = {}) {
   const packageDirectory = path.join(root, 'node_modules', 'ffmpeg-static');
   const executableName = platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
@@ -310,7 +252,7 @@ export async function ensureBundledFfmpeg({
     }
 
     try {
-      const installed = await installBtbNLinuxFfmpeg({
+      const installed = await installLinuxFfmpeg({
         packageDirectory,
         binaryPath,
         build: linuxBuilds[arch],
@@ -322,7 +264,7 @@ export async function ensureBundledFfmpeg({
       return installed;
     } catch (error) {
       delete env.FFMPEG_BIN;
-      logger.error?.('[ffmpeg] Could not install the verified BtbN Linux build: ' +
+      logger.error?.('[ffmpeg] Could not install the verified Linux static build: ' +
         String(error?.message || error).slice(0, 240));
       logger.error?.('[ffmpeg] Playback needs a working system FFmpeg command or a successful BtbN download. The bot will still start.');
       return null;
