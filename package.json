@@ -12,7 +12,7 @@
     "postinstall": "node scripts/patch-text2wav.js && npm run build:activity",
     "register": "node scripts/register-commands.js",
     "model:download": "node scripts/download-vosk-model.js",
-    "test": "node --test",
+    "test": "node --test test",
     "check": "node --check scripts/patch-text2wav.js && node --check scripts/download-vosk-model.js && node --check src/index.js && node --check src/discord/commands.js && node --check src/discord/bot.js && node --check src/discord/command-handler.js && node --check src/discord/manual.js && node --check src/services/lrclib.js && node --check src/services/addon-client.js && node --check src/services/playlist-resolver.js && node --check src/services/audio-player.js && node --check src/services/beat-tracker.js && node --check src/services/music-analysis.js && node --check src/services/lyric-mixer.js && node --check src/services/automix.js && node --check src/services/speech.js && node --check src/services/party-client.js && node --check src/services/voice-channel-status.js && node --check src/services/idle-cleanup.js && node --check src/services/voice-command-parser.js && node --check src/services/activity-server.js && node --check scripts/start.js && npm run typecheck --workspace=@bitchord/app && npm run build:activity && npm run test --workspace=@bitchord/app",
     "build:activity": "npm run build --workspace=@bitchord/app"
   },
