@@ -27,10 +27,8 @@ test('loads standard and Kravn environment filenames from the project working di
   for (const filename of ['.env', 'env', 'HSoCrack-Kravn.env']) {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-env-'));
     try {
-      fs.writeFileSync(path.join(tempDir, filename), `ENV_LOADER_TEST_VALUE=${filename}\\n`);
-      const env = { ...process.env };
-      delete env.DOTENV_CONFIG_PATH;
-      assert.equal(runConfigImport(tempDir, env), filename);
+      fs.writeFileSync(path.join(tempDir, filename), 'ENV_LOADER_TEST_VALUE=' + filename + String.fromCharCode(10));
+      assert.equal(runConfigImport(tempDir), filename);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -40,10 +38,8 @@ test('loads standard and Kravn environment filenames from the project working di
 test('keeps Kravn website environment variables ahead of values in environment files', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-env-priority-'));
   try {
-    fs.writeFileSync(path.join(tempDir, 'HSoCrack-Kravn.env'), 'ENV_LOADER_TEST_VALUE=from-file\\n');
-    const env = { ...process.env, ENV_LOADER_TEST_VALUE: 'from-kravn-panel' };
-    delete env.DOTENV_CONFIG_PATH;
-    assert.equal(runConfigImport(tempDir, env), 'from-kravn-panel');
+    fs.writeFileSync(path.join(tempDir, 'HSoCrack-Kravn.env'), 'ENV_LOADER_TEST_VALUE=from-file' + String.fromCharCode(10));
+    assert.equal(runConfigImport(tempDir, { ENV_LOADER_TEST_VALUE: 'from-kravn-panel' }), 'from-kravn-panel');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -52,9 +48,8 @@ test('keeps Kravn website environment variables ahead of values in environment f
 test('supports DOTENV_CONFIG_PATH for a custom environment filename', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-env-custom-'));
   try {
-    fs.writeFileSync(path.join(tempDir, 'kravn-private.conf'), 'ENV_LOADER_TEST_VALUE=custom-path\\n');
-    const env = { ...process.env, DOTENV_CONFIG_PATH: 'kravn-private.conf' };
-    assert.equal(runConfigImport(tempDir, env), 'custom-path');
+    fs.writeFileSync(path.join(tempDir, 'kravn-private.conf'), 'ENV_LOADER_TEST_VALUE=custom-path' + String.fromCharCode(10));
+    assert.equal(runConfigImport(tempDir, { DOTENV_CONFIG_PATH: 'kravn-private.conf' }), 'custom-path');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
