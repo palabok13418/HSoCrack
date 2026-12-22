@@ -57,6 +57,18 @@ test('groups provider-timed spans into live lyric lines', () => {
   assert.deepEqual(formatLiveLyricLines({ tokens: [] }), []);
 });
 
+test('preserves spaces between adjacent TTML word spans', () => {
+  const words = ['And', "it's", 'in', 'my', 'hands', 'to', 'show', 'you', 'all', 'my', 'work'];
+  const spans = words.map((word, index) => {
+    const start = 1000 + index * 250;
+    return '<span begin="' + start + 'ms" end="' + (start + 200) + 'ms">' + word + '</span>';
+  }).join(' ');
+  const ttml = '<tt><body><div><p begin="1s" end="4s">' + spans + '</p></div></body></tt>';
+  const tokens = parseSyllableTtml(ttml);
+  assert.equal(tokens.length, words.length);
+  assert.equal(formatLiveLyricLines({ tokens })[0].text, "And it's in my hands to show you all my work");
+});
+
 test('falls back to Unison rich-sync and preserves its contributor attribution', async () => {
   const calls = [];
   const fetchImpl = async (input) => {
