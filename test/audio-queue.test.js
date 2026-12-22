@@ -73,3 +73,53 @@ test('preloads the next shared-session stream without running beat analysis duri
   assert.equal(analysisCalls, 0);
   assert.equal(service.preparedPartyTrack.plan, null);
 });
+
+
+test('adds a playlist as one ordered batch and starts its first track when idle', async () => {
+  const state = { current: null, queue: [], history: [] };
+  const service = Object.create(AudioService.prototype);
+  service.config = { maxQueueLength: 2 };
+  service.store = { state, async update(mutator) { mutator(this.state); } };
+  service.player = { state: { status: AudioPlayerStatus.Idle } };
+  service.speakingDirect = false;
+  service.party = { syncQueue() { assert.fail('idle playback should use playNext instead'); } };
+  service.playNext = async () => { state.current = state.queue.shift() || null; };
+  const tracks = [
+    { id: 'first', title: 'First song', artist: 'Artist' },
+    { id: 'second', title: 'Second song', artist: 'Artist' },
+    { id: 'third', title: 'Third song', artist: 'Artist' },
+    { id: 'fourth', title: 'Fourth song', artist: 'Artist' },
+  ];
+
+  const result = await service.addTracks(tracks);
+
+  assert.equal(result.added, 3);
+  assert.equal(result.skipped, 1);
+  assert.equal(state.current.id, 'first');
+  assert.deepEqual(state.queue.map((track) => track.id), ['second', 'third']);
+});
+
+test('appends playlist batches after the existing queue without interrupting playback', async () => {
+  const current = { id: 'current', title: 'Current song', artist: 'Artist' };
+  const alreadyQueued = { id: 'already-queued', title: 'Already queued', artist: 'Artist' };
+  const state = { current, queue: [alreadyQueued], history: [] };
+  let synced = 0;
+  const service = Object.create(AudioService.prototype);
+  service.config = { maxQueueLength: 3 };
+  service.store = { state, async update(mutator) { mutator(this.state); } };
+  service.player = { state: { status: AudioPlayerStatus.Playing } };
+  service.speakingDirect = false;
+  service.party = { syncQueue() { synced++; } };
+
+  const result = await service.addTracks([
+    { id: 'playlist-one', title: 'Playlist one', artist: 'Artist' },
+    { id: 'playlist-two', title: 'Playlist two', artist: 'Artist' },
+    { id: 'playlist-three', title: 'Playlist three', artist: 'Artist' },
+  ]);
+
+  assert.equal(result.added, 2);
+  assert.equal(result.skipped, 1);
+  assert.equal(state.current, current);
+  assert.deepEqual(state.queue.map((track) => track.id), ['already-queued', 'playlist-one', 'playlist-two']);
+  assert.equal(synced, 1);
+});
