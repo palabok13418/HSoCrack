@@ -209,11 +209,14 @@ export function formatLiveLyricLines(result) {
   return [...grouped.entries()]
     .map(([lineIndex, tokens]) => {
       const ordered = tokens.slice().sort((a, b) => a.startMs - b.startMs);
-      const hasWordBoundaries = ordered.some((token) => typeof token.endsWord === 'boolean');
-      const text = (hasWordBoundaries
-        ? ordered.map((token) => String(token.text || '') + (token.endsWord ? ' ' : '')).join('')
-        : ordered.map((token) => String(token.text || '')).join(' '))
-        .replace(/\s+/g, ' ')
+      const hasExplicitWordBoundaries = ordered.some((token) => token.endsWord === true);
+      const text = ordered.map((token, index) => {
+        const next = ordered[index + 1];
+        const inferredWordBoundary = !hasExplicitWordBoundaries && next &&
+          Number(next.startMs) - Number(token.endMs) >= 90;
+        return String(token.text || '') + (token.endsWord === true || inferredWordBoundary ? ' ' : '');
+      }).join('')
+        .replace(/\\s+/g, ' ')
         .trim();
       const startMs = Math.min(...ordered.map((token) => Number(token.startMs)));
       const endMs = Math.max(...ordered.map((token) => Number(token.endMs)));
