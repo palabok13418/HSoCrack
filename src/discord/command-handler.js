@@ -5,7 +5,7 @@ import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits,
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
-import { BOT_MANUAL_TITLE, buildBotManualEmbeds } from './manual.js';
+import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
 import { formatLrclibLyrics, splitLyricsIntoPages } from '../services/lrclib.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
@@ -95,7 +95,7 @@ export class CommandHandler {
     const messages = new Map();
     for (const message of [...(pinned?.values?.() || []), ...(recent?.values?.() || [])]) messages.set(message.id, message);
     const existing = [...messages.values()].find((message) => message.author?.id === this.client.user?.id &&
-      message.embeds?.some((embed) => embed.title === BOT_MANUAL_TITLE));
+      message.embeds?.some((embed) => [BOT_MANUAL_TITLE, ...BOT_MANUAL_LEGACY_TITLES].includes(embed.title)));
     const payload = { embeds: buildBotManualEmbeds() };
     const manualMessage = existing ? await existing.edit(payload) : await channel.send(payload);
     if (!manualMessage.pinned) {
