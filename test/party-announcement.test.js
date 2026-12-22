@@ -79,17 +79,22 @@ test('posts a scannable BitChord QR, both invite links, and the native-app butto
   assert.ok(!embed.title);
   assert.ok(!embed.url);
   assert.equal(payload.components.length, 1);
-  const appButton = payload.components[0].components[0].toJSON();
-  assert.equal(appButton.label, 'BitChord App');
-  assert.equal(appButton.style, 5);
-  assert.equal(
-    appButton.url,
+  const buttons = payload.components[0].components.map((component) => component.toJSON());
+  assert.deepEqual(buttons.map((button) => button.label), [
+    'Download BitChord App',
+    'Visit BitChord',
+    'BitChord App',
+  ]);
+  assert.ok(buttons.every((button) => button.style === 5));
+  assert.deepEqual(buttons.map((button) => button.url), [
+    'https://github.com/kushagrasinghx/BitChord/releases',
+    'https://bitchord-8bw.pages.dev/invite/AB12CD',
     'https://bitchord.kushagrasingh.in/invite/AB12CD?server=https%3A%2F%2Fapi.bitchord.kushagrasingh.in',
-  );
+  ]);
   assert.ok(!embed.description.includes('**Party code**'));
   assert.ok(!embed.description.includes(String.fromCharCode(96) + 'AB12CD' + String.fromCharCode(96)));
-  assert.ok(embed.description.includes('[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)'));
-  assert.ok(embed.description.includes('[Visit BitChord](https://bitchord-8bw.pages.dev/invite/AB12CD)'));
+  assert.ok(!embed.description.includes('[Download BitChord App]'));
+  assert.ok(!embed.description.includes('[Visit BitChord]'));
   assert.ok(!embed.description.includes('Open Party Invite'));
   assert.equal(embed.image.url, 'attachment://hso-crack-bitchord-party-qr.png');
   assert.equal(payload.files.length, 1);
