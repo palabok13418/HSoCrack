@@ -45,7 +45,6 @@ function linuxFixtureBuild() {
 }
 
 function linuxSpawnStub() {
-  const binaries = new Map();
   return (command, args) => {
     if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
     if (path.basename(String(command)) === 'ffmpeg') {
