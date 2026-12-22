@@ -205,7 +205,7 @@ export function formatLiveLyricLines(result) {
       const text = (hasWordBoundaries
         ? ordered.map((token) => String(token.text || '') + (token.endsWord ? ' ' : '')).join('')
         : ordered.map((token) => String(token.text || '')).join(' '))
-        .replace(/\\s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
       const startMs = Math.min(...ordered.map((token) => Number(token.startMs)));
       const endMs = Math.max(...ordered.map((token) => Number(token.endMs)));
