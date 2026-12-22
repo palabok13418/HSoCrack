@@ -88,7 +88,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Requirements and setup
 
-- Node.js 22.12+ or Node.js 24.x. Kravn's Node.js 24 image is the recommended choice.
+- Node.js 22.20+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).
