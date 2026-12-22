@@ -6,6 +6,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { BTBN_LINUX_BUILDS, ensureBundledFfmpeg } from '../scripts/ensure-ffmpeg.js';
 
+const TINY_BTBN_ARCHIVE_BASE64 = '/Td6WFoAAATm1rRGBMDBAYBQIQEWAAAAAAAAADFa7CvgJ/8AuV0AM2Gw4GZuYgT1HRA6gbOOlzM5Wd1LpA4WZUQGT5haZ9EZvRr0wvWuA9IYQAucpklY2I0A0tkyvJixiR1oeM5lG6bJHlYxZP6ZrWZYwOeHrwF3y3zlkHw32BsZlSFbNty45FHs8zcycEc6LHIBlqbXKD7XMd4zpccea8iqQsfTCi2mJ0SgJoeE36GYRWHLpvXapBV4hloiu7bIgUG7WYfY+8NpSDFJAf4nbiw91dzOBeS1Ep/t9uZdLiAAAAAAymc5L302V/MAAd0BgFAAABdqcNGxxGf7AgAAAAAEWVo=';
+
 function createPackage(root, { binary = false, installer = true } = {}) {
   const directory = path.join(root, 'node_modules', 'ffmpeg-static');
   fs.mkdirSync(directory, { recursive: true });
@@ -31,6 +33,29 @@ function createLogger() {
 
 function notFound() {
   return { status: null, signal: null, error: Object.assign(new Error('not found'), { code: 'ENOENT' }) };
+}
+
+function linuxFixtureBuild() {
+  const payload = Buffer.from(TINY_BTBN_ARCHIVE_BASE64, 'base64');
+  const build = {
+    ...BTBN_LINUX_BUILDS.x64,
+    sha256: createHash('sha256').update(payload).digest('hex'),
+  };
+  return { payload, build };
+}
+
+function linuxSpawnStub(binaryContent = 'mock BtbN executable') {
+  const binaries = new Map();
+  return (command, args) => {
+    if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
+    if (path.basename(String(command)) === 'ffmpeg') {
+      if (args[0] === '-version') {
+        return { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\n', stderr: '' };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    }
+    return notFound();
+  };
 }
 
 test('uses the verified bundled FFmpeg binary on macOS when FFMPEG_BIN is a missing bare command', async () => {
@@ -108,40 +133,50 @@ test('reports a missing installer without claiming FFmpeg is ready', async () =>
   }
 });
 
-test('rejects a stale FFMPEG_PATH=ffmpeg override and installs BtbN on Linux', async () => {
+test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar extraction', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-install-'));
+  try {
+    const directory = createPackage(root, { binary: true });
+    const { payload, build } = linuxFixtureBuild();
+    const env = {};
+    const logger = createLogger();
+    const result = await ensureBundledFfmpeg({
+      root,
+      env,
+      platform: 'linux',
+      arch: 'x64',
+      logger,
+      linuxBuilds: { x64: build },
+      fetchImpl: async (url) => {
+        assert.ok(url.endsWith(build.archive));
+        return new Response(payload, { status: 200 });
+      },
+      spawn: linuxSpawnStub(),
+    });
+
+    assert.equal(result, path.join(directory, 'ffmpeg'));
+    assert.equal(env.FFMPEG_BIN, result);
+    assert.equal(fs.readFileSync(result, 'utf8'), 'mock BtbN executable\n');
+    assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
+    assert.match(logger.infoMessages.join(' '), /Installed and verified BtbN Linux static build/);
+    assert.equal(logger.errorMessages.length, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects an invalid FFMPEG_PATH override and installs BtbN on Linux', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-invalid-override-'));
   try {
     const directory = createPackage(root, { binary: true });
-    const payload = Buffer.from('mock verified BtbN archive');
-    const build = {
-      ...BTBN_LINUX_BUILDS.x64,
-      sha256: createHash('sha256').update(payload).digest('hex'),
-    };
-    const entry = 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1/bin/ffmpeg';
+    const { payload, build } = linuxFixtureBuild();
     const env = { FFMPEG_PATH: 'ffmpeg' };
     const logger = createLogger();
     const result = await ensureBundledFfmpeg({
       root, env, platform: 'linux', arch: 'x64', logger,
       linuxBuilds: { x64: build },
       fetchImpl: async () => new Response(payload, { status: 200 }),
-      spawn(command, args) {
-        if (command === 'ffmpeg') return notFound();
-        if (command === 'tar' && args[0] === '-tJf') return { status: 0, stdout: entry + '\n', stderr: '' };
-        if (command === 'tar' && args[0] === '-xJf') {
-          const directoryArg = args[args.indexOf('-C') + 1];
-          const extracted = path.join(directoryArg, ...entry.split('/'));
-          fs.mkdirSync(path.dirname(extracted), { recursive: true });
-          fs.writeFileSync(extracted, 'mock BtbN executable');
-          fs.chmodSync(extracted, 0o755);
-          return { status: 0, stdout: '', stderr: '' };
-        }
-        if (String(command).endsWith(path.join('bin', 'ffmpeg')) || command === path.join(directory, 'ffmpeg')) {
-          return args[0] === '-version'
-            ? { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\n', stderr: '' }
-            : { status: 0, stdout: '', stderr: '' };
-        }
-        return notFound();
-      },
+      spawn: linuxSpawnStub(),
     });
 
     assert.equal(result, path.join(directory, 'ffmpeg'));
@@ -174,66 +209,6 @@ test('accepts a configured FFmpeg command only after version and PCM smoke tests
   }
 });
 
-test('installs the checksum-pinned BtbN Linux build and verifies its version plus PCM output', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-install-'));
-  try {
-    const directory = createPackage(root, { binary: true });
-    const payload = Buffer.from('mock verified BtbN archive');
-    const build = {
-      ...BTBN_LINUX_BUILDS.x64,
-      sha256: createHash('sha256').update(payload).digest('hex'),
-    };
-    const entry = 'ffmpeg-n9.1-55-g7b14643730-linux64-gpl-9.1/bin/ffmpeg';
-    const env = { FFMPEG_PATH: 'ffmpeg' };
-    const logger = createLogger();
-    const commands = [];
-    const result = await ensureBundledFfmpeg({
-      root,
-      env,
-      platform: 'linux',
-      arch: 'x64',
-      logger,
-      linuxBuilds: { x64: build },
-      fetchImpl: async (url) => {
-        assert.ok(url.endsWith(build.archive));
-        return new Response(payload, { status: 200 });
-      },
-      spawn(command, args) {
-        commands.push({ command, args });
-        if (command === 'ffmpeg') return notFound();
-        if (command === 'tar' && args[0] === '-tJf') {
-          return { status: 0, stdout: entry + '\n', stderr: '' };
-        }
-        if (command === 'tar' && args[0] === '-xJf') {
-          const directoryArg = args[args.indexOf('-C') + 1];
-          const extracted = path.join(directoryArg, ...entry.split('/'));
-          fs.mkdirSync(path.dirname(extracted), { recursive: true });
-          fs.writeFileSync(extracted, 'mock BtbN executable');
-          fs.chmodSync(extracted, 0o755);
-          return { status: 0, stdout: '', stderr: '' };
-        }
-        if (String(command).endsWith(path.join('bin', 'ffmpeg')) || command === path.join(directory, 'ffmpeg')) {
-          if (args[0] === '-version') {
-            return { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\n', stderr: '' };
-          }
-          return { status: 0, stdout: '', stderr: '' };
-        }
-        return notFound();
-      },
-    });
-
-    assert.equal(result, path.join(directory, 'ffmpeg'));
-    assert.equal(env.FFMPEG_BIN, result);
-    assert.equal(env.FFMPEG_PATH, '');
-    assert.equal(fs.readFileSync(result, 'utf8'), 'mock BtbN executable');
-    assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
-    assert.ok(commands.some(({ command, args }) => command === 'tar' && args[0] === '-xJf'));
-    assert.match(logger.infoMessages.join(' '), /Installed and verified BtbN Linux static build/);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test('refuses to install a BtbN archive whose SHA-256 does not match', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-hash-'));
   try {
@@ -248,9 +223,9 @@ test('refuses to install a BtbN archive whose SHA-256 does not match', async () 
       arch: 'x64',
       logger,
       fetchImpl: async () => new Response(Buffer.from('wrong archive'), { status: 200 }),
-      spawn(command, args) {
+      spawn(command) {
         if (command === 'ffmpeg') return notFound();
-        if (command === 'tar') tarCalls += 1;
+        tarCalls += 1;
         return notFound();
       },
     });
