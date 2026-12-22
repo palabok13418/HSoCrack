@@ -21,7 +21,7 @@ test('keeps only the useful shared-session and utility command guide', () => {
     assert.ok(!content.includes(playbackCommand), 'manual should omit self-explanatory playback command ' + playbackCommand);
   }
   assert.doesNotMatch(content, /HSoCrack — Quick guide|Hands-free controls|Hey Bit/);
-  assert.doesNotMatch(content, /\\baddons?\\b|Ephemera|Audius|Jamendo|YouTube Music|LRCLIB/i);
+  assert.doesNotMatch(content, /addons?|Ephemera|Audius|Jamendo|YouTube Music|LRCLIB/i);
 });
 
 test('manual content fits Discord embed description limits', () => {
