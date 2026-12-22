@@ -44,7 +44,7 @@ function linuxFixtureBuild() {
   return { payload, build };
 }
 
-function linuxSpawnStub(binaryContent = 'mock BtbN executable') {
+function linuxSpawnStub() {
   const binaries = new Map();
   return (command, args) => {
     if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
@@ -134,7 +134,7 @@ test('reports a missing installer without claiming FFmpeg is ready', async () =>
 });
 
 test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA-256 verification', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-install-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-static-install-'));
   try {
     const directory = createPackage(root, { binary: true });
     const { payload, build } = linuxFixtureBuild();
