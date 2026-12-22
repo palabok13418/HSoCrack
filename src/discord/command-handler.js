@@ -6,7 +6,7 @@ import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
-import { formatSyncedLyricPages } from '../services/lyric-mixer.js';
+import { formatLiveLyricLines } from '../services/lyric-mixer.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
 
@@ -69,6 +69,7 @@ export class CommandHandler {
     Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
     this.pendingWake = new Map();
     this.pendingSearches = new Map();
+    this.liveLyricsDisplays = new Map();
   }
 
   async canControl(member, action) {
@@ -149,23 +150,176 @@ export class CommandHandler {
     const current = this.store.state.current;
     if (!current) throw new Error('Nothing is playing right now. Start a song, then run /lyrics.');
     if (!this.lyrics?.fetchTrack) throw new Error('Synced lyrics are not available right now.');
+    const trackId = String(current.id || current.videoId || trackLabel(current));
 
     const record = await this.lyrics.fetchTrack(current);
     if (!record?.tokens?.length) {
       throw new Error('I could not find synced lyrics for the song that is playing. Plain-text lyrics are not used.');
     }
-    const pages = formatSyncedLyricPages(record, 3400);
-    if (!pages.length) {
+    const lines = formatLiveLyricLines(record);
+    if (!lines.length) {
       throw new Error('The available lyrics did not include usable timing information.');
     }
+    const latest = this.store.state.current;
+    if (!latest || String(latest.id || latest.videoId || trackLabel(latest)) !== trackId) {
+      throw new Error('The song changed while I was loading its lyrics. Run /lyrics again for the current track.');
+    }
     return {
+      trackId,
       title: current.title || current.name || 'Lyrics',
       artist: current.artist || current.artists || '',
+      duration: Number(current.duration) || 0,
       provider: record.provider || 'Synced lyrics',
       videoId: record.videoId || current.videoId || '',
       attribution: record.attribution || null,
-      pages,
+      lines,
     };
+  }
+
+  getPlaybackPositionMs() {
+    const startedAt = Number(this.store.state.currentStartedAt);
+    if (!Number.isFinite(startedAt) || startedAt <= 0) return 0;
+    const anchor = Number(this.store.state.currentPausedAt) || Date.now();
+    return Math.max(0, anchor - startedAt);
+  }
+
+  getLiveLyricLineIndex(lines, positionMs) {
+    let low = 0;
+    let high = lines.length - 1;
+    let active = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (lines[middle].startMs <= positionMs) {
+        active = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return active;
+  }
+
+  buildLiveLyricsEmbed(result, source, lineIndex, positionMs, paused, ending = '') {
+    const escapeMarkdown = (value) => sanitizeText(value, 500).replace(/([_*\x60~|])/g, '\\$1');
+    const previous = lineIndex > 0 ? result.lines[lineIndex - 1] : null;
+    const current = lineIndex >= 0 ? result.lines[lineIndex] : null;
+    const next = result.lines[lineIndex + 1] || null;
+    const description = ending
+      ? ending + '\n\n' + source.credit
+      : [
+          previous ? '*' + escapeMarkdown(previous.text) + '*' : null,
+          current ? '**' + escapeMarkdown(current.text) + '**' : '♪ Waiting for the first timed line…',
+          next ? '*Up next: ' + escapeMarkdown(next.text) + '*' : null,
+          '',
+          source.credit,
+        ].filter((line) => line !== null).join('\n');
+    const elapsed = formatDuration(Math.max(0, positionMs) / 1000);
+    const duration = result.duration > 0 ? formatDuration(result.duration) : 'Live / unknown';
+    const footer = [
+      result.artist ? sanitizeText(result.artist, 160) : null,
+      elapsed + ' / ' + duration,
+      paused ? 'Paused' : 'Live timed lyrics',
+    ].filter(Boolean).join(' • ');
+    return new EmbedBuilder()
+      .setColor(0xfd3f57)
+      .setAuthor({ name: source.label, url: source.url })
+      .setTitle(sanitizeText(result.title, 240) || 'Live lyrics')
+      .setDescription(description.slice(0, 4000))
+      .setFooter({ text: footer.slice(0, 2048) });
+  }
+
+  async startLiveLyricsDisplay(interaction, result, source, userId) {
+    const previous = this.liveLyricsDisplays.get(userId);
+    if (previous) previous.stop();
+
+    const initialPosition = this.getPlaybackPositionMs();
+    const initialIndex = this.getLiveLyricLineIndex(result.lines, initialPosition);
+    const initialPaused = Boolean(this.store.state.currentPausedAt);
+    await interaction.editReply({
+      embeds: [this.buildLiveLyricsEmbed(result, source, initialIndex, initialPosition, initialPaused)],
+      components: [],
+    });
+
+    const display = {
+      timer: null,
+      stopped: false,
+      running: false,
+      lastKey: initialIndex + ':' + initialPaused,
+      lastEditAt: Date.now(),
+      expiresAt: Date.now() + 14 * 60 * 1000,
+      stop: null,
+    };
+    const cleanup = () => {
+      display.stopped = true;
+      if (display.timer) clearTimeout(display.timer);
+      display.timer = null;
+      if (this.liveLyricsDisplays.get(userId) === display) this.liveLyricsDisplays.delete(userId);
+    };
+    display.stop = cleanup;
+    this.liveLyricsDisplays.set(userId, display);
+
+    const schedule = (delay = 300) => {
+      if (display.stopped) return;
+      display.timer = setTimeout(() => { void tick(); }, delay);
+      display.timer.unref?.();
+    };
+    const finish = async (message) => {
+      if (display.stopped) return;
+      try {
+        await interaction.editReply({
+          embeds: [this.buildLiveLyricsEmbed(result, source, -1, this.getPlaybackPositionMs(),
+            Boolean(this.store.state.currentPausedAt), message)],
+          components: [],
+        });
+      } catch { /* The interaction token may have expired. */ }
+      cleanup();
+    };
+    const tick = async () => {
+      if (display.stopped || display.running) return;
+      display.running = true;
+      let nextDelay = 300;
+      try {
+        if (Date.now() >= display.expiresAt) {
+          await finish('This live lyrics message has expired. Run /lyrics again to start a new session.');
+          return;
+        }
+        const currentTrack = this.store.state.current;
+        const currentTrackId = currentTrack
+          ? String(currentTrack.id || currentTrack.videoId || trackLabel(currentTrack))
+          : '';
+        if (!currentTrack || currentTrackId !== result.trackId) {
+          await finish('Playback changed, so this live lyrics session has ended. Run /lyrics again to follow the current song.');
+          return;
+        }
+        const positionMs = this.getPlaybackPositionMs();
+        const lineIndex = this.getLiveLyricLineIndex(result.lines, positionMs);
+        const paused = Boolean(this.store.state.currentPausedAt);
+        const key = lineIndex + ':' + paused;
+        if (key !== display.lastKey) {
+          const elapsedSinceEdit = Date.now() - display.lastEditAt;
+          const remainingThrottle = Math.max(0, 1100 - elapsedSinceEdit);
+          if (remainingThrottle > 0) {
+            nextDelay = remainingThrottle;
+          } else {
+            await interaction.editReply({
+              embeds: [this.buildLiveLyricsEmbed(result, source, lineIndex, positionMs, paused)],
+              components: [],
+            });
+            display.lastKey = key;
+            display.lastEditAt = Date.now();
+          }
+        }
+      } catch (error) {
+        console.warn('[lyrics] Live message update stopped: ' +
+          sanitizeText(error?.message || error, 180));
+        cleanup();
+        return;
+      } finally {
+        display.running = false;
+      }
+      schedule(nextDelay);
+    };
+    schedule();
   }
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
     if (CONTROL_ACTIONS.has(action)) await this.requireControl(member, action);
@@ -458,24 +612,7 @@ export class CommandHandler {
 
       if (name === 'lyrics') {
         const result = await this.execute('lyrics', { member, userId, source: 'slash' });
-        const pages = result.pages;
-        const source = lyricsSource(result);
-        const first = new EmbedBuilder()
-          .setColor(0xfd3f57)
-          .setAuthor({ name: source.label, url: source.url })
-          .setTitle(result.title)
-          .setDescription(pages[0] + '\n\n' + source.credit);
-        first.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + (pages.length > 1 ? 'Page 1/' + pages.length : 'Timestamps are relative to the start of the song') });
-        await interaction.editReply({ embeds: [first], components: [] });
-        for (let index = 1; index < pages.length; index++) {
-          const embed = new EmbedBuilder()
-            .setColor(0xfd3f57)
-            .setAuthor({ name: source.label, url: source.url })
-            .setTitle(result.title + ' (continued)')
-            .setDescription(pages[index]);
-          embed.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + 'Page ' + (index + 1) + '/' + pages.length + ' · timestamps are relative to the start of the song' });
-          await interaction.followUp({ embeds: [embed], ephemeral: true });
-        }
+        await this.startLiveLyricsDisplay(interaction, result, lyricsSource(result), userId);
         return;
       }
 
