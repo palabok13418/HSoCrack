@@ -165,11 +165,13 @@ export class PlaylistResolver {
     let playlistUrl = request.url;
     if (request.shortLink) {
       const redirect = await this.fetch(playlistUrl, {
-        method: 'HEAD',
+        method: 'GET',
+        headers: { range: 'bytes=0-0' },
         redirect: 'follow',
         signal: AbortSignal.timeout(PLAYLIST_IMPORT_TIMEOUT_MS),
       });
       playlistUrl = redirect.url || '';
+      await Promise.resolve(redirect.body?.cancel?.()).catch(() => {});
       const resolved = identifyPlaylistProvider(playlistUrl);
       if (resolved.provider !== 'Spotify' || resolved.shortLink) {
         throw new Error('That Spotify short link did not resolve to a public Spotify playlist.');
