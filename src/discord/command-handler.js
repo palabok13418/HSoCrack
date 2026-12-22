@@ -213,11 +213,8 @@ export class CommandHandler {
           '',
           source.credit,
         ].filter((line) => line !== null).join('\n');
-    const elapsed = formatDuration(Math.max(0, positionMs) / 1000);
-    const duration = result.duration > 0 ? formatDuration(result.duration) : 'Live / unknown';
     const footer = [
       result.artist ? sanitizeText(result.artist, 160) : null,
-      elapsed + ' / ' + duration,
       paused ? 'Paused' : 'Live timed lyrics',
     ].filter(Boolean).join(' • ');
     return new EmbedBuilder()
