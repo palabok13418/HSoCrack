@@ -6,7 +6,6 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
 
-const LINUX_FFMPEG_RELEASE = 'v9.1';
 export const LINUX_FFMPEG_BUILDS = Object.freeze({
   x64: Object.freeze({
     buildId: 'binmgr-ffmpeg-v9.1-linux-amd64',
@@ -266,7 +265,7 @@ export async function ensureBundledFfmpeg({
       delete env.FFMPEG_BIN;
       logger.error?.('[ffmpeg] Could not install the verified Linux static build: ' +
         String(error?.message || error).slice(0, 240));
-      logger.error?.('[ffmpeg] Playback needs a working system FFmpeg command or a successful BtbN download. The bot will still start.');
+      logger.error?.('[ffmpeg] Playback needs a working system FFmpeg command or a successful static Linux download. The bot will still start.');
       return null;
     }
   }
