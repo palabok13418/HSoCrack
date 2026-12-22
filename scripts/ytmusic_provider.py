@@ -77,7 +77,17 @@ def main():
             results = client.search(query, filter="songs", limit=limit)
             payload = {"ok": True, "tracks": [normalize_result(x) for x in results if isinstance(x, dict)]}
         elif action == "test":
-            payload = {"ok": True, "authenticated": bool(os.environ.get("YTMUSIC_OAUTH_FILE") or os.environ.get("YTMUSIC_OAUTH_JSON"))}
+            authenticated = bool(os.environ.get("YTMUSIC_OAUTH_FILE") or os.environ.get("YTMUSIC_OAUTH_JSON"))
+            library_checked = False
+            if authenticated:
+                client.get_library_playlists(limit=1)
+                library_checked = True
+            results = client.search("instrumental", filter="songs", limit=1)
+            payload = {
+                "ok": True,
+                "authenticated": authenticated and library_checked,
+                "catalogueResults": len(results),
+            }
         else:
             raise RuntimeError("Unsupported ytmusicapi bridge action.")
         sys.stdout.write(json.dumps(payload, separators=(",", ":")) + "\n")

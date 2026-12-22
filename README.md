@@ -16,7 +16,8 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/seek time:` | Seek within the current song, such as `1:25` or `85`. |
 | `/previous` | Play the previous song in playback history. |
 | `/stop` | Stop playback and clear the queue. |
-| `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a BitChord party, this uses the live party queue shared by its devices. |
+| `/queue` | Show the current song and up to 20 upcoming songs. While the bot hosts a shared party, this uses the live party queue. |
+| `/lyrics` | Show lyrics for the current song using synced lyrics when available, with plain lyrics as a fallback. |
 | `/mute` | During a shared BitChord party, silence HSoCrack's Discord audio output for everyone in the fixed voice channel without pausing party playback. Each caller's mute request clears when they leave the voice channel; running `/mute` again toggles their request off. |
 | `/end everything` | Stop playback, clear the queue and history, reset repeat mode, and end the BitChord party. |
 | `/start party` | Create a standard, invite-code BitChord party hosted by the bot, then post its QR code, party code, and app/site links in the configured announcement channel. |
@@ -26,7 +27,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 
 `/play` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes.
 
-## Automatic empty-channel cleanup
+## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Automatic empty-channel cleanup
 
 The bot watches its configured, fixed voice channel. If the bot is the **only participant left** in the fixed voice channel and there is playback state or a hosted party, a **10-minute** countdown begins.
 
@@ -72,7 +73,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - Ordered song-source chain: primary Ephemera plus up to two optional BitChord addon manifests, followed by Jamendo, Audius, and optional YouTube Music when enabled. Search and party-title matching continue across sources; stream failures trigger a fresh title-and-artist lookup and only a matching recording is played.
 - Jamendo: optional full-length MP3 VBR fallback using `JAMENDO_CLIENT_ID` from [Jamendo's developer portal](https://devportal.jamendo.com/). Only supported Creative Commons licences are selected. The API is for non-commercial use; follow each track's attribution/licence conditions. Its catalogue does not include every mainstream release.
 - Audius: optional additional source. Discord voice redistribution is disabled by default; set `AUDIUS_RESTREAM_AUTHORIZED=true` only after verifying permission to relay selected tracks. A public stream URL is not itself redistribution permission.
-- YouTube Music: optional catalogue and account provider using the Python `ytmusicapi` package. HSoCrack calls `ytmusicapi` for song search and uses `yt-dlp` separately to resolve a temporary audio URL for FFmpeg. `ytmusicapi` is an unofficial client of YouTube Music's web API; it is not an official Google streaming API and its requests may change. Google OAuth for `ytmusicapi` does not automatically authenticate `yt-dlp` playback. When required by YouTube, provide a private exported browser cookies file and a current PO token using the corresponding environment variables. Never commit or paste OAuth JSON, cookies, or PO tokens into chat or GitHub.
+- YouTube Music: optional catalogue and account provider using the Python `ytmusicapi` package. It can search songs and verify account-library access when OAuth is configured. `ytmusicapi` is an unofficial client that emulates YouTube Music web requests, not an official Google-supported API; its compatibility and permitted use can change. HSoCrack does not extract or relay YouTube audio into Discord. A selected result is playable only when a separately configured source independently supplies a matching stream. Keep OAuth JSON and client credentials in private host storage, never in the repository or chat.
 - BitChord-compatible addon transport: BitChord-style User-Agent, manifest-declared setting defaults, encoded search/stream parameters, redirect handling, and bounded `429 Retry-After` backoff.
 - FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
@@ -93,7 +94,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 - FFmpeg (provided by `ffmpeg-static` by default).
 - `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
-- Optional YouTube Music support requires Python 3.11+, `ytmusicapi`, and `yt-dlp` from `requirements.txt`; the main bot remains Node.js.
+- Optional YouTube Music catalogue/account support requires Python 3 and `ytmusicapi` from `requirements.txt`; the main bot remains Node.js.
 
 1. Copy `.env.example` to `.env`.
 2. Put your newly reset bot token in `DISCORD_TOKEN`. Do not share or commit it.

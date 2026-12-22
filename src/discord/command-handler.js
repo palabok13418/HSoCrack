@@ -5,6 +5,8 @@ import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits,
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
+import { BOT_MANUAL_TITLE, buildBotManualEmbeds } from './manual.js';
+import { formatLrclibLyrics, splitLyricsIntoPages } from '../services/lrclib.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
 
@@ -25,8 +27,8 @@ function interactionLabel(interaction) {
 }
 
 export class CommandHandler {
-  constructor({ client, config, store, audio, addon, party, speech, idleCleanup }) {
-    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup });
+  constructor({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics }) {
+    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
     this.pendingWake = new Map();
     this.pendingSearches = new Map();
   }
@@ -83,6 +85,44 @@ export class CommandHandler {
     return channel.send({ embeds: [embed], files: [attachment] });
   }
 
+  async publishManual() {
+    const channel = await this.client.channels.fetch(this.config.manualChannelId);
+    if (!channel?.isTextBased?.() || typeof channel.send !== 'function' || channel.guild?.id !== this.config.guildId()) {
+      throw new Error('The configured manual channel is unavailable or is not a text channel in this server.');
+    }
+    const pinned = await channel.messages.fetchPinned().catch(() => null);
+    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const messages = new Map();
+    for (const message of [...(pinned?.values?.() || []), ...(recent?.values?.() || [])]) messages.set(message.id, message);
+    const existing = [...messages.values()].find((message) => message.author?.id === this.client.user?.id &&
+      message.embeds?.some((embed) => embed.title === BOT_MANUAL_TITLE));
+    const payload = { embeds: buildBotManualEmbeds() };
+    const manualMessage = existing ? await existing.edit(payload) : await channel.send(payload);
+    if (!manualMessage.pinned) {
+      await manualMessage.pin().catch((error) => {
+        console.warn('[manual] Guide was posted but could not be pinned: ' + sanitizeText(error?.message || error, 160));
+      });
+    }
+    console.info('[manual] Bot guide ' + (existing ? 'updated' : 'posted') + ' in the configured manual channel.');
+    return manualMessage;
+  }
+
+  async getCurrentLyrics() {
+    const current = this.store.state.current;
+    if (!current) throw new Error('Nothing is playing right now. Start a song, then run /lyrics.');
+    if (!this.lyrics) throw new Error('Lyrics are not available right now.');
+    const record = await this.lyrics.getLyrics(current);
+    if (!record || record.instrumental || (!record.syncedLyrics && !record.plainLyrics)) {
+      throw new Error('I could not find lyrics for the song that is playing.');
+    }
+    const lyricsText = formatLrclibLyrics(record);
+    if (!lyricsText) throw new Error('I could not find usable lyrics for the song that is playing.');
+    return {
+      title: record.trackName || current.title || 'Lyrics',
+      artist: record.artistName || current.artist || '',
+      pages: splitLyricsIntoPages(lyricsText),
+    };
+  }
   async execute(action, { member, userId, source = 'slash', args = {} } = {}) {
     if (CONTROL_ACTIONS.has(action)) await this.requireControl(member, action);
 
@@ -132,6 +172,8 @@ export class CommandHandler {
         }
         return this.respond('HSoCrack’s Discord audio is audible again. BitChord party playback was never paused.', source);
       }
+      case 'lyrics':
+        return this.getCurrentLyrics();
       case 'queue': {
         const party = this.party.current;
         const partyQueue = partyQueueUpcomingTracks(party?.queue);
@@ -369,6 +411,20 @@ export class CommandHandler {
       const member = interaction.member;
       const userId = interaction.user.id;
       let text;
+
+      if (name === 'lyrics') {
+        const result = await this.execute('lyrics', { member, userId, source: 'slash' });
+        const pages = result.pages;
+        const first = new EmbedBuilder().setColor(0xfd3f57).setTitle(result.title).setDescription(pages[0]);
+        first.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + (pages.length > 1 ? 'Page 1/' + pages.length : 'Lyrics') });
+        await interaction.editReply({ embeds: [first], components: [] });
+        for (let index = 1; index < pages.length; index++) {
+          const embed = new EmbedBuilder().setColor(0xfd3f57).setTitle(result.title + ' (continued)').setDescription(pages[index]);
+          embed.setFooter({ text: (result.artist ? result.artist + ' • ' : '') + 'Page ' + (index + 1) + '/' + pages.length });
+          await interaction.followUp({ embeds: [embed], ephemeral: true });
+        }
+        return;
+      }
 
       if (name === 'play') {
         await this.requireControl(member, 'play');

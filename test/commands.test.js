@@ -2,16 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commandData } from '../src/discord/commands.js';
 
-test('publishes only the simplified slash command roots', () => {
+test('publishes the expected slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
-    'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop', 'queue', 'mute',
-    'end', 'start', 'status', 'save',
+    'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'stop',
+    'queue', 'lyrics', 'mute', 'end', 'start', 'status', 'save',
   ]);
 });
 
-test('does not expose the removed Activity or lyrics commands', () => {
-  assert.ok(!commandData.some((command) => command.name === 'activity'));
-  assert.ok(!commandData.some((command) => command.name === 'lyrics'));
+test('restores lyrics as a simple current-track command', () => {
+  const lyrics = commandData.find((command) => command.name === 'lyrics');
+  assert.ok(lyrics);
+  assert.equal(lyrics.options?.length || 0, 0);
 });
 
 test('play accepts a search phrase for its interactive result menu', () => {
@@ -20,7 +21,7 @@ test('play accepts a search phrase for its interactive result menu', () => {
   assert.equal(play.options[0].required, true);
 });
 
-test('party commands use the requested grouped paths without an ownership-transfer command', () => {
+test('party commands use the grouped paths without an ownership-transfer command', () => {
   const end = commandData.find((command) => command.name === 'end');
   const start = commandData.find((command) => command.name === 'start');
   assert.deepEqual(end.options.map((option) => option.name), ['everything', 'party']);
@@ -28,9 +29,9 @@ test('party commands use the requested grouped paths without an ownership-transf
   assert.ok(!commandData.some((command) => command.name === 'transfer'));
 });
 
-test('removes legacy grouped music, party, settings, text-help, and voice-toggle commands', () => {
+test('does not reintroduce the removed Activity or legacy command roots', () => {
   const roots = commandData.map((command) => command.name);
-  for (const removed of ['music', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
-    assert.ok(!roots.includes(removed), `unexpected command root: ${removed}`);
+  for (const removed of ['activity', 'music', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
+    assert.ok(!roots.includes(removed), 'unexpected command root: ' + removed);
   }
 });

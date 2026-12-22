@@ -23,18 +23,16 @@ export const config = {
   guildId: () => required('DISCORD_GUILD_ID'),
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || '1583972980982030448',
+  manualChannelId: process.env.BOT_MANUAL_CHANNEL_ID?.trim() || '1584767775778545734',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
   audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',
   ytmusicEnabled: bool(process.env.YTMUSIC_ENABLED, false),
   ytmusicPython: process.env.YTMUSIC_PYTHON?.trim() || 'python3',
-  ytmusicYtDlpPath: process.env.YTMUSIC_YTDLP_PATH?.trim() || 'yt-dlp',
   ytmusicOAuthFile: process.env.YTMUSIC_OAUTH_FILE?.trim() ? path.resolve(process.env.YTMUSIC_OAUTH_FILE.trim()) : '',
   ytmusicOAuthJson: process.env.YTMUSIC_OAUTH_JSON?.trim() || '',
   ytmusicClientId: process.env.YTMUSIC_CLIENT_ID?.trim() || '',
   ytmusicClientSecret: process.env.YTMUSIC_CLIENT_SECRET?.trim() || '',
-  ytmusicCookiesFile: process.env.YTMUSIC_COOKIES_FILE?.trim() ? path.resolve(process.env.YTMUSIC_COOKIES_FILE.trim()) : '',
-  ytmusicPoToken: process.env.YTMUSIC_PO_TOKEN?.trim() || '',
   addonFallbackManifestUrls: [process.env.ADDON_FALLBACK_1_MANIFEST_URL, process.env.ADDON_FALLBACK_2_MANIFEST_URL].map((value) => value?.trim() || '').filter(Boolean),
   partyServer: (process.env.BITCHORD_PARTY_SERVER?.trim() || 'https://api.bitchord.kushagrasingh.in').replace(/\/$/, ''),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || '',
@@ -58,6 +56,7 @@ export function validateConfig() {
   if (!/^\d{15,25}$/.test(config.guildId())) throw new Error('DISCORD_GUILD_ID is not a valid Discord ID.');
   if (!/^\d{15,25}$/.test(config.voiceChannelId())) throw new Error('DISCORD_VOICE_CHANNEL_ID is not a valid Discord ID.');
   if (!/^\d{15,25}$/.test(config.partyAnnouncementChannelId)) throw new Error('BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID is not a valid Discord ID.');
+  if (!/^\d{15,25}$/.test(config.manualChannelId)) throw new Error('BOT_MANUAL_CHANNEL_ID is not a valid Discord ID.');
   if (!config.addonManifestUrl) throw new Error('Missing required environment variable: ADDON_MANIFEST_URL');
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
   try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }

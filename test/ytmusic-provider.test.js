@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildYtDlpArgs,
   normalizeYtMusicResults,
   YtMusicClient,
 } from '../src/services/ytmusic-client.js';
 
-test('normalizes ytmusicapi song search results into HSoCrack tracks', () => {
+test('normalizes ytmusicapi song search results into catalogue tracks', () => {
   const tracks = normalizeYtMusicResults([{
     videoId: 'abcdefghijk',
     title: 'Example Song',
@@ -21,39 +20,41 @@ test('normalizes ytmusicapi song search results into HSoCrack tracks', () => {
   assert.equal(tracks[0].duration, 213);
   assert.equal(tracks[0].artwork, 'https://img.example/large.jpg');
   assert.equal(tracks[0]._catalogProvider, 'ytmusic');
+  assert.equal(tracks[0].shareUrl, 'https://music.youtube.com/watch?v=abcdefghijk');
+});
+
+test('parses mm:ss durations returned by ytmusicapi', () => {
+  const [track] = normalizeYtMusicResults([{
+    videoId: 'abcdefghijk',
+    title: 'Example Song',
+    artists: [{ name: 'Example Artist' }],
+    duration: '3:42',
+  }]);
+  assert.equal(track.duration, 222);
 });
 
 test('rejects search results without a YouTube video ID', () => {
-  assert.deepEqual(normalizeYtMusicResults([{ title: 'No video ID', artists: [{ name: 'Artist' }] }]), []);
+  assert.deepEqual(normalizeYtMusicResults([{ title: 'No ID', artists: [{ name: 'Artist' }] }]), []);
 });
 
-test('builds yt-dlp extraction args without a shell and supports private auth inputs', () => {
-  const args = buildYtDlpArgs({ id: 'ytmusic:abcdefghijk', videoId: 'abcdefghijk' }, {
-    cookiesFile: '/private/youtube-cookies.txt',
-    poToken: 'private-po-token',
-  });
-  assert.ok(args.includes('--no-playlist'));
-  assert.ok(args.includes('--get-url'));
-  assert.ok(args.includes('--cookies'));
-  assert.ok(args.includes('/private/youtube-cookies.txt'));
-  assert.ok(args.includes('--extractor-args'));
-  assert.ok(args.some((value) => value.includes('web_music.gvs+private-po-token')));
-  assert.equal(args.at(-1), 'https://music.youtube.com/watch?v=abcdefghijk');
-});
-
-test('does not enable the YouTube Music provider unless explicitly enabled', () => {
+test('does not enable the optional provider unless configured', () => {
   const client = new YtMusicClient();
   assert.equal(client.configured, false);
-  assert.deepEqual(client.bridgeEnv().YTMUSIC_OAUTH_JSON, '');
+  assert.equal(client.bridgeEnv().YTMUSIC_OAUTH_JSON, '');
+  assert.equal(typeof client.stream, 'undefined', 'catalogue provider must not expose an audio extraction method');
 });
 
-test('supports a configured optional YouTube Music provider without exposing its credentials', () => {
+test('keeps Google credentials in the private Python bridge environment', () => {
   const client = new YtMusicClient({
     enabled: true,
     oauthJson: '{"access_token":"private"}',
     clientId: 'private-client-id',
     clientSecret: 'private-client-secret',
   });
+  const env = client.bridgeEnv();
   assert.equal(client.configured, true);
-  assert.equal(client.bridgeEnv().YTMUSIC_OAUTH_JSON, '{"access_token":"private"}');
+  assert.equal(env.YTMUSIC_OAUTH_JSON, '{"access_token":"private"}');
+  assert.equal(env.YTMUSIC_CLIENT_ID, 'private-client-id');
+  assert.equal(env.YTMUSIC_CLIENT_SECRET, 'private-client-secret');
+  assert.equal(typeof client.stream, 'undefined');
 });

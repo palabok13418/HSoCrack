@@ -597,10 +597,9 @@ export class AudioService {
       await this.playNext();
     } else {
       this.party.control('queueAdd', { tracks: [this.toPartyTrack(track)], playNext: next });
-      // The party server broadcasts its authoritative queue snapshot. Its onQueue
-      // handler performs the preload once the new item is visible; starting a
-      // second analysis here can compete with live playback and cause stutter.
-      if (!this.party?.current) void this.refreshAutoMix();
+      // Queue changes must not start CPU-heavy beat analysis while a song is
+      // playing. The next track gets its own AutoMix planning pass after it starts.
+      if (playNow || next) this.clearAutoMixTimer();
     }
     return track;
   }
@@ -964,7 +963,10 @@ export class AudioService {
             this.party?.current?.code !== partyCode ||
             partyQueueUpcomingTracks(this.party.current.queue)?.[0]?.id !== remoteNext.id) return false;
 
-        const prepared = await this.autoMix.preparePair(outgoing, incoming);
+        // The shared session owns its playback clock, so beat-matched analysis
+        // cannot change its timing. Resolve/cache the next stream only; running
+        // sample decodes and ONNX inference here can starve the live decoder.
+        const stream = await this.autoMix.getStream(incoming);
         if (generation !== this.autoMixGeneration ||
             this.store.state.current?.id !== outgoing.id ||
             this.party?.current?.code !== partyCode ||
@@ -975,21 +977,11 @@ export class AudioService {
           partyCode,
           remoteVideoId: remoteNext.id,
           track: incoming,
-          plan: prepared.plan,
+          plan: null,
         };
-        console.info('[automix] Preloaded BitChord next track: ' + trackLabel(incoming) +
-          (prepared.plan
-            ? ' | key ' + (prepared.plan.outgoingKey || 'unknown') + ' → ' +
-              (prepared.plan.incomingKey || 'unknown') + ' | tempo ratio ' +
-              prepared.plan.tempoRatio.toFixed(3)
-            : ' | safe transition analysis unavailable; party playback remains unchanged') +
-          (prepared.plan?.lyricMix?.status === 'matched'
-            ? ' | lyric mix ' + prepared.plan.lyricMix.style + ' | ' +
-              prepared.plan.lyricMix.sharedWordCount + ' shared words, ' +
-              prepared.plan.lyricMix.outgoingUniqueWordCount + '/' +
-              prepared.plan.lyricMix.incomingUniqueWordCount + ' distinct'
-            : '') + '.');
-        return Boolean(prepared.stream);
+        console.info('[automix] Preloaded the next party track: ' + trackLabel(incoming) +
+          '. Beat analysis is skipped during shared playback to protect audio continuity.');
+        return Boolean(stream);
       } catch (error) {
         console.warn('[automix] Could not preload the BitChord next track: ' +
           sanitizeText(error?.message || error, 180));
