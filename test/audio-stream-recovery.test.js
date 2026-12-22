@@ -20,6 +20,7 @@ test('configures FFmpeg to reconnect transient HTTP stream failures', () => {
   assert.ok(args.includes('-reconnect_on_http_error'));
   assert.ok(args.includes('429,500,502,503,504'));
   assert.ok(args.includes('-rw_timeout'));
+  assert.ok(!args.includes('-reconnect_max_retries'), 'must remain compatible with the bundled FFmpeg build');
   assert.ok(!args.includes('-re'), 'network input must not be throttled to real-time before PCM buffering');
   assert.ok(args.indexOf('-ss') < args.indexOf('-i'));
   assert.equal(args[args.indexOf('-ss') + 1], '12.5');
