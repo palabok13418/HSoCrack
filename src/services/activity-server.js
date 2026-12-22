@@ -50,7 +50,7 @@ export function createActivityServer({ distDir = DEFAULT_DIST_DIR } = {}) {
   const root = path.resolve(distDir);
   const indexPath = path.join(root, 'index.html');
   if (!fs.existsSync(indexPath) || !fs.statSync(indexPath).isFile()) {
-    throw new Error('BitChord Activity build is missing. Run "npm run build:activity" before starting HSoCrack.');
+    throw new Error('Prebuilt BitChord Activity files are missing. GitHub Actions must publish activity/app/dist before this server can serve the Activity.');
   }
 
   return createServer((request, response) => {

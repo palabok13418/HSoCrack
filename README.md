@@ -89,7 +89,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Activities hosting
 
-The HSoCrack Activities page at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/) now serves the BitChord for PC web frontend directly from this repository. The upstream BitChord source is retained under `activity/` with its GPL-3.0 license and attribution. HSoCrack modifies the startup entry point to initialize Discord's Embedded App SDK with the bot application's public client ID and wait for `discordSdk.ready()` on Discord's `*.discordsays.com` Activity origin. The Activity web server serves the built Vite files on Kravn's assigned port. The current change ports the UI and adds the SDK handshake; BitChord's external YouTube and Listen Together network endpoints still require their separate URL mappings in the Discord Developer Portal before those network features can work inside Discord.
+The HSoCrack Activities page at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/) serves the BitChord for PC frontend directly from the prebuilt static files in `activity/app/dist/`. The source and GPL-3.0 license are retained under `activity/`. GitHub Actions builds the Activity frontend and commits its static output to `main`; Kravn does not install the Activity's Vite/React/YouTube/ONNX build dependencies. Kravn's `npm install` therefore installs only the HSoCrack bot dependencies. The Activity frontend initializes Discord's Embedded App SDK and waits for `discordSdk.ready()` on Discord's `*.discordsays.com` origin. YouTube and Listen Together API requests still require their separate Discord Activity URL mappings.
 
 ## Requirements and setup
 

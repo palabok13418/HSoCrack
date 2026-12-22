@@ -1,0 +1,53 @@
+name: Build BitChord Activity
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'activity/app/**'
+      - 'activity/shared/**'
+      - 'activity/tsconfig.base.json'
+      - 'activity/package.json'
+      - '.github/workflows/build-activity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bitChord-activity-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Activity-only build dependencies
+        run: npm install --prefix activity --no-audit --no-fund
+      - name: Type-check the BitChord frontend
+        run: npm run typecheck --prefix activity
+      - name: Test the BitChord Activity SDK integration
+        run: npm run test --prefix activity
+      - name: Build the static Activity frontend
+        run: npm run build --prefix activity
+      - name: Verify static output
+        run: test -s activity/app/dist/index.html
+      - name: Commit static files for Kravn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f activity/app/dist
+          if git diff --cached --quiet; then
+            echo "Static Activity assets are already up to date."
+            exit 0
+          fi
+          git commit -m "Build BitChord Activity static assets [skip ci]"
+          git push origin HEAD:main
