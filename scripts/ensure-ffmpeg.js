@@ -44,7 +44,17 @@ function isPathLike(value) {
   return path.isAbsolute(value) || value.includes('/') || value.includes(String.fromCharCode(92));
 }
 
-function commandWorks(command, spawn) {
+function supportsDashDemuxer(command, spawn) {
+  const demuxers = spawn(command, ['-hide_banner', '-demuxers'], {
+    encoding: 'utf8',
+    timeout: 10000,
+    maxBuffer: 2 * 1024 * 1024,
+  });
+  const output = String(demuxers.stdout || '') + String(demuxers.stderr || '');
+  return !demuxers.error && demuxers.status === 0 && /^\\s*D\\s+dash\\s/m.test(output);
+}
+
+function commandWorks(command, spawn, requireDash = false) {
   const version = spawn(command, ['-version'], {
     encoding: 'utf8',
     timeout: 10000,
@@ -61,8 +71,10 @@ function commandWorks(command, spawn) {
     stdio: 'ignore',
     timeout: 10000,
   });
-  return !smoke.error && smoke.status === 0;
+  if (smoke.error || smoke.status !== 0) return false;
+  return !requireDash || supportsDashDemuxer(command, spawn);
 }
+
 
 function versionLine(binaryPath, build, spawn) {
   if (!makeExecutable(binaryPath, 'linux')) return null;
@@ -74,11 +86,7 @@ function versionLine(binaryPath, build, spawn) {
   const output = String(result.stdout || '') + String(result.stderr || '');
   if (result.error || result.status !== 0 || !output.includes(build.versionNeedle)) return null;
 
-  const demuxers = spawn(binaryPath, ['-hide_banner', '-demuxers'], {
-    encoding: 'utf8',
-    timeout: 10000,
-    maxBuffer: 2 * 1024 * 1024,
-  });
+  if (!supportsDashDemuxer(binaryPath, spawn)) return null;
   const demuxerOutput = String(demuxers.stdout || '') + String(demuxers.stderr || '');
   if (demuxers.error || demuxers.status !== 0 || !/^\s*D\s+dash\s/m.test(demuxerOutput)) {
     return null;
@@ -226,7 +234,7 @@ export async function ensureBundledFfmpeg({
       : configuredCommand;
     const usable = isPathLike(configuredCommand)
       ? makeExecutable(resolvedCommand, platform) && commandWorks(resolvedCommand, spawn)
-      : commandWorks(resolvedCommand, spawn);
+      : commandWorks(resolvedCommand, spawn, platform === 'linux');
     if (usable) {
       env.FFMPEG_BIN = resolvedCommand;
       logger.info?.('[ffmpeg] Using verified FFMPEG_PATH override: ' + resolvedCommand);
@@ -241,20 +249,20 @@ export async function ensureBundledFfmpeg({
   const configuredBin = String(env.FFMPEG_BIN || '').trim();
   if (configuredBin && isPathLike(configuredBin)) {
     const resolved = path.resolve(root, configuredBin);
-    if (makeExecutable(resolved, platform)) {
+    if (makeExecutable(resolved, platform) && commandWorks(resolved, spawn, platform === 'linux')) {
       env.FFMPEG_BIN = resolved;
       logger.info?.('[ffmpeg] Using configured FFmpeg binary: ' + resolved);
       return resolved;
     }
   } else if (configuredBin && !isPathLike(configuredBin)) {
-    if (commandWorks(configuredBin, spawn)) {
+    if (commandWorks(configuredBin, spawn, platform === 'linux')) {
       logger.info?.('[ffmpeg] Using FFmpeg command available on the host PATH: ' + configuredBin);
       return configuredBin;
     }
   }
 
   if (platform === 'linux' && linuxBuilds[arch]) {
-    if (!configuredBin && commandWorks('ffmpeg', spawn)) {
+    if (!configuredBin && commandWorks('ffmpeg', spawn, true)) {
       env.FFMPEG_BIN = 'ffmpeg';
       logger.info?.('[ffmpeg] Using the host Linux FFmpeg executable.');
       return 'ffmpeg';
