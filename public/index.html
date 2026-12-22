@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#08080a">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>BitChord</title>
+    <style>
+      :root { color-scheme: dark; background: #08080a; }
+      * { box-sizing: border-box; }
+      html, body, main { width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; }
+      body { background: #08080a; }
+      main { position: fixed; inset: 0; }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #08080a;
+      }
+      .open-standalone {
+        position: fixed;
+        z-index: 2;
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(12px, env(safe-area-inset-bottom));
+        padding: 8px 12px;
+        border: 1px solid rgb(255 255 255 / 14%);
+        border-radius: 999px;
+        color: rgb(255 255 255 / 78%);
+        background: rgb(20 20 23 / 72%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        font: 500 12px/1.2 system-ui, sans-serif;
+        text-decoration: none;
+        opacity: .72;
+        transition: opacity .18s ease;
+      }
+      .open-standalone:hover, .open-standalone:focus-visible { opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <iframe
+        src="https://bitchord-8bw.pages.dev/"
+        title="BitChord web player"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin">
+      </iframe>
+      <a class="open-standalone" href="https://bitchord-8bw.pages.dev/" target="_blank" rel="noopener noreferrer">
+        Open BitChord separately ↗
+      </a>
+    </main>
+  </body>
+</html>
