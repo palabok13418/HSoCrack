@@ -1,33 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOT_MANUAL_TITLE, buildBotManualEmbeds } from '../src/discord/manual.js';
+import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from '../src/discord/manual.js';
 
-test('keeps only the useful shared-session and utility command guide', () => {
+const EXPECTED_COMMANDS = [
+  '/play',
+  '/end everything',
+  '/stop',
+  '/lyrics',
+  '/start party',
+  '/end party',
+  '/status',
+];
+
+test('publishes exactly the requested commands as separate embeds', () => {
   const embeds = buildBotManualEmbeds().map((embed) => embed.toJSON());
-  const content = embeds.map((embed) => embed.title + '\n' + embed.description).join('\n');
 
-  assert.equal(embeds.length, 1);
-  assert.equal(embeds[0].title, BOT_MANUAL_TITLE);
-  for (const command of [
-    '/start party', '/mute', '/end party', '/end everything',
-    '/lyrics', '/status', '/save',
-  ]) {
-    assert.ok(content.includes(command), 'manual should include ' + command);
+  assert.equal(embeds.length, EXPECTED_COMMANDS.length);
+  assert.deepEqual(embeds.map((embed) => embed.title), EXPECTED_COMMANDS);
+  assert.equal(BOT_MANUAL_TITLE, '/play');
+  assert.ok(BOT_MANUAL_LEGACY_TITLES.includes('Shared sessions and useful extras'));
+
+  for (const embed of embeds) {
+    assert.ok(embed.description?.trim(), embed.title + ' should have an explanation');
+    assert.ok(embed.title.length <= 256);
+    assert.ok(embed.description.length <= 4096);
   }
-  for (const playbackCommand of [
-    '/play', '/pause', '/resume', '/previous', '/seek', '/stop',
-    '/queue', '/shuffle', '/loop',
-  ]) {
-    assert.ok(!content.includes(playbackCommand), 'manual should omit self-explanatory playback command ' + playbackCommand);
-  }
-  assert.doesNotMatch(content, /HSoCrack — Quick guide|Hands-free controls|Hey Bit/);
-  assert.doesNotMatch(content, /addons?|Ephemera|Audius|Jamendo|YouTube Music|LRCLIB/i);
 });
 
-test('manual content fits Discord embed description limits', () => {
-  for (const embed of buildBotManualEmbeds()) {
-    const json = embed.toJSON();
-    assert.ok(json.title.length <= 256);
-    assert.ok(json.description.length <= 4096);
+test('does not include unrequested commands in the pinned guide', () => {
+  const content = buildBotManualEmbeds()
+    .map((embed) => embed.toJSON())
+    .map((embed) => embed.title + '\n' + embed.description)
+    .join('\n');
+
+  for (const command of [
+    '/pause', '/resume', '/loop', '/shuffle', '/seek',
+    '/previous', '/queue', '/mute', '/save',
+  ]) {
+    assert.ok(!content.includes(command), 'manual should omit ' + command);
   }
 });
