@@ -112,8 +112,8 @@ export class CommandHandler {
     });
     const bitChordInviteUrl = 'https://bitchord-8bw.pages.dev/invite/' + encodeURIComponent(party.code);
     // Discord link buttons only accept HTTPS/HTTP/discord URLs. BitChord's
-    // verified Android App Link opens the native app and accepts the same
-    // custom server query as the bitchord://party intent.
+    // Android App Link opens the native app when its domain association is verified
+    // and accepts the same custom-server query as the bitchord://party intent.
     const bitChordAppInviteUrl = 'https://bitchord.kushagrasingh.in/invite/' +
       encodeURIComponent(party.code) + '?server=' + encodeURIComponent(this.config.partyServer);
     const appButton = new ButtonBuilder()
