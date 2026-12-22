@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { LINUX_FFMPEG_BUILDS, ensureBundledFfmpeg } from '../scripts/ensure-ffmpeg.js';
 
-const TINY_FFMPEG_BINARY = Buffer.from('fake-ffmpeg-executable\\n');
+const TINY_FFMPEG_BINARY = Buffer.from('fake-ffmpeg-executable');
 
 function createPackage(root, { binary = false, installer = true } = {}) {
   const directory = path.join(root, 'node_modules', 'ffmpeg-static');
@@ -49,7 +49,7 @@ function linuxSpawnStub() {
     if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
     if (path.basename(String(command)) === 'ffmpeg') {
       if (args[0] === '-version') {
-        return { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-static\n', stderr: '' };
+        return { status: 0, stdout: 'ffmpeg version 9.1 static', stderr: '' };
       }
       return { status: 0, stdout: '', stderr: '' };
     }
@@ -155,7 +155,7 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
 
     assert.equal(result, path.join(directory, 'ffmpeg'));
     assert.equal(env.FFMPEG_BIN, result);
-    assert.equal(fs.readFileSync(result, 'utf8'), 'fake-ffmpeg-executable\n');
+    assert.equal(fs.readFileSync(result, 'utf8'), 'fake-ffmpeg-executable');
     assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
     assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.install-')), false);
     assert.match(logger.infoMessages.join(' '), /Installed and verified Linux static build/);
