@@ -187,6 +187,35 @@ function timedWords(tokens) {
   return result;
 }
 
+export function formatLiveLyricLines(result) {
+  if (!Array.isArray(result?.tokens) || !result.tokens.length) return [];
+
+  const grouped = new Map();
+  result.tokens.forEach((token, index) => {
+    if (!Number.isFinite(Number(token?.startMs)) || !Number.isFinite(Number(token?.endMs))) return;
+    const key = Number.isInteger(token.lineIndex) ? token.lineIndex : index;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(token);
+  });
+
+  return [...grouped.entries()]
+    .map(([lineIndex, tokens]) => {
+      const ordered = tokens.slice().sort((a, b) => a.startMs - b.startMs);
+      const hasWordBoundaries = ordered.some((token) => typeof token.endsWord === 'boolean');
+      const text = (hasWordBoundaries
+        ? ordered.map((token) => String(token.text || '') + (token.endsWord ? ' ' : '')).join('')
+        : ordered.map((token) => String(token.text || '')).join(' '))
+        .replace(/\\s+/g, ' ')
+        .trim();
+      const startMs = Math.min(...ordered.map((token) => Number(token.startMs)));
+      const endMs = Math.max(...ordered.map((token) => Number(token.endMs)));
+      if (!text || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+      return { lineIndex, startMs, endMs, text };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
 export function formatSyncedLyricPages(result, maxChars = 3400) {
   if (!Array.isArray(result?.tokens) || !result.tokens.length) return [];
 
