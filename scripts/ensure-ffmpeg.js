@@ -110,7 +110,8 @@ async function extractBtbNFfmpegArchive(archiveStream, destinationPath, expected
   let seen = false;
 
   extractor.on('entry', (header, entryStream, next) => {
-    const entryName = String(header?.name || '').replace(/\\\\/g, '/').replace(/^\\.\\//, '');
+    let entryName = String(header?.name || '').split(String.fromCharCode(92)).join('/');
+    if (entryName.startsWith('./')) entryName = entryName.slice(2);
     const isFfmpeg = (entryName === 'bin/ffmpeg' || entryName.endsWith('/bin/ffmpeg')) &&
       ['file', 'contiguous-file', undefined].includes(header?.type);
 
