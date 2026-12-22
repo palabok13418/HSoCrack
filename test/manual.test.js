@@ -15,8 +15,10 @@ const EXPECTED_COMMANDS = [
 test('publishes exactly the requested commands as separate embeds', () => {
   const embeds = buildBotManualEmbeds().map((embed) => embed.toJSON());
 
-  assert.equal(embeds.length, EXPECTED_COMMANDS.length);
-  assert.deepEqual(embeds.map((embed) => embed.title), EXPECTED_COMMANDS);
+  assert.equal(embeds.length, EXPECTED_COMMANDS.length + 1);
+  assert.deepEqual(embeds.slice(0, EXPECTED_COMMANDS.length).map((embed) => embed.title), EXPECTED_COMMANDS);
+  assert.equal(embeds.at(-1).title, 'Activities');
+  assert.match(embeds.at(-1).description, /0\\.0\\.0\\.0/);
   assert.equal(BOT_MANUAL_TITLE, '/play');
   assert.ok(BOT_MANUAL_LEGACY_TITLES.includes('Shared sessions and useful extras'));
 
