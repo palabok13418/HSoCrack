@@ -412,7 +412,10 @@ export class AudioService {
 
   get ffmpeg() {
     if (this.config.ffmpegPath) return this.config.ffmpegPath;
-    return ffmpegStatic || 'ffmpeg';
+    if (process.env.FFMPEG_BIN) return process.env.FFMPEG_BIN;
+    // Linux startup supplies a checksum-verified BtbN binary. Do not fall back
+    // to ffmpeg-static's John Van Sickle build, which can SIGSEGV on URL DNS.
+    return process.platform === 'linux' ? 'ffmpeg' : (ffmpegStatic || 'ffmpeg');
   }
 
   async connectToFixedChannel() {
