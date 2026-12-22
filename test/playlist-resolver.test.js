@@ -27,6 +27,11 @@ test('recognizes supported Spotify, Apple Music, Tidal, and YouTube Music playli
     'us',
   );
   assert.equal(
+    identifyPlaylistProvider('https://open.spotify.com/intl-en/playlist/37i9dQZF1DXcBWIGoYBM5M').id,
+    '37i9dQZF1DXcBWIGoYBM5M',
+  );
+  assert.throws(() => identifyPlaylistProvider('https://open.spotify.com/intl-en'), /Unsupported playlist link/);
+  assert.equal(
     identifyPlaylistProvider('https://tidal.com/browse/playlist/01234567-89ab-cdef-0123-456789abcdef').provider,
     'Tidal',
   );
