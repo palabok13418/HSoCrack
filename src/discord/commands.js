@@ -29,6 +29,7 @@ export const commandData = [
     .setDescription('Seek within the current song.')
     .addStringOption((option) => option.setName('time').setDescription('Position, for example 1:25 or 85').setRequired(true).setMaxLength(12)),
   new SlashCommandBuilder().setName('previous').setDescription('Play the previous song.'),
+  new SlashCommandBuilder().setName('fwd').setDescription('Skip the current song and play the next song.'),
   new SlashCommandBuilder().setName('stop').setDescription('Stop playback and clear the queue.'),
   new SlashCommandBuilder().setName('queue').setDescription('Show the currently playing song and upcoming queue.'),
   new SlashCommandBuilder().setName('lyrics').setDescription('Show lyrics for the song that is playing.'),
