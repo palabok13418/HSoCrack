@@ -50,7 +50,7 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57)
     .setTitle('Activities')
     .setDescription(
-      'Open the HSoCrack Activities page: [Open Activities](https://7df9da61.bots.kravn.org/). The activity server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. The link above is the public address members should use.',
+      'Open the full-screen BitChord web player: [Open BitChord](https://7df9da61.bots.kravn.org/). The page loads the official BitChord web app inside the Activities window.',
     );
   return [...commands, activities];
 }
