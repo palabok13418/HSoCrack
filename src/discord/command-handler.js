@@ -7,6 +7,7 @@ import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-pa
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
 import { formatLiveLyricLines } from '../services/lyric-mixer.js';
+import { shufflePlaylistTail } from '../services/playlist-resolver.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
 
@@ -65,8 +66,8 @@ function interactionLabel(interaction) {
 }
 
 export class CommandHandler {
-  constructor({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics }) {
-    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup, lyrics });
+  constructor({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics, playlistResolver }) {
+    Object.assign(this, { client, config, store, audio, addon, party, speech, idleCleanup, lyrics, playlistResolver });
     this.pendingWake = new Map();
     this.pendingSearches = new Map();
     this.liveLyricsDisplays = new Map();
@@ -606,6 +607,75 @@ export class CommandHandler {
     }
   }
 
+  async importPlaylist(interaction, rawUrl) {
+    if (!this.playlistResolver?.resolve) throw new Error('Playlist imports are unavailable right now.');
+    const queued = this.store.state.queue.length;
+    const idleCanStartFirst = !this.store.state.current && this.audio.player?.state?.status === 'idle' && !this.audio.speakingDirect;
+    const maxQueueLength = Math.max(1, Number(this.config.maxQueueLength) || 100);
+    const capacity = Math.max(0, maxQueueLength - queued + (idleCanStartFirst ? 1 : 0));
+    if (!capacity) throw new Error(`The upcoming queue is full (maximum ${maxQueueLength}). Clear or play some queued songs before importing a playlist.`);
+
+    await interaction.editReply({ content: 'Reading playlist details…', embeds: [], components: [] });
+    const playlist = await this.playlistResolver.resolve(rawUrl, { limit: capacity });
+    if (!playlist.tracks?.length) throw new Error('No songs were found in that playlist.');
+    await interaction.editReply({
+      content: `Found **${sanitizeText(playlist.title, 150)}** from **${playlist.provider}** ( ${playlist.tracks.length} tracks ). Matching songs with the configured playback sources…`,
+      embeds: [],
+      components: [],
+    });
+
+    const matched = [];
+    let completed = 0;
+    const concurrency = 3;
+    for (let offset = 0; offset < playlist.tracks.length; offset += concurrency) {
+      const batch = playlist.tracks.slice(offset, offset + concurrency);
+      const resolved = await Promise.all(batch.map(async (track) => {
+        try {
+          return await this.addon.findMatchingTrack(track.title, track.artist, {
+            durationMs: Number.isFinite(Number(track.durationSeconds)) ? Number(track.durationSeconds) * 1000 : null,
+          });
+        } catch (error) {
+          console.warn('[playlist] Could not match “' + sanitizeText(track.title, 100) + '”: ' +
+            sanitizeText(error?.message || error, 160));
+          return null;
+        }
+      }));
+      matched.push(...resolved.filter(Boolean));
+      completed += batch.length;
+      if (completed < playlist.tracks.length && completed % 12 < concurrency) {
+        await interaction.editReply({
+          content: `Matching **${sanitizeText(playlist.title, 120)}**: ${completed}/${playlist.tracks.length} checked, ${matched.length} found…`,
+          embeds: [],
+          components: [],
+        });
+      }
+    }
+
+    if (!matched.length) {
+      throw new Error('I could not match any songs from that playlist using the configured addon sources.');
+    }
+
+    // Keep the playlist's first available match at the front. Shuffle only
+    // the remaining songs, preserving duplicate playlist entries.
+    const ordered = [matched[0], ...shufflePlaylistTail(matched.slice(1))];
+    const queueResult = await this.audio.addTracks(ordered);
+    const unavailable = playlist.tracks.length - matched.length;
+    const current = queueResult.startedTrack;
+    const startedLine = current
+      ? `Current playback: **${sanitizeText(trackLabel(current), 180)}**.`
+      : 'The playlist was added to the queue; playback will start when the player is ready.';
+    const details = [
+      `Imported **${sanitizeText(playlist.title, 150)}** from **${playlist.provider}**.`,
+      startedLine,
+      `Added ${queueResult.added} playlist track(s); the remaining matches were shuffled.`,
+      unavailable ? `Skipped ${unavailable} track(s) that could not be matched.` : null,
+      queueResult.skipped ? `The queue limit prevented ${queueResult.skipped} more track(s) from being added.` : null,
+      playlist.truncated ? 'The provider or queue limit restricted how many playlist entries could be read.' : null,
+      'Existing playback and queued songs were kept; the playlist was added after the songs already waiting.',
+    ].filter(Boolean);
+    return details.join('\n');
+  }
+
   async processInteraction(interaction) {
     if (interaction.isStringSelectMenu?.()) {
       if (await this.handleSelectMenu(interaction)) return;
@@ -631,6 +701,18 @@ export class CommandHandler {
 
       if (name === 'play') {
         await this.requireControl(member, 'play');
+        const subcommand = interaction.options.getSubcommand();
+        if (subcommand === 'playlist') {
+          const url = interaction.options.getString('url', true).trim();
+          const result = await this.importPlaylist(interaction, url);
+          await interaction.editReply({
+            embeds: [new EmbedBuilder().setColor(0xfd3f57).setDescription(result.slice(0, 3900))],
+            content: null,
+            components: [],
+          });
+          return;
+        }
+        if (subcommand !== 'song') throw new Error('Choose either /play song or /play playlist.');
         const query = interaction.options.getString('song', true).trim();
         const results = await this.addon.search(query, 25);
         if (!results.length) {
