@@ -55,6 +55,7 @@ function makeHandler({ announcementChannel } = {}) {
   Object.assign(handler, {
     client,
     config: {
+      partyServer: 'https://api.bitchord.kushagrasingh.in',
       guildId: () => guildId,
       voiceChannelId: () => voiceChannelId,
       partyAnnouncementChannelId: announcementChannelId,
@@ -67,7 +68,7 @@ function makeHandler({ announcementChannel } = {}) {
   return { handler, store, party, sent, fetches, announcementChannelId };
 }
 
-test('posts a scannable BitChord QR and both requested links without displaying the party code', async () => {
+test('posts a scannable BitChord QR, both invite links, and the native-app button without displaying the party code', async () => {
   const { handler, store, sent, fetches, announcementChannelId } = makeHandler();
   const response = await handler.execute('party-create', { source: 'slash' });
 
@@ -77,7 +78,14 @@ test('posts a scannable BitChord QR and both requested links without displaying 
   const embed = payload.embeds[0].toJSON();
   assert.ok(!embed.title);
   assert.ok(!embed.url);
-  assert.equal(payload.components, undefined);
+  assert.equal(payload.components.length, 1);
+  const appButton = payload.components[0].components[0].toJSON();
+  assert.equal(appButton.label, 'BitChord App');
+  assert.equal(appButton.style, 5);
+  assert.equal(
+    appButton.url,
+    'https://bitchord.kushagrasingh.in/invite/AB12CD?server=https%3A%2F%2Fapi.bitchord.kushagrasingh.in',
+  );
   assert.ok(!embed.description.includes('**Party code**'));
   assert.ok(!embed.description.includes(String.fromCharCode(96) + 'AB12CD' + String.fromCharCode(96)));
   assert.ok(embed.description.includes('[Download BitChord App](https://github.com/kushagrasinghx/BitChord/releases)'));
