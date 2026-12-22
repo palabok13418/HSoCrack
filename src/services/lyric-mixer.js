@@ -107,11 +107,19 @@ export function parseSyllableTtml(xml) {
     const spans = [...body.matchAll(/<(?:[\w.-]+:)?span\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?span>/gi)];
 
     if (spans.length) {
-      const prepared = spans.map((span) => ({
-        attrs: attributes(span[1]),
-        text: plainText(span[2]),
-        endsWord: hasTrailingWordSpace(span[2]),
-      })).filter((span) => span.text);
+      const prepared = spans.map((span, index) => {
+        const end = span.index + span[0].length;
+        const nextStart = spans[index + 1]?.index ?? body.length;
+        const betweenSpans = body.slice(end, nextStart);
+        const separatorAfter = /\\s|<br\\b/i.test(betweenSpans);
+        return {
+          attrs: attributes(span[1]),
+          text: plainText(span[2]),
+          // Some providers place word-separating whitespace between TTML spans
+          // instead of inside the span text. Preserve both forms.
+          endsWord: hasTrailingWordSpace(span[2]) || separatorAfter,
+        };
+      }).filter((span) => span.text);
       let cursor = lineStart ?? 0;
       for (let index = 0; index < prepared.length; index++) {
         const span = prepared[index];
