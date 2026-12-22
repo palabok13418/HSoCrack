@@ -229,7 +229,7 @@ export async function ensureBundledFfmpeg({
       ? path.resolve(root, configuredCommand)
       : configuredCommand;
     const usable = isPathLike(configuredCommand)
-      ? makeExecutable(resolvedCommand, platform) && commandWorks(resolvedCommand, spawn)
+      ? makeExecutable(resolvedCommand, platform) && commandWorks(resolvedCommand, spawn, platform === 'linux')
       : commandWorks(resolvedCommand, spawn, platform === 'linux');
     if (usable) {
       env.FFMPEG_BIN = resolvedCommand;
@@ -257,7 +257,13 @@ export async function ensureBundledFfmpeg({
     }
   }
 
-  if (platform === 'linux' && linuxBuilds[arch]) {
+  if (platform === 'linux' && !linuxBuilds[arch]) {
+    delete env.FFMPEG_BIN;
+    logger.error?.('[ffmpeg] No verified DASH-capable Linux FFmpeg build is available for architecture ' + arch + '.');
+    return null;
+  }
+
+  if (platform === 'linux') {
     if (!configuredBin && commandWorks('ffmpeg', spawn, true)) {
       env.FFMPEG_BIN = 'ffmpeg';
       logger.info?.('[ffmpeg] Using the host Linux FFmpeg executable.');
