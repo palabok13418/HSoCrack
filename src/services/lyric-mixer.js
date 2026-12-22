@@ -111,7 +111,7 @@ export function parseSyllableTtml(xml) {
         const end = span.index + span[0].length;
         const nextStart = spans[index + 1]?.index ?? body.length;
         const betweenSpans = body.slice(end, nextStart);
-        const separatorAfter = /\s|<br\b/i.test(betweenSpans);
+        const separatorAfter = /<br\b/i.test(betweenSpans) || /^[\t ]+$/u.test(betweenSpans);
         return {
           attrs: attributes(span[1]),
           text: plainText(span[2]),
