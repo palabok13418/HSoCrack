@@ -6,7 +6,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
 import tar from 'tar-stream';
-import { XzReadableStream } from 'xz-decompress';
+import xzDecompress from 'xz-decompress';
+const { XzReadableStream } = xzDecompress;
 
 const BTBN_RELEASE_TAG = 'autobuild-2026-12-21-12-44';
 export const BTBN_LINUX_BUILDS = Object.freeze({
