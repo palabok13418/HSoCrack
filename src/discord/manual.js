@@ -21,7 +21,7 @@ const COMMANDS = [
   },
   {
     name: '/lyrics',
-    description: 'Show timestamped synced lyrics for the song that is currently playing, when available.',
+    description: 'Start a private live lyrics message for the song that is playing. It advances the highlighted line using the song’s synced timing and follows playback, pauses, and seeks.',
   },
   {
     name: '/start party',
@@ -38,8 +38,15 @@ const COMMANDS = [
 ];
 
 export function buildBotManualEmbeds() {
-  return COMMANDS.map(({ name, description }) => new EmbedBuilder()
+  const commands = COMMANDS.map(({ name, description }) => new EmbedBuilder()
     .setColor(0xfd3f57)
     .setTitle(name)
     .setDescription(description));
+  const activities = new EmbedBuilder()
+    .setColor(0xfd3f57)
+    .setTitle('Activities')
+    .setDescription(
+      'The Activities area is planned for web-based activities hosted alongside HSoCrack. The web server will bind to `0.0.0.0` and listen on the port assigned by the hosting panel (read from the host environment). `0.0.0.0` is the bind address, not a port or public link; users will open the host-provided public URL once an activity is added.',
+    );
+  return [...commands, activities];
 }
