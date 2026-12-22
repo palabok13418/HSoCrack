@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import QRCode from 'qrcode';
-import { ActionRowBuilder, AttachmentBuilder, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits, StringSelectMenuBuilder } from 'discord.js';
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
@@ -111,6 +111,16 @@ export class CommandHandler {
       name: attachmentName,
     });
     const bitChordInviteUrl = 'https://bitchord-8bw.pages.dev/invite/' + encodeURIComponent(party.code);
+    // Discord link buttons only accept HTTPS/HTTP/discord URLs. BitChord's
+    // verified Android App Link opens the native app and accepts the same
+    // custom server query as the bitchord://party intent.
+    const bitChordAppInviteUrl = 'https://bitchord.kushagrasingh.in/invite/' +
+      encodeURIComponent(party.code) + '?server=' + encodeURIComponent(this.config.partyServer);
+    const appButton = new ButtonBuilder()
+      .setLabel('BitChord App')
+      .setStyle(ButtonStyle.Link)
+      .setURL(bitChordAppInviteUrl);
+    const appButtonRow = new ActionRowBuilder().addComponents(appButton);
     const embed = new EmbedBuilder()
       .setColor(0xfd3f57)
       .setDescription([
@@ -121,7 +131,7 @@ export class CommandHandler {
       ].join('\n'))
       .setImage(`attachment://${attachmentName}`);
 
-    return channel.send({ embeds: [embed], files: [attachment] });
+    return channel.send({ embeds: [embed], files: [attachment], components: [appButtonRow] });
   }
 
   async publishManual() {
