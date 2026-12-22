@@ -1,5 +1,41 @@
-import 'dotenv/config';
+import fs from 'node:fs';
 import path from 'node:path';
+import dotenv from 'dotenv';
+
+// Panel-provided process.env values always win. For private files, support the
+// standard .env name plus the alternate names used by Kravn's Files uploader.
+function loadEnvironmentFiles() {
+  const candidates = [
+    process.env.DOTENV_CONFIG_PATH?.trim(),
+    '.env',
+    'env',
+    'HSoCrack-Kravn.env',
+  ].filter(Boolean);
+  const loadedPaths = new Set();
+
+  for (const candidate of candidates) {
+    const resolvedPath = path.resolve(process.cwd(), candidate);
+    if (loadedPaths.has(resolvedPath)) continue;
+    loadedPaths.add(resolvedPath);
+
+    let isFile = false;
+    try {
+      isFile = fs.statSync(resolvedPath).isFile();
+    } catch {
+      // Missing candidate files are normal; Kravn may provide values in its panel.
+    }
+    if (!isFile) continue;
+
+    const result = dotenv.config({ path: resolvedPath });
+    if (result.error) {
+      throw new Error(`Unable to load environment file "${resolvedPath}": ${result.error.message}`, {
+        cause: result.error,
+      });
+    }
+  }
+}
+
+loadEnvironmentFiles();
 
 function required(name) {
   const value = process.env[name]?.trim();

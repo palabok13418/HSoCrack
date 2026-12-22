@@ -96,7 +96,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
-1. Copy `.env.example` to `.env`. On Kravn, upload the private `.env` through the Files tab or configure its values in the panel.
+1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, or `HSoCrack-Kravn.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Kravn, upload that private file through the Files tab or configure its values in the panel.
 2. On Kravn, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
 3. Set `DISCORD_VOICE_CHANNEL_ID` to the bot's permanent voice channel.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Kravn's panel or private `.env` file; never paste them into chat or commit them.
