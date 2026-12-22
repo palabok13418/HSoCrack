@@ -69,6 +69,17 @@ test('preserves spaces between adjacent TTML word spans', () => {
   assert.equal(formatLiveLyricLines({ tokens })[0].text, "And it's in my hands to show you all my work");
 });
 
+test('infers spaces from gaps between word-timed spans when providers omit separators', () => {
+  const words = ['And', "it's", 'in', 'my', 'hands', 'to', 'show', 'you', 'all', 'my', 'work'];
+  const spans = words.map((word, index) => {
+    const start = 1000 + index * 300;
+    return '<span begin="' + start + 'ms" end="' + (start + 180) + 'ms">' + word + '</span>';
+  }).join('');
+  const ttml = '<tt><body><div><p begin="1s" end="5s">' + spans + '</p></div></body></tt>';
+  const tokens = parseSyllableTtml(ttml);
+  assert.equal(formatLiveLyricLines({ tokens })[0].text, "And it's in my hands to show you all my work");
+});
+
 test('falls back to Unison rich-sync and preserves its contributor attribution', async () => {
   const calls = [];
   const fetchImpl = async (input) => {
