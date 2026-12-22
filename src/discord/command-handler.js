@@ -49,7 +49,7 @@ function lyricsSource(record) {
   };
 }
 
-const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
+const CONTROL_ACTIONS = new Set(['pause', 'resume', 'previous', 'fwd', 'stop', 'seek', 'shuffle', 'loop', 'end-everything']);
 
 export function isUnknownInteractionError(error) {
   const code = Number(error?.code ?? error?.rawError?.code ?? error?.data?.code);
@@ -350,6 +350,8 @@ export class CommandHandler {
         return this.respond(await this.audio.resume() ? 'Playback resumed.' : 'Playback is not paused.', source);
       case 'previous':
         return this.respond(await this.audio.previous() ? 'Playing the previous song.' : 'There is no previous song in this session.', source);
+      case 'fwd':
+        return this.respond(await this.audio.skip() ? 'Skipped to the next song.' : 'There is no song to skip.', source);
       case 'stop':
         await this.audio.stop();
         return this.respond('Playback stopped and the queue was cleared.', source);
@@ -726,7 +728,7 @@ export class CommandHandler {
         return;
       }
 
-      if (name === 'pause' || name === 'resume' || name === 'previous' || name === 'stop' || name === 'shuffle' || name === 'queue') {
+      if (name === 'pause' || name === 'resume' || name === 'previous' || name === 'fwd' || name === 'stop' || name === 'shuffle' || name === 'queue') {
         text = await this.execute(name, { member, userId, source: 'slash' });
       } else if (name === 'mute') {
         text = await this.execute('mute', { member, userId, source: 'slash' });
