@@ -105,7 +105,7 @@ The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](htt
 2. On Kravn, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
 3. Set `DISCORD_VOICE_CHANNEL_ID` to the bot's permanent voice channel.
 4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Kravn's panel or private `.env` file; never paste them into chat or commit them.
-5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`. To import Apple Music playlists, also set `APPLE_MUSIC_DEVELOPER_TOKEN` to a private Apple Music API developer token. Spotify, YouTube Music, and Tidal public playlist metadata do not use that token.
+5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`. Apple Music playlists are read directly from the public `music.apple.com` playlist page; no developer token or Apple Music account credentials are required. The Apple playlist must be public/shareable and its page must expose the track list.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
 
