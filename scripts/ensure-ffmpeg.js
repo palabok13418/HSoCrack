@@ -239,7 +239,7 @@ async function installBtbNLinuxFfmpeg({
     if (!installedVersion) {
       throw new Error('Installed BtbN FFmpeg failed its post-install verification.');
     }
-    fs.writeFileSync(markerPath, build.buildId + '\\n', 'utf8');
+    fs.writeFileSync(markerPath, build.buildId + '\n', 'utf8');
     logger.info?.('[ffmpeg] Installed and verified BtbN Linux static build: ' + installedVersion);
     return binaryPath;
   } finally {
