@@ -20,6 +20,10 @@ const COMMANDS = [
     description: 'Stop the current playback and clear the upcoming queue.',
   },
   {
+    name: '/fwd',
+    description: 'Skip the song that is playing and immediately move to the next song in the queue.',
+  },
+  {
     name: '/lyrics',
     description: 'Start a private live lyrics message for the song that is playing. It advances the highlighted line using the song’s synced timing and follows playback, pauses, and seeks.',
   },
