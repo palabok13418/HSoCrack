@@ -608,6 +608,41 @@ export class AudioService {
     return track;
   }
 
+  async addTracks(tracks) {
+    const requested = Array.isArray(tracks) ? tracks.filter(Boolean) : [];
+    if (!requested.length) return { added: 0, skipped: 0, startedTrack: this.store.state.current };
+
+    const queueLength = this.store.state.queue.length;
+    const canStartImmediately = !this.store.state.current &&
+      this.player?.state?.status === AudioPlayerStatus.Idle &&
+      !this.speakingDirect;
+    const maxQueueLength = Math.max(1, Number(this.config.maxQueueLength) || 100);
+    // The first item becomes the current track immediately when the player is
+    // idle, so it does not consume one of the upcoming-queue slots.
+    const capacity = Math.max(0, maxQueueLength - queueLength + (canStartImmediately ? 1 : 0));
+    const accepted = requested.slice(0, capacity);
+    if (!accepted.length) {
+      return { added: 0, skipped: requested.length, startedTrack: this.store.state.current };
+    }
+
+    await this.store.update((state) => {
+      state.queue.push(...accepted);
+    });
+
+    if (canStartImmediately) {
+      await this.playNext();
+    } else {
+      this.party.syncQueue();
+    }
+
+    return {
+      added: accepted.length,
+      skipped: requested.length - accepted.length,
+      startedTrack: this.store.state.current,
+      queueLength: this.store.state.queue.length,
+    };
+  }
+
   toPartyTrack(track) {
     return {
       videoId: String(track.id || track.videoId || ''),
