@@ -88,7 +88,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Activities hosting
 
-The Activities area is reserved for web-based activities served alongside the Discord bot. The future activity web server must bind to `0.0.0.0` and listen on the port assigned by the hosting provider. `0.0.0.0` is a bind address, not a port or a public URL; users access the activity through the host-provided public address. The activity page and public route are not included in this build yet.
+The HSoCrack Activities page is hosted at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/). The activity web server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. Share the public URL above with members; do not use `0.0.0.0` as the browser address.
 
 ## Requirements and setup
 
