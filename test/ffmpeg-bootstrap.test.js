@@ -214,25 +214,28 @@ test('refuses to install a BtbN archive whose SHA-256 does not match', async () 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-hash-'));
   try {
     createPackage(root);
+    const { payload, build } = linuxFixtureBuild();
+    build.sha256 = '0'.repeat(64);
     const logger = createLogger();
     const env = {};
-    let tarCalls = 0;
+    let ffmpegCalls = 0;
     const result = await ensureBundledFfmpeg({
       root,
       env,
       platform: 'linux',
       arch: 'x64',
       logger,
-      fetchImpl: async () => new Response(Buffer.from('wrong archive'), { status: 200 }),
+      linuxBuilds: { x64: build },
+      fetchImpl: async () => new Response(payload, { status: 200 }),
       spawn(command) {
         if (command === 'ffmpeg') return notFound();
-        tarCalls += 1;
+        ffmpegCalls += 1;
         return notFound();
       },
     });
 
     assert.equal(result, null);
-    assert.equal(tarCalls, 0);
+    assert.equal(ffmpegCalls, 0);
     assert.equal(Object.hasOwn(env, 'FFMPEG_BIN'), false);
     assert.equal(fs.readdirSync(path.join(root, 'node_modules', 'ffmpeg-static')).some((name) => name.startsWith('.install-')), false);
     assert.match(logger.errorMessages.join(' '), /SHA-256 mismatch/);
