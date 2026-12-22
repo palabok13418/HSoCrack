@@ -217,7 +217,7 @@ test('rejects an invalid FFMPEG_PATH override and installs static FFmpeg on Linu
   }
 });
 
-test('accepts a configured FFmpeg command only after version and PCM smoke tests pass', async () => {
+test('accepts a configured Linux FFmpeg command only after version, DASH, and PCM checks pass', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-ffmpeg-valid-override-'));
   try {
     const env = { FFMPEG_PATH: 'ffmpeg-custom' };
@@ -226,8 +226,11 @@ test('accepts a configured FFmpeg command only after version and PCM smoke tests
       env,
       platform: 'linux',
       arch: 'x64',
-      spawn(command) {
+      spawn(command, args) {
         assert.equal(command, 'ffmpeg-custom');
+        if (args[0] === '-hide_banner' && args[1] === '-demuxers') {
+          return { status: 0, stdout: ' D  dash  Dynamic Adaptive Streaming over HTTP\\n', stderr: '' };
+        }
         return { status: 0, error: null };
       },
     });
