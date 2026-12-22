@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import { sanitizeText } from '../utils.js';
 
 const require = createRequire(import.meta.url);
-const APPLE_API_ORIGIN = 'https://api.music.apple.com';
 const TIDAL_API_URL = 'https://gqlapi.tidal.com/';
 const PLAYLIST_IMPORT_TIMEOUT_MS = 20000;
 
@@ -38,6 +37,96 @@ function applePlaylistId(pathname) {
   return index >= 0 ? segments[index] : '';
 }
 
+function firstAppleLinkTitle(links) {
+  return Array.isArray(links) ? sanitizeText(links.find((link) => link?.title)?.title || '', 180) : '';
+}
+
+function applePlaylistSections(payload) {
+  const sections = [];
+  const pending = [payload];
+  const seen = new Set();
+  let visited = 0;
+  while (pending.length && visited < 20000) {
+    const value = pending.pop();
+    if (!value || typeof value !== 'object' || seen.has(value)) continue;
+    seen.add(value);
+    visited++;
+    if (Array.isArray(value.sections)) sections.push(...value.sections.filter((section) =>
+      section && typeof section === 'object'));
+    if (Array.isArray(value)) {
+      for (const item of value) pending.push(item);
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        if (key !== 'sections' && child && typeof child === 'object') pending.push(child);
+      }
+    }
+  }
+  return sections;
+}
+
+function applePageTitle(html) {
+  const tags = String(html || '').match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    if (!/\bproperty\s*=\s*(['"])og:title\1/i.test(tag)) continue;
+    const content = tag.match(/\bcontent\s*=\s*(['"])(.*?)\1/i)?.[2];
+    if (content) {
+      return sanitizeText(content.replace(/\s+-\s+Apple Music\s*$/i, ''), 180);
+    }
+  }
+  return '';
+}
+
+export function parseAppleMusicPlaylistPage(html) {
+  const source = String(html || '');
+  const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+  const serialized = scripts.find((match) =>
+    /\bid\s*=\s*(['"])serialized-server-data\1/i.test(match[1]));
+  if (!serialized) {
+    throw new Error('Apple Music’s public page did not include its playlist data. The playlist may be private, unavailable in this storefront, or Apple may have changed the page format.');
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(serialized[2].trim());
+  } catch {
+    throw new Error('Apple Music’s public playlist data could not be decoded. Try the playlist’s Share link again.');
+  }
+
+  const sections = applePlaylistSections(payload);
+  let title = '';
+  const tracks = [];
+  for (const section of sections) {
+    const items = Array.isArray(section.items) ? section.items : [];
+    if (section.itemKind === 'containerDetailHeaderLockup' && !title) {
+      title = sanitizeText(items[0]?.title || section.title || '', 180);
+      continue;
+    }
+    if (section.itemKind !== 'trackLockup') continue;
+
+    for (const item of items) {
+      const trackTitle = item?.title;
+      if (!trackTitle) continue;
+      const duration = Number(item.duration ?? item.durationInMillis);
+      const identifiers = item.contentDescriptor?.identifiers || item.identifiers || {};
+      const track = normalizeTrack({
+        title: trackTitle,
+        artist: item.artistName || firstAppleLinkTitle(item.subtitleLinks),
+        durationSeconds: Number.isFinite(duration) && duration > 1000 ? duration / 1000 : duration,
+        sourceId: identifiers.storeAdamID || item.id || null,
+      });
+      if (track) tracks.push(track);
+    }
+  }
+
+  if (!tracks.length) {
+    throw new Error('Apple Music’s public page loaded, but it did not expose any playlist tracks. Make sure the playlist is public/shareable and try its Share link.');
+  }
+  return {
+    title: title || applePageTitle(source) || 'Apple Music playlist',
+    tracks,
+  };
+}
+
 export function identifyPlaylistProvider(rawUrl) {
   const url = asHttpsUrl(rawUrl);
   const host = url.hostname.toLowerCase();
@@ -58,7 +147,7 @@ export function identifyPlaylistProvider(rawUrl) {
     return { provider: 'Spotify', url: url.toString(), shortLink: true };
   }
 
-  if (host === 'music.apple.com') {
+  if (['music.apple.com', 'classical.music.apple.com'].includes(host)) {
     const id = applePlaylistId(url.pathname);
     if (id) {
       const storefront = /^[a-z]{2}$/i.test(segments[0] || '') ? segments[0].toLowerCase() : 'us';
@@ -114,13 +203,11 @@ async function readJsonResponse(response, label) {
 
 export class PlaylistResolver {
   constructor({
-    appleMusicDeveloperToken = '',
     fetchImpl = globalThis.fetch,
     spotifyClientFactory = null,
     youtubeClientFactory = null,
   } = {}) {
     if (typeof fetchImpl !== 'function') throw new Error('Playlist imports require a working fetch implementation.');
-    this.appleMusicDeveloperToken = String(appleMusicDeveloperToken || '').trim();
     this.fetch = fetchImpl;
     this.spotifyClientFactory = spotifyClientFactory || ((fetchAgent) => {
       let factory;
@@ -206,62 +293,33 @@ export class PlaylistResolver {
   }
 
   async resolveAppleMusic(request, limit) {
-    if (!this.appleMusicDeveloperToken) {
-      throw new Error('Apple Music playlist imports need APPLE_MUSIC_DEVELOPER_TOKEN. Add an Apple Music API developer token to Kravn’s private environment settings, then restart HSoCrack.');
+    const response = await this.fetch(request.url, {
+      redirect: 'follow',
+      headers: {
+        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'accept-language': 'en-US,en;q=0.9',
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(PLAYLIST_IMPORT_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error('Apple Music public playlist page request failed (HTTP ' + response.status + '). The playlist may be private, deleted, or unavailable in this storefront.');
     }
 
-    let nextUrl = new URL('/v1/catalog/' + encodeURIComponent(request.storefront) +
-      '/playlists/' + encodeURIComponent(request.id), APPLE_API_ORIGIN);
-    nextUrl.searchParams.set('include', 'tracks');
-    let title = 'Apple Music playlist';
-    let totalCount = null;
-    const tracks = [];
-
-    let firstPage = true;
-    while (nextUrl && tracks.length < limit) {
-      if (nextUrl.protocol !== 'https:' || nextUrl.hostname !== 'api.music.apple.com') {
-        throw new Error('Apple Music returned an unexpected pagination URL; the import was stopped.');
-      }
-      const response = await this.fetch(nextUrl, {
-        headers: {
-          accept: 'application/json',
-          authorization: 'Bearer ' + this.appleMusicDeveloperToken,
-        },
-        signal: AbortSignal.timeout(PLAYLIST_IMPORT_TIMEOUT_MS),
-      });
-      const payload = await readJsonResponse(response, 'Apple Music');
-      let items = [];
-      let next = null;
-      if (firstPage) {
-        const playlist = payload?.data?.[0];
-        if (!playlist) throw new Error('Apple Music could not find that public catalog playlist.');
-        title = sanitizeText(playlist.attributes?.name || title, 180);
-        totalCount = Number(playlist.attributes?.trackCount) || totalCount;
-        const relationship = playlist.relationships?.tracks;
-        items = Array.isArray(relationship?.data) ? relationship.data : [];
-        next = relationship?.next || null;
-        firstPage = false;
-      } else {
-        items = Array.isArray(payload?.data) ? payload.data : [];
-        next = payload?.next || null;
-      }
-      for (const item of items) {
-        if (item.type && item.type !== 'songs') continue;
-        const attributes = item.attributes || {};
-        const track = normalizeTrack({
-          title: attributes.name,
-          artist: attributes.artistName,
-          durationSeconds: Number(attributes.durationInMillis) / 1000,
-          sourceId: item.id,
-        });
-        if (track) tracks.push(track);
-        if (tracks.length >= limit) break;
-      }
-      nextUrl = next ? new URL(next, APPLE_API_ORIGIN) : null;
+    const finalUrl = new URL(response.url || request.url);
+    if (!['music.apple.com', 'classical.music.apple.com'].includes(finalUrl.hostname.toLowerCase())) {
+      throw new Error('Apple Music redirected the playlist link to an unexpected website; the import was stopped.');
     }
 
-    if (!tracks.length) throw new Error('That Apple Music playlist did not return any catalog songs.');
-    return { provider: 'Apple Music', title, tracks, totalCount, truncated: Boolean(nextUrl) || (totalCount != null && totalCount > tracks.length) };
+    const page = parseAppleMusicPlaylistPage(await response.text());
+    const tracks = page.tracks.slice(0, limit);
+    return {
+      provider: 'Apple Music',
+      title: page.title,
+      tracks,
+      totalCount: page.tracks.length,
+      truncated: page.tracks.length > tracks.length,
+    };
   }
 
   async resolveTidal(request, limit) {
