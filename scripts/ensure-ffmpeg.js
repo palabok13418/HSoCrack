@@ -80,6 +80,16 @@ function versionLine(binaryPath, build, spawn) {
   const output = String(result.stdout || '') + String(result.stderr || '');
   if (result.error || result.status !== 0 || !output.includes(build.versionNeedle)) return null;
 
+  const demuxers = spawn(binaryPath, ['-hide_banner', '-demuxers'], {
+    encoding: 'utf8',
+    timeout: 10000,
+    maxBuffer: 2 * 1024 * 1024,
+  });
+  const demuxerOutput = String(demuxers.stdout || '') + String(demuxers.stderr || '');
+  if (demuxers.error || demuxers.status !== 0 || !/^\\s*D\\s+dash\\s/m.test(demuxerOutput)) {
+    return null;
+  }
+
   const smoke = spawn(binaryPath, [
     '-hide_banner', '-loglevel', 'error',
     '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
@@ -170,7 +180,7 @@ async function installLinuxFfmpeg({
 
     const downloadedVersion = versionLine(temporaryBinary, build, spawn);
     if (!downloadedVersion) {
-      throw new Error('Downloaded Linux FFmpeg did not pass its version and PCM smoke tests.');
+      throw new Error('Downloaded Linux FFmpeg did not pass its version, DASH-demuxer, and PCM smoke tests.');
     }
 
     // The temp folder is in the destination filesystem, so this is an atomic
@@ -179,7 +189,7 @@ async function installLinuxFfmpeg({
     fs.chmodSync(binaryPath, 0o755);
     const installedVersion = versionLine(binaryPath, build, spawn);
     if (!installedVersion) {
-      throw new Error('Installed Linux FFmpeg failed its post-install verification.');
+      throw new Error('Installed Linux FFmpeg failed its version, DASH-demuxer, or PCM post-install verification.');
     }
 
     fs.writeFileSync(markerPath, build.buildId + '\n', 'utf8');
