@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { BTBN_LINUX_BUILDS, ensureBundledFfmpeg } from '../scripts/ensure-ffmpeg.js';
+import { LINUX_FFMPEG_BUILDS, ensureBundledFfmpeg } from '../scripts/ensure-ffmpeg.js';
 
-const TINY_BTBN_ARCHIVE_BASE64 = '/Td6WFoAAATm1rRGBMDBAYBQIQEWAAAAAAAAADFa7CvgJ/8AuV0AM2Gw4GZuYgT1HRA6gbOOlzM5Wd1LpA4WZUQGT5haZ9EZvRr0wvWuA9IYQAucpklY2I0A0tkyvJixiR1oeM5lG6bJHlYxZP6ZrWZYwOeHrwF3y3zlkHw32BsZlSFbNty45FHs8zcycEc6LHIBlqbXKD7XMd4zpccea8iqQsfTCi2mJ0SgJoeE36GYRWHLpvXapBV4hloiu7bIgUG7WYfY+8NpSDFJAf4nbiw91dzOBeS1Ep/t9uZdLiAAAAAAymc5L302V/MAAd0BgFAAABdqcNGxxGf7AgAAAAAEWVo=';
+const TINY_FFMPEG_BINARY = Buffer.from('fake-ffmpeg-executable\\n');
 
 function createPackage(root, { binary = false, installer = true } = {}) {
   const directory = path.join(root, 'node_modules', 'ffmpeg-static');
@@ -36,9 +36,9 @@ function notFound() {
 }
 
 function linuxFixtureBuild() {
-  const payload = Buffer.from(TINY_BTBN_ARCHIVE_BASE64, 'base64');
+  const payload = Buffer.from(TINY_FFMPEG_BINARY);
   const build = {
-    ...BTBN_LINUX_BUILDS.x64,
+    ...LINUX_FFMPEG_BUILDS.x64,
     sha256: createHash('sha256').update(payload).digest('hex'),
   };
   return { payload, build };
@@ -133,7 +133,7 @@ test('reports a missing installer without claiming FFmpeg is ready', async () =>
   }
 });
 
-test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar extraction', async () => {
+test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA-256 verification', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-install-'));
   try {
     const directory = createPackage(root, { binary: true });
@@ -148,7 +148,7 @@ test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar 
       logger,
       linuxBuilds: { x64: build },
       fetchImpl: async (url) => {
-        assert.ok(url.endsWith(build.archive));
+        assert.equal(url, build.downloadUrl);
         return new Response(payload, { status: 200 });
       },
       spawn: linuxSpawnStub(),
@@ -159,14 +159,14 @@ test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar 
     assert.equal(fs.readFileSync(result, 'utf8'), 'fake-ffmpeg-executable\n');
     assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
     assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.install-')), false);
-    assert.match(logger.infoMessages.join(' '), /Installed and verified BtbN Linux static build/);
+    assert.match(logger.infoMessages.join(' '), /Installed and verified Linux static build/);
     assert.equal(logger.errorMessages.length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('rejects an invalid FFMPEG_PATH override and installs BtbN on Linux', async () => {
+test('rejects an invalid FFMPEG_PATH override and installs static FFmpeg on Linux', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-invalid-override-'));
   try {
     const directory = createPackage(root, { binary: true });
@@ -210,7 +210,7 @@ test('accepts a configured FFmpeg command only after version and PCM smoke tests
   }
 });
 
-test('refuses to install a BtbN archive whose SHA-256 does not match', async () => {
+test('refuses a Linux FFmpeg binary whose SHA-256 does not match', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-btbn-hash-'));
   try {
     createPackage(root);
