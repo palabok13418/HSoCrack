@@ -46,7 +46,7 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57)
     .setTitle('Activities')
     .setDescription(
-      'The Activities area is planned for web-based activities hosted alongside HSoCrack. The web server will bind to `0.0.0.0` and listen on the port assigned by the hosting panel (read from the host environment). `0.0.0.0` is the bind address, not a port or public link; users will open the host-provided public URL once an activity is added.',
+      'Open the HSoCrack Activities page: https://7df9da61.bots.kravn.org/ . The activity server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. The link above is the public address members should use.',
     );
   return [...commands, activities];
 }
