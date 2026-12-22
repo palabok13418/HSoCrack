@@ -156,7 +156,7 @@ test('installs the checksum-pinned BtbN Linux build using in-process XZ and tar 
 
     assert.equal(result, path.join(directory, 'ffmpeg'));
     assert.equal(env.FFMPEG_BIN, result);
-    assert.equal(fs.readFileSync(result, 'utf8'), 'mock BtbN executable\n');
+    assert.equal(fs.readFileSync(result, 'utf8'), 'fake-ffmpeg-executable\\n');
     assert.equal(fs.readFileSync(path.join(directory, '.hsocrack-ffmpeg-build'), 'utf8').trim(), build.buildId);
     assert.match(logger.infoMessages.join(' '), /Installed and verified BtbN Linux static build/);
     assert.equal(logger.errorMessages.length, 0);
