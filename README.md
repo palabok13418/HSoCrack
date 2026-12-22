@@ -86,7 +86,11 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The `/mute` command silences only the bot's Discord-facing PCM output; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
 
-## Activities hosting\n\nThe Activities area is reserved for web-based activities served alongside the Discord bot. The future activity web server must bind to `0.0.0.0` and listen on the port assigned by the hosting provider. `0.0.0.0` is a bind address, not a port or a public URL; users access the activity through the host-provided public address. The activity page and public route are not included in this build yet.\n\n## Requirements and setup
+## Activities hosting
+
+The Activities area is reserved for web-based activities served alongside the Discord bot. The future activity web server must bind to `0.0.0.0` and listen on the port assigned by the hosting provider. `0.0.0.0` is a bind address, not a port or a public URL; users access the activity through the host-provided public address. The activity page and public route are not included in this build yet.
+
+## Requirements and setup
 
 - Node.js 22.20+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.
 - A Discord bot application and bot token.
