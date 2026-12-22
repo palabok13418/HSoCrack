@@ -46,7 +46,7 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57)
     .setTitle('Activities')
     .setDescription(
-      'Open the HSoCrack Activities page: https://7df9da61.bots.kravn.org/ . The activity server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. The link above is the public address members should use.',
+      'Open the HSoCrack Activities page: [Open Activities](https://7df9da61.bots.kravn.org/). The activity server binds internally to `0.0.0.0` and listens on the port assigned by Kravn. The link above is the public address members should use.',
     );
   return [...commands, activities];
 }
