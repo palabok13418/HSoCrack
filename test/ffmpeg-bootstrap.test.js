@@ -52,7 +52,7 @@ function linuxSpawnStub({ dash = true } = {}) {
         return { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-20261221', stderr: '' };
       }
       if (args[0] === '-hide_banner' && args[1] === '-demuxers') {
-        return { status: 0, stdout: dash ? ' D  dash  Dynamic Adaptive Streaming over HTTP\\n' : ' D  mov  QuickTime / MOV\\n', stderr: '' };
+        return { status: 0, stdout: dash ? ' D  dash  Dynamic Adaptive Streaming over HTTP\n' : ' D  mov  QuickTime / MOV\n', stderr: '' };
       }
       return { status: 0, stdout: '', stderr: '' };
     }
