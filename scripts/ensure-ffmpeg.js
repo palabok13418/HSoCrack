@@ -211,8 +211,21 @@ export async function ensureBundledFfmpeg({
 
   const configuredCommand = String(env.FFMPEG_PATH || '').trim();
   if (configuredCommand) {
-    logger.info?.('[ffmpeg] Using FFMPEG_PATH override from the host configuration.');
-    return configuredCommand;
+    const resolvedCommand = isPathLike(configuredCommand)
+      ? path.resolve(root, configuredCommand)
+      : configuredCommand;
+    const usable = isPathLike(configuredCommand)
+      ? makeExecutable(resolvedCommand, platform) && commandWorks(resolvedCommand, spawn)
+      : commandWorks(resolvedCommand, spawn);
+    if (usable) {
+      env.FFMPEG_BIN = resolvedCommand;
+      logger.info?.('[ffmpeg] Using verified FFMPEG_PATH override: ' + resolvedCommand);
+      return resolvedCommand;
+    }
+    logger.warn?.('[ffmpeg] Ignoring FFMPEG_PATH because it is not an executable FFmpeg: ' + configuredCommand);
+    // Prevent the bot's own dotenv loader from restoring this invalid value
+    // after the startup wrapper has selected a working replacement.
+    env.FFMPEG_PATH = '';
   }
 
   const configuredBin = String(env.FFMPEG_BIN || '').trim();
