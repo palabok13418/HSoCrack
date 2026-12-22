@@ -44,12 +44,15 @@ function linuxFixtureBuild() {
   return { payload, build };
 }
 
-function linuxSpawnStub() {
+function linuxSpawnStub({ dash = true } = {}) {
   return (command, args) => {
     if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
     if (path.basename(String(command)) === 'ffmpeg') {
       if (args[0] === '-version') {
-        return { status: 0, stdout: 'ffmpeg version 9.1 static', stderr: '' };
+        return { status: 0, stdout: 'ffmpeg version n9.1-55-g7b14643730-20261221', stderr: '' };
+      }
+      if (args[0] === '-hide_banner' && args[1] === '-demuxers') {
+        return { status: 0, stdout: dash ? ' D  dash  Dynamic Adaptive Streaming over HTTP\\n' : ' D  mov  QuickTime / MOV\\n', stderr: '' };
       }
       return { status: 0, stdout: '', stderr: '' };
     }
@@ -160,6 +163,32 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
     assert.equal(fs.readdirSync(directory).some((name) => name.startsWith('.install-')), false);
     assert.match(logger.infoMessages.join(' '), /Installed and verified Linux static build/);
     assert.equal(logger.errorMessages.length, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects a Linux FFmpeg binary without the DASH demuxer', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-static-no-dash-'));
+  try {
+    createPackage(root);
+    const { payload, build } = linuxFixtureBuild();
+    const logger = createLogger();
+    const env = {};
+    const result = await ensureBundledFfmpeg({
+      root,
+      env,
+      platform: 'linux',
+      arch: 'x64',
+      logger,
+      linuxBuilds: { x64: build },
+      fetchImpl: async () => new Response(payload, { status: 200 }),
+      spawn: linuxSpawnStub({ dash: false }),
+    });
+
+    assert.equal(result, null);
+    assert.equal(Object.hasOwn(env, 'FFMPEG_BIN'), false);
+    assert.match(logger.errorMessages.join(' '), /DASH-demuxer/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
