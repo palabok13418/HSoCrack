@@ -209,9 +209,10 @@ export class CommandHandler {
     const description = ending
       ? ending + '\n\n' + source.credit
       : [
+          '━━━━━━━━━━━━━━━━━━━━',
           previous ? '*' + escapeMarkdown(previous.text) + '*' : null,
           current ? '**' + escapeMarkdown(current.text) + '**' : '♪ Waiting for the first timed line…',
-          next ? '*Up next: ' + escapeMarkdown(next.text) + '*' : null,
+          next ? '*' + escapeMarkdown(next.text) + '*' : null,
           '',
           source.credit,
         ].filter((line) => line !== null).join('\n');
