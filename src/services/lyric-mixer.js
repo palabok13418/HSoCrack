@@ -92,8 +92,8 @@ function splitTimedText(text, startMs, endMs, lineIndex) {
 
 export function parseSyllableTtml(xml) {
   const source = String(xml || '');
-  if (!/<(?:tt:)?tt\b/i.test(source) && !/<tt\b/i.test(source)) return [];
-  const paragraphs = [...source.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)];
+  if (!/<(?:[\w.-]+:)?tt\b/i.test(source)) return [];
+  const paragraphs = [...source.matchAll(/<(?:[\w.-]+:)?p\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?p>/gi)];
   const tokens = [];
 
   paragraphs.forEach((paragraph, lineIndex) => {
@@ -104,7 +104,7 @@ export function parseSyllableTtml(xml) {
       (lineStart == null || parseLyricTime(lineAttributes.dur) == null
         ? null
         : lineStart + parseLyricTime(lineAttributes.dur));
-    const spans = [...body.matchAll(/<span\b([^>]*)>([\s\S]*?)<\/span>/gi)];
+    const spans = [...body.matchAll(/<(?:[\w.-]+:)?span\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?span>/gi)];
 
     if (spans.length) {
       const prepared = spans.map((span) => ({
