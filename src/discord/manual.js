@@ -7,7 +7,7 @@ export function buildBotManualEmbeds() {
   const make = (title, lines) => new EmbedBuilder()
     .setColor(0xfd3f57)
     .setTitle(title)
-    .setDescription(lines.join('\\n'));
+    .setDescription(lines.join('\n'));
   return [
     make(BOT_MANUAL_TITLE, [
       '**/start party** — Start a shared listening session. The bot posts an invite and QR code in the party channel.',

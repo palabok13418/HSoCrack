@@ -4,7 +4,7 @@ import { BOT_MANUAL_TITLE, buildBotManualEmbeds } from '../src/discord/manual.js
 
 test('keeps only the useful shared-session and utility command guide', () => {
   const embeds = buildBotManualEmbeds().map((embed) => embed.toJSON());
-  const content = embeds.map((embed) => embed.title + '\\n' + embed.description).join('\\n');
+  const content = embeds.map((embed) => embed.title + '\n' + embed.description).join('\n');
 
   assert.equal(embeds.length, 1);
   assert.equal(embeds[0].title, BOT_MANUAL_TITLE);
