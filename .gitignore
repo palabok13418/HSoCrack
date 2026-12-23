@@ -14,4 +14,3 @@ data/state.json.tmp
 *.log
 .DS_Store
 
-activity/dist/

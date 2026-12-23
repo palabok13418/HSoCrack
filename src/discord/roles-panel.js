@@ -30,9 +30,9 @@ const PRONOUN_LOOKUP = new Map(PRONOUN_OPTIONS.map((option) => [option.toLowerCa
 export function parsePronounInput(input) {
   const raw = String(input ?? '').trim();
   if (!raw) throw new Error('Enter at least one pronoun.');
-  const pieces = raw.split(/[,/]/).map((part) => part.trim());
+  const pieces = raw.split('/').map((part) => part.trim());
   if (pieces.some((part) => !part)) {
-    throw new Error('Separate each pronoun with a comma or slash and do not leave an empty entry.');
+    throw new Error('Separate each pronoun with a slash and do not leave an empty entry.');
   }
 
   const selectedKeys = new Set();

@@ -29,7 +29,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 
 ## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Self-service roles
 
-HSoCrack posts a pronoun and text-color picker in Discord channel `1585217452701130833` by default. Members can combine any of `he`, `him`, `she`, `her`, `they`, `them`, and `Elation` into one custom pronoun role (for example, `he/him/they/them`). Choices can be entered with commas or slashes, in any order; HSoCrack normalizes them and creates the combined role when it is first selected. `Nothing` is available as a standalone choice. Members can change their pronoun combination at any time and can also choose a name color from red through violet. Set `BOT_ROLES_CHANNEL_ID` to use another channel. The bot needs **Manage Roles**, and its highest role must be above the self-service roles it creates.
+HSoCrack posts a pronoun and text-color picker in Discord channel `1585217452701130833` by default. Members can combine any of `he`, `him`, `she`, `her`, `they`, `them`, and `Elation` into one custom pronoun role (for example, `he/him/they/them`). Choices must be entered with slashes only, in any order; HSoCrack normalizes them and creates the combined role when it is first selected. `Nothing` is available as a standalone choice. Members can change their pronoun combination at any time and can also choose a name color from red through violet. Set `BOT_ROLES_CHANNEL_ID` to use another channel. The bot needs **Manage Roles**, and its highest role must be above the self-service roles it creates.
 
 ## Automatic empty-channel cleanup
 
@@ -90,9 +90,9 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The `/mute` command silences only the bot's Discord-facing PCM output; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
 
-## Activities hosting
+## Server web app direction (planned)
 
-The HSoCrack Activities page at [https://7df9da61.bots.kravn.org/](https://7df9da61.bots.kravn.org/) serves the BitChord for PC frontend directly from the prebuilt static files in `activity/app/dist/`. The source and GPL-3.0 license are retained under `activity/`. GitHub Actions builds the Activity frontend and commits its static output to `main`; Kravn does not install the Activity's Vite/React/YouTube/ONNX build dependencies. Kravn's `npm install` therefore installs only the HSoCrack bot dependencies. The Activity frontend initializes Discord's Embedded App SDK and waits for `discordSdk.ready()` on Discord's `*.discordsays.com` origin. YouTube and Listen Together API requests still require their separate Discord Activity URL mappings.
+The former Discord Activity has been removed. The replacement is planned as a standalone web app restricted to members of the one configured Discord server. Its core purpose will be member-to-member messaging and personalized member accounts. It will require a secure sign-in flow and server-membership verification before access is granted. Authentication, profile fields, data storage, and messaging behavior are not implemented yet.
 
 ## Requirements and setup
 

@@ -11,15 +11,15 @@ import {
 
 test('accepts individual pronoun tokens and combines them into one normalized role name', () => {
   assert.deepEqual(parsePronounInput('he/him'), ['he', 'him']);
-  assert.deepEqual(parsePronounInput('SHE, her, They/Them'), ['she', 'her', 'they', 'them']);
+  assert.deepEqual(parsePronounInput('SHE/her/They/Them'), ['she', 'her', 'they', 'them']);
   assert.deepEqual(parsePronounInput('Elation'), ['Elation']);
   assert.deepEqual(parsePronounInput('Nothing'), ['Nothing']);
-  assert.deepEqual(parsePronounInput('them, he, Elation, they, him'),
+  assert.deepEqual(parsePronounInput('them/he/Elation/they/him'),
     ['he', 'him', 'they', 'them', 'Elation']);
-  assert.deepEqual(parsePronounInput('he, him, she, her, they, them, Elation'),
+  assert.deepEqual(parsePronounInput('he/him/she/her/they/them/Elation'),
     ['he', 'him', 'she', 'her', 'they', 'them', 'Elation']);
   assert.equal(
-    buildPronounRoleName(parsePronounInput('them, he, Elation, they, him')),
+    buildPronounRoleName(parsePronounInput('them/he/Elation/they/him')),
     'he/him/they/them/Elation',
   );
 });
@@ -31,14 +31,14 @@ test('does not impose the old four-choice limit', () => {
 });
 
 test('rejects unsupported, duplicated, and empty entries', () => {
-  for (const input of ['', 'he//him', 'he,,him', 'ze/zir', 'he/he', 'he, HIM']) {
+  for (const input of ['', 'he//him', 'he,him', 'ze/zir', 'he/he', 'he/HIM']) {
     assert.throws(() => parsePronounInput(input));
   }
 });
 
 test('Nothing remains a standalone choice', () => {
   assert.deepEqual(parsePronounInput('Nothing'), ['Nothing']);
-  assert.throws(() => parsePronounInput('Nothing, he'), /by itself/);
+  assert.throws(() => parsePronounInput('Nothing/he'), /by itself/);
   assert.throws(() => parsePronounInput('he/Nothing'), /by itself/);
 });
 
@@ -85,7 +85,7 @@ test('assigns one combined pronoun role and removes the previous pronoun role', 
 
   const selected = await service.applyPronouns({
     user: { id: 'member-1' },
-    fields: { getTextInputValue: () => 'he, him, they' },
+    fields: { getTextInputValue: () => 'he/him/they' },
   });
   assert.deepEqual(selected, ['he', 'him', 'they']);
   assert.deepEqual(assigned, [

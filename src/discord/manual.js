@@ -23,7 +23,5 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57).setTitle(name).setDescription(description));
   const roles = new EmbedBuilder().setColor(0xfd3f57).setTitle('Roles')
     .setDescription('Open <#1585217452701130833> and use the buttons to choose your pronouns and name color.');
-  const activities = new EmbedBuilder().setColor(0xfd3f57).setTitle('BitChord Activity')
-    .setDescription('[Open the BitChord web player](https://7df9da61.bots.kravn.org/).');
-  return [...commands, roles, activities];
+  return [...commands, roles];
 }

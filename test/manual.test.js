@@ -6,12 +6,11 @@ const EXPECTED_COMMANDS = ['/play', '/end everything', '/stop', '/fwd', '/lyrics
 
 test('publishes a simple quick guide with one short embed per command', () => {
   const embeds = buildBotManualEmbeds().map((embed) => embed.toJSON());
-  assert.equal(embeds.length, EXPECTED_COMMANDS.length + 2);
+  assert.equal(embeds.length, EXPECTED_COMMANDS.length + 1);
   assert.deepEqual(embeds.slice(0, EXPECTED_COMMANDS.length).map((embed) => embed.title), EXPECTED_COMMANDS);
-  assert.equal(embeds.at(-2).title, 'Roles');
-  assert.ok(embeds.at(-2).description.includes('1585217452701130833'));
-  assert.equal(embeds.at(-1).title, 'BitChord Activity');
-  assert.ok(embeds.at(-1).description.includes('https://7df9da61.bots.kravn.org/'));
+  assert.equal(embeds.at(-1).title, 'Roles');
+  assert.ok(embeds.at(-1).description.includes('1585217452701130833'));
+  assert.equal(embeds.some((embed) => embed.title === 'BitChord Activity'), false);
   assert.equal(BOT_MANUAL_TITLE, 'HSoCrack — Quick Guide');
   assert.ok(BOT_MANUAL_LEGACY_TITLES.includes('/play'));
   for (const embed of embeds) {

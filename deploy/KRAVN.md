@@ -64,5 +64,5 @@ Run `npm test` and `npm run check` before pushing future changes. The GitHub wor
 
 - Kravn pulls the selected Git branch when the bot restarts. Push updates to `main`, then restart the bot from the panel.
 - Keep `.env`, tokens, private addon URLs, and party credentials out of GitHub.
-- The app is a Discord bot only; it does not start a separate website or proxy.
+- The former Discord Activity frontend and its web server have been removed. This deployment currently starts the bot only; the replacement server-only messaging and personalized-account web app is planned separately and is not included yet.
 - If the bot restarts or is killed, check the Kravn RAM/CPU monitor before enabling optional ONNX features.
