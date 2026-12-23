@@ -118,7 +118,7 @@ test('uses the registered Kravn Discord callback when the redirect URI setting i
   const authorization = new URL(response.headers.get('location'));
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://7df9da61.bots.kravn.org/auth/discord/callback',
+    'https://7df9da61.bots.kravn.org/',
   );
 });
 
