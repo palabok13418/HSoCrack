@@ -450,7 +450,69 @@ function initializeHeatwave(canvas) {
   }, { once: true });
 }
 
+function stocktonGreeting(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: STOCKTON_TIME_ZONE,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  if (hour >= 5 && hour < 12) return 'Good Morning';
+  if (hour >= 12 && hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function initializeDashboardControls() {
+  const greeting = document.getElementById('dashboard-greeting');
+  const updateGreeting = () => {
+    if (greeting) greeting.textContent = stocktonGreeting() + ', ' + greeting.dataset.name;
+  };
+  updateGreeting();
+  const greetingTimer = window.setInterval(updateGreeting, 60000);
+
+  const account = document.getElementById('dashboard-account');
+  const trigger = document.getElementById('dashboard-account-trigger');
+  const details = document.getElementById('dashboard-account-details');
+  if (!account || !trigger || !details) {
+    window.addEventListener('pagehide', () => window.clearInterval(greetingTimer), { once: true });
+    return;
+  }
+
+  const setOpen = (open) => {
+    account.classList.toggle('is-open', open);
+    account.dataset.open = String(open);
+    trigger.setAttribute('aria-expanded', String(open));
+    trigger.setAttribute('aria-label', open ? 'Close Discord account menu' : 'Open Discord account menu');
+    details.setAttribute('aria-hidden', String(!open));
+  };
+
+  const onTrigger = (event) => {
+    event.stopPropagation();
+    setOpen(account.dataset.open !== 'true');
+  };
+  const onOutside = (event) => {
+    if (!account.contains(event.target)) setOpen(false);
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape' && account.dataset.open === 'true') {
+      setOpen(false);
+      trigger.focus();
+    }
+  };
+
+  trigger.addEventListener('click', onTrigger);
+  document.addEventListener('pointerdown', onOutside);
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('pagehide', () => {
+    window.clearInterval(greetingTimer);
+    trigger.removeEventListener('click', onTrigger);
+    document.removeEventListener('pointerdown', onOutside);
+    document.removeEventListener('keydown', onKey);
+  }, { once: true });
+}
+
 if (typeof document !== 'undefined') {
+  initializeDashboardControls();
   const canvas = document.getElementById('heatwave-canvas');
   if (canvas) initializeHeatwave(canvas);
 }
