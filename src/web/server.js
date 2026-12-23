@@ -336,10 +336,14 @@ export function createWebServer({
     if (botAvatarCache.pending) return botAvatarCache.pending;
     botAvatarCache.pending = (async () => {
       try {
-        const botUser = await discordFetch('https://discord.com/api/v10/users/@me', {
+        const application = await discordFetch('https://discord.com/api/v10/applications/@me', {
           headers: { Authorization: 'Bot ' + config.botToken },
         }, fetchImpl);
-        const url = parseAvatarUrl(botUser);
+        const iconFormat = String(application.icon || '').startsWith('a_') ? 'gif' : 'png';
+        const url = application.id && application.icon
+          ? 'https://cdn.discordapp.com/app-icons/' + encodeURIComponent(application.id) + '/' +
+            encodeURIComponent(application.icon) + '.' + iconFormat + '?size=128'
+          : '';
         botAvatarCache = { url, fetchedAt: Date.now(), pending: null };
         return url;
       } catch (error) {
