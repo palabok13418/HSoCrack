@@ -94,7 +94,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 The former Discord Activity remains removed. A lightweight standalone member web server now starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks.
 
-The current page is the initial member-space shell. Authentication, member profiles, and messaging are follow-on implementation stages. The finished app will remain restricted to an explicitly approved group from the one configured Discord server; it is not an open-registration site.
+The current page supports first-time Discord account linking. The app remains restricted to the approved group from the one configured Discord server; it is not an open-registration site. Email magic-link sign-in, passkeys, full profiles, and member messaging are follow-on stages.
 
 ### Account sign-in and profiles
 
@@ -103,8 +103,8 @@ The Discord OAuth2 authorization settings for the app are:
 - **Client ID:** `1582977609359294616`
 - **Response type:** `code` (authorization code grant)
 - **Scopes:** `identify email`
-- **Currently supplied redirect URI:** `https://7df9da61.bots.kravn.org/`
-- **Authorization URL:** `https://discord.com/oauth2/authorize?client_id=1582977609359294616&response_type=code&redirect_uri=https%3A%2F%2F7df9da61.bots.kravn.org%2F&scope=identify+email`
+- **Callback URI to register:** `https://7df9da61.bots.kravn.org/auth/discord/callback`
+- The app creates the authorization URL dynamically and adds a one-time `state` value and PKCE S256 challenge.
 
 The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register the callback URI above exactly in Discord Developer Portal and set the same value in `WEB_DISCORD_REDIRECT_URI`; it must match exactly during code exchange.
 
@@ -120,7 +120,7 @@ The web app generates and validates a unique OAuth2 `state` value for every atte
 
 The planned app will provide member-to-member messaging and personalized member accounts. The message model, profile customization fields, storage provider, account recovery, and moderation controls are not implemented yet.
 
-The current listener serves the member-space page and `/healthz`. First-time Discord account linking is implemented; passwordless email sign-in, passkeys, and member-to-member messaging remain follow-on work.
+The current listener serves the member-space page and `/healthz`. First-time Discord account linking is implemented. Passwordless email sign-in, passkeys, and member-to-member messaging remain follow-on work.
 
 ## Requirements and setup
 

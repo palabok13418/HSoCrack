@@ -10,7 +10,7 @@ HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not
 - **Start command:** `npm start`
 - **Repository:** `https://github.com/palabok13418/HSoCrack`
 - **Branch:** `main`
-- **GitHub token:** leave empty while the repository remains public
+- **GitHub token:** required for the now-private repository; use a fine-grained token restricted to `HSoCrack` with Contents read access
 
 Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
 
@@ -33,7 +33,7 @@ Kravn's Startup token field can provide the bot token; make sure it maps to `DIS
 
 ## Web app listener
 
-The standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page now includes first-time Discord OAuth2 account linking. Configure its private environment variables as described in the README; email magic-link sign-in, passkeys, profiles, and messaging are still being built.
+The standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page now includes first-time Discord OAuth2 account linking. Configure `DISCORD_OAUTH_CLIENT_SECRET`, `WEB_DISCORD_REDIRECT_URI`, and `WEB_ALLOWED_DISCORD_USERNAMES` privately in Kravn. The callback URI must also be registered in Discord Developer Portal. Email magic-link sign-in, passkeys, full profiles, and messaging are still being built.
 
 ## FFmpeg audio playback
 
@@ -56,7 +56,7 @@ To enable voice control later, install/download the Vosk model from the console 
 
 ## Deploy and verify
 
-1. Link the public GitHub repository in Kravn's Startup tab and select branch `main`.
+1. Link `https://github.com/palabok13418/HSoCrack` in Kravn's Startup tab, select branch `main`, and provide the private-repository GitHub token.
 2. Add the required environment variables privately.
 3. Select Node.js 24 and start the bot with `npm start`.
 4. Confirm the console reports a Discord login and a connection to the configured voice channel.

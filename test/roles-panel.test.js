@@ -31,7 +31,7 @@ test('does not impose the old four-choice limit', () => {
 });
 
 test('rejects unsupported, duplicated, and empty entries', () => {
-  for (const input of ['', 'he//him', 'he,him', 'ze/zir', 'he/he', 'he/HIM']) {
+  for (const input of ['', 'he//him', 'he,him', 'ze/zir', 'he/he', 'he/HE']) {
     assert.throws(() => parsePronounInput(input));
   }
 });
