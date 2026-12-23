@@ -60,7 +60,7 @@ function allowedUsernames(env) {
 }
 
 function authConfiguration(env) {
-  const clientId = String(env.DISCORD_CLIENT_ID || '1582977609359294616').trim();
+  const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
   const redirectUri = DEFAULT_DISCORD_REDIRECT_URI;
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
