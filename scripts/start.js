@@ -4,8 +4,13 @@ import path from 'node:path';
 import { applyText2WavPatch } from './patch-text2wav.js';
 import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
 import '../src/config.js'; // Load the same private env files before resolving FFmpeg.
+import { startWebServer } from '../src/web/server.js';
 
 const root = process.cwd();
+
+// Start the website immediately so Kravn's HTTP health check does not wait
+// for the first FFmpeg download or Discord startup sequence.
+const webServer = await startWebServer();
 const env = { ...process.env };
 try {
   await applyText2WavPatch();
@@ -46,7 +51,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     if (stopping) return;
     stopping = true;
-      child.kill(signal);
+      webServer.close();
+    child.kill(signal);
   });
 }
 

@@ -90,7 +90,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 
 The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}` when the current song changes, and clears it when playback becomes idle. Grant **Set Voice Channel Status** in the configured channel. The `/mute` command silences only the bot's Discord-facing PCM output; the BitChord party playback clock and remote party devices continue normally. Discord delivers one bot audio stream to the whole voice channel, so this mute is channel-wide rather than per-listener. Mute requests are in-memory and automatically cleared for a caller when they leave the configured Discord voice channel.
 
-## Server web app direction (planned)
+## Server web app
 
 The former Discord Activity has been removed. Its replacement is planned as a standalone web app restricted to an explicitly approved group of members from the one configured Discord server. It is not an open-registration site.
 

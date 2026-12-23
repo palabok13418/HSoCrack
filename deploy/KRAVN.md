@@ -31,7 +31,7 @@ The remaining settings have defaults in `.env.example`. In particular, the BitCh
 
 Kravn's Startup token field can provide the bot token; make sure it maps to `DISCORD_TOKEN`.
 
-## FFmpeg audio playback
+## Web app listener\n\nThe standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page currently provides the initial member-space shell; OAuth2, email/passkey authentication, profiles, and messaging are the next implementation stages.\n\n## FFmpeg audio playback
 
 On Linux, HSoCrack installs a checksum-pinned BtbN FFmpeg 9.1 static build at startup and verifies it with a SHA-256 check plus a local PCM smoke test. This avoids the DNS-related SIGSEGV found with the John Van Sickle binary bundled by `ffmpeg-static` on some container hosts. Windows and macOS continue using `ffmpeg-static`. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. The first Linux startup downloads the verified build from the BtbN FFmpeg-Builds GitHub release.
 
@@ -64,5 +64,5 @@ Run `npm test` and `npm run check` before pushing future changes. The GitHub wor
 
 - Kravn pulls the selected Git branch when the bot restarts. Push updates to `main`, then restart the bot from the panel.
 - Keep `.env`, tokens, private addon URLs, and party credentials out of GitHub.
-- The former Discord Activity frontend and its web server have been removed. This deployment currently starts the bot only; the replacement server-only messaging and personalized-account web app is planned separately and is not included yet.
+- The former Discord Activity remains removed. The new lightweight member web server runs alongside the bot and binds to Kravn's `PORT`; authentication and messaging are still being implemented.
 - If the bot restarts or is killed, check the Kravn RAM/CPU monitor before enabling optional ONNX features.
