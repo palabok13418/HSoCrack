@@ -37,7 +37,14 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     }), { status: 200 });
   };
 
-  const server = createWebServer({ env: { DISCORD_TOKEN: 'test-discord-token' }, store, fetchImpl });
+  const server = createWebServer({
+    env: {
+      DISCORD_TOKEN: 'test-discord-token',
+      WEB_APPROVED_GREETING_NAMES: '{"dashboard-member":"Jordan"}',
+    },
+    store,
+    fetchImpl,
+  });
   const baseUrl = await listen(server);
   context.after(() => {
     server.close();
@@ -55,8 +62,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
   assert.match(dashboard, /id="heatwave-canvas"/);
-  assert.match(dashboard, /Good (Morning|Afternoon|Evening), Dashboard Member/);
+  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (Morning|Afternoon|Evening), Jordan<\/h1>/);
+  assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
+  assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
   assert.match(dashboard, /backdrop-filter:blur\(30px\) saturate\(175%\)/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
