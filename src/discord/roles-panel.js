@@ -85,27 +85,6 @@ export const TEXT_COLOR_OPTIONS = [
   { name: 'Violet', value: 'violet', color: 0x8e24aa, emoji: '🟣' },
 ];
 
-export function parsePronounInput(input) {
-  const raw = String(input ?? '').trim();
-  if (!raw) throw new Error('Enter at least one pronoun.');
-  const pieces = raw.split(',').map((part) => part.trim());
-  if (pieces.length > 4) throw new Error('Choose up to four options, separated by commas (example: he/him, they/them).');
-  if (pieces.some((part) => !part)) throw new Error('Separate each option with a comma and do not leave an empty entry.');
-  const lookup = new Map(PRONOUN_OPTIONS.map((option) => [option.toLowerCase(), option]));
-  const selected = pieces.map((piece) => {
-    const match = lookup.get(piece.toLowerCase());
-    if (!match) throw new Error('Available choices: he/him, she/her, they/them, Elation, or Nothing.');
-    return match;
-  });
-  if (new Set(selected.map((value) => value.toLowerCase())).size !== selected.length) {
-    throw new Error('Do not enter the same pronoun more than once.');
-  }
-  if (selected.includes('Nothing') && selected.length > 1) {
-    throw new Error('Use Nothing by itself, or choose up to four other pronoun options.');
-  }
-  return selected;
-}
-
 export class RolesPanelService {
   constructor({ client, config }) {
     this.client = client;
