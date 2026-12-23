@@ -47,6 +47,7 @@ export class RolesPanelService {
     this.client = client;
     this.config = config;
     this.roleIds = null;
+    this.colorChangeLocks = new Map();
   }
 
   async getGuild() {
@@ -154,18 +155,44 @@ export class RolesPanelService {
   }
 
   async applyTextColor(interaction, value) {
-    const guild = await this.getGuild();
-    const roles = await this.ensureRoles(guild);
-    const member = await guild.members.fetch(interaction.user.id);
-    const roleIds = [...roles.colors.values()].map((role) => role.id);
-    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id) || role.name.startsWith('Text Color · ')).map((role) => role.id);
-    if (removeIds.length) await member.roles.remove(removeIds, 'Member changed their HSoCrack color.');
-    if (value !== 'default') {
-      const selectedRole = roles.colors.get(value);
-      if (!selectedRole) throw new Error('That text color is not available.');
-      await member.roles.add(selectedRole.id, 'Member selected a HSoCrack rainbow text color.');
+    if (value !== 'default' && !TEXT_COLOR_OPTIONS.some((choice) => choice.value === value)) {
+      throw new Error('That color is not available.');
     }
-    return value;
+
+    // Serialize changes per member so two fast picker submissions cannot leave
+    // multiple color roles assigned at the same time.
+    const lockKey = String(interaction.guildId || this.config.guildId()) + ':' + interaction.user.id;
+    const previous = this.colorChangeLocks.get(lockKey) || Promise.resolve();
+    let release;
+    const lock = new Promise((resolve) => { release = resolve; });
+    this.colorChangeLocks.set(lockKey, lock);
+    await previous.catch(() => {});
+
+    try {
+      const guild = await this.getGuild();
+      const roles = await this.ensureRoles(guild);
+      const member = await guild.members.fetch(interaction.user.id);
+      const roleIds = [...roles.colors.values()].map((role) => role.id);
+      const removeIds = member.roles.cache
+        .filter((role) => roleIds.includes(role.id) || role.name.startsWith('Text Color · '))
+        .map((role) => role.id);
+
+      if (removeIds.length) {
+        await member.roles.remove(removeIds, 'Member changed their HSoCrack color.');
+      }
+
+      if (value !== 'default') {
+        const selectedRole = roles.colors.get(value);
+        if (!selectedRole) throw new Error('That color is not available.');
+        await member.roles.add(selectedRole.id, 'Member selected a HSoCrack rainbow text color.');
+      }
+      return value;
+    } finally {
+      release();
+      if (this.colorChangeLocks.get(lockKey) === lock) {
+        this.colorChangeLocks.delete(lockKey);
+      }
+    }
   }
 
   async handleInteraction(interaction) {
