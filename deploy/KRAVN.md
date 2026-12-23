@@ -31,7 +31,11 @@ The remaining settings have defaults in `.env.example`. In particular, the BitCh
 
 Kravn's Startup token field can provide the bot token; make sure it maps to `DISCORD_TOKEN`.
 
-## Web app listener\n\nThe standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page currently provides the initial member-space shell; OAuth2, email/passkey authentication, profiles, and messaging are the next implementation stages.\n\n## FFmpeg audio playback
+## Web app listener
+
+The standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page currently provides the initial member-space shell; OAuth2, email/passkey authentication, profiles, and messaging are the next implementation stages.
+
+## FFmpeg audio playback
 
 On Linux, HSoCrack installs a checksum-pinned BtbN FFmpeg 9.1 static build at startup and verifies it with a SHA-256 check plus a local PCM smoke test. This avoids the DNS-related SIGSEGV found with the John Van Sickle binary bundled by `ffmpeg-static` on some container hosts. Windows and macOS continue using `ffmpeg-static`. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. The first Linux startup downloads the verified build from the BtbN FFmpeg-Builds GitHub release.
 

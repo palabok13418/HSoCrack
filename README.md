@@ -92,7 +92,9 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-The former Discord Activity has been removed. Its replacement is planned as a standalone web app restricted to an explicitly approved group of members from the one configured Discord server. It is not an open-registration site.
+The former Discord Activity remains removed. A lightweight standalone member web server now starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks.
+
+The current page is the initial member-space shell. Authentication, member profiles, and messaging are follow-on implementation stages. The finished app will remain restricted to an explicitly approved group from the one configured Discord server; it is not an open-registration site.
 
 ### Account sign-in and profiles
 
@@ -118,9 +120,7 @@ The web app must generate and validate a unique OAuth2 `state` value for each lo
 
 The planned app will provide member-to-member messaging and personalized member accounts. The message model, profile customization fields, storage provider, account recovery, and moderation controls are not implemented yet.
 
-The web app has not been scaffolded or deployed; this section records the intended requirements only.
-
-When the standalone app is implemented for Kravn, its HTTP server must bind to `0.0.0.0` and use the port supplied by `process.env.PORT`. It must not bind only to `127.0.0.1` / `localhost` or hard-code port `3000`. This is a deployment requirement for the future app, not a currently running listener.
+The current listener serves the initial member-space page and `/healthz`; account linking, passwordless email sign-in, passkeys, member profiles, and messaging are not live yet.
 
 ## Requirements and setup
 

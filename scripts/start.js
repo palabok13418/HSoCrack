@@ -51,7 +51,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     if (stopping) return;
     stopping = true;
-      webServer.close();
+    webServer.close();
     child.kill(signal);
   });
 }
