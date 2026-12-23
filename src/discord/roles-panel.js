@@ -103,10 +103,6 @@ export class RolesPanelService {
 
   buildPanelPayload() {
     const embed = new EmbedBuilder().setColor(0xfd3f57).setTitle('HSoCrack Roles')
-      .setDescription(
-        '**Pronouns**\nChoose up to four options in the pop-up box. Separate multiple choices with commas (example: he/him, they/them).\n\n' +
-        '**Color**\nChoose one color at a time. You can change it whenever you like.',
-      )
       .setFooter({ text: 'You can change your choices at any time.' });
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('hso:roles:pronouns').setLabel('Pronouns').setStyle(ButtonStyle.Primary),
