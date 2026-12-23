@@ -92,7 +92,22 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app direction (planned)
 
-The former Discord Activity has been removed. The replacement is planned as a standalone web app restricted to members of the one configured Discord server. Its core purpose will be member-to-member messaging and personalized member accounts. It will require a secure sign-in flow and server-membership verification before access is granted. Authentication, profile fields, data storage, and messaging behavior are not implemented yet.
+The former Discord Activity has been removed. Its replacement is planned as a standalone web app restricted to an explicitly approved group of members from the one configured Discord server. It is not an open-registration site.
+
+### Account sign-in and profiles
+
+- First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
+- Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
+- The backend verifies membership in the configured Discord server before granting a session. Only the approved and verified accounts can access messaging or profiles.
+- The server owner has a private app-email override that takes precedence over the email returned by Discord. The override, approved usernames, OAuth client secret, and other account settings must live in private server environment variables or the private database; never commit member names, usernames, email addresses, or OAuth secrets to this public repository.
+- After a member has linked their Discord account once, later sign-ins can use the email attached to their app account. The exact email sign-in method (one-time sign-in link/code or password) still needs to be selected. An owner email override must be verified before it can be used for email sign-in.
+- Any Discord account that is not on the initial allowlist is denied. The requested policy is to permanently block the source IP after an unauthorized login attempt. Permanent IP bans can also lock out approved users who share a household, school, workplace, mobile-carrier, VPN, or other changing/shared IP address; the implementation should include a safe recovery/allowlist bypass or use permanent account denial plus IP rate-limiting instead.
+
+### Messaging
+
+The planned app will provide member-to-member messaging and personalized member accounts. The message model, profile customization fields, storage provider, account recovery, and moderation controls are not implemented yet.
+
+The web app has not been scaffolded or deployed; this section records the intended requirements only.
 
 ## Requirements and setup
 
