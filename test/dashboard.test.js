@@ -14,20 +14,30 @@ async function listen(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-test('shows the Heatwave dashboard only after a valid signed-in session', async (context) => {
+test('shows the single-greeting dashboard and morphing account pill only after sign-in', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-dashboard-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const user = {
     discordId: '78901234567890123',
     username: 'dashboard-member',
     globalName: 'Dashboard Member',
-    avatarUrl: '',
+    avatarUrl: 'https://cdn.discordapp.com/avatars/78901234567890123/member-icon.png?size=128',
   };
   const sessionToken = 'dashboard-test-session-token';
   store.saveUser(user);
   store.createSession(sessionToken, user.discordId);
 
-  const server = createWebServer({ env: {}, store });
+  const fetchImpl = async (url, options = {}) => {
+    assert.equal(String(url), 'https://discord.com/api/v10/users/@me');
+    assert.equal(options.headers.Authorization, 'Bot test-discord-token');
+    return new Response(JSON.stringify({
+      id: '123456789012345678',
+      username: 'HSoCrack',
+      avatar: 'hsocrack-app-icon-hash',
+    }), { status: 200 });
+  };
+
+  const server = createWebServer({ env: { DISCORD_TOKEN: 'test-discord-token' }, store, fetchImpl });
   const baseUrl = await listen(server);
   context.after(() => {
     server.close();
@@ -45,16 +55,22 @@ test('shows the Heatwave dashboard only after a valid signed-in session', async 
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
   assert.match(dashboard, /id="heatwave-canvas"/);
-  assert.match(dashboard, /Dashboard/);
-  assert.match(dashboard, /Dashboard Member/);
+  assert.match(dashboard, /Good (Morning|Afternoon|Evening), Dashboard Member/);
   assert.match(dashboard, /@dashboard-member/);
-  assert.match(dashboard, /SERVER MEMBERSHIP/);
-  assert.match(dashboard, /src="\/assets\/web\/heatwave\.js"/);
+  assert.match(dashboard, /dashboard-topbar/);
+  assert.match(dashboard, /backdrop-filter:blur\(30px\) saturate\(175%\)/);
+  assert.match(dashboard, /id="dashboard-account-trigger"/);
+  assert.match(dashboard, /aria-expanded="false"/);
+  assert.match(dashboard, /id="dashboard-account-details"/);
+  assert.match(dashboard, /Log out/);
+  assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/avatars\/123456789012345678\/hsocrack-app-icon-hash\.png/);
+  assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid|dashboard-card/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
+  assert.match(dashboard, /src="\/assets\/web\/heatwave\.js"/);
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
 });
 
-test('serves the Heatwave browser module to the signed-in dashboard', async (context) => {
+test('serves the Heatwave and account-menu browser module', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-heatwave-asset-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const server = createWebServer({ env: {}, store });
@@ -71,6 +87,9 @@ test('serves the Heatwave browser module to the signed-in dashboard', async (con
   assert.match(script, /America\/Los_Angeles/);
   assert.match(script, /#243440/);
   assert.match(script, /#F2B866/);
+  assert.match(script, /initializeDashboardControls/);
+  assert.match(script, /aria-expanded/);
+  assert.match(script, /Escape/);
 
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
