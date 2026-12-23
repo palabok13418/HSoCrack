@@ -10,7 +10,7 @@ export const LINUX_FFMPEG_BUILDS = Object.freeze({
   x64: Object.freeze({
     buildId: 'hsocrack-btbN-ffmpeg-9.1-dash-x64',
     versionNeedle: 'g7b14643730',
-    downloadUrl: 'https://github.com/palabok13418/HSoCrack/releases/download/hsocrack-ffmpeg-dash-v1/ffmpeg-linux-x64',
+    downloadUrl: 'https://api.github.com/repos/palabok13418/HSoCrack/releases/assets/921413101',
     sha256: 'a0bf797fa8a002fb582a15f17de81546613fd3d1f360d5f14d38ddc793b51043',
   }),
 });
@@ -119,6 +119,11 @@ async function installLinuxFfmpeg({
     }
   }
 
+  const githubToken = String(env.GITHUB_RELEASE_TOKEN || env.GIT_TOKEN || '').trim();
+  if (!githubToken) {
+    throw new Error('The FFmpeg release is in the private HSoCrack repository. Set GITHUB_RELEASE_TOKEN in Kravn to the same read-only GitHub token used for the private repository (Contents: Read).');
+  }
+
   fs.mkdirSync(packageDirectory, { recursive: true });
 
   // This is a replacement, not a second installed copy. Remove an older
@@ -156,6 +161,11 @@ async function installLinuxFfmpeg({
     logger.info?.('[ffmpeg] Downloading the pinned Linux static FFmpeg executable.');
 
     const response = await fetchImpl(build.downloadUrl, {
+      headers: {
+        Authorization: 'Bearer ' + githubToken,
+        Accept: 'application/octet-stream',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
       redirect: 'follow',
       signal: AbortSignal.timeout(300000),
     });

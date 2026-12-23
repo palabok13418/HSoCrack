@@ -140,7 +140,7 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
   try {
     const directory = createPackage(root, { binary: true });
     const { payload, build } = linuxFixtureBuild();
-    const env = {};
+    const env = { GITHUB_RELEASE_TOKEN: 'test-read-only-token' };
     const logger = createLogger();
     const result = await ensureBundledFfmpeg({
       root,
@@ -149,8 +149,10 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async (url) => {
+      fetchImpl: async (url, options) => {
         assert.equal(url, build.downloadUrl);
+        assert.equal(options.headers.Authorization, 'Bearer test-read-only-token');
+        assert.equal(options.headers.Accept, 'application/octet-stream');
         return new Response(payload, { status: 200 });
       },
       spawn: linuxSpawnStub(),
@@ -168,13 +170,42 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
   }
 });
 
+test('does not download private FFmpeg release assets without a GitHub read token', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-private-ffmpeg-token-'));
+  try {
+    createPackage(root);
+    const { build } = linuxFixtureBuild();
+    const logger = createLogger();
+    const env = {};
+    let fetchCalls = 0;
+    const result = await ensureBundledFfmpeg({
+      root,
+      env,
+      platform: 'linux',
+      arch: 'x64',
+      logger,
+      linuxBuilds: { x64: build },
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return new Response('not expected', { status: 500 });
+      },
+      spawn: linuxSpawnStub(),
+    });
+    assert.equal(result, null);
+    assert.equal(fetchCalls, 0);
+    assert.match(logger.errorMessages.join(' '), /GITHUB_RELEASE_TOKEN/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('rejects a Linux FFmpeg binary without the DASH demuxer', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-static-no-dash-'));
   try {
     createPackage(root);
     const { payload, build } = linuxFixtureBuild();
     const logger = createLogger();
-    const env = {};
+    const env = { GITHUB_RELEASE_TOKEN: 'test-read-only-token' };
     const result = await ensureBundledFfmpeg({
       root,
       env,
@@ -199,7 +230,7 @@ test('rejects an invalid FFMPEG_PATH override and installs static FFmpeg on Linu
   try {
     const directory = createPackage(root, { binary: true });
     const { payload, build } = linuxFixtureBuild();
-    const env = { FFMPEG_PATH: 'ffmpeg' };
+    const env = { FFMPEG_PATH: 'ffmpeg', GITHUB_RELEASE_TOKEN: 'test-read-only-token' };
     const logger = createLogger();
     const result = await ensureBundledFfmpeg({
       root, env, platform: 'linux', arch: 'x64', logger,
@@ -248,7 +279,7 @@ test('refuses a Linux FFmpeg binary whose SHA-256 does not match', async () => {
     const { payload, build } = linuxFixtureBuild();
     build.sha256 = '0'.repeat(64);
     const logger = createLogger();
-    const env = {};
+    const env = { GITHUB_RELEASE_TOKEN: 'test-read-only-token' };
     let ffmpegCalls = 0;
     const result = await ensureBundledFfmpeg({
       root,

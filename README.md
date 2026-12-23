@@ -94,6 +94,10 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 The former Discord Activity remains removed. A lightweight standalone member web server now starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks.
 
+## Kravn private FFmpeg asset access
+
+The Linux DASH-capable FFmpeg executable is stored as a release asset in this private repository. The startup installer downloads it through GitHub's authenticated release-assets API and checks its pinned SHA-256. Set `GITHUB_RELEASE_TOKEN` in Kravn's private environment to the same fine-grained personal access token used by Kravn to clone the repository. It needs only **Contents: Read** for `HSoCrack`. The installer also checks `GIT_TOKEN` as a fallback if the host exposes that variable to the app process. Never print or commit this token.
+
 The current page supports first-time Discord account linking. The app remains restricted to the approved group from the one configured Discord server; it is not an open-registration site. Email magic-link sign-in, passkeys, full profiles, and member messaging are follow-on stages.
 
 ### Account sign-in and profiles

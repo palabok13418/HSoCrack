@@ -10,13 +10,13 @@ HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not
 - **Start command:** `npm start`
 - **Repository:** `https://github.com/palabok13418/HSoCrack`
 - **Branch:** `main`
-- **GitHub token:** required for the now-private repository; use a fine-grained token restricted to `HSoCrack` with Contents read access
+- **GitHub token:** required for the now-private repository; use a fine-grained token restricted to `HSoCrack` with Contents read access. Also set `GITHUB_RELEASE_TOKEN` in the private environment to that same token so the FFmpeg bootstrap can download the private release asset.
 
 Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
 
 ## Required environment
 
-Upload the private environment file in the same root folder as `package.json` for the remaining settings, or use the private environment settings in the panel. HSoCrack automatically recognizes `.env`, `env`, and `HSoCrack-Kravn.env`. To choose another filename, set `DOTENV_CONFIG_PATH` to that path. Never commit the real bot token or private addon URL to GitHub.
+Upload the private environment file in the same root folder as `package.json` for the remaining settings, or use the private environment settings in the panel. HSoCrack automatically recognizes `.env`, `env`, and `HSoCrack-Kravn.env`. To choose another filename, set `DOTENV_CONFIG_PATH` to that path. Never commit the real bot token, GitHub read token, or private addon URL to GitHub.
 
 **Already configured in your Kravn website:** keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the panel. Do not duplicate either value in the private environment file. HSoCrack reads these exact environment variable names at runtime. The panel must expose them to the Node.js process as `DISCORD_TOKEN` and `DISCORD_GUILD_ID`.
 
