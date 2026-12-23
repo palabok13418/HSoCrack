@@ -5,7 +5,7 @@ import { commandData } from '../src/discord/commands.js';
 test('publishes the expected slash command roots', () => {
   assert.deepEqual(commandData.map((command) => command.name), [
     'play', 'pause', 'resume', 'loop', 'shuffle', 'seek', 'previous', 'fwd', 'stop',
-    'queue', 'lyrics', 'mute', 'end', 'start', 'status', 'save',
+    'queue', 'lyrics', 'mute', 'end', 'start', 'status', 'save', 'test',
   ]);
 });
 
@@ -35,4 +35,13 @@ test('does not reintroduce the removed Activity or legacy command roots', () => 
   for (const removed of ['activity', 'music', 'party', 'settings', 'setup', 'voicecommands', 'help', 'skip', 'replay']) {
     assert.ok(!roots.includes(removed), 'unexpected command root: ' + removed);
   }
+});
+
+test('temporary /test is administrator-only and accepts one public announcement message', () => {
+  const command = commandData.find((entry) => entry.name === 'test');
+  assert.ok(command);
+  assert.equal(command.default_member_permissions, '8');
+  assert.deepEqual(command.options.map((option) => option.name), ['message']);
+  assert.equal(command.options[0].required, true);
+  assert.equal(command.options[0].max_length, 1900);
 });

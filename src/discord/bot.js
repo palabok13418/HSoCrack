@@ -84,8 +84,11 @@ export async function startBot(config) {
     try {
       const rest = new REST({ version: '10' }).setToken(config.token());
       const route = Routes.applicationGuildCommands(config.clientId, config.guildId());
-      await rest.put(route, { body: commandData });
-      console.info(`[discord] Registered ${commandData.length} simplified slash commands for the fixed server.`);
+      const activeCommandData = store.state.settings.temporaryTestCommandUsed
+        ? commandData.filter((command) => command.name !== 'test')
+        : commandData;
+      await rest.put(route, { body: activeCommandData });
+      console.info(`[discord] Registered ${activeCommandData.length} simplified slash commands for the fixed server.`);
     } catch (error) {
       console.error(`[discord] Slash-command registration failed: ${error.message}`);
     }

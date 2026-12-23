@@ -120,6 +120,8 @@ The planned app will provide member-to-member messaging and personalized member 
 
 The web app has not been scaffolded or deployed; this section records the intended requirements only.
 
+When the standalone app is implemented for Kravn, its HTTP server must bind to `0.0.0.0` and use the port supplied by `process.env.PORT`. It must not bind only to `127.0.0.1` / `localhost` or hard-code port `3000`. This is a deployment requirement for the future app, not a currently running listener.
+
 ## Requirements and setup
 
 - Node.js 22.20+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.

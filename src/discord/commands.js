@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 export const commandData = [
   new SlashCommandBuilder()
@@ -41,4 +41,12 @@ export const commandData = [
     .addSubcommand((subcommand) => subcommand.setName('party').setDescription('Create a new BitChord listening party.')),
   new SlashCommandBuilder().setName('status').setDescription('Test all configured addons and view bot, voice, and playback status.'),
   new SlashCommandBuilder().setName('save').setDescription('Keep the current playback state from auto-resetting until tomorrow.'),
+  new SlashCommandBuilder()
+    .setName('test')
+    .setDescription('Post one announcement, then retire this temporary command.')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addStringOption((option) => option.setName('message')
+      .setDescription('The announcement to post publicly in this channel.')
+      .setRequired(true)
+      .setMaxLength(1900)),
 ].map((command) => command.toJSON());

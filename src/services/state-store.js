@@ -21,6 +21,7 @@ const DEFAULT_STATE = () => ({
     permissionMode: 'dj_only',
     quality: process.env.ADDON_QUALITY || '',
     voiceCommandsEnabled: process.env.VOICE_COMMANDS_ENABLED != null && process.env.VOICE_COMMANDS_ENABLED.trim() !== '' && ['1', 'true', 'yes', 'on'].includes(process.env.VOICE_COMMANDS_ENABLED.trim().toLowerCase()),
+    temporaryTestCommandUsed: false,
   },
   party: null,
 });
