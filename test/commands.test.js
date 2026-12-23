@@ -15,13 +15,11 @@ test('restores lyrics as a simple current-track command', () => {
   assert.equal(lyrics.options?.length || 0, 0);
 });
 
-test('play accepts a search phrase for its interactive result menu', () => {
+test('play uses one query for song searches and playlist links', () => {
   const play = commandData.find((command) => command.name === 'play');
-  assert.deepEqual(play.options.map((option) => option.name), ['song', 'playlist']);
-  assert.equal(play.options[0].options[0].name, 'song');
-  assert.equal(play.options[0].options[0].required, true);
-  assert.equal(play.options[1].options[0].name, 'url');
-  assert.equal(play.options[1].options[0].required, true);
+  assert.deepEqual(play.options.map((option) => option.name), ['query']);
+  assert.equal(play.options[0].required, true);
+  assert.equal(play.options[0].max_length, 500);
 });
 
 test('party commands use the grouped paths without an ownership-transfer command', () => {

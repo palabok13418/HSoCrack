@@ -3,15 +3,11 @@ import { SlashCommandBuilder } from 'discord.js';
 export const commandData = [
   new SlashCommandBuilder()
     .setName('play')
-    .setDescription('Play a song search result or import a playlist.')
-    .addSubcommand((subcommand) => subcommand
-      .setName('song')
-      .setDescription('Search for a song and choose a result to add to the queue.')
-      .addStringOption((option) => option.setName('song').setDescription('Song, artist, or album to search for').setRequired(true).setMaxLength(180)))
-    .addSubcommand((subcommand) => subcommand
-      .setName('playlist')
-      .setDescription('Import a Spotify, Apple Music, YouTube Music, or Tidal playlist.')
-      .addStringOption((option) => option.setName('url').setDescription('Public playlist URL').setRequired(true).setMaxLength(500))),
+    .setDescription('Search for a song or paste a public playlist link.')
+    .addStringOption((option) => option.setName('query')
+      .setDescription('Song, artist, album, or Spotify / Apple Music / YouTube Music / Tidal playlist URL')
+      .setRequired(true)
+      .setMaxLength(500)),
   new SlashCommandBuilder().setName('pause').setDescription('Pause the current playback.'),
   new SlashCommandBuilder().setName('resume').setDescription('Resume paused playback.'),
   new SlashCommandBuilder()

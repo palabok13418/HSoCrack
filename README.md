@@ -8,8 +8,7 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 
 | Command | Behavior |
 |---|---|
-| `/play song song:` | Search the configured addon and show a dropdown of matching songs. Selecting one adds it to the queue; if nothing is playing, it starts playback. |
-| `/play playlist url:` | Import a public Spotify, Apple Music, YouTube Music, or Tidal playlist. The first matched track stays first; the remaining matched tracks are shuffled and appended to the queue. Existing playback and queued songs are preserved. |
+| `/play query:` | Enter a song name to search, or paste a public Spotify, Apple Music, YouTube Music, or Tidal playlist link. HSoCrack detects playlist links automatically. |
 | `/pause` | Pause playback. |
 | `/resume` | Resume paused playback. |
 | `/loop mode:` | Set repeat to Off, Current track, or Queue. |
@@ -26,9 +25,13 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
 
-`/play song` results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes. Playlist imports read public playlist metadata and resolve each track through the configured addon sources, so the playlist provider does not need to supply the audio stream. Imports respect the remaining queue capacity; entries that cannot be matched are skipped. Spotify's public embed lookup returns at most 100 tracks per playlist.
+`/play` song-search results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes. Playlist imports read public playlist metadata and resolve each track through the configured addon sources, so the playlist provider does not need to supply the audio stream. Imports respect the remaining queue capacity; entries that cannot be matched are skipped. Spotify's public embed lookup returns at most 100 tracks per playlist.
 
-## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Automatic empty-channel cleanup
+## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Self-service roles
+
+HSoCrack posts a pronoun and text-color picker in Discord channel `1585217452701130833` by default. Members can enter up to four pronoun choices separated by `/` (he, him, she, her, they, them, Elation, or Nothing) and choose a name color from red through violet. Set `BOT_ROLES_CHANNEL_ID` to use another channel. The bot needs **Manage Roles**, and its highest role must be above the self-service roles it creates.
+
+## Automatic empty-channel cleanup
 
 The bot watches its configured, fixed voice channel. If the bot is the **only participant left** in the fixed voice channel and there is playback state or a hosted party, a **10-minute** countdown begins.
 
@@ -78,7 +81,7 @@ The recognizer uses one CPU thread. Audio is processed in memory and is not writ
 - FFmpeg decodes to Discord-compatible 48 kHz stereo PCM. Linux uses a checksum-pinned BtbN static build installed and smoke-tested at startup; Windows/macOS use `ffmpeg-static`. Discord voice encodes the output for its voice connection.
 - Quality selection prefers the highest manifest-declared non-Atmos option. Atmos-only options are excluded. Discord voice playback is stereo output, not Dolby Atmos passthrough or bit-perfect lossless.
 - Spoken replies use the bundled `text2wav` eSpeak NG WASM engine. The `postinstall` script and startup wrapper apply a small Node-specific loader guard so Node 22 reads the local WASM file through its filesystem loader instead of passing a filesystem path to browser `fetch()`. The startup check also covers hosts that retain `node_modules` across restarts.
-- Persistent queue, playback history, settings, party membership, and `/save` expiry are stored in `data/state.json`.
+- Persistent queue, playback history, settings, party membership, `/save` expiry, and the active track’s playback-position checkpoint are stored in `data/state.json`. The bot saves the current position every three seconds and resumes interrupted playback from the latest checkpoint after a restart.
 - `/status` runs independent health checks against each configured addon; stream testing resolves a stream URL but does not start playback or expose signed stream URLs in chat.
 - AutoMix analyzes 30-second outro/intro excerpts with the Beat This! ONNX beat/downbeat model plus a separate chroma-based musical-key estimate and vocal-band DSP pass. It only blends confident beat grids, rejects confidently distant Camelot keys, shortens overlaps when both excerpts have high vocal-band activity, and uses pitch-preserving FFmpeg tempo correction up to 8% during the overlap before restoring normal speed. The outgoing tail gets a decaying reverb/delay, and the incoming track is briefly ducked when vocal-band activity overlaps. Transition FFmpeg output is prebuffered for one second and aligned to the live outgoing playback clock before handoff; if setup drifts too far, the blend is canceled and the original stream continues to its natural end instead of switching to stale PCM. These key/vocal metrics are conservative spectral heuristics, not a second neural model or true vocal stem separation.
 - `/lyrics` resolves genuinely synced TTML lyrics using the same provider chain as AutoMix—lrc.red, PaxSenix, BiniLyrics, Better Lyrics, LyricsPlus, then Unison—and displays them in one private live message. The highlighted line advances against the playback clock and responds to pause, resume, and seek changes. It does not fall back to plain-text lyrics. Unison results include the required song and contributor credit.

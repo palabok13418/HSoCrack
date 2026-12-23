@@ -11,6 +11,7 @@ import { IdleCleanupService } from '../services/idle-cleanup.js';
 import { AutoMixService } from '../services/automix.js';
 import { LyricMixerService } from '../services/lyric-mixer.js';
 import { PlaylistResolver } from '../services/playlist-resolver.js';
+import { RolesPanelService } from './roles-panel.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -39,6 +40,7 @@ export async function startBot(config) {
   });
   const idleCleanup = new IdleCleanupService({ client, config, store, audio, party });
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics, playlistResolver });
+  const rolesPanel = new RolesPanelService({ client, config });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -94,6 +96,12 @@ export async function startBot(config) {
       console.warn('[manual] Could not publish the bot guide: ' + error.message);
     }
 
+    try {
+      await rolesPanel.publish();
+    } catch (error) {
+      console.warn('[roles] Could not publish the self-service roles panel: ' + error.message);
+    }
+
     await joinFixedVoice();
     if (store.state.current) {
       const interrupted = store.state.current;
@@ -141,15 +149,18 @@ export async function startBot(config) {
     if (speech.enabled) speech.bind(connection);
   };
 
-  client.on('interactionCreate', (interaction) => {
-    void handler.handleInteraction(interaction).catch((error) => {
+  client.on('interactionCreate', async (interaction) => {
+    try {
+      if (await rolesPanel.handleInteraction(interaction)) return;
+      await handler.handleInteraction(interaction);
+    } catch (error) {
       const code = Number(error?.code ?? error?.rawError?.code);
       if (code === 10062 || /unknown interaction/i.test(String(error?.message || ''))) {
         console.warn('[discord] Ignored stale interaction event (Discord error 10062).');
         return;
       }
       console.error('[discord] Interaction event handler failed:', error);
-    });
+    }
   });
   client.on('voiceStateUpdate', (oldState, newState) => {
     const fixedId = config.voiceChannelId();

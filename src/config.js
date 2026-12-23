@@ -60,6 +60,7 @@ export const config = {
   voiceChannelId: () => required('DISCORD_VOICE_CHANNEL_ID'),
   partyAnnouncementChannelId: process.env.BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID?.trim() || '1583972980982030448',
   manualChannelId: process.env.BOT_MANUAL_CHANNEL_ID?.trim() || '1584767775778545734',
+  rolesChannelId: process.env.BOT_ROLES_CHANNEL_ID?.trim() || '1585217452701130833',
   addonManifestUrl: process.env.ADDON_MANIFEST_URL?.trim() || '',
   jamendoClientId: process.env.JAMENDO_CLIENT_ID?.trim() || '',
   audiusRestreamAuthorized: process.env.AUDIUS_RESTREAM_AUTHORIZED?.trim().toLowerCase() === 'true',

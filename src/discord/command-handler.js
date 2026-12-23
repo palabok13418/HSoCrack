@@ -7,7 +7,7 @@ import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-pa
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
 import { formatLiveLyricLines } from '../services/lyric-mixer.js';
-import { shufflePlaylistTail } from '../services/playlist-resolver.js';
+import { identifyPlaylistProvider, shufflePlaylistTail } from '../services/playlist-resolver.js';
 
 const { version: BOT_VERSION } = createRequire(import.meta.url)('../../package.json');
 
@@ -703,10 +703,16 @@ export class CommandHandler {
 
       if (name === 'play') {
         await this.requireControl(member, 'play');
-        const subcommand = interaction.options.getSubcommand();
-        if (subcommand === 'playlist') {
-          const url = interaction.options.getString('url', true).trim();
-          const result = await this.importPlaylist(interaction, url);
+        const query = interaction.options.getString('query', true).trim();
+        let isPlaylist = false;
+        try {
+          identifyPlaylistProvider(query);
+          isPlaylist = true;
+        } catch {
+          isPlaylist = false;
+        }
+        if (isPlaylist) {
+          const result = await this.importPlaylist(interaction, query);
           await interaction.editReply({
             embeds: [new EmbedBuilder().setColor(0xfd3f57).setDescription(result.slice(0, 3900))],
             content: null,
@@ -714,8 +720,6 @@ export class CommandHandler {
           });
           return;
         }
-        if (subcommand !== 'song') throw new Error('Choose either /play song or /play playlist.');
-        const query = interaction.options.getString('song', true).trim();
         const results = await this.addon.search(query, 25);
         if (!results.length) {
           await interaction.editReply({ content: `No songs found for **${sanitizeText(query, 180)}**.` });

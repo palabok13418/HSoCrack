@@ -26,4 +26,5 @@ test('keeps high-memory optional features disabled in the sample Kravn configura
   const env = read('.env.example');
   assert.match(env, /^AUTOMIX_ENABLED=false$/m);
   assert.match(env, /^VOICE_COMMANDS_ENABLED=false$/m);
+  assert.match(env, /^BOT_ROLES_CHANNEL_ID=1585217452701130833$/m);
 });
