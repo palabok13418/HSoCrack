@@ -43,6 +43,10 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /Log In with Discord/);
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
+  assert.match(markup, /height:100dvh/);
+  assert.match(markup, /overflow:hidden/);
+  assert.match(markup, /width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible/);
+  assert.match(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
@@ -203,7 +207,9 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.ok(sessionCookie);
   const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /Approved Member/);
+  const signedInMarkup = await home.text();
+  assert.match(signedInMarkup, /Approved Member/);
+  assert.match(signedInMarkup, /@approved/);
   assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
 });
 
@@ -267,7 +273,9 @@ test('accepts the site root as an alternate Discord OAuth callback', async (cont
     .find((part) => part.startsWith('__Host-hso_session='));
   assert.ok(sessionCookie);
   const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
-  assert.match(await home.text(), /Root Callback Member/);
+  const signedInMarkup = await home.text();
+  assert.match(signedInMarkup, /Root Callback Member/);
+  assert.match(signedInMarkup, /@approved/);
 });
 
 test('denies first-time Discord accounts outside the private allowlist', async (context) => {
@@ -311,4 +319,41 @@ test('denies first-time Discord accounts outside the private allowlist', async (
   );
   assert.equal(callback.status, 403);
   assert.equal(store.getUser('34567890123456789'), null);
+});
+
+
+test('allows a direct GET to /auth/logout and clears the active session', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-logout-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = {
+    discordId: '56789012345678901',
+    username: 'logout-member',
+    globalName: 'Logout Member',
+    avatarUrl: '',
+  };
+  const rawSession = 'test-session-token-for-logout';
+  store.saveUser(user);
+  store.createSession(rawSession, user.discordId);
+  const server = createWebServer({ env: {}, store });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/auth/logout', {
+    headers: { Cookie: '__Host-hso_session=' + rawSession },
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), '/');
+  assert.match(response.headers.get('set-cookie'), /__Host-hso_session=.*Max-Age=0/);
+  assert.equal(store.getUserForSession(rawSession), null);
+
+  const home = await fetch(baseUrl + '/', {
+    headers: { Cookie: '__Host-hso_session=' + rawSession },
+  });
+  const markup = await home.text();
+  assert.match(markup, /Log In with Discord/);
+  assert.doesNotMatch(markup, /Logout Member|@logout-member/);
 });
