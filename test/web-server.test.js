@@ -98,6 +98,7 @@ test('uses the registered Kravn Discord callback when the redirect URI setting i
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/auth/discord/callback',
   };
   const server = createWebServer({ env, store });
   const baseUrl = await listen(server);
