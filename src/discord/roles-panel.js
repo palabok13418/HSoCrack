@@ -10,7 +10,7 @@ import {
   TextInputStyle,
 } from 'discord.js';
 
-export const PRONOUN_OPTIONS = ['he', 'him', 'she', 'her', 'they', 'them', 'Elation', 'Nothing'];
+export const PRONOUN_OPTIONS = ['he/him', 'she/her', 'they/them', 'Elation', 'Nothing'];
 export const TEXT_COLOR_OPTIONS = [
   { name: 'Red', value: 'red', color: 0xe53935, emoji: '🟥' },
   { name: 'Orange', value: 'orange', color: 0xfb8c00, emoji: '🟧' },
@@ -21,19 +21,16 @@ export const TEXT_COLOR_OPTIONS = [
   { name: 'Violet', value: 'violet', color: 0x8e24aa, emoji: '🟣' },
 ];
 
-const PRONOUN_ROLE_PREFIX = 'Pronoun · ';
-const COLOR_ROLE_PREFIX = 'Text Color · ';
-
 export function parsePronounInput(input) {
   const raw = String(input ?? '').trim();
   if (!raw) throw new Error('Enter at least one pronoun.');
-  const pieces = raw.split('/').map((part) => part.trim());
-  if (pieces.length > 4) throw new Error('Choose up to four pronouns, separated by a slash.');
+  const pieces = raw.split(',').map((part) => part.trim());
+  if (pieces.length > 4) throw new Error('Choose up to four options, separated by commas (example: he/him, they/them).');
   if (pieces.some((part) => !part)) throw new Error('Separate each pronoun with one slash and do not leave an empty entry.');
   const lookup = new Map(PRONOUN_OPTIONS.map((option) => [option.toLowerCase(), option]));
   const selected = pieces.map((piece) => {
     const match = lookup.get(piece.toLowerCase());
-    if (!match) throw new Error('Available choices: he, him, she, her, they, them, Elation, or Nothing.');
+    if (!match) throw new Error('Available choices: he/him, she/her, they/them, Elation, or Nothing.');
     return match;
   });
   if (new Set(selected.map((value) => value.toLowerCase())).size !== selected.length) {
@@ -66,7 +63,7 @@ export class RolesPanelService {
 
     const pronouns = new Map();
     for (const label of PRONOUN_OPTIONS) {
-      const roleName = PRONOUN_ROLE_PREFIX + label;
+      const roleName = label;
       let role = guild.roles.cache.find((candidate) => candidate.name === roleName);
       if (!role) {
         role = await guild.roles.create({
@@ -83,7 +80,7 @@ export class RolesPanelService {
 
     const colors = new Map();
     for (const choice of TEXT_COLOR_OPTIONS) {
-      const roleName = COLOR_ROLE_PREFIX + choice.name;
+      const roleName = choice.name;
       let role = guild.roles.cache.find((candidate) => candidate.name === roleName);
       if (!role) {
         role = await guild.roles.create({
@@ -106,7 +103,7 @@ export class RolesPanelService {
   buildPanelPayload() {
     const embed = new EmbedBuilder().setColor(0xfd3f57).setTitle('HSoCrack Roles')
       .setDescription(
-        '**Pronouns**\nChoose up to four options in the pop-up box. Separate them with / (example: he/him).\n\n' +
+        '**Pronouns**\nChoose up to four options in the pop-up box. Separate multiple choices with commas (example: he/him, they/them).\n\n' +
         '**Text color**\nChoose a color from the rainbow to change the color of your Discord name.',
       )
       .setFooter({ text: 'You can change your choices at any time.' });
@@ -149,7 +146,7 @@ export class RolesPanelService {
     const roles = await this.ensureRoles(guild);
     const member = await guild.members.fetch(interaction.user.id);
     const roleIds = [...roles.pronouns.values()].map((role) => role.id);
-    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id)).map((role) => role.id);
+    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id) || role.name.startsWith('Pronoun · ')).map((role) => role.id);
     if (removeIds.length) await member.roles.remove(removeIds, 'Member updated pronoun roles through HSoCrack.');
     await member.roles.add(selected.map((label) => roles.pronouns.get(label).id),
       'Member selected pronoun roles through HSoCrack.');
@@ -161,7 +158,7 @@ export class RolesPanelService {
     const roles = await this.ensureRoles(guild);
     const member = await guild.members.fetch(interaction.user.id);
     const roleIds = [...roles.colors.values()].map((role) => role.id);
-    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id)).map((role) => role.id);
+    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id) || role.name.startsWith('Text Color · ')).map((role) => role.id);
     if (removeIds.length) await member.roles.remove(removeIds, 'Member changed their HSoCrack text color.');
     if (value !== 'default') {
       const selectedRole = roles.colors.get(value);
@@ -203,7 +200,7 @@ export class RolesPanelService {
       await interaction.deferReply({ ephemeral: true });
       try {
         const selected = await this.applyPronouns(interaction);
-        await interaction.editReply('Your pronoun roles are now: **' + selected.join('/') + '**.');
+        await interaction.editReply('Your pronoun roles are now: **' + selected.join(', ') + '**.');
       } catch (error) {
         await interaction.editReply('⚠️ ' + String(error?.message || error).slice(0, 1200));
       }
