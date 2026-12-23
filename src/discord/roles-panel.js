@@ -10,7 +10,71 @@ import {
   TextInputStyle,
 } from 'discord.js';
 
-export const PRONOUN_OPTIONS = ['he/him', 'she/her', 'they/them', 'Elation', 'Nothing'];
+async function withKeyLock(lockMap, key, work) {
+  const previous = lockMap.get(key) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  lockMap.set(key, current);
+  await previous.catch(() => {});
+  try {
+    return await work();
+  } finally {
+    release();
+    if (lockMap.get(key) === current) lockMap.delete(key);
+  }
+}
+
+export const PRONOUN_OPTIONS = ['he', 'him', 'she', 'her', 'they', 'them', 'Elation', 'Nothing'];
+const PRONOUN_LOOKUP = new Map(PRONOUN_OPTIONS.map((option) => [option.toLowerCase(), option]));
+
+export function parsePronounInput(input) {
+  const raw = String(input ?? '').trim();
+  if (!raw) throw new Error('Enter at least one pronoun.');
+  const pieces = raw.split(/[,/]/).map((part) => part.trim());
+  if (pieces.some((part) => !part)) {
+    throw new Error('Separate each pronoun with a comma or slash and do not leave an empty entry.');
+  }
+
+  const selectedKeys = new Set();
+  for (const piece of pieces) {
+    const option = PRONOUN_LOOKUP.get(piece.toLowerCase());
+    if (!option) {
+      throw new Error('Available choices: he, him, she, her, they, them, Elation, or Nothing.');
+    }
+    const key = option.toLowerCase();
+    if (selectedKeys.has(key)) throw new Error('Do not enter the same pronoun more than once.');
+    selectedKeys.add(key);
+  }
+
+  const selected = PRONOUN_OPTIONS.filter((option) => selectedKeys.has(option.toLowerCase()));
+  if (selected.includes('Nothing') && selected.length > 1) {
+    throw new Error('Nothing must be selected by itself.');
+  }
+  return selected;
+}
+
+export function buildPronounRoleName(selected) {
+  const selectedKeys = new Set(selected.map((option) => String(option).toLowerCase()));
+  return PRONOUN_OPTIONS
+    .filter((option) => selectedKeys.has(option.toLowerCase()))
+    .join('/');
+}
+
+export function isPronounRoleName(roleName) {
+  const raw = String(roleName ?? '');
+  if (!raw) return false;
+  const pieces = raw.split('/');
+  if (pieces.some((piece) => !piece)) return false;
+  const keys = new Set();
+  for (const piece of pieces) {
+    const option = PRONOUN_LOOKUP.get(piece.toLowerCase());
+    if (!option || keys.has(option.toLowerCase())) return false;
+    keys.add(option.toLowerCase());
+  }
+  if (keys.has('nothing') && keys.size > 1) return false;
+  return buildPronounRoleName([...keys]) === raw;
+}
+
 export const TEXT_COLOR_OPTIONS = [
   { name: 'Red', value: 'red', color: 0xe53935, emoji: '🟥' },
   { name: 'Orange', value: 'orange', color: 0xfb8c00, emoji: '🟧' },
@@ -48,6 +112,8 @@ export class RolesPanelService {
     this.config = config;
     this.roleIds = null;
     this.colorChangeLocks = new Map();
+    this.pronounChangeLocks = new Map();
+    this.pronounRoleLocks = new Map();
   }
 
   async getGuild() {
@@ -61,23 +127,6 @@ export class RolesPanelService {
       throw new Error('Give the bot the Manage Roles permission so it can create and assign the self-service roles.');
     }
     await guild.roles.fetch();
-
-    const pronouns = new Map();
-    for (const label of PRONOUN_OPTIONS) {
-      const roleName = label;
-      let role = guild.roles.cache.find((candidate) => candidate.name === roleName);
-      if (!role) {
-        role = await guild.roles.create({
-          name: roleName, color: 0x8a8a8a, mentionable: false, hoist: false,
-          reason: 'HSoCrack self-service pronoun roles',
-        });
-      }
-      await role.setPosition(Math.max(1, me.roles.highest.position - 1));
-      if (role.comparePositionTo(me.roles.highest) >= 0) {
-        throw new Error('Move the bot highest role above the HSoCrack self-service roles.');
-      }
-      pronouns.set(label, role);
-    }
 
     const colors = new Map();
     for (const choice of TEXT_COLOR_OPTIONS) {
@@ -97,7 +146,7 @@ export class RolesPanelService {
       }
       colors.set(choice.value, role);
     }
-    this.roleIds = { guildId: guild.id, pronouns, colors };
+    this.roleIds = { guildId: guild.id, colors };
     return this.roleIds;
   }
 
@@ -130,24 +179,62 @@ export class RolesPanelService {
 
   buildPronounModal(userId) {
     const input = new TextInputBuilder().setCustomId('pronouns')
-      .setLabel('Your pronouns').setPlaceholder('he/him')
+      .setLabel('Your pronouns').setPlaceholder('he, him, they')
       .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(48);
     return new ModalBuilder().setCustomId('hso:roles:pronouns-modal:' + userId)
       .setTitle('Choose your pronouns')
       .addComponents(new ActionRowBuilder().addComponents(input));
   }
 
+  async getOrCreatePronounRole(guild, selected) {
+    const roleName = buildPronounRoleName(selected);
+    const lockKey = guild.id + ':' + roleName.toLowerCase();
+    return withKeyLock(this.pronounRoleLocks, lockKey, async () => {
+      await guild.roles.fetch();
+      const me = await guild.members.fetchMe();
+      if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+        throw new Error('Give the bot the Manage Roles permission so it can create and assign pronoun roles.');
+      }
+
+      let role = guild.roles.cache.find((candidate) => candidate.name === roleName);
+      if (!role) {
+        role = await guild.roles.create({
+          name: roleName,
+          color: 0x8a8a8a,
+          mentionable: false,
+          hoist: false,
+          reason: 'HSoCrack self-service pronoun combination: ' + roleName,
+        });
+      }
+      await role.setPosition(Math.max(1, me.roles.highest.position - 1));
+      if (role.comparePositionTo(me.roles.highest) >= 0) {
+        throw new Error('Move the bot highest role above the HSoCrack self-service roles.');
+      }
+      return role;
+    });
+  }
+
   async applyPronouns(interaction) {
     const selected = parsePronounInput(interaction.fields.getTextInputValue('pronouns'));
     const guild = await this.getGuild();
-    const roles = await this.ensureRoles(guild);
-    const member = await guild.members.fetch(interaction.user.id);
-    const roleIds = [...roles.pronouns.values()].map((role) => role.id);
-    const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id) || role.name.startsWith('Pronoun · ')).map((role) => role.id);
-    if (removeIds.length) await member.roles.remove(removeIds, 'Member updated pronoun roles through HSoCrack.');
-    await member.roles.add(selected.map((label) => roles.pronouns.get(label).id),
-      'Member selected pronoun roles through HSoCrack.');
-    return selected;
+    await this.ensureRoles(guild);
+
+    return withKeyLock(
+      this.pronounChangeLocks,
+      guild.id + ':' + interaction.user.id,
+      async () => {
+        const role = await this.getOrCreatePronounRole(guild, selected);
+        const member = await guild.members.fetch(interaction.user.id);
+        const removeIds = member.roles.cache
+          .filter((memberRole) => isPronounRoleName(memberRole.name) || memberRole.name.startsWith('Pronoun · '))
+          .map((memberRole) => memberRole.id);
+        if (removeIds.length) {
+          await member.roles.remove(removeIds, 'Member updated pronoun roles through HSoCrack.');
+        }
+        await member.roles.add(role.id, 'Member selected a combined pronoun role through HSoCrack.');
+        return selected;
+      },
+    );
   }
 
   async applyTextColor(interaction, value) {
@@ -223,7 +310,7 @@ export class RolesPanelService {
       await interaction.deferReply({ ephemeral: true });
       try {
         const selected = await this.applyPronouns(interaction);
-        await interaction.editReply('Your pronoun roles are now: **' + selected.join(', ') + '**.');
+        await interaction.editReply('Your pronoun role is now: **' + buildPronounRoleName(selected) + '**.');
       } catch (error) {
         await interaction.editReply('⚠️ ' + String(error?.message || error).slice(0, 1200));
       }
