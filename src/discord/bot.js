@@ -2,7 +2,7 @@ import { Client, GatewayIntentBits, REST, Routes } from 'discord.js';
 import { commandData } from './commands.js';
 import { CommandHandler } from './command-handler.js';
 import { AddonChain } from '../services/addon-client.js';
-import { StateStore } from '../services/state-store.js';
+import { StateStore, getRecoveryPositionMs } from '../services/state-store.js';
 import { BitChordPartyClient } from '../services/party-client.js';
 import { AudioService } from '../services/audio-player.js';
 import { SpeechService } from '../services/speech.js';
@@ -97,12 +97,22 @@ export async function startBot(config) {
     await joinFixedVoice();
     if (store.state.current) {
       const interrupted = store.state.current;
+      const resumePositionMs = getRecoveryPositionMs(store.state);
+      const resumePaused = Boolean(store.state.currentPausedAt);
       await store.update((state) => {
-        state.queue.unshift(interrupted);
+        state.queue.unshift({
+          ...interrupted,
+          _resumePositionMs: resumePositionMs,
+          _resumePaused: resumePaused,
+        });
         state.current = null;
         state.currentStartedAt = null;
         state.currentPausedAt = null;
+        state.currentPositionMs = null;
       });
+      console.info('[recovery] Restoring ' + (interrupted.title || interrupted.name || 'the previous track') +
+        ' at ' + (resumePositionMs / 1000).toFixed(1) + 's' +
+        (resumePaused ? ' (paused).' : '.'));
     }
     await audio.playNext();
     await channelStatus.sync();
@@ -174,7 +184,28 @@ export async function startBot(config) {
     console.error(`[discord] Client error${Number.isFinite(code) && code ? ' [' + code + ']' : ''}: ${error.message}`);
   });
   process.on('unhandledRejection', (error) => console.error('[process] Unhandled rejection:', error));
-  process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));
+
+  let shuttingDown = false;
+  const saveAndExit = async (code, reason) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.warn('[runtime] Saving playback state before ' + reason + '.');
+    try {
+      await audio.checkpointPlayback({ force: true });
+      await store.save();
+    } catch (error) {
+      console.error('[runtime] Playback snapshot save failed: ' + error.message);
+    }
+    try { audio.connection?.destroy(); } catch { /* Connection may already be closed. */ }
+    try { client.destroy(); } catch { /* Client may already be closed. */ }
+    process.exit(code);
+  };
+  process.once('SIGINT', () => { void saveAndExit(0, 'SIGINT'); });
+  process.once('SIGTERM', () => { void saveAndExit(0, 'SIGTERM'); });
+  process.on('uncaughtException', (error) => {
+    console.error('[process] Uncaught exception:', error);
+    void saveAndExit(1, 'an uncaught exception');
+  });
 
   await client.login(config.token());
   return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics };

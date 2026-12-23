@@ -10,6 +10,7 @@ const DEFAULT_STATE = () => ({
   loopMode: 'off',
   currentStartedAt: null,
   currentPausedAt: null,
+  currentPositionMs: null,
   idleCleanup: {
     idleSince: null,
     savedUntil: null,
@@ -23,6 +24,17 @@ const DEFAULT_STATE = () => ({
   },
   party: null,
 });
+
+export function getRecoveryPositionMs(state, now = Date.now()) {
+  const checkpoint = state?.currentPositionMs;
+  if (checkpoint != null && Number.isFinite(Number(checkpoint))) {
+    return Math.max(0, Math.round(Number(checkpoint)));
+  }
+  const startedAt = Number(state?.currentStartedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return 0;
+  const anchor = Number(state?.currentPausedAt) || now;
+  return Math.max(0, Math.round(anchor - startedAt));
+}
 
 export class StateStore {
   constructor(filePath) {
@@ -49,6 +61,7 @@ export class StateStore {
         queue: Array.isArray(parsed.queue) ? parsed.queue : [],
         history: Array.isArray(parsed.history) ? parsed.history : [],
         loopMode: ['off', 'track', 'queue'].includes(parsed.loopMode) ? parsed.loopMode : 'off',
+        currentPositionMs: parsed.currentPositionMs == null ? null : Math.max(0, Number.isFinite(Number(parsed.currentPositionMs)) ? Number(parsed.currentPositionMs) : 0),
       };
       delete this.state.nowPlayingMessageId;
     } catch (error) {

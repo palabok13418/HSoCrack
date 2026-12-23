@@ -288,6 +288,13 @@ export class AudioService {
     this.starting = false;
     this.startingGeneration = null;
     this.playbackGeneration = 0;
+    this.checkpointPromise = null;
+    this.checkpointTimer = setInterval(() => {
+      void this.checkpointPlayback().catch((error) => {
+        console.warn('[state] Playback checkpoint failed: ' + sanitizeText(error?.message || error, 180));
+      });
+    }, 3000);
+    this.checkpointTimer.unref?.();
     this.partyTrackIdentity = null;
     this.loadedPartyTrackIdentity = null;
     this.onConnection = null;
@@ -317,6 +324,7 @@ export class AudioService {
         state.current = null;
         state.currentStartedAt = null;
         state.currentPausedAt = null;
+        state.currentPositionMs = null;
       });
       this.notifyPlaybackUpdate();
       await this.playNext();
@@ -330,8 +338,10 @@ export class AudioService {
     });
     this.player.on('error', (error) => {
       console.error(`[audio] Player error: ${error.message}`);
-      this.stopProcess();
-      void this.playNext();
+      void this.recoverCurrentPlayback().catch((recoveryError) => {
+        console.error('[audio] Could not recover the active track: ' +
+          sanitizeText(recoveryError?.message || recoveryError, 200));
+      });
     });
   }
 
@@ -362,6 +372,50 @@ export class AudioService {
     }
 
     if (newState?.status === AudioPlayerStatus.Idle) this.autoPausedAt = null;
+  }
+
+  getCurrentPositionMs() {
+    const current = this.store.state.current;
+    if (!current) return 0;
+    let seconds = 0;
+    const context = this.liveStream;
+    const currentId = String(current.id || current.videoId || '');
+    if (context && String(context.track?.id || context.track?.videoId || '') === currentId) {
+      seconds = this.getLivePlaybackPosition(context);
+    } else {
+      const startedAt = Number(this.store.state.currentStartedAt);
+      const anchor = Number(this.store.state.currentPausedAt) ||
+        (Number(this.autoPausedAt) > 0 ? Number(this.autoPausedAt) : Date.now());
+      seconds = startedAt > 0
+        ? Math.max(0, (anchor - startedAt) / 1000)
+        : Math.max(0, Number(this.store.state.currentPositionMs) || 0) / 1000;
+    }
+    const duration = Number(current.duration);
+    if (Number.isFinite(duration) && duration > 0) seconds = Math.min(seconds, duration);
+    return Math.max(0, Math.round(seconds * 1000));
+  }
+
+  async checkpointPlayback({ force = false } = {}) {
+    const current = this.store.state.current;
+    if (!current) return false;
+    const status = this.player?.state?.status;
+    if (!force && ![
+      AudioPlayerStatus.Playing, AudioPlayerStatus.Paused,
+      AudioPlayerStatus.AutoPaused, AudioPlayerStatus.Buffering,
+    ].includes(status)) return false;
+    if (this.checkpointPromise) return this.checkpointPromise;
+    const positionMs = this.getCurrentPositionMs();
+    const previous = Number(this.store.state.currentPositionMs);
+    if (!force && Number.isFinite(previous) && Math.abs(positionMs - previous) < 750) return false;
+    const identity = String(current.id || current.videoId || trackLabel(current));
+    this.checkpointPromise = this.store.update((state) => {
+      const latest = state.current;
+      if (!latest || String(latest.id || latest.videoId || trackLabel(latest)) !== identity) return;
+      state.currentPositionMs = positionMs;
+    }).then(() => true).finally(() => {
+      this.checkpointPromise = null;
+    });
+    return this.checkpointPromise;
   }
 
   notifyPlaybackUpdate() {
@@ -580,6 +634,7 @@ export class AudioService {
       state.queue = [inboundTrack];
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = Math.max(0, Number(positionMs) || 0);
     });
     await this.playNext();
     return this.store.state.current?.id === track.id;
@@ -594,7 +649,7 @@ export class AudioService {
     });
     if (playNow && this.store.state.current) {
       const oldCurrent = this.store.state.current;
-      await this.store.update((state) => { state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; });
+      await this.store.update((state) => { state.history = [...(state.history || []), oldCurrent].slice(-30); state.current = null; state.currentPositionMs = null; });
       this.stopPlayer();
       await this.playNext();
     } else if (!this.store.state.current && this.player.state.status === AudioPlayerStatus.Idle) {
@@ -661,9 +716,13 @@ export class AudioService {
     if (!next) return;
     const generation = this.playbackGeneration;
     const partyInbound = next._partyInbound === true;
-    const startPositionMs = Math.max(0, Number(next._partyPositionMs) || 0);
+    const resumePaused = next._resumePaused === true;
+    const startPositionMs = Math.max(0,
+      Number(next._resumePositionMs ?? next._partyPositionMs) || 0);
     delete next._partyInbound;
     delete next._partyPositionMs;
+    delete next._resumePositionMs;
+    delete next._resumePaused;
     this.starting = true;
     this.startingGeneration = generation;
     await this.store.update((state) => {
@@ -671,6 +730,7 @@ export class AudioService {
       state.current = next;
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = startPositionMs;
     });
     if (generation !== this.playbackGeneration) return;
     this.notifyPlaybackUpdate();
@@ -686,7 +746,9 @@ export class AudioService {
       await this.store.update((state) => {
         state.currentStartedAt = Date.now() - startPositionMs;
         state.currentPausedAt = null;
+        state.currentPositionMs = startPositionMs;
       });
+      if (resumePaused) await this.pause({ syncParty: false });
       this.notifyPlaybackUpdate();
       if (partyInbound) {
         console.info(`[party] Relaying BitChord party playback into Discord: ${trackLabel(next)}.`);
@@ -717,6 +779,56 @@ export class AudioService {
     } else if (generation === this.playbackGeneration) {
       void this.refreshAutoMix();
     }
+  }
+
+  async recoverCurrentPlayback() {
+    const current = this.store.state.current;
+    if (!current) {
+      this.stopPlayer();
+      await this.playNext();
+      return false;
+    }
+    const positionMs = this.getCurrentPositionMs();
+    this.stopPlayer();
+    await this.store.update((state) => {
+      if (state.current?.id === current.id) state.currentPositionMs = positionMs;
+    });
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const stream = await this.addon.stream(current);
+        if (!stream?.url) throw new Error('The addon did not return a replacement stream.');
+        await this.startStream(stream.url, current, { startSeconds: positionMs / 1000 });
+        await this.store.update((state) => {
+          if (state.current?.id !== current.id) return;
+          state.currentStartedAt = Date.now() - positionMs;
+          state.currentPausedAt = null;
+          state.currentPositionMs = positionMs;
+        });
+        this.notifyPlaybackUpdate();
+        console.info('[audio] Resumed the current track after a player error at ' +
+          (positionMs / 1000).toFixed(1) + 's.');
+        void this.refreshAutoMix();
+        return true;
+      } catch (error) {
+        lastError = error;
+        console.warn('[audio] Current-track recovery attempt ' + (attempt + 1) +
+          '/2 failed: ' + sanitizeText(error?.message || error, 180));
+      }
+    }
+    await this.store.update((state) => {
+      if (state.current?.id !== current.id) return;
+      state.history = [...(state.history || []), current].slice(-30);
+      state.current = null;
+      state.currentStartedAt = null;
+      state.currentPausedAt = null;
+      state.currentPositionMs = null;
+    });
+    console.error('[audio] Could not restore ' + trackLabel(current) + ': ' +
+      sanitizeText(lastError?.message || lastError || 'unknown error', 180));
+    this.notifyPlaybackUpdate();
+    await this.playNext();
+    return false;
   }
 
   isLiveStreamCurrent(context) {
@@ -1312,6 +1424,7 @@ export class AudioService {
       state.current = incoming;
       state.currentStartedAt = Date.now() - Math.floor(alignedIncomingCue * 1000);
       state.currentPausedAt = null;
+      state.currentPositionMs = Math.floor(alignedIncomingCue * 1000);
       applied = true;
     });
     if (!applied || generation !== this.autoMixGeneration ||
@@ -1363,7 +1476,11 @@ export class AudioService {
   async pause({ syncParty = true } = {}) {
     const changed = this.player.pause();
     if (changed) {
-      await this.store.update((state) => { state.currentPausedAt = Date.now(); });
+      const positionMs = this.getCurrentPositionMs();
+      await this.store.update((state) => {
+        state.currentPausedAt = Date.now();
+        state.currentPositionMs = positionMs;
+      });
       if (syncParty) this.party.control('pause');
       this.clearAutoMixTimer();
       this.freezeAutoMixTempoReset();
@@ -1399,6 +1516,7 @@ export class AudioService {
       state.current = null;
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = null;
     });
     this.stopPlayer();
     await this.playNext();
@@ -1415,6 +1533,7 @@ export class AudioService {
       state.current = null;
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = null;
       state.history = (state.history || []).slice(0, -1);
     });
     this.stopPlayer();
@@ -1431,6 +1550,7 @@ export class AudioService {
       state.queue = [];
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = null;
     });
     this.notifyPlaybackUpdate();
     this.party.control('pause');
@@ -1446,6 +1566,7 @@ export class AudioService {
       state.loopMode = 'off';
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = null;
     });
     this.notifyPlaybackUpdate();
     this.party.control('pause');
@@ -1461,6 +1582,7 @@ export class AudioService {
       state.current = null;
       state.currentStartedAt = null;
       state.currentPausedAt = null;
+      state.currentPositionMs = null;
     });
     await this.playNext();
     return true;
@@ -1477,6 +1599,7 @@ export class AudioService {
     await this.store.update((state) => {
       state.currentStartedAt = Date.now() - Math.floor(seconds * 1000);
       state.currentPausedAt = null;
+      state.currentPositionMs = Math.floor(seconds * 1000);
     });
     this.notifyPlaybackUpdate();
     if (syncParty) this.party.control('seek', { positionMs: Math.floor(seconds * 1000) });
