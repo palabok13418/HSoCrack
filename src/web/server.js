@@ -206,32 +206,47 @@ function page(user) {
     '</style></head><body><main>' + content + '</main></body></html>';
 }
 
-function dashboardPage(user) {
+function stocktonGreeting(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  if (hour >= 5 && hour < 12) return 'Good Morning';
+  if (hour >= 12 && hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function dashboardPage(user, appIconUrl = '') {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
   const username = escapeHtml(user.username || '');
-  const avatarMarkup = user.avatarUrl
-    ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="">'
-    : escapeHtml(String(user.globalName || user.username || 'H').slice(0, 1).toUpperCase());
-  const topProfile =
-    '<div class="dashboard-user"><div class="dashboard-avatar">' + avatarMarkup + '</div>' +
-    '<div class="dashboard-user-copy"><strong>' + displayName + '</strong><span>@' + username + '</span></div></div>';
-  const accountProfile =
-    '<div class="dashboard-profile"><div class="dashboard-avatar dashboard-avatar-large">' + avatarMarkup + '</div>' +
-    '<div><strong>' + displayName + '</strong><span>@' + username + '</span></div></div>';
+  const appIconMarkup = appIconUrl
+    ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
+    : '<span aria-hidden="true">HS</span>';
   const styles = '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#f5f7fb}' +
     '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body.dashboard-page{min-height:100dvh;background:#0e1729}' +
     '#heatwave-canvas{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none}' +
     '.dashboard-shell{position:relative;z-index:1;width:min(1440px,100%);height:100dvh;margin:0 auto;padding:clamp(16px,3vw,42px);display:flex;flex-direction:column}' +
-    '.dashboard-topbar{height:70px;flex:0 0 70px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 20px;border:1px solid rgba(222,235,255,.14);border-radius:18px;background:rgba(7,12,22,.54);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 16px 55px rgba(0,0,0,.16)}' +
-    '.dashboard-brand{display:flex;align-items:center;gap:12px;color:#f7f8fc;font-size:15px;font-weight:700;letter-spacing:.02em}.dashboard-brand-mark{width:32px;height:32px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.1);font-size:11px;letter-spacing:.06em}' +
-    '.dashboard-topbar-actions{display:flex;align-items:center;gap:22px}.dashboard-user{display:flex;align-items:center;gap:11px;min-width:0}.dashboard-avatar{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.11);color:#fff;font-size:16px;font-weight:700}.dashboard-avatar img{width:100%;height:100%;object-fit:cover}.dashboard-user-copy,.dashboard-profile>div:last-child{display:grid;gap:4px;min-width:0}.dashboard-user-copy strong{max-width:190px;overflow:hidden;color:#f6f7fb;font-size:13px;text-overflow:ellipsis;white-space:nowrap}.dashboard-user-copy span,.dashboard-profile span{color:rgba(232,239,250,.62);font-size:12px}' +
-    '.dashboard-signout-form{margin:0}.dashboard-signout{min-height:38px;padding:0 14px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:rgba(255,255,255,.08);color:#f4f6fb;font:600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.dashboard-signout:hover{background:rgba(255,255,255,.16)}' +
-    '.dashboard-main{width:100%;max-width:1160px;margin:0 auto;padding-top:clamp(48px,9vh,104px)}.dashboard-eyebrow{margin:0 0 13px;color:rgba(240,245,255,.68);font-size:10px;font-weight:700;letter-spacing:.2em}.dashboard-heading h1{margin:0;color:#fff;font-size:clamp(34px,5vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.03}.dashboard-heading p{margin:13px 0 0;color:rgba(238,243,252,.72);font-size:15px;line-height:1.6}' +
-    '.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:38px}.dashboard-card{min-height:184px;padding:24px;border:1px solid rgba(222,235,255,.16);border-radius:20px;background:rgba(8,14,26,.55);backdrop-filter:blur(23px);-webkit-backdrop-filter:blur(23px);box-shadow:0 22px 70px rgba(0,0,0,.18)}.dashboard-card-head{display:flex;align-items:center;justify-content:space-between;gap:14px}.dashboard-card-label{color:rgba(235,242,252,.62);font-size:10px;font-weight:700;letter-spacing:.16em}.dashboard-state{padding:6px 9px;border:1px solid rgba(160,220,190,.2);border-radius:999px;background:rgba(83,170,128,.12);color:#b8e8cb;font-size:9px;font-weight:700;letter-spacing:.1em}.dashboard-profile{display:flex;align-items:center;gap:16px;margin-top:27px}.dashboard-avatar-large{width:58px;height:58px;flex-basis:58px;font-size:22px}.dashboard-profile strong{color:#fff;font-size:16px;overflow-wrap:anywhere}.dashboard-profile span{font-size:13px}' +
-    '.dashboard-membership{display:flex;align-items:center;gap:15px;margin-top:27px}.dashboard-check{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border:1px solid rgba(160,220,190,.22);border-radius:15px;background:rgba(83,170,128,.14);color:#b8e8cb;font-size:20px}.dashboard-membership strong{color:#fff;font-size:15px}.dashboard-membership p{margin:7px 0 0;color:rgba(235,242,252,.65);font-size:12px;line-height:1.5}' +
-    '.heatwave-fallback #heatwave-canvas{display:none}body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220}' +
-    '@media(max-width:680px){.dashboard-shell{padding:14px}.dashboard-topbar{height:62px;flex-basis:62px;padding:0 13px;border-radius:15px}.dashboard-topbar-actions{gap:12px}.dashboard-user-copy{display:none}.dashboard-signout{min-height:36px;padding:0 11px}.dashboard-main{padding-top:clamp(42px,8vh,68px)}.dashboard-grid{grid-template-columns:1fr;gap:12px;margin-top:26px}.dashboard-card{min-height:150px;padding:19px}.dashboard-profile,.dashboard-membership{margin-top:20px}}' +
+    '.dashboard-topbar{position:relative;height:76px;flex:0 0 76px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 16px 0 19px;border:1px solid rgba(235,244,255,.2);border-radius:25px;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.045) 45%,rgba(255,255,255,.085));backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);box-shadow:0 20px 65px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(255,255,255,.06);isolation:isolate}' +
+    '.dashboard-topbar:before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.16),transparent 25%,transparent 72%,rgba(255,255,255,.08));opacity:.7;z-index:-1}' +
+    '.dashboard-brand{display:flex;align-items:center;gap:13px;min-width:0;color:#f8faff;font-size:15px;font-weight:700;letter-spacing:.025em;text-shadow:0 1px 12px rgba(0,0,0,.18)}' +
+    '.dashboard-app-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:rgba(255,255,255,.12);box-shadow:0 5px 22px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.25);color:#fff;font-size:13px;font-weight:800}.dashboard-app-icon img{width:100%;height:100%;object-fit:cover}' +
+    '.dashboard-account{position:relative;z-index:3;width:50px;height:50px;flex:0 0 50px;border:1px solid rgba(255,255,255,.27);border-radius:19px;overflow:hidden;background:linear-gradient(145deg,rgba(255,255,255,.21),rgba(255,255,255,.065));backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:0 12px 34px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.08);transition:width .58s cubic-bezier(.2,.8,.2,1),height .58s cubic-bezier(.2,.8,.2,1),border-radius .58s cubic-bezier(.2,.8,.2,1),background .35s ease}' +
+    '.dashboard-account:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.23),transparent 34%,transparent 74%,rgba(255,255,255,.12));opacity:.75}' +
+    '.dashboard-account.is-open{width:min(310px,calc(100vw - 42px));height:150px;flex-basis:min(310px,calc(100vw - 42px));border-radius:27px;overflow:hidden;background:linear-gradient(140deg,rgba(245,249,255,.2),rgba(206,224,255,.075) 46%,rgba(255,255,255,.12));box-shadow:0 22px 65px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.12)}' +
+    '.dashboard-account-trigger{position:absolute;top:5px;right:5px;width:38px;height:38px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,.26);border-radius:14px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;transition:top .58s cubic-bezier(.2,.8,.2,1),right .58s cubic-bezier(.2,.8,.2,1),transform .58s cubic-bezier(.2,.8,.2,1),border-radius .3s ease;z-index:2}' +
+    '.dashboard-account-trigger:hover{background:rgba(255,255,255,.2)}.dashboard-account-trigger:focus-visible,.dashboard-logout:focus-visible{outline:2px solid rgba(255,255,255,.9);outline-offset:3px}.dashboard-account.is-open .dashboard-account-trigger{top:12px;right:12px;transform:none;border-radius:50%}' +
+    '.dashboard-account-avatar{width:100%;height:100%;display:block;overflow:hidden;border-radius:inherit;object-fit:cover}.dashboard-account-avatar-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:14px;font-weight:750}' +
+    '.dashboard-account-details{position:absolute;left:20px;right:62px;top:20px;opacity:0;transform:translateY(9px) scale(.985);transform-origin:top left;transition:opacity .28s ease .06s,transform .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}' +
+    '.dashboard-account.is-open .dashboard-account-details{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}' +
+    '.dashboard-account-name{display:block;max-width:200px;overflow:hidden;color:#fff;font-size:15px;font-weight:700;letter-spacing:-.01em;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 12px rgba(0,0,0,.18)}.dashboard-account-username{display:block;margin-top:5px;color:rgba(242,247,255,.7);font-size:12px}' +
+    '.dashboard-logout-form{margin:15px 0 0}.dashboard-logout{min-height:34px;padding:0 13px;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font:600 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .2s ease,transform .2s ease}.dashboard-logout:hover{background:rgba(255,255,255,.22);transform:translateY(-1px)}' +
+    '.dashboard-main{width:100%;max-width:1160px;margin:0 auto;padding-top:clamp(76px,13vh,145px)}.dashboard-heading{margin:0}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,5.3vw,62px);font-weight:650;letter-spacing:-.05em;line-height:1.08;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}' +
+    'body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220}' +
+    '@media(max-width:680px){.dashboard-shell{padding:12px}.dashboard-topbar{height:66px;flex-basis:66px;padding:0 11px 0 13px;border-radius:21px}.dashboard-app-icon{width:39px;height:39px;flex-basis:39px;border-radius:12px}.dashboard-brand{gap:10px;font-size:14px}.dashboard-account{width:46px;height:46px;flex-basis:46px;border-radius:17px}.dashboard-account.is-open{width:min(290px,calc(100vw - 36px));height:145px;flex-basis:min(290px,calc(100vw - 36px));border-radius:24px}.dashboard-main{padding-top:clamp(58px,11vh,92px)}.dashboard-heading h1{font-size:clamp(32px,9vw,48px)}}' +
+    '@media(prefers-reduced-motion:reduce){.dashboard-account,.dashboard-account-trigger,.dashboard-account-details,.dashboard-logout{transition:none!important}}' +
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -239,17 +254,20 @@ function dashboardPage(user) {
     styles + '</head><body class="dashboard-page">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar">' +
-    '<div class="dashboard-brand"><span class="dashboard-brand-mark">HS</span><span>HSoCrack</span></div>' +
-    '<div class="dashboard-topbar-actions">' + topProfile +
-    '<form class="dashboard-signout-form" method="post" action="/auth/logout"><button class="dashboard-signout" type="submit">Sign out</button></form>' +
-    '</div></header><main class="dashboard-main">' +
-    '<div class="dashboard-heading"><p class="dashboard-eyebrow">MEMBER SPACE</p><h1>Dashboard</h1><p>Welcome back, ' + displayName + '.</p></div>' +
-    '<section class="dashboard-grid" aria-label="Dashboard overview">' +
-    '<article class="dashboard-card"><div class="dashboard-card-head"><span class="dashboard-card-label">DISCORD ACCOUNT</span><span class="dashboard-state">LINKED</span></div>' +
-    accountProfile + '</article>' +
-    '<article class="dashboard-card"><div class="dashboard-card-head"><span class="dashboard-card-label">SERVER MEMBERSHIP</span><span class="dashboard-state">VERIFIED</span></div>' +
-    '<div class="dashboard-membership"><span class="dashboard-check" aria-hidden="true">✓</span><div><strong>Member access active</strong><p>Your Discord server membership has been confirmed.</p></div></div></article>' +
-    '</section></main></div><script type="module" src="/assets/web/heatwave.js"></script></body></html>';
+    '<div class="dashboard-brand"><span class="dashboard-app-icon">' + appIconMarkup + '</span><span>HSoCrack</span></div>' +
+    '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
+    '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
+    (user.avatarUrl ? '<img class="dashboard-account-avatar" src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
+      '<span class="dashboard-account-avatar dashboard-account-avatar-fallback">' + escapeHtml(String(user.username || 'U').slice(0, 1).toUpperCase()) + '</span>') +
+    '</button>' +
+    '<div class="dashboard-account-details" id="dashboard-account-details" aria-hidden="true">' +
+    '<strong class="dashboard-account-name">' + displayName + '</strong>' +
+    '<span class="dashboard-account-username">@' + username + '</span>' +
+    '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit">Log out</button></form>' +
+    '</div></div></header><main class="dashboard-main">' +
+    '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + displayName + '">' +
+    escapeHtml(stocktonGreeting()) + ', ' + displayName + '</h1></div>' +
+    '</main></div><script type="module" src="/assets/web/heatwave.js"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -308,6 +326,29 @@ export function createWebServer({
 
   function clearOAuthCookies() {
     return [clearCookie(STATE_COOKIE), clearCookie(VERIFIER_COOKIE)];
+  }
+
+  let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
+
+  async function getBotAvatarUrl() {
+    if (!config.botToken) return '';
+    if (Date.now() - botAvatarCache.fetchedAt < 60 * 60 * 1000) return botAvatarCache.url;
+    if (botAvatarCache.pending) return botAvatarCache.pending;
+    botAvatarCache.pending = (async () => {
+      try {
+        const botUser = await discordFetch('https://discord.com/api/v10/users/@me', {
+          headers: { Authorization: 'Bot ' + config.botToken },
+        }, fetchImpl);
+        const url = parseAvatarUrl(botUser);
+        botAvatarCache = { url, fetchedAt: Date.now(), pending: null };
+        return url;
+      } catch (error) {
+        logger.warn('[web] Could not load the HSoCrack Discord app icon: ' + String(error?.message || error).slice(0, 160));
+        botAvatarCache = { url: '', fetchedAt: Date.now(), pending: null };
+        return '';
+      }
+    })();
+    return botAvatarCache.pending;
   }
 
   return createServer(async (request, response) => {
@@ -410,7 +451,7 @@ export function createWebServer({
 
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
-      const markup = user ? dashboardPage(user) : page(null, config.ready);
+      const appIconUrl = user ? await getBotAvatarUrl() : '';\n      const markup = user ? dashboardPage(user, appIconUrl) : page(null, config.ready);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : markup);
       return;
