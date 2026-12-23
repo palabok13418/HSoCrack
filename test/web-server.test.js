@@ -91,11 +91,11 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
 });
 
 
-test('uses the registered Kravn Discord callback when the redirect URI setting is omitted', async (context) => {
+test('pins Discord OAuth to the requested application and root callback', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-default-redirect-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
-    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_CLIENT_ID: 'stale-client-id',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
@@ -119,10 +119,15 @@ test('uses the registered Kravn Discord callback when the redirect URI setting i
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
+  assert.equal(authorization.origin, 'https://discord.com');
+  assert.equal(authorization.pathname, '/oauth2/authorize');
+  assert.equal(authorization.searchParams.get('client_id'), '1582977609359294616');
+  assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
     'https://7df9da61.bots.kravn.org/',
   );
+  assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
 
 test('links an approved Discord account with one-time state and PKCE', async (context) => {
