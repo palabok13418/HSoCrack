@@ -98,7 +98,7 @@ The current page is the initial member-space shell. Authentication, member profi
 
 ### Account sign-in and profiles
 
-The Discord OAuth2 authorization settings supplied for the app are:
+The Discord OAuth2 authorization settings for the app are:
 
 - **Client ID:** `1582977609359294616`
 - **Response type:** `code` (authorization code grant)
@@ -106,21 +106,21 @@ The Discord OAuth2 authorization settings supplied for the app are:
 - **Currently supplied redirect URI:** `https://7df9da61.bots.kravn.org/`
 - **Authorization URL:** `https://discord.com/oauth2/authorize?client_id=1582977609359294616&response_type=code&redirect_uri=https%3A%2F%2F7df9da61.bots.kravn.org%2F&scope=identify+email`
 
-The web app must generate and validate a unique OAuth2 `state` value for each login attempt, even though the supplied static URL does not contain one. The redirect URI must be registered exactly in Discord Developer Portal and the same URI must be used when exchanging the authorization code. The supplied root redirect is provisional: when the new web app's routes are implemented, prefer a dedicated callback such as `/auth/discord/callback` and update both the Developer Portal registration and authorization URL together.
+The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register the callback URI above exactly in Discord Developer Portal and set the same value in `WEB_DISCORD_REDIRECT_URI`; it must match exactly during code exchange.
 
 - First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
-- The backend verifies membership in the configured Discord server before granting a session. Only the approved and verified accounts can access messaging or profiles.
+- The backend verifies membership in the configured Discord server using the bot's private token before granting a session. A first-time username allowlist match is bound to the account's immutable Discord user ID; returning accounts are recognized by that ID.
 - There is exactly **one** private app-email override, for the server owner's account only. It replaces the email returned by Discord for that account; the other approved members use the email returned by their own Discord OAuth2 login. Keep the owner's single override, approved usernames, OAuth client secret, and other account settings in private server environment variables or the private database; never commit member names, usernames, email addresses, or OAuth secrets to this public repository.
 - After a member has linked their Discord account once, later sign-ins use passwordless email magic links or a registered passkey. Magic links are sent to the verified email attached to the app account; an owner email override must be verified before it can be used for sign-in.
 - Each account can register up to **five passkeys**. Passkeys are added after the initial Discord OAuth2 account link, can be individually renamed and revoked in account settings, and are tied to that account. A verified email magic link remains the recovery/sign-in fallback if a member loses access to a passkey.
-- Any Discord account that is not on the initial allowlist is denied. The requested policy is to permanently block the source IP after an unauthorized login attempt. Permanent IP bans can also lock out approved users who share a household, school, workplace, mobile-carrier, VPN, or other changing/shared IP address; the implementation should include a safe recovery/allowlist bypass or use permanent account denial plus IP rate-limiting instead.
+- Any Discord account not on the initial allowlist is denied. The first implementation rate-limits repeated failed attempts per observed connection address; it does not permanently ban an IP, because a permanent IP ban could also lock out approved users who share a household, school, workplace, mobile-carrier, or VPN address.
 
 ### Messaging
 
 The planned app will provide member-to-member messaging and personalized member accounts. The message model, profile customization fields, storage provider, account recovery, and moderation controls are not implemented yet.
 
-The current listener serves the initial member-space page and `/healthz`; account linking, passwordless email sign-in, passkeys, member profiles, and messaging are not live yet.
+The current listener serves the member-space page and `/healthz`. First-time Discord account linking is implemented; passwordless email sign-in, passkeys, and member-to-member messaging remain follow-on work.
 
 ## Requirements and setup
 

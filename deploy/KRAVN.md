@@ -33,7 +33,7 @@ Kravn's Startup token field can provide the bot token; make sure it maps to `DIS
 
 ## Web app listener
 
-The standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page currently provides the initial member-space shell; OAuth2, email/passkey authentication, profiles, and messaging are the next implementation stages.
+The standalone member web page starts from `scripts/start.js` before FFmpeg setup begins. Kravn supplies `PORT`; the app binds to `0.0.0.0` and exposes `/healthz` for a health check. Do not set a fixed port or bind to `127.0.0.1`. The web page now includes first-time Discord OAuth2 account linking. Configure its private environment variables as described in the README; email magic-link sign-in, passkeys, profiles, and messaging are still being built.
 
 ## FFmpeg audio playback
 
