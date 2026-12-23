@@ -104,12 +104,12 @@ export class RolesPanelService {
     const embed = new EmbedBuilder().setColor(0xfd3f57).setTitle('HSoCrack Roles')
       .setDescription(
         '**Pronouns**\nChoose up to four options in the pop-up box. Separate multiple choices with commas (example: he/him, they/them).\n\n' +
-        '**Text color**\nChoose a color from the rainbow to change the color of your Discord name.',
+        '**Color**\nChoose a color from the rainbow to change the color of your Discord name.',
       )
       .setFooter({ text: 'You can change your choices at any time.' });
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('hso:roles:pronouns').setLabel('Pronouns').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId('hso:roles:color').setLabel('Text Color').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('hso:roles:color').setLabel('Color').setStyle(ButtonStyle.Secondary),
     );
     return { embeds: [embed], components: [row] };
   }
@@ -159,7 +159,7 @@ export class RolesPanelService {
     const member = await guild.members.fetch(interaction.user.id);
     const roleIds = [...roles.colors.values()].map((role) => role.id);
     const removeIds = member.roles.cache.filter((role) => roleIds.includes(role.id) || role.name.startsWith('Text Color · ')).map((role) => role.id);
-    if (removeIds.length) await member.roles.remove(removeIds, 'Member changed their HSoCrack text color.');
+    if (removeIds.length) await member.roles.remove(removeIds, 'Member changed their HSoCrack color.');
     if (value !== 'default') {
       const selectedRole = roles.colors.get(value);
       if (!selectedRole) throw new Error('That text color is not available.');
