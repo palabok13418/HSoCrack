@@ -339,6 +339,9 @@ export function createWebServer({
         const application = await discordFetch('https://discord.com/api/v10/applications/@me', {
           headers: { Authorization: 'Bot ' + config.botToken },
         }, fetchImpl);
+        if (String(application.id || '') !== config.clientId) {
+          throw new Error('The configured Discord bot token belongs to a different application.');
+        }
         const iconFormat = String(application.icon || '').startsWith('a_') ? 'gif' : 'png';
         const url = application.id && application.icon
           ? 'https://cdn.discordapp.com/app-icons/' + encodeURIComponent(application.id) + '/' +
