@@ -167,6 +167,69 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
 });
 
+
+test('accepts the site root as an alternate Discord OAuth callback', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-root-callback-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const redirectUri = 'https://7df9da61.bots.kravn.org/';
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: redirectUri,
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_APP_DATA_FILE: path.join(directory, 'webapp.json'),
+  };
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get('redirect_uri'), redirectUri);
+      assert.ok(form.get('code_verifier'));
+      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '45678901234567890',
+        username: 'approved',
+        global_name: 'Root Callback Member',
+        email: 'approved@example.test',
+        verified: true,
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ pending: false }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  assert.equal(start.status, 302);
+  const authorization = new URL(start.headers.get('location'));
+  assert.equal(authorization.searchParams.get('redirect_uri'), redirectUri);
+  const state = authorization.searchParams.get('state');
+  const callback = await fetch(
+    baseUrl + '/?code=mock-code&state=' + encodeURIComponent(state),
+    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' },
+  );
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get('location'), '/');
+
+  const sessionCookie = cookieHeader(callback)
+    .split('; ')
+    .find((part) => part.startsWith('__Host-hso_session='));
+  assert.ok(sessionCookie);
+  const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
+  assert.match(await home.text(), /Root Callback Member/);
+});
+
 test('denies first-time Discord accounts outside the private allowlist', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));

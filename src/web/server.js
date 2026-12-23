@@ -306,7 +306,10 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const isRootOAuthCallback = pathname === '/' &&
+      ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
+
+    if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
       const markup = page(user, config.ready);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -340,7 +343,7 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/auth/discord/callback' && request.method === 'GET') {
+    if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
       const ip = request.socket.remoteAddress || 'unknown';
       const cookies = parseCookies(request.headers.cookie);
       const clearHeaders = { 'Set-Cookie': clearOAuthCookies(), 'Cache-Control': 'no-store' };
@@ -352,9 +355,19 @@ export function createWebServer({
 
       const state = requestUrl.searchParams.get('state') || '';
       const code = requestUrl.searchParams.get('code') || '';
+      const providerError = requestUrl.searchParams.get('error') || '';
       const expectedState = cookies[STATE_COOKIE] || '';
       const verifier = cookies[VERIFIER_COOKIE] || '';
-      if (!state || !code || !verifier || !equalSecret(state, expectedState)) {
+      if (!state || !equalSecret(state, expectedState)) {
+        recordFailedAttempt(ip);
+        sendHtml(response, 400, page(null, config.ready, 'The Discord sign-in request expired or could not be verified. Start again.'), clearHeaders);
+        return;
+      }
+      if (providerError) {
+        sendHtml(response, 400, page(null, config.ready, 'Discord sign-in was cancelled or declined. You can try again.'), clearHeaders);
+        return;
+      }
+      if (!code || !verifier) {
         recordFailedAttempt(ip);
         sendHtml(response, 400, page(null, config.ready, 'The Discord sign-in request expired or could not be verified. Start again.'), clearHeaders);
         return;
