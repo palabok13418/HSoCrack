@@ -179,49 +179,31 @@ function sendHtml(response, status, markup, headers = {}) {
   response.end(markup);
 }
 
-function page(user, authReady, notice = '') {
-  const noticeBlock = notice
-    ? '<div class="notice" role="status">' + escapeHtml(notice) + '</div>'
-    : '';
-  const identity = user
-    ? '<section class="account"><div class="avatar">' +
+function page(user) {
+  const content = user
+    ? '<section class="account" aria-label="Signed-in Discord account"><div class="avatar">' +
       (user.avatarUrl ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
         escapeHtml(String(user.globalName || user.username || 'H').slice(0, 1).toUpperCase())) +
       '</div><div class="account-text"><strong>' + escapeHtml(user.globalName || user.username) +
-      '</strong><span>@' + escapeHtml(user.username) + '</span></div></section>' +
-      '<p class="signed-in">Discord account linked. This private member space is ready for the next features.</p>' +
+      '</strong><span>Signed in with Discord</span></div></section>' +
       '<form method="post" action="/auth/logout"><button class="secondary" type="submit">Sign out</button></form>'
-    : authReady
-      ? '<a class="button discord-button" href="/auth/discord">' +
-        '<svg class="discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-        '<path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8452-.2762-3.68-.2762-5.4868 0-.1636-.3932-.4067-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0707.0707 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561 19.9 19.9 0 0 0 6.003 3.03.0782.0782 0 0 0 .0842-.0277c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057 13.122 13.122 0 0 1-1.872-.8926.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1201.0991.246.198.3728.2924a.077.077 0 0 1-.0067.1276c-.5982.35-1.22.6476-1.872.8917a.077.077 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0287 19.876 19.876 0 0 0 6.0097-3.0304.077.077 0 0 0 .0312-.0551c.5004-5.177.838-9.6702-1.4128-13.6613a.061.061 0 0 0-.0312-.0277zM8.02 14.331c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419zm7.952 0c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419z"/>' +
-        '</svg><span>Log In with Discord</span></a>' +
-        '<p class="fine">Access is limited to the approved members of this server.</p>'
-      : '<div class="notice">Discord sign-in is not configured yet. The web service itself is online.</div>';
+    : '<a class="button discord-button" href="/auth/discord">' +
+      '<svg class="discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8452-.2762-3.68-.2762-5.4868 0-.1636-.3932-.4067- .8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0707.0707 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561 19.9 19.9 0 0 0 6.003 3.03.0782.0782 0 0 0 .0842-.0277c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057 13.122 13.122 0 0 1-1.872-.8926.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1201.0991.246.198.3728.2924a.077.077 0 0 1-.0067.1276c-.5982.35-1.22.6476-1.872.8917a.077.077 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0287 19.876 19.876 0 0 0 6.0097-3.0304.077.077 0 0 0 .0312-.0551c.5004-5.177.838-9.6702-1.4128-13.6613a.061.061 0 0 0-.0312-.0277zM8.02 14.331c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419zm7.952 0c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419z"/>' +
+      '</svg><span>Log In with Discord</span></a>';
 
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#101014"><title>HSoCrack — Member Space</title>' +
+    '<meta name="theme-color" content="#101014"><title>Discord Sign In</title>' +
     '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
-    '*{box-sizing:border-box}body{min-height:100vh;margin:0;display:grid;place-items:center;padding:26px;background-color:#101014;background-image:radial-gradient(ellipse at 50% 0%,rgba(253,63,87,.17),transparent 48%),url("/assets/web/d8680b1c1576ecc8.svg");background-position:center,center;background-size:auto,cover;background-repeat:no-repeat;background-attachment:scroll,fixed}' +
-    'main{width:min(100%,690px)}.top{display:flex;align-items:center;gap:12px;margin-bottom:52px;color:#b8b8c0;font-size:13px;letter-spacing:.08em;text-transform:uppercase}' +
-    '.mark{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;color:white;background:linear-gradient(145deg,#ff526b,#d92349);font-weight:800;box-shadow:0 8px 30px rgba(253,63,87,.2)}' +
-    '.eyebrow{color:#ff7185;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}h1{max-width:620px;margin:16px 0;font-size:clamp(42px,8vw,66px);line-height:.99;letter-spacing:-.065em;font-weight:720}' +
-    '.lead{max-width:530px;color:#aaaab4;font-size:16px;line-height:1.7}.panel{margin-top:34px;padding:22px;border:1px solid rgba(255,255,255,.1);border-radius:20px;background:rgba(255,255,255,.045);box-shadow:0 20px 80px rgba(0,0,0,.18)}' +
-    '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:0 18px;border:0;border-radius:13px;background:#fd3f57;color:#fff;font:600 14px inherit;text-decoration:none;cursor:pointer}.button:hover,button:hover{background:#ff536a}.button.discord-button{background:#5865f2}.button.discord-button:hover{background:#4752c4}.discord-icon{width:20px;height:20px;flex:0 0 20px}' +
-    '.secondary{background:rgba(255,255,255,.1)}.secondary:hover{background:rgba(255,255,255,.16)}.fine,.signed-in{margin:14px 0 0;color:#92929d;font-size:12px;line-height:1.6}' +
-    '.account{display:flex;align-items:center;gap:14px}.avatar{width:52px;height:52px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:21px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:16px}.account-text span{color:#92929d;font-size:13px}' +
-    '.notice{margin-top:15px;padding:13px 15px;border:1px solid rgba(255,255,255,.1);border-radius:12px;color:#c5c5cc;font-size:13px;line-height:1.5}.notice:first-child{margin-top:0}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:30px}.feature{min-height:105px;padding:16px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:rgba(255,255,255,.025)}.feature strong{display:block;margin-bottom:8px;font-size:13px}.feature span{color:#92929d;font-size:11px;line-height:1.55}.bottom{display:flex;align-items:center;gap:9px;margin-top:25px;color:#85858f;font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:#55d69e;box-shadow:0 0 12px rgba(85,214,158,.55)}form{margin-top:18px}@media(max-width:580px){body{padding:22px}.top{margin-bottom:40px}.features{grid-template-columns:1fr}.feature{min-height:auto}}' +
-    '</style></head><body><main><div class="top"><div class="mark">H</div><span>HSoCrack · Member Space</span></div>' +
-    '<div class="eyebrow">A private space for the server</div><h1>Your people.<br>One shared space.</h1>' +
-    '<p class="lead">A private place for approved HSoCrack members to connect, message each other, and make their profiles their own.</p>' +
-    '<div class="panel">' + noticeBlock + identity + '</div>' +
-    '<section class="features" aria-label="Member space features">' +
-    '<div class="feature"><strong>Private messaging</strong><span>Conversations within the approved group.</span></div>' +
-    '<div class="feature"><strong>Personal profiles</strong><span>Your own account and profile presentation.</span></div>' +
-    '<div class="feature"><strong>Secure access</strong><span>Discord linking, email sign-in, and passkeys.</span></div>' +
-    '</section><div class="bottom"><span class="dot" aria-hidden="true"></span><span>Web service online</span></div></main></body></html>';
+    '*{box-sizing:border-box}body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
+    'main{width:100%;min-height:100vh;display:grid;place-items:center;padding:24px}' +
+    '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:0 20px;border:0;border-radius:13px;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}' +
+    '.button.discord-button{background:#5865f2}.button.discord-button:hover{background:#4752c4}.discord-icon{width:20px;height:20px;flex:0 0 20px}' +
+    '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
+    '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
+    '</style></head><body><main>' + content + '</main></body></html>';
 }
 
 function parseAvatarUrl(user) {
