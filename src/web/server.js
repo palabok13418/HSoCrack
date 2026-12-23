@@ -283,7 +283,14 @@ export function createWebServer({
     response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('Strict-Transport-Security', 'max-age=31536000');
     response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
-    const requestUrl = new URL(request.url || '/', 'http://localhost');
+    let requestUrl;
+    try {
+      requestUrl = new URL(request.url || '/', 'http://localhost');
+    } catch {
+      response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Bad request');
+      return;
+    }
     const pathname = requestUrl.pathname;
 
     if (pathname === '/healthz') {
@@ -369,8 +376,8 @@ export function createWebServer({
         const discordUser = await discordFetch('https://discord.com/api/v10/users/@me', {
           headers: { Authorization: 'Bearer ' + tokenData.access_token },
         }, fetchImpl);
-        if (!/^\d{15,25}$/.test(String(discordUser.id || '')) || !discordUser.username) {
-          throw new Error('Discord returned an incomplete account profile.');
+        if (!/^\d{15,25}$/.test(String(discordUser.id || '')) || !discordUser.username || discordUser.bot) {
+          throw new Error('Discord returned an incomplete or ineligible account profile.');
         }
 
         const existing = store.getUser(discordUser.id);
@@ -397,6 +404,12 @@ export function createWebServer({
         }
         if (!memberResponse.ok) {
           throw new Error('Could not verify Discord server membership (HTTP ' + memberResponse.status + ').');
+        }
+        const guildMember = await memberResponse.json().catch(() => null);
+        if (!guildMember || guildMember.pending === true) {
+          recordFailedAttempt(ip);
+          sendHtml(response, 403, page(null, config.ready, 'Complete the configured Discord server membership screening before signing in.'), clearHeaders);
+          return;
         }
 
         const ownerUsername = normalizeUsername(env.WEB_OWNER_DISCORD_USERNAME);

@@ -3,21 +3,34 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createWebServer } from '../src/web/server.js';
+import { createWebServer, WebStore } from '../src/web/server.js';
 
-test('serves the web health endpoint and member space page', async (context) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-'));
-  const server = createWebServer({ store: undefined, env: { WEB_APP_DATA_FILE: path.join(directory, 'webapp.json') } });
+function cookieHeader(response) {
+  return String(response.headers.get('set-cookie') || '')
+    .split(/,\s*(?=__Host-hso_)/)
+    .map((part) => part.split(';', 1)[0])
+    .filter(Boolean)
+    .join('; ');
+}
+
+async function listen(server) {
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('serves the web health endpoint and member space page', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ store, env: {} });
+  const baseUrl = await listen(server);
   context.after(() => {
     server.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const baseUrl = 'http://127.0.0.1:' + server.address().port;
   const health = await fetch(baseUrl + '/healthz');
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { ok: true, service: 'hsocrack-web' });
@@ -33,17 +46,134 @@ test('serves the web health endpoint and member space page', async (context) => 
 
 test('keeps Discord sign-in disabled until private credentials and an allowlist exist', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-auth-'));
-  const server = createWebServer({ env: { WEB_APP_DATA_FILE: path.join(directory, 'webapp.json') } });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: {}, store });
+  const baseUrl = await listen(server);
   context.after(() => {
     server.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const response = await fetch('http://127.0.0.1:' + server.address().port + '/auth/discord');
+  const response = await fetch(baseUrl + '/auth/discord');
   assert.equal(response.status, 503);
   assert.match(await response.text(), /Discord sign-in needs private OAuth/);
+});
+
+test('links an approved Discord account with one-time state and PKCE', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-oauth-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://members.example.test/auth/discord/callback',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_APP_DATA_FILE: path.join(directory, 'webapp.json'),
+  };
+  let receivedVerifier = '';
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      receivedVerifier = form.get('code_verifier');
+      assert.equal(form.get('client_secret'), 'oauth-client-secret');
+      assert.equal(form.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
+      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      assert.equal(options.headers.Authorization, 'Bearer oauth-user-token');
+      return new Response(JSON.stringify({
+        id: '23456789012345678',
+        username: 'approved',
+        global_name: 'Approved Member',
+        email: 'approved@example.test',
+        verified: true,
+        avatar: 'avatar-hash',
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      assert.equal(options.headers.Authorization, 'Bot private-bot-token');
+      return new Response(JSON.stringify({ pending: false }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  assert.equal(start.status, 302);
+  const authorization = new URL(start.headers.get('location'));
+  assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
+  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+  const state = authorization.searchParams.get('state');
+  assert.ok(state);
+  const initialCookies = cookieHeader(start);
+  const verifierFromCookie = initialCookies.match(/__Host-hso_oauth_verifier=([^;]+)/)?.[1];
+  assert.ok(verifierFromCookie);
+
+  const callback = await fetch(
+    baseUrl + '/auth/discord/callback?code=mock-code&state=' + encodeURIComponent(state),
+    { headers: { Cookie: initialCookies }, redirect: 'manual' },
+  );
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get('location'), '/');
+  assert.equal(receivedVerifier, verifierFromCookie);
+
+  const sessionCookie = cookieHeader(callback)
+    .split('; ')
+    .find((part) => part.startsWith('__Host-hso_session='));
+  assert.ok(sessionCookie);
+  const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /Approved Member/);
+  assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
+});
+
+test('denies first-time Discord accounts outside the private allowlist', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://members.example.test/auth/discord/callback',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '34567890123456789',
+        username: 'not-approved',
+        email: 'intruder@example.test',
+      }), { status: 200 });
+    }
+    throw new Error('Guild membership must not be checked for a rejected account.');
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  const authorization = new URL(start.headers.get('location'));
+  const callback = await fetch(
+    baseUrl + '/auth/discord/callback?code=mock-code&state=' +
+      encodeURIComponent(authorization.searchParams.get('state')),
+    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' },
+  );
+  assert.equal(callback.status, 403);
+  assert.equal(store.getUser('34567890123456789'), null);
 });
