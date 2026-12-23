@@ -96,6 +96,17 @@ The former Discord Activity has been removed. Its replacement is planned as a st
 
 ### Account sign-in and profiles
 
+The Discord OAuth2 authorization settings supplied for the app are:
+
+- **Client ID:** `1582977609359294616`
+- **Response type:** `code` (authorization code grant)
+- **Scopes:** `identify email`
+- **Currently supplied redirect URI:** `https://7df9da61.bots.kravn.org/`
+- **Authorization URL:** `https://discord.com/oauth2/authorize?client_id=1582977609359294616&response_type=code&redirect_uri=https%3A%2F%2F7df9da61.bots.kravn.org%2F&scope=identify+email`
+
+The web app must generate and validate a unique OAuth2 `state` value for each login attempt, even though the supplied static URL does not contain one. The redirect URI must be registered exactly in Discord Developer Portal and the same URI must be used when exchanging the authorization code. The supplied root redirect is provisional: when the new web app's routes are implemented, prefer a dedicated callback such as `/auth/discord/callback` and update both the Developer Portal registration and authorization URL together.
+
+- First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
 - The backend verifies membership in the configured Discord server before granting a session. Only the approved and verified accounts can access messaging or profiles.
