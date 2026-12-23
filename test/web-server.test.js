@@ -39,13 +39,38 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.equal(page.status, 200);
   const markup = await page.text();
   assert.match(markup, /HSoCrack/);
-  assert.match(markup, /#5865f2/);
-  assert.match(markup, /https:\/\/discord\.com\/assets\/d8680b1c1576ecc8\.svg/);
-  assert.match(page.headers.get('content-security-policy'), /https:\/\/discord\.com/);
+  assert.match(markup, /url\("\/assets\/login-background\.png"\)/);
+  assert.match(markup, /rgba\(253,63,87,\.17\)/);
+  assert.doesNotMatch(markup, /d8680b1c1576ecc8/);
+  assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 
   const missing = await fetch(baseUrl + '/not-a-route');
   assert.equal(missing.status, 404);
+});
+
+
+test('serves the custom login background from its configured image file', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-background-'));
+  const imagePath = path.join(directory, 'login-background.png');
+  const imageBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  fs.writeFileSync(imagePath, imageBytes);
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: { WEB_LOGIN_BACKGROUND_FILE: imagePath }, store });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/assets/login-background.png');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), imageBytes);
+
+  const head = await fetch(baseUrl + '/assets/login-background.png', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(imageBytes.length));
 });
 
 test('keeps Discord sign-in disabled until private credentials and an allowlist exist', async (context) => {
@@ -80,6 +105,13 @@ test('uses the registered Kravn Discord callback when the redirect URI setting i
     server.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
+
+  const home = await fetch(baseUrl + '/');
+  const pageMarkup = await home.text();
+  assert.match(pageMarkup, /class="button discord-button"/);
+  assert.match(pageMarkup, /Log In with Discord/);
+  assert.match(pageMarkup, /<svg class="discord-icon"/);
+  assert.match(pageMarkup, /#5865f2/);
 
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   assert.equal(response.status, 302);
