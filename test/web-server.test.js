@@ -46,6 +46,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /height:100dvh/);
   assert.match(markup, /overflow:hidden/);
   assert.match(markup, /width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible/);
+  assert.match(markup, /viewBox="0 0 25 24"/);
   assert.match(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
@@ -349,6 +350,40 @@ test('allows a direct GET to /auth/logout and clears the active session', async 
   assert.equal(response.headers.get('location'), '/');
   assert.match(response.headers.get('set-cookie'), /__Host-hso_session=.*Max-Age=0/);
   assert.equal(store.getUserForSession(rawSession), null);
+
+  const postUser = {
+    discordId: '67890123456789012',
+    username: 'post-logout-member',
+    globalName: 'Post Logout Member',
+    avatarUrl: '',
+  };
+  const postSession = 'test-session-token-for-post-logout';
+  store.saveUser(postUser);
+  store.createSession(postSession, postUser.discordId);
+  const postResponse = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=' + postSession,
+      Origin: 'https://7df9da61.bots.kravn.org',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(postResponse.status, 303);
+  assert.equal(postResponse.headers.get('location'), '/');
+  assert.equal(store.getUserForSession(postSession), null);
+
+  const blockedSession = 'test-session-token-for-invalid-origin';
+  store.createSession(blockedSession, postUser.discordId);
+  const blockedResponse = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=' + blockedSession,
+      Origin: 'https://attacker.example',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(blockedResponse.status, 403);
+  assert.notEqual(store.getUserForSession(blockedSession), null);
 
   const home = await fetch(baseUrl + '/', {
     headers: { Cookie: '__Host-hso_session=' + rawSession },
