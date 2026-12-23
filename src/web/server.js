@@ -59,6 +59,32 @@ function allowedUsernames(env) {
     .filter(Boolean));
 }
 
+function approvedGreetingNames(env) {
+  const raw = String(env.WEB_APPROVED_GREETING_NAMES || '').trim();
+  if (!raw) return new Map();
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('WEB_APPROVED_GREETING_NAMES must be a valid JSON object mapping Discord usernames to approved names.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('WEB_APPROVED_GREETING_NAMES must be a JSON object mapping Discord usernames to approved names.');
+  }
+
+  const names = new Map();
+  for (const [username, value] of Object.entries(parsed)) {
+    const key = normalizeUsername(username);
+    const name = String(value ?? '').trim();
+    if (!key || !name || name.length > 48) {
+      throw new Error('Each WEB_APPROVED_GREETING_NAMES entry must have a Discord username and a non-empty name of at most 48 characters.');
+    }
+    names.set(key, name);
+  }
+  return names;
+}
+
 function authConfiguration(env) {
   const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
@@ -66,8 +92,9 @@ function authConfiguration(env) {
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
   const usernames = allowedUsernames(env);
+  const greetingNames = approvedGreetingNames(env);
   return {
-    clientId, clientSecret, redirectUri, guildId, botToken, usernames,
+    clientId, clientSecret, redirectUri, guildId, botToken, usernames, greetingNames,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && usernames.size),
   };
 }
@@ -218,8 +245,9 @@ function stocktonGreeting(date = new Date()) {
   return 'Good Evening';
 }
 
-function dashboardPage(user, appIconUrl = '') {
+function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
+  const greetingName = escapeHtml(approvedName || 'Member');
   const username = escapeHtml(user.username || '');
   const appIconMarkup = appIconUrl
     ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
@@ -265,8 +293,8 @@ function dashboardPage(user, appIconUrl = '') {
     '<span class="dashboard-account-username">@' + username + '</span>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit">Log out</button></form>' +
     '</div></div></header><main class="dashboard-main">' +
-    '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + displayName + '">' +
-    escapeHtml(stocktonGreeting()) + ', ' + displayName + '</h1></div>' +
+    '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
+    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1></div>' +
     '</main></div><script type="module" src="/assets/web/heatwave.js"></script></body></html>';
 }
 
@@ -459,7 +487,10 @@ export function createWebServer({
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
       const appIconUrl = user ? await getBotAvatarUrl() : '';
-      const markup = user ? dashboardPage(user, appIconUrl) : page(null, config.ready);
+      const approvedName = user
+        ? config.greetingNames.get(normalizeUsername(user.username)) || 'Member'
+        : 'Member';
+      const markup = user ? dashboardPage(user, appIconUrl, approvedName) : page(null, config.ready);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : markup);
       return;
