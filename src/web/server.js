@@ -489,9 +489,11 @@ export function createWebServer({
     if (pathname === '/auth/logout' && (request.method === 'GET' || request.method === 'POST')) {
       if (request.method === 'POST') {
         const origin = request.headers.origin;
-        const host = request.headers.host;
         let sameOrigin = false;
-        try { sameOrigin = Boolean(origin && host && new URL(origin).host === host); } catch { /* Reject malformed Origin. */ }
+        try {
+          sameOrigin = Boolean(origin &&
+            new URL(origin).origin === new URL(DEFAULT_DISCORD_REDIRECT_URI).origin);
+        } catch { /* Reject malformed or untrusted Origin headers. */ }
         if (!sameOrigin) {
           response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
           response.end('Forbidden');
