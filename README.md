@@ -96,7 +96,7 @@ The former Discord Activity remains removed. A lightweight standalone member web
 
 The current page supports first-time Discord account linking. The app remains restricted to the approved group from the one configured Discord server; it is not an open-registration site. Email magic-link sign-in, passkeys, full profiles, and member messaging are follow-on stages.
 
-The login page keeps its original layout and styling; only the Discord login button uses Discord blue with the Discord logo. To add a custom background, put a PNG image in **`assets/web/login-background.png`** in the repository and push it to `main`. The server serves it at `/assets/login-background.png`. Until the image exists, the page falls back to its original dark gradient background.
+The login page keeps its original layout and styling; only the Discord login button uses Discord blue with the Discord logo. Its background uses the SVG already stored at **`assets/web/d8680b1c1576ecc8.svg`**, served at `/assets/web/d8680b1c1576ecc8.svg`. The existing dark gradient overlay remains unchanged.
 
 ### Account sign-in and profiles
 

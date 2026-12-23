@@ -204,7 +204,7 @@ function page(user, authReady, notice = '') {
     '<meta name="theme-color" content="#101014"><title>HSoCrack — Member Space</title>' +
     '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
-    '*{box-sizing:border-box}body{min-height:100vh;margin:0;display:grid;place-items:center;padding:26px;background-color:#101014;background-image:radial-gradient(ellipse at 50% 0%,rgba(253,63,87,.17),transparent 48%),url("/assets/login-background.png");background-position:center,center;background-size:auto,cover;background-repeat:no-repeat;background-attachment:scroll,fixed}' +
+    '*{box-sizing:border-box}body{min-height:100vh;margin:0;display:grid;place-items:center;padding:26px;background-color:#101014;background-image:radial-gradient(ellipse at 50% 0%,rgba(253,63,87,.17),transparent 48%),url("/assets/web/d8680b1c1576ecc8.svg");background-position:center,center;background-size:auto,cover;background-repeat:no-repeat;background-attachment:scroll,fixed}' +
     'main{width:min(100%,690px)}.top{display:flex;align-items:center;gap:12px;margin-bottom:52px;color:#b8b8c0;font-size:13px;letter-spacing:.08em;text-transform:uppercase}' +
     '.mark{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;color:white;background:linear-gradient(145deg,#ff526b,#d92349);font-weight:800;box-shadow:0 8px 30px rgba(253,63,87,.2)}' +
     '.eyebrow{color:#ff7185;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}h1{max-width:620px;margin:16px 0;font-size:clamp(42px,8vw,66px);line-height:.99;letter-spacing:-.065em;font-weight:720}' +
@@ -252,7 +252,7 @@ export function createWebServer({
 } = {}) {
   const config = authConfiguration(env);
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
-    path.join(process.cwd(), 'assets', 'web', 'login-background.png')));
+    path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
 
   function isRateLimited(ip, now = Date.now()) {
@@ -310,12 +310,12 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/assets/login-background.png' && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (pathname === '/assets/web/d8680b1c1576ecc8.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
       try {
         const stats = fs.statSync(loginBackgroundFile);
         if (!stats.isFile()) throw new Error('Login background is not a file.');
         response.writeHead(200, {
-          'Content-Type': 'image/png',
+          'Content-Type': 'image/svg+xml; charset=utf-8',
           'Content-Length': stats.size,
           'Cache-Control': 'public, max-age=3600',
         });
@@ -337,7 +337,7 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/assets/login-background.png' && request.method !== 'GET' && request.method !== 'HEAD') {
+    if (pathname === '/assets/web/d8680b1c1576ecc8.svg' && request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');
       return;

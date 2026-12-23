@@ -39,9 +39,9 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.equal(page.status, 200);
   const markup = await page.text();
   assert.match(markup, /HSoCrack/);
-  assert.match(markup, /url\("\/assets\/login-background\.png"\)/);
+  assert.match(markup, /url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /rgba\(253,63,87,\.17\)/);
-  assert.doesNotMatch(markup, /d8680b1c1576ecc8/);
+  assert.match(markup, /d8680b1c1576ecc8\.svg/);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 
@@ -50,10 +50,10 @@ test('serves the web health endpoint and member space page', async (context) => 
 });
 
 
-test('serves the custom login background from its configured image file', async (context) => {
+test('serves the repository SVG login background as an image', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-background-'));
-  const imagePath = path.join(directory, 'login-background.png');
-  const imageBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  const imagePath = path.join(directory, 'd8680b1c1576ecc8.svg');
+  const imageBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><rect width="2" height="2" fill="#5865f2"/></svg>');
   fs.writeFileSync(imagePath, imageBytes);
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const server = createWebServer({ env: { WEB_LOGIN_BACKGROUND_FILE: imagePath }, store });
@@ -63,12 +63,12 @@ test('serves the custom login background from its configured image file', async 
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const response = await fetch(baseUrl + '/assets/login-background.png');
+  const response = await fetch(baseUrl + '/assets/web/d8680b1c1576ecc8.svg');
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), imageBytes);
 
-  const head = await fetch(baseUrl + '/assets/login-background.png', { method: 'HEAD' });
+  const head = await fetch(baseUrl + '/assets/web/d8680b1c1576ecc8.svg', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), String(imageBytes.length));
 });
