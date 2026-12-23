@@ -185,7 +185,7 @@ function page(user) {
       (user.avatarUrl ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
         escapeHtml(String(user.globalName || user.username || 'H').slice(0, 1).toUpperCase())) +
       '</div><div class="account-text"><strong>' + escapeHtml(user.globalName || user.username) +
-      '</strong><span>Signed in with Discord</span></div></section>' +
+      '</strong><span>@' + escapeHtml(user.username || '') + '</span></div></section>' +
       '<form method="post" action="/auth/logout"><button class="secondary" type="submit">Sign out</button></form>'
     : '<a class="button discord-button" href="/auth/discord">' +
       '<svg class="discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
@@ -197,10 +197,10 @@ function page(user) {
     '<meta name="theme-color" content="#101014"><title>Discord Sign In</title>' +
     '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
-    '*{box-sizing:border-box}body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
-    'main{width:100%;min-height:100vh;display:grid;place-items:center;padding:24px}' +
+    '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{height:100vh;height:100dvh;min-height:0;display:grid;place-items:center;padding:0;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
+    'main{width:100%;height:100%;min-height:0;display:grid;place-items:center;padding:0}' +
     '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:0 20px;border:0;border-radius:13px;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}' +
-    '.button.discord-button{background:#5865f2}.button.discord-button:hover{background:#4752c4}.discord-icon{width:20px;height:20px;flex:0 0 20px}' +
+    '.button.discord-button{position:relative;width:240px;padding:0 48px;background:#5865f2}.button.discord-button:hover{background:#4752c4}.discord-icon{position:absolute;left:17px;top:50%;display:block;width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible;transform:translateY(-50%)}' +
     '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
     '</style></head><body><main>' + content + '</main></body></html>';
@@ -486,15 +486,17 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/auth/logout' && request.method === 'POST') {
-      const origin = request.headers.origin;
-      const host = request.headers.host;
-      let sameOrigin = false;
-      try { sameOrigin = Boolean(origin && host && new URL(origin).host === host); } catch { /* Reject malformed Origin. */ }
-      if (!sameOrigin) {
-        response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-        response.end('Forbidden');
-        return;
+    if (pathname === '/auth/logout' && (request.method === 'GET' || request.method === 'POST')) {
+      if (request.method === 'POST') {
+        const origin = request.headers.origin;
+        const host = request.headers.host;
+        let sameOrigin = false;
+        try { sameOrigin = Boolean(origin && host && new URL(origin).host === host); } catch { /* Reject malformed Origin. */ }
+        if (!sameOrigin) {
+          response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+          response.end('Forbidden');
+          return;
+        }
       }
       const cookies = parseCookies(request.headers.cookie);
       store.deleteSession(cookies[SESSION_COOKIE]);
