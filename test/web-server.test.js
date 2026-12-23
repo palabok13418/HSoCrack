@@ -37,7 +37,11 @@ test('serves the web health endpoint and member space page', async (context) => 
 
   const page = await fetch(baseUrl + '/');
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /HSoCrack · Member Space/);
+  const markup = await page.text();
+  assert.match(markup, /HSoCrack/);
+  assert.match(markup, /#5865f2/);
+  assert.match(markup, /https:\/\/discord\.com\/assets\/d8680b1c1576ecc8\.svg/);
+  assert.match(page.headers.get('content-security-policy'), /https:\/\/discord\.com/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 
   const missing = await fetch(baseUrl + '/not-a-route');
@@ -57,6 +61,33 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
   const response = await fetch(baseUrl + '/auth/discord');
   assert.equal(response.status, 503);
   assert.match(await response.text(), /Discord sign-in needs private OAuth/);
+});
+
+
+test('uses the registered Kravn Discord callback when the redirect URI setting is omitted', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-default-redirect-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+  };
+  const server = createWebServer({ env, store });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  assert.equal(response.status, 302);
+  const authorization = new URL(response.headers.get('location'));
+  assert.equal(
+    authorization.searchParams.get('redirect_uri'),
+    'https://7df9da61.bots.kravn.org/auth/discord/callback',
+  );
 });
 
 test('links an approved Discord account with one-time state and PKCE', async (context) => {
@@ -109,6 +140,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
   assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
+  assert.equal(authorization.searchParams.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
   const state = authorization.searchParams.get('state');
