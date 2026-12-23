@@ -38,10 +38,12 @@ test('serves the web health endpoint and member space page', async (context) => 
   const page = await fetch(baseUrl + '/');
   assert.equal(page.status, 200);
   const markup = await page.text();
-  assert.match(markup, /HSoCrack/);
-  assert.match(markup, /url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
-  assert.match(markup, /rgba\(253,63,87,\.17\)/);
-  assert.match(markup, /d8680b1c1576ecc8\.svg/);
+  assert.match(markup, /class="button discord-button"/);
+  assert.match(markup, /href="\/auth\/discord"/);
+  assert.match(markup, /Log In with Discord/);
+  assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
+  assert.match(markup, /place-items:center/);
+  assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 
@@ -85,7 +87,7 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
 
   const response = await fetch(baseUrl + '/auth/discord');
   assert.equal(response.status, 503);
-  assert.match(await response.text(), /Discord sign-in needs private OAuth/);
+  assert.match(await response.text(), /class="button discord-button"/);
 });
 
 
@@ -129,7 +131,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://members.example.test/auth/discord/callback',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -173,7 +175,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
   assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
-  assert.equal(authorization.searchParams.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
+  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://7df9da61.bots.kravn.org/');
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
   const state = authorization.searchParams.get('state');
@@ -183,7 +185,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.ok(verifierFromCookie);
 
   const callback = await fetch(
-    baseUrl + '/auth/discord/callback?code=mock-code&state=' + encodeURIComponent(state),
+    baseUrl + '/?code=mock-code&state=' + encodeURIComponent(state),
     { headers: { Cookie: initialCookies }, redirect: 'manual' },
   );
   assert.equal(callback.status, 302);
@@ -269,7 +271,7 @@ test('denies first-time Discord accounts outside the private allowlist', async (
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://members.example.test/auth/discord/callback',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -298,7 +300,7 @@ test('denies first-time Discord accounts outside the private allowlist', async (
   const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   const authorization = new URL(start.headers.get('location'));
   const callback = await fetch(
-    baseUrl + '/auth/discord/callback?code=mock-code&state=' +
+    baseUrl + '/?code=mock-code&state=' +
       encodeURIComponent(authorization.searchParams.get('state')),
     { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' },
   );
