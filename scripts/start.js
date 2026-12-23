@@ -58,10 +58,13 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 child.on('error', (error) => {
   console.error(`[runtime] Could not start bot process: ${error.message}`);
+  webServer.close();
   process.exitCode = 1;
 });
 
 child.on('exit', (code, signal) => {
+  // Do not leave Kravn's health check green if the Discord bot has stopped.
+  webServer.close();
   if (signal) {
     console.error(`[runtime] Bot process exited after ${signal}.`);
     process.exitCode = 1;
