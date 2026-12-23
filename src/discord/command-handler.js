@@ -71,7 +71,6 @@ export class CommandHandler {
     this.pendingWake = new Map();
     this.pendingSearches = new Map();
     this.liveLyricsDisplays = new Map();
-    this.testAnnouncementInProgress = false;
   }
 
   async canControl(member, action) {
@@ -695,61 +694,6 @@ export class CommandHandler {
       const member = interaction.member;
       const userId = interaction.user.id;
       let text;
-
-      if (name === 'test') {
-        if (this.store.state.settings.temporaryTestCommandUsed || this.testAnnouncementInProgress) {
-          throw new Error('The temporary /test command has already been used and is being retired.');
-        }
-        this.testAnnouncementInProgress = true;
-        try {
-          const message = interaction.options.getString('message', true).trim();
-          if (!message) throw new Error('Enter the announcement message you want posted.');
-          const channel = interaction.channel;
-          if (!channel?.isTextBased?.() || typeof channel.send !== 'function' ||
-              channel.guild?.id !== this.config.guildId()) {
-            throw new Error('Run /test in a regular text channel in the configured server.');
-          }
-
-          await channel.send({ content: message, allowedMentions: { parse: [] } });
-
-          let stateSaved = true;
-          try {
-            await this.store.update((state) => {
-              state.settings.temporaryTestCommandUsed = true;
-            });
-          } catch (error) {
-            stateSaved = false;
-            this.store.state.settings.temporaryTestCommandUsed = true;
-            console.error('[discord] Could not persist temporary /test retirement: ' +
-              sanitizeText(error?.message || error, 220));
-          }
-
-          let commandRemoved = false;
-          try {
-            if (interaction.guild?.commands && interaction.commandId) {
-              await interaction.guild.commands.delete(interaction.commandId);
-              commandRemoved = true;
-            }
-          } catch (error) {
-            console.warn('[discord] Could not immediately remove the temporary /test command: ' +
-              sanitizeText(error?.message || error, 220));
-          }
-
-          const retirement = commandRemoved
-            ? 'The temporary /test command has been removed.'
-            : 'The temporary /test command is disabled and will be removed during startup synchronization.';
-          const storageNote = stateSaved ? '' :
-            ' The announcement was posted, but the retirement flag could not be saved; check the bot storage before restarting.';
-          await interaction.editReply({
-            content: 'The announcement was posted in this channel. ' + retirement + storageNote,
-            embeds: [],
-            components: [],
-          });
-        } finally {
-          this.testAnnouncementInProgress = false;
-        }
-        return;
-      }
 
       if (name === 'lyrics') {
         const result = await this.execute('lyrics', { member, userId, source: 'slash' });
