@@ -451,7 +451,8 @@ export function createWebServer({
 
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
-      const appIconUrl = user ? await getBotAvatarUrl() : '';\n      const markup = user ? dashboardPage(user, appIconUrl) : page(null, config.ready);
+      const appIconUrl = user ? await getBotAvatarUrl() : '';
+      const markup = user ? dashboardPage(user, appIconUrl) : page(null, config.ready);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : markup);
       return;
