@@ -145,6 +145,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_APPROVED_GREETING_NAMES: '{"approved":"Alex"}',
     WEB_APP_DATA_FILE: path.join(directory, 'webapp.json'),
   };
   let receivedVerifier = '';
@@ -209,8 +210,10 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
   assert.equal(home.status, 200);
   const signedInMarkup = await home.text();
-  assert.match(signedInMarkup, /Approved Member/);
+  assert.match(signedInMarkup, /<h1 id="dashboard-greeting" data-name="Alex">Good (Morning|Afternoon|Evening), Alex<\/h1>/);
+  assert.match(signedInMarkup, /<strong class="dashboard-account-name">Approved Member<\/strong>/);
   assert.match(signedInMarkup, /@approved/);
+  assert.doesNotMatch(signedInMarkup, /data-name="Approved Member"/);
   assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
 });
 
