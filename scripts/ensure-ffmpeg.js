@@ -296,7 +296,7 @@ export async function ensureBundledFfmpeg({
       delete env.FFMPEG_BIN;
       logger.error?.('[ffmpeg] Could not install the verified Linux static build: ' +
         String(error?.message || error).slice(0, 240));
-      logger.error?.('[ffmpeg] Playback needs a working system FFmpeg command or a successful static Linux download. The bot will still start.');
+      logger.error?.('[ffmpeg] Playback needs a working system FFmpeg command or a successful static Linux download. The bot cannot start until a verified FFmpeg executable is available.');
       return null;
     }
   }
