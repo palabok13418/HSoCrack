@@ -26,7 +26,7 @@ export function parsePronounInput(input) {
   if (!raw) throw new Error('Enter at least one pronoun.');
   const pieces = raw.split(',').map((part) => part.trim());
   if (pieces.length > 4) throw new Error('Choose up to four options, separated by commas (example: he/him, they/them).');
-  if (pieces.some((part) => !part)) throw new Error('Separate each pronoun with one slash and do not leave an empty entry.');
+  if (pieces.some((part) => !part)) throw new Error('Separate each option with a comma and do not leave an empty entry.');
   const lookup = new Map(PRONOUN_OPTIONS.map((option) => [option.toLowerCase(), option]));
   const selected = pieces.map((piece) => {
     const match = lookup.get(piece.toLowerCase());
