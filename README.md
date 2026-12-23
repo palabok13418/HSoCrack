@@ -63,7 +63,7 @@ Say the command after the wake phrase, for example:
 - “Hey Bit, save.”
 - “Hey Bit, status.”
 
-If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is disabled by default for low-memory hosts. To enable it, set `VOICE_COMMANDS_ENABLED=true` and download the small ONNX model with:
+If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is disabled by default for low-memory hosts. On Kravn's small plan, keep `VOICE_COMMANDS_ENABLED=false`. On a host with enough memory, first install `sherpa-onnx-node@2.0.4`, then set `VOICE_COMMANDS_ENABLED=true` and download the small ONNX model with:
 
 ```bash
 npm run model:download
@@ -100,7 +100,7 @@ The HSoCrack Activities page at [https://7df9da61.bots.kravn.org/](https://7df9d
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).
-- `sherpa-onnx-node` and the small Vosk ONNX model for local voice recognition.
+- Local voice recognition is optional. It requires the `sherpa-onnx-node` native package and the small Vosk ONNX model; these are not installed by the base Kravn setup.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
