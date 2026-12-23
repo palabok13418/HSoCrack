@@ -28,12 +28,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   store.createSession(sessionToken, user.discordId);
 
   const fetchImpl = async (url, options = {}) => {
-    assert.equal(String(url), 'https://discord.com/api/v10/users/@me');
+    assert.equal(String(url), 'https://discord.com/api/v10/applications/@me');
     assert.equal(options.headers.Authorization, 'Bot test-discord-token');
     return new Response(JSON.stringify({
       id: '123456789012345678',
-      username: 'HSoCrack',
-      avatar: 'hsocrack-app-icon-hash',
+      name: 'HSoCrack',
+      icon: 'hsocrack-app-icon-hash',
     }), { status: 200 });
   };
 
