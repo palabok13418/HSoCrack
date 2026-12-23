@@ -276,10 +276,8 @@ function initializeHeatwave(canvas) {
   let height = 1;
 
   const colorData = new Float32Array(MAX_COLORS * 3);
-  const waveLength = 0;
   const introData = new Float32Array(2);
   const zeroWaves = new Float32Array(6);
-  const baseSettings = initial.settings;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
   const locateUniform = (name) => scene.uniforms[name];
@@ -386,26 +384,23 @@ function initializeHeatwave(canvas) {
     introData[0] = introProgress >= 1 ? 1000 : -0.6 + introEase * 10.6;
     introData[1] = introProgress >= 1 ? 0 : 1 - introEase;
     gl.uniform2fv(locateUniform('uIntro'), introData);
-
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
 
     const stillTransitioning = transitionStarted !== 0;
     const stillIntroducing = introProgress < 1;
-    if (!reduceMotion || stillTransitioning || stillIntroducing) {
-      raf = requestAnimationFrame(render);
-    } else {
-      raf = 0;
-      lastFrame = 0;
-    }
+    if (!reduceMotion || stillTransitioning || stillIntroducing) wake();
+    else lastFrame = 0;
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!alive || !visible || document.hidden || gl.isContextLost()) return;
+    render(now);
   }
 
   function wake() {
-    if (!raf && alive && visible && !document.hidden) {
-      raf = requestAnimationFrame((now) => {
-        raf = 0;
-        render(now);
-      });
-    }
+    if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
