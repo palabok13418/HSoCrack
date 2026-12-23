@@ -206,6 +206,52 @@ function page(user) {
     '</style></head><body><main>' + content + '</main></body></html>';
 }
 
+function dashboardPage(user) {
+  const displayName = escapeHtml(user.globalName || user.username || 'Member');
+  const username = escapeHtml(user.username || '');
+  const avatarMarkup = user.avatarUrl
+    ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="">'
+    : escapeHtml(String(user.globalName || user.username || 'H').slice(0, 1).toUpperCase());
+  const topProfile =
+    '<div class="dashboard-user"><div class="dashboard-avatar">' + avatarMarkup + '</div>' +
+    '<div class="dashboard-user-copy"><strong>' + displayName + '</strong><span>@' + username + '</span></div></div>';
+  const accountProfile =
+    '<div class="dashboard-profile"><div class="dashboard-avatar dashboard-avatar-large">' + avatarMarkup + '</div>' +
+    '<div><strong>' + displayName + '</strong><span>@' + username + '</span></div></div>';
+  const styles = '<style>' +
+    ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#f5f7fb}' +
+    '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body.dashboard-page{min-height:100dvh;background:#0e1729}' +
+    '#heatwave-canvas{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none}' +
+    '.dashboard-shell{position:relative;z-index:1;width:min(1440px,100%);height:100dvh;margin:0 auto;padding:clamp(16px,3vw,42px);display:flex;flex-direction:column}' +
+    '.dashboard-topbar{height:70px;flex:0 0 70px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 20px;border:1px solid rgba(222,235,255,.14);border-radius:18px;background:rgba(7,12,22,.54);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 16px 55px rgba(0,0,0,.16)}' +
+    '.dashboard-brand{display:flex;align-items:center;gap:12px;color:#f7f8fc;font-size:15px;font-weight:700;letter-spacing:.02em}.dashboard-brand-mark{width:32px;height:32px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.1);font-size:11px;letter-spacing:.06em}' +
+    '.dashboard-topbar-actions{display:flex;align-items:center;gap:22px}.dashboard-user{display:flex;align-items:center;gap:11px;min-width:0}.dashboard-avatar{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.11);color:#fff;font-size:16px;font-weight:700}.dashboard-avatar img{width:100%;height:100%;object-fit:cover}.dashboard-user-copy,.dashboard-profile>div:last-child{display:grid;gap:4px;min-width:0}.dashboard-user-copy strong{max-width:190px;overflow:hidden;color:#f6f7fb;font-size:13px;text-overflow:ellipsis;white-space:nowrap}.dashboard-user-copy span,.dashboard-profile span{color:rgba(232,239,250,.62);font-size:12px}' +
+    '.dashboard-signout-form{margin:0}.dashboard-signout{min-height:38px;padding:0 14px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:rgba(255,255,255,.08);color:#f4f6fb;font:600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.dashboard-signout:hover{background:rgba(255,255,255,.16)}' +
+    '.dashboard-main{width:100%;max-width:1160px;margin:0 auto;padding-top:clamp(48px,9vh,104px)}.dashboard-eyebrow{margin:0 0 13px;color:rgba(240,245,255,.68);font-size:10px;font-weight:700;letter-spacing:.2em}.dashboard-heading h1{margin:0;color:#fff;font-size:clamp(34px,5vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.03}.dashboard-heading p{margin:13px 0 0;color:rgba(238,243,252,.72);font-size:15px;line-height:1.6}' +
+    '.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:38px}.dashboard-card{min-height:184px;padding:24px;border:1px solid rgba(222,235,255,.16);border-radius:20px;background:rgba(8,14,26,.55);backdrop-filter:blur(23px);-webkit-backdrop-filter:blur(23px);box-shadow:0 22px 70px rgba(0,0,0,.18)}.dashboard-card-head{display:flex;align-items:center;justify-content:space-between;gap:14px}.dashboard-card-label{color:rgba(235,242,252,.62);font-size:10px;font-weight:700;letter-spacing:.16em}.dashboard-state{padding:6px 9px;border:1px solid rgba(160,220,190,.2);border-radius:999px;background:rgba(83,170,128,.12);color:#b8e8cb;font-size:9px;font-weight:700;letter-spacing:.1em}.dashboard-profile{display:flex;align-items:center;gap:16px;margin-top:27px}.dashboard-avatar-large{width:58px;height:58px;flex-basis:58px;font-size:22px}.dashboard-profile strong{color:#fff;font-size:16px;overflow-wrap:anywhere}.dashboard-profile span{font-size:13px}' +
+    '.dashboard-membership{display:flex;align-items:center;gap:15px;margin-top:27px}.dashboard-check{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border:1px solid rgba(160,220,190,.22);border-radius:15px;background:rgba(83,170,128,.14);color:#b8e8cb;font-size:20px}.dashboard-membership strong{color:#fff;font-size:15px}.dashboard-membership p{margin:7px 0 0;color:rgba(235,242,252,.65);font-size:12px;line-height:1.5}' +
+    '.heatwave-fallback #heatwave-canvas{display:none}.heatwave-fallback body.dashboard-page{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220}' +
+    '@media(max-width:680px){.dashboard-shell{padding:14px}.dashboard-topbar{height:62px;flex-basis:62px;padding:0 13px;border-radius:15px}.dashboard-topbar-actions{gap:12px}.dashboard-user-copy{display:none}.dashboard-signout{min-height:36px;padding:0 11px}.dashboard-main{padding-top:clamp(42px,8vh,68px)}.dashboard-grid{grid-template-columns:1fr;gap:12px;margin-top:26px}.dashboard-card{min-height:150px;padding:19px}.dashboard-profile,.dashboard-membership{margin-top:20px}}' +
+    '</style>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="theme-color" content="#0e1729"><title>Dashboard — HSoCrack</title>' +
+    styles + '</head><body class="dashboard-page">' +
+    '<canvas id="heatwave-canvas" aria-hidden="true"></canvas>' +
+    '<div class="dashboard-shell"><header class="dashboard-topbar">' +
+    '<div class="dashboard-brand"><span class="dashboard-brand-mark">HS</span><span>HSoCrack</span></div>' +
+    '<div class="dashboard-topbar-actions">' + topProfile +
+    '<form class="dashboard-signout-form" method="post" action="/auth/logout"><button class="dashboard-signout" type="submit">Sign out</button></form>' +
+    '</div></header><main class="dashboard-main">' +
+    '<div class="dashboard-heading"><p class="dashboard-eyebrow">MEMBER SPACE</p><h1>Dashboard</h1><p>Welcome back, ' + displayName + '.</p></div>' +
+    '<section class="dashboard-grid" aria-label="Dashboard overview">' +
+    '<article class="dashboard-card"><div class="dashboard-card-head"><span class="dashboard-card-label">DISCORD ACCOUNT</span><span class="dashboard-state">LINKED</span></div>' +
+    accountProfile + '</article>' +
+    '<article class="dashboard-card"><div class="dashboard-card-head"><span class="dashboard-card-label">SERVER MEMBERSHIP</span><span class="dashboard-state">VERIFIED</span></div>' +
+    '<div class="dashboard-membership"><span class="dashboard-check" aria-hidden="true">✓</span><div><strong>Member access active</strong><p>Your Discord server membership has been confirmed.</p></div></div></article>' +
+    '</section></main></div><script type="module" src="/assets/web/heatwave.js"></script></body></html>';
+}
+
 function parseAvatarUrl(user) {
   if (!user.avatar) return '';
   return 'https://cdn.discordapp.com/avatars/' + encodeURIComponent(user.id) + '/' +
@@ -270,7 +316,7 @@ export function createWebServer({
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com https://discord.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com https://discord.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     let requestUrl;
     try {
       requestUrl = new URL(request.url || '/', 'http://localhost');
@@ -319,6 +365,40 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/assets/web/heatwave.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const heatwaveScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'heatwave.js');
+      try {
+        const stats = fs.statSync(heatwaveScriptFile);
+        if (!stats.isFile()) throw new Error('Heatwave script is not a file.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=300',
+        });
+        if (request.method === 'HEAD') {
+          response.end();
+          return;
+        }
+        const stream = fs.createReadStream(heatwaveScriptFile);
+        stream.on('error', (error) => {
+          logger.warn('[web] Could not read the Heatwave script: ' + String(error?.message || error).slice(0, 160));
+          if (!response.headersSent) response.writeHead(404);
+          response.end();
+        });
+        stream.pipe(response);
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Heatwave script not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/heatwave.js' && request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Method not allowed');
+      return;
+    }
+
     if (pathname === '/assets/web/d8680b1c1576ecc8.svg' && request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');
@@ -330,7 +410,7 @@ export function createWebServer({
 
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
-      const markup = page(user, config.ready);
+      const markup = user ? dashboardPage(user) : page(null, config.ready);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : markup);
       return;
