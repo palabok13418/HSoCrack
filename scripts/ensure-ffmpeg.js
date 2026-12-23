@@ -108,6 +108,7 @@ async function installLinuxFfmpeg({
   spawn,
   fetchImpl,
   logger,
+  githubToken = '',
 }) {
   const markerPath = path.join(packageDirectory, '.hsocrack-ffmpeg-build');
   if (fs.existsSync(markerPath) &&
@@ -119,7 +120,6 @@ async function installLinuxFfmpeg({
     }
   }
 
-  const githubToken = String(env.GITHUB_RELEASE_TOKEN || env.GIT_TOKEN || '').trim();
   if (!githubToken) {
     throw new Error('The FFmpeg release is in the private HSoCrack repository. Set GITHUB_RELEASE_TOKEN in Kravn to the same read-only GitHub token used for the private repository (Contents: Read).');
   }
@@ -288,6 +288,7 @@ export async function ensureBundledFfmpeg({
         spawn,
         fetchImpl,
         logger,
+        githubToken: String(env.GITHUB_RELEASE_TOKEN || env.GIT_TOKEN || '').trim(),
       });
       env.FFMPEG_BIN = installed;
       return installed;
