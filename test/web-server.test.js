@@ -58,6 +58,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.ok(markup.includes('src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.ok(markup.includes('@font-face{font-family:"ABC Ginto Discord Nord";src:url("/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}'));
   assert.match(markup, /font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-weight:700/);
+  assert.match(markup, /\.button\.discord-button\{position:relative;width:260px;padding:0 48px;[^}]*font-weight:700\}\.button\.discord-button span\{white-space:nowrap\}/);
   assert.doesNotMatch(markup, /<svg class="discord-icon"/);
   assert.match(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
