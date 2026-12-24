@@ -113,8 +113,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
-  assert.match(dashboard, /id="dashboard-account-card"/);
+  assert.doesNotMatch(dashboard, /dashboard-account-card|dashboard-profile-row/);
+  assert.match(dashboard, /class="dashboard-account-identity"/);
   assert.match(dashboard, /id="manage-account-trigger"/);
+  assert.match(dashboard, /class="dashboard-manage-account-trigger"/);
   assert.match(dashboard, /src="icons\/settings-linear\.svg/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
   assert.match(dashboard, /aria-controls="dashboard-account-details"/);
@@ -122,8 +124,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
   const topbarMarkup = dashboard.slice(dashboard.indexOf('<header class="dashboard-topbar"'), dashboard.indexOf('</header>'));
   assert.match(topbarMarkup, /dashboard-account-trigger/);
-  assert.doesNotMatch(topbarMarkup, /manage-account-trigger|settings-linear\.svg/);
-  assert.match(dashboard, /id="dashboard-account-card-title">Account<\/h2>/);
+  assert.match(topbarMarkup, /dashboard-account-identity/);
+  assert.match(topbarMarkup, /dashboard-manage-account-trigger/);
+  assert.ok(topbarMarkup.indexOf('dashboard-account-identity') < topbarMarkup.indexOf('dashboard-manage-account-trigger'));
+  assert.match(dashboard, /\.dashboard-account-identity\{display:grid;gap:4px;min-width:0;max-width:190px;text-align:right\}/);
+  assert.match(dashboard, /\.dashboard-card\[hidden\]\{display:none!important\}/);
+  assert.match(dashboard, /id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden/);
   assert.match(dashboard, /id="account-panel-details"/);
   assert.match(dashboard, /id="account-panel-connections"/);
   assert.match(dashboard, /Log out/);

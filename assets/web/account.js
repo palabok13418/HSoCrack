@@ -21,6 +21,7 @@ function selectAccountSection(name, moveFocus = false) {
 
 function openAccountOverlay() {
   if (!overlay || !trigger) return;
+  setAvatarMenuOpen(false);
   overlay.hidden = false;
   overlay.setAttribute('aria-hidden', 'false');
   trigger.setAttribute('aria-expanded', 'true');
