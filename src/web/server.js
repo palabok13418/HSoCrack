@@ -534,8 +534,8 @@ const ACTIVITY_CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
-  "font-src 'self' data: https://fonts.gstatic.com https://raw.githubusercontent.com",
+  "connect-src 'self' https://font-cdn-hoster-mus-api.vercel.app",
+  "font-src 'self' data: https://fonts.gstatic.com https://raw.githubusercontent.com https://font-cdn-hoster-mus-api.vercel.app",
   "frame-ancestors https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://*.discordsays.com",
   "base-uri 'none'",
   "object-src 'none'",
@@ -580,8 +580,8 @@ function page(user) {
 
 
 const ACCOUNT_CUSTOMIZATION_STYLES = String.raw`/* Account Center appearance customization */
-body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-image:var(--hso-background-image,none);background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease,background-image .42s ease}
-body.dashboard-page.heatwave-fallback{background-color:var(--hso-background-color,#0b1220);background-image:var(--hso-background-image,radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%));}
+body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease}
+body.dashboard-page.heatwave-fallback{background-color:var(--hso-background-color,#0b1220);}
 body.dashboard-page *{font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important}
 #heatwave-canvas{transition:opacity .45s ease,filter .45s ease}
 body[data-hso-custom-background="true"] #heatwave-canvas{opacity:.22}
@@ -671,7 +671,27 @@ body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:hso-neon-pulse 3.
 @keyframes hso-chrome-shimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16)}}
 @keyframes hso-neon-pulse{0%,100%{box-shadow:0 0 12px rgba(0,242,255,.24)}50%{box-shadow:0 0 24px rgba(0,242,255,.5),0 0 32px rgba(255,0,190,.2)}}
 @media(max-width:720px){.customization-theme-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.customization-controls{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){body.dashboard-page,#heatwave-canvas,.customization-theme-choice{transition:none!important}body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger,body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon,body[data-hso-theme="y2k"] .account-tab[aria-selected="true"],body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:none!important}}`;
+@media(prefers-reduced-motion:reduce){body.dashboard-page,#heatwave-canvas,.customization-theme-choice{transition:none!important}body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger,body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon,body[data-hso-theme="y2k"] .account-tab[aria-selected="true"],body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:none!important}}
+
+/* MaterialGlass web port: tonal glass, beveled refraction, crisp rest states and spring-driven presses. */
+body[data-hso-theme="material-3-glass"]{--hso-m3-primary:#b9c9ff;--hso-m3-on-primary:#172448;--hso-m3-outline:rgba(220,230,255,.42);--hso-m3-shadow:rgba(4,10,26,.38)}
+body[data-hso-theme="material-3-glass"] .dashboard-topbar,body[data-hso-theme="material-3-glass"] .dashboard-card,body[data-hso-theme="material-3-glass"] .account-modal,body[data-hso-theme="material-3-glass"] .account-detail-card,body[data-hso-theme="material-3-glass"] .dashboard-account-details{border:1px solid var(--hso-m3-outline);border-radius:28px;background:linear-gradient(145deg,rgba(235,241,255,.27),rgba(125,155,220,.13) 38%,rgba(17,27,51,.78));-webkit-backdrop-filter:blur(2px) saturate(165%);backdrop-filter:blur(2px) saturate(165%);box-shadow:0 6px 18px var(--hso-m3-shadow),inset 0 1px 0 rgba(255,255,255,.72),inset 0 -1px 0 rgba(8,17,39,.38),inset 0 0 0 1px rgba(255,255,255,.08)}
+body[data-hso-theme="material-3-glass"] .dashboard-topbar:before,body[data-hso-theme="material-3-glass"] .dashboard-card:before,body[data-hso-theme="material-3-glass"] .account-detail-card:before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.38),transparent 25%,transparent 70%,rgba(164,198,255,.18));box-shadow:inset 0 1px 8px rgba(255,255,255,.16)}
+body[data-hso-theme="material-3-glass"] .account-tab,body[data-hso-theme="material-3-glass"] .customization-theme-choice,body[data-hso-theme="material-3-glass"] .customization-reset,body[data-hso-theme="material-3-glass"] .grades-button,body[data-hso-theme="material-3-glass"] .dashboard-grade-open{border:1px solid rgba(220,230,255,.38);border-radius:999px;background:linear-gradient(145deg,rgba(220,232,255,.22),rgba(92,119,176,.12));box-shadow:0 3px 8px rgba(4,10,26,.24),inset 0 1px 0 rgba(255,255,255,.5);transition:transform 420ms cubic-bezier(.2,.9,.2,1),border-radius 220ms cubic-bezier(.2,.9,.2,1),background 280ms ease,box-shadow 280ms ease}
+body[data-hso-theme="material-3-glass"] .account-tab[aria-selected="true"]{color:var(--hso-m3-on-primary);background:linear-gradient(145deg,rgba(224,233,255,.96),rgba(166,190,245,.86));border-color:rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(4,10,26,.2),inset 0 1px 0 #fff}
+body[data-hso-theme="material-3-glass"] button:active,body[data-hso-theme="material-3-glass"] a.dashboard-grade-open:active{transform:scale(1.08);border-radius:16px;transition-duration:120ms}
+body[data-hso-theme="material-3-glass"] .customization-theme-choice[aria-pressed="true"]{background:linear-gradient(145deg,rgba(224,233,255,.32),rgba(132,162,226,.2));border-color:rgba(236,243,255,.92)}
+.dashboard-shell{padding-left:max(env(safe-area-inset-left),clamp(10px,2.2vw,28px));padding-right:max(env(safe-area-inset-right),clamp(10px,2.2vw,28px))}.dashboard-topbar{width:100%;max-width:1440px;min-width:0}.dashboard-main{width:min(1100px,100%);max-width:1100px;padding-inline:clamp(0px,1vw,12px)}
+.dashboard-card,.account-modal,.account-modal-content,.account-panel,.customization-group,.customization-theme-choice{min-width:0;max-width:100%}.account-modal{width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - max(20px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)))}.account-modal-content{overflow:auto;overscroll-behavior:contain}
+.customization-controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.customization-theme-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.customization-field,.customization-control{min-width:0;max-width:100%}.dashboard-heading h1{font-size:clamp(1.8rem,4.4vw,3.5rem);overflow-wrap:anywhere}img,svg,video,canvas{max-width:100%}
+@media(max-width:900px){.dashboard-topbar{gap:12px;padding-inline:clamp(10px,2vw,18px)}.dashboard-main{width:100%}.account-modal{grid-template-columns:minmax(0,1fr)}.account-modal-nav{display:flex;overflow-x:auto;max-width:100%;gap:8px;scrollbar-width:thin}.account-modal-nav .account-tab{flex:0 0 auto;min-width:max-content}}
+@media(max-width:680px){.dashboard-shell{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}.dashboard-topbar{height:auto;min-height:60px;flex-basis:auto;border-radius:20px}.dashboard-main{padding-top:clamp(20px,4vh,34px)}.dashboard-widgets{gap:12px}.dashboard-card{padding:clamp(14px,3.8vw,22px);border-radius:20px}.account-modal{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);padding:clamp(12px,3vw,20px);border-radius:24px}.account-modal-content{padding:14px 2px}.account-detail-grid{grid-template-columns:minmax(0,1fr)}.customization-theme-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.dashboard-brand{gap:8px;font-size:12px}.dashboard-app-icon{width:34px;height:34px;flex-basis:34px}.dashboard-topbar{padding-inline:10px}.dashboard-account,.dashboard-account-trigger{width:42px;height:42px}.dashboard-account{flex-basis:42px}.dashboard-heading h1{font-size:clamp(1.65rem,8vw,2.25rem)}.dashboard-card-title{font-size:clamp(1rem,4.8vw,1.3rem)}.account-tab{min-height:42px;padding-inline:12px}.customization-theme-choice{grid-template-columns:64px minmax(0,1fr);gap:9px}.customization-theme-preview{width:64px}}
+@media(max-width:320px){.dashboard-brand span{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dashboard-topbar{gap:6px}.dashboard-account,.dashboard-account-trigger{width:38px;height:38px}.dashboard-account{flex-basis:38px}.account-modal{width:calc(100vw - 12px);padding:10px;border-radius:18px}.account-modal-header h2{font-size:18px}.account-tab{padding-inline:9px;font-size:11px}.customization-theme-choice{grid-template-columns:1fr}.customization-theme-preview{width:100%;height:48px}}
+@media(max-height:520px) and (orientation:landscape){.account-modal{max-height:calc(100dvh - 12px);overflow:auto}.account-modal-header{position:sticky;top:0;z-index:4}.dashboard-shell{padding-top:8px}.dashboard-main{padding-top:12px}}
+@media(hover:none){.customization-theme-choice:hover{transform:none}.customization-theme-choice:active{transform:scale(.985)}}
+@media(prefers-reduced-motion:reduce){body[data-hso-theme="material-3-glass"] button,body[data-hso-theme="material-3-glass"] a{transition:none!important}body[data-hso-theme="material-3-glass"] button:active,body[data-hso-theme="material-3-glass"] a:active{transform:none}}
+`;
 
 function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
@@ -807,19 +827,19 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<button class="customization-theme-choice" type="button" data-hso-theme-choice="cyberpunk" aria-pressed="false"><span class="customization-theme-preview preview-cyberpunk"></span><span class="customization-theme-copy"><strong>Cyberpunk</strong><small>Neon edges and luminous pulses</small></span></button>' +
     '<button class="customization-theme-choice" type="button" data-hso-theme-choice="retro-terminal" aria-pressed="false"><span class="customization-theme-preview preview-retro-terminal"></span><span class="customization-theme-copy"><strong>Retro Terminal</strong><small>Monochrome green and crisp borders</small></span></button>' +
     '</div>' +
-    '<p class="customization-credit">Material 3 (Glass) is a web interpretation inspired by <a href="https://github.com/Rahkeen/MaterialGlass" target="_blank" rel="noopener noreferrer">Rahkeen/MaterialGlass</a>, an MIT-licensed Android design exploration.</p></div>' +
+    '<p class="customization-credit">Material 3 (Glass) is a web port of the MaterialGlass design system by <a href="https://github.com/Rahkeen/MaterialGlass" target="_blank" rel="noopener noreferrer">Rahkeen/MaterialGlass</a> (MIT), adapted to browser rendering and responsive web surfaces.</p></div>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
     '<div class="customization-controls">' +
     '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
-    '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option><option value="inter">Inter (if installed)</option><option value="segoe">Segoe UI</option><option value="avenir">Avenir Next</option><option value="arial">Arial</option><option value="georgia">Georgia</option><option value="mono">Monospace</option></select></label>' +
-    '<label class="customization-field customization-file-field">Background image<input class="customization-file-input" id="hso-background-image" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select><small class="customization-field-note" id="hso-font-status" role="status">Loading fonts from your Font CDN…</small></label>' +
+    '<p class="customization-field-note">Background artwork is managed by HSoCrack. Members cannot upload files.</p>' +
     '</div>' +
-    '<div class="customization-actions"><button class="customization-reset" id="hso-background-clear" type="button">Remove background image</button><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
-    '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite">Your appearance preferences are saved in this browser. Background images are compressed locally and are never uploaded.</p></div>' +
+    '<div class="customization-actions"><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
+    '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite">Background artwork is supplied by HSoCrack. Members can customize its color but cannot upload files.</p></div>' +
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-customization-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-customization-font-cdn-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {

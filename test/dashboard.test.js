@@ -98,10 +98,15 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     assert.ok(dashboard.includes('data-hso-theme-choice="' + theme + '"'), theme);
   }
   assert.match(dashboard, /id="hso-background-color" type="color"/);
-  assert.match(dashboard, /id="hso-background-image" type="file"/);
+  assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);
+  assert.match(dashboard, /hso-font-status/);
+  assert.match(dashboard, /font-cdn-hoster-mus-api\.vercel\.app/);
   assert.match(dashboard, /id="hso-appearance-reset"/);
   assert.match(dashboard, /Rahkeen\/MaterialGlass/);
+  assert.match(dashboard, /web port of the MaterialGlass design system/);
+  assert.match(dashboard, /@media\(max-width:320px\)/);
+  assert.match(dashboard, /env\(safe-area-inset-left\)/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
   assert.match(dashboard, /--hso-background-color/);
   assert.match(dashboard, /hso-theme-arrive/);
@@ -181,7 +186,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-customization-20261224"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-customization-font-cdn-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
@@ -198,8 +203,10 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(moduleSource, /manage-account-overlay/);
   assert.match(moduleSource, /APPEARANCE_STORAGE_KEY/);
   assert.match(moduleSource, /hso-theme-changing/);
-  assert.match(moduleSource, /compressBackgroundImage/);
-  assert.match(moduleSource, /createImageBitmap/);
+  assert.match(moduleSource, /FONT_CDN_API/);
+  assert.match(moduleSource, /loadSiteFonts/);
+  assert.match(moduleSource, /font-cdn-hoster-mus-api\.vercel\.app/);
+  assert.doesNotMatch(moduleSource, /compressBackgroundImage|createImageBitmap|hso-background-image/);
   assert.match(moduleSource, /localStorage\.setItem/);
   assert.match(moduleSource, /data-hso-theme/);
   assert.match(moduleSource, /data-hso-theme-choice/);
