@@ -209,6 +209,6 @@ test('serves authenticated weather-aware greetings and caches Stockton weather a
   assert.match(localModelContent, /SmolLM2-135M-Instruct/);
   assert.match(localModelContent, /q4f16/);
   assert.match(localModelContent, /device: 'webgpu'/);
-  assert.doesNotMatch(localModelContent, /wasmPaths\\s*=/, 'leave ONNX Runtime WASM asset resolution on its own CDN defaults');
+  assert.doesNotMatch(localModelContent, /wasmPaths\s*=/, 'leave ONNX Runtime WASM asset resolution on its own CDN defaults');
   assert.match(localModelContent, /sanitizeGreetingContinuation/);
 });
