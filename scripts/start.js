@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { applyText2WavPatch } from './patch-text2wav.js';
 import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
-import '../src/config.js'; // Load the same private env files before resolving FFmpeg.
+import { config } from '../src/config.js'; // Load private env and share the bot's resolved state path.
 import { startWebServer } from '../src/web/server.js';
 
 const root = process.cwd();
 
 // Start the website immediately so Kravn's HTTP health check does not wait
 // for the first FFmpeg download or Discord startup sequence.
-const webServer = await startWebServer();
+const webServer = await startWebServer({ stateFile: config.stateFile });
 const env = { ...process.env };
 try {
   await applyText2WavPatch();
