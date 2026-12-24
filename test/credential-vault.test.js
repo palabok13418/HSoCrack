@@ -162,6 +162,8 @@ test('Jupiter credential API encrypts per member, rejects cross-origin writes, a
   });
   assert.equal(saved.status, 200);
   assert.equal((await saved.json()).connected, true);
+  assert.equal(fs.statSync(directory).mode & 0o777, 0o700);
+  assert.equal(fs.statSync(path.join(directory, 'webapp.json')).mode & 0o777, 0o600);
   const persisted = JSON.stringify(store.getUser(USER_A));
   assert.equal(persisted.includes('private-password'), false);
   assert.equal(persisted.includes('student@example.test'), false);
