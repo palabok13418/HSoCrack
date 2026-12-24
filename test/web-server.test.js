@@ -408,13 +408,44 @@ test('allows a direct GET to /auth/logout and clears the active session', async 
     method: 'POST',
     headers: {
       Cookie: '__Host-hso_session=' + postSession,
-      Origin: 'https://7df9da61.bots.kravn.org',
+      Origin: baseUrl,
+      'X-Forwarded-Proto': 'http',
     },
     redirect: 'manual',
   });
   assert.equal(postResponse.status, 303);
   assert.equal(postResponse.headers.get('location'), '/');
   assert.equal(store.getUserForSession(postSession), null);
+
+  const proxySession = 'test-session-token-for-proxied-logout';
+  store.createSession(proxySession, postUser.discordId);
+  const proxyResponse = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=' + proxySession,
+      Origin: 'https://members.hso.example',
+      'X-Forwarded-Host': 'members.hso.example',
+      'X-Forwarded-Proto': 'https',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(proxyResponse.status, 303);
+  assert.equal(proxyResponse.headers.get('location'), '/');
+  assert.equal(store.getUserForSession(proxySession), null);
+
+  const fetchMetadataSession = 'test-session-token-for-fetch-metadata-logout';
+  store.createSession(fetchMetadataSession, postUser.discordId);
+  const fetchMetadataResponse = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=' + fetchMetadataSession,
+      'Sec-Fetch-Site': 'same-origin',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(fetchMetadataResponse.status, 303);
+  assert.equal(fetchMetadataResponse.headers.get('location'), '/');
+  assert.equal(store.getUserForSession(fetchMetadataSession), null);
 
   const blockedSession = 'test-session-token-for-invalid-origin';
   store.createSession(blockedSession, postUser.discordId);
