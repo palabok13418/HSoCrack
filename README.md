@@ -96,7 +96,7 @@ A lightweight Node.js member web server starts from the main Kravn process befor
 
 ### Discord Activity — Now Playing
 
-The read-only Activity is served at **https://7df9da61.bots.kravn.org/activity**. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
+The read-only Activity is served at the host root when Discord loads its iframe (detected by Discord's `frame_id`, `instance_id`, and `platform` query parameters), and can also be previewed directly at **https://7df9da61.bots.kravn.org/activity**. Regular browser visits to `/` continue to show the existing member login/dashboard. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
 
 Artwork lookup follows BitChord's provider order: Mus-API's Apple Music artwork resolver supplies the high-resolution static cover and Apple motion artwork first; Tidal video covers and the community canvas index are fallback animated sources. Static artwork already attached to the bot track is a last-resort still image. `MUS_API_BASE_URL` is optional; it defaults to `https://mus-api.palabokmagtiis.workers.dev`.
 
@@ -104,7 +104,7 @@ The Activity uses the existing `DISCORD_CLIENT_ID` (default `1582977609359294616
 
 **Discord Developer Portal setup (required before launch):**
 
-1. Under **Activities → URL Mappings**, add `/` → `7df9da61.bots.kravn.org`. This maps the Activity page and same-origin API/media routes through Discord's proxy.
+1. Under **Activities → URL Mappings**, add `/` → `7df9da61.bots.kravn.org`. Discord launches the Activity at the mapped root; the server detects the Activity iframe query parameters so the public member web app at the ordinary root is unchanged. This also maps same-origin API/media routes through Discord's proxy.
 2. Add `/sdk` → `esm.sh`. The Activity loads the Embedded App SDK from `/sdk/@discord/embedded-app-sdk@2.5.0?bundle`.
 3. Under **Activities → Settings**, enable **Activities**. Discord automatically creates the default **Launch** Entry Point command.
 4. Under **OAuth2 → Redirects**, add the placeholder `https://127.0.0.1`. The Embedded App SDK handles returning the user to the Activity after authorization.
