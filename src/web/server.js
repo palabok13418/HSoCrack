@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { LyricMixerService } from '../services/lyric-mixer.js';
-import { ActivityArtworkService, safeActivityMediaUrl } from '../services/activity-artwork.js';
+import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import {
@@ -18,6 +18,11 @@ const SESSION_COOKIE = '__Host-hso_session';
 const STATE_COOKIE = '__Host-hso_oauth_state';
 const VERIFIER_COOKIE = '__Host-hso_oauth_verifier';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const SESSION_IDLE_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
+const ACTIVITY_MEDIA_TOKEN_TTL_MS = 2 * 60 * 1000;
+const WEB_STORE_FORMAT = 'hsocrack-encrypted-web-store-v1';
+const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 const DEFAULT_DISCORD_REDIRECT_URI = 'https://7df9da61.bots.kravn.org/';
@@ -60,9 +65,9 @@ function sameOriginRequest(request) {
 
   try {
     const suppliedOrigin = new URL(originHeader);
-    const forwardedHost = String(request.headers['x-forwarded-host'] || '')
-      .split(',', 1)[0].trim();
-    const requestHost = forwardedHost || String(request.headers.host || '').trim();
+    // X-Forwarded-Host is not a browser security boundary. Compare against
+    // Host, which the trusted reverse proxy must preserve for the public site.
+    const requestHost = String(request.headers.host || '').trim().toLowerCase();
     const forwardedProtocol = String(request.headers['x-forwarded-proto'] || '')
       .split(',', 1)[0].trim().toLowerCase();
     const requestProtocol = forwardedProtocol === 'http' || forwardedProtocol === 'https'
@@ -125,7 +130,20 @@ function approvedGreetingNames(env) {
 function authConfiguration(env) {
   const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
-  const redirectUri = DEFAULT_DISCORD_REDIRECT_URI;
+  const redirectUri = String(env.WEB_DISCORD_REDIRECT_URI || DEFAULT_DISCORD_REDIRECT_URI).trim();
+  let parsedRedirect;
+  try {
+    parsedRedirect = new URL(redirectUri);
+  } catch {
+    throw new Error('WEB_DISCORD_REDIRECT_URI must be a valid HTTPS URL on the HSoCrack Kravn hostname.');
+  }
+  if (parsedRedirect.protocol !== 'https:' ||
+      parsedRedirect.hostname !== '7df9da61.bots.kravn.org' ||
+      parsedRedirect.username || parsedRedirect.password ||
+      parsedRedirect.search || parsedRedirect.hash ||
+      !['/', '/auth/discord/callback'].includes(parsedRedirect.pathname)) {
+    throw new Error('WEB_DISCORD_REDIRECT_URI must use the approved HSoCrack HTTPS hostname and callback path.');
+  }
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
   const usernames = allowedUsernames(env);
@@ -136,39 +154,99 @@ function authConfiguration(env) {
   };
 }
 
+function deriveWebStoreKey(masterKey) {
+  return createHash('sha256')
+    .update('hsocrack:web-store-encryption:v1\0', 'utf8')
+    .update(String(masterKey), 'utf8')
+    .digest();
+}
+
 export class WebStore {
-  constructor(filePath = './data/webapp.json') {
+  constructor(filePath = './data/webapp.json', { encryptionKey = '' } = {}) {
     this.filePath = path.resolve(filePath);
+    this.encryptionKey = encryptionKey ? deriveWebStoreKey(encryptionKey) : null;
     this.state = { version: 1, users: {}, sessions: {} };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
     try { fs.chmodSync(path.dirname(this.filePath), 0o700); } catch { /* Host filesystem may not support POSIX modes. */ }
+    let migratePlaintext = false;
     try {
-      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
-      if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 ||
-          !parsed.users || typeof parsed.users !== 'object' ||
-          !parsed.sessions || typeof parsed.sessions !== 'object') {
+      const stored = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+      let parsed = stored;
+      if (stored?.format === WEB_STORE_FORMAT) {
+        if (!this.encryptionKey) {
+          throw new Error('WEB_CREDENTIAL_ENCRYPTION_KEY is required to open the encrypted web account store.');
+        }
+        const iv = Buffer.from(String(stored.iv || ''), 'base64');
+        const tag = Buffer.from(String(stored.tag || ''), 'base64');
+        const ciphertext = Buffer.from(String(stored.ciphertext || ''), 'base64');
+        if (iv.length !== 12 || tag.length !== 16 || !ciphertext.length) {
+          throw new Error('The encrypted web account store has an invalid envelope.');
+        }
+        const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey, iv);
+        decipher.setAAD(WEB_STORE_AAD);
+        decipher.setAuthTag(tag);
+        parsed = JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8'));
+      } else if (this.encryptionKey) {
+        migratePlaintext = true;
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1 ||
+          !parsed.users || typeof parsed.users !== 'object' || Array.isArray(parsed.users) ||
+          !parsed.sessions || typeof parsed.sessions !== 'object' || Array.isArray(parsed.sessions)) {
         throw new Error('Unsupported web account database format.');
       }
       this.state = parsed;
+      try { fs.chmodSync(this.filePath, 0o600); } catch { /* Host filesystem may not support POSIX modes. */ }
     } catch (error) {
       if (error.code !== 'ENOENT') {
         throw new Error('Could not read the private web account store: ' + error.message, { cause: error });
       }
     }
+    if (migratePlaintext) this.save();
     this.removeExpiredSessions();
   }
 
   save() {
-    const temporary = this.filePath + '.tmp';
-    fs.writeFileSync(temporary, JSON.stringify(this.state, null, 2), { mode: 0o600 });
-    fs.renameSync(temporary, this.filePath);
-    fs.chmodSync(this.filePath, 0o600);
+    const plaintext = Buffer.from(JSON.stringify(this.state, null, 2), 'utf8');
+    let serialized = plaintext.toString('utf8');
+    if (this.encryptionKey) {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', this.encryptionKey, iv);
+      cipher.setAAD(WEB_STORE_AAD);
+      const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+      serialized = JSON.stringify({
+        format: WEB_STORE_FORMAT,
+        iv: iv.toString('base64'),
+        tag: cipher.getAuthTag().toString('base64'),
+        ciphertext: ciphertext.toString('base64'),
+      });
+    }
+
+    const temporary = this.filePath + '.' + process.pid + '.' + randomBytes(6).toString('hex') + '.tmp';
+    const descriptor = fs.openSync(temporary, 'wx', 0o600);
+    try {
+      fs.writeFileSync(descriptor, serialized, 'utf8');
+      fs.fsyncSync(descriptor);
+    } finally {
+      fs.closeSync(descriptor);
+    }
+    try {
+      fs.renameSync(temporary, this.filePath);
+      fs.chmodSync(this.filePath, 0o600);
+    } catch (error) {
+      try { fs.unlinkSync(temporary); } catch {}
+      throw error;
+    }
+  }
+
+  destroy() {
+    this.encryptionKey?.fill(0);
   }
 
   removeExpiredSessions(now = Date.now()) {
     let changed = false;
     for (const [key, session] of Object.entries(this.state.sessions)) {
-      if (!session || Number(session.expiresAt) <= now) {
+      const lastSeenAt = Number(session?.lastSeenAt ?? session?.createdAt ?? 0);
+      if (!session || Number(session.expiresAt) <= now || now - lastSeenAt > SESSION_IDLE_TTL_MS) {
         delete this.state.sessions[key];
         changed = true;
       }
@@ -194,6 +272,7 @@ export class WebStore {
     this.state.sessions[tokenHash] = {
       discordId: String(discordId),
       createdAt: now,
+      lastSeenAt: now,
       expiresAt: now + SESSION_TTL_MS,
     };
     this.save();
@@ -204,10 +283,15 @@ export class WebStore {
     const tokenHash = digest(rawToken);
     const session = this.state.sessions[tokenHash];
     if (!session) return null;
-    if (Number(session.expiresAt) <= now) {
+    const lastSeenAt = Number(session.lastSeenAt ?? session.createdAt ?? 0);
+    if (Number(session.expiresAt) <= now || now - lastSeenAt > SESSION_IDLE_TTL_MS) {
       delete this.state.sessions[tokenHash];
       this.save();
       return null;
+    }
+    if (now - lastSeenAt >= SESSION_TOUCH_INTERVAL_MS) {
+      session.lastSeenAt = now;
+      this.save();
     }
     return this.getUser(session.discordId);
   }
@@ -431,7 +515,7 @@ async function discordFetch(url, options, fetchImpl) {
 
 export function createWebServer({
   env = process.env,
-  store = new WebStore(env.WEB_APP_DATA_FILE || './data/webapp.json'),
+  store: suppliedStore = null,
   fetchImpl = fetch,
   logger = console,
   lyricMixerService = null,
@@ -441,6 +525,12 @@ export function createWebServer({
   const config = authConfiguration(env);
   const credentialEncryptionKey = String(env.WEB_CREDENTIAL_ENCRYPTION_KEY || '').trim();
   const credentialVault = credentialEncryptionKey ? new CredentialVault(credentialEncryptionKey) : null;
+  const store = suppliedStore || new WebStore(env.WEB_APP_DATA_FILE || './data/webapp.json', {
+    encryptionKey: credentialEncryptionKey,
+  });
+  if (!credentialEncryptionKey) {
+    logger.warn?.('[web] WEB_CREDENTIAL_ENCRYPTION_KEY is not configured; member data is not encrypted at rest and Jupiter credential storage is disabled.');
+  }
   const jupiterAutomation = new JupiterAutomationService({ store, vault: credentialVault });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
@@ -452,6 +542,7 @@ export function createWebServer({
   const activityLyrics = new Map();
   const activityArtwork = new Map();
   const activitySessions = new Map();
+  const activityMediaTokens = new Map();
   const activityLyricsService = lyricMixerService || new LyricMixerService({ fetchImpl, timeoutMs: 1800 });
   const activityArtService = activityArtworkService || new ActivityArtworkService({
     fetchImpl,
@@ -477,11 +568,8 @@ export function createWebServer({
     }
   }
 
-  function activitySession(request, mediaQueryToken = '') {
-    // Native image/video elements cannot attach Authorization headers. Only the
-    // media proxy passes this query token; JSON and token-exchange routes remain
-    // header-authenticated. The value is the same short-lived Activity session.
-    const token = activityBearer(request) || String(mediaQueryToken || '').slice(0, 256);
+  function activitySession(request) {
+    const token = activityBearer(request);
     if (!token) return null;
     const key = digest(token);
     const session = activitySessions.get(key);
@@ -491,6 +579,43 @@ export function createWebServer({
       return null;
     }
     return session;
+  }
+
+  function issueActivityMediaToken(session, trackId) {
+    const key = String(trackId);
+    const now = Date.now();
+    const existing = session.mediaTokens?.get(key);
+    if (existing && existing.expiresAt > now + 30_000) return existing.token;
+    if (existing) activityMediaTokens.delete(digest(existing.token));
+
+    const token = randomBytes(32).toString('base64url');
+    const record = {
+      userId: session.userId,
+      trackId: key,
+      expiresAt: Math.min(session.expiresAt, now + ACTIVITY_MEDIA_TOKEN_TTL_MS),
+    };
+    if (!session.mediaTokens) session.mediaTokens = new Map();
+    session.mediaTokens.set(key, { token, expiresAt: record.expiresAt });
+    activityMediaTokens.set(digest(token), record);
+    for (const [hash, entry] of activityMediaTokens) {
+      if (entry.expiresAt <= now) activityMediaTokens.delete(hash);
+    }
+    while (activityMediaTokens.size > 1000) {
+      activityMediaTokens.delete(activityMediaTokens.keys().next().value);
+    }
+    return token;
+  }
+
+  function activityMediaTicket(token, trackId) {
+    if (!token || String(token).length > 128) return null;
+    const hash = digest(token);
+    const record = activityMediaTokens.get(hash);
+    if (!record) return null;
+    if (record.expiresAt <= Date.now() || record.trackId !== String(trackId)) {
+      activityMediaTokens.delete(hash);
+      return null;
+    }
+    return record;
   }
 
   function startActivityLyrics(track) {
@@ -771,6 +896,7 @@ export function createWebServer({
   }
 
   const server = createServer({ maxHeaderSize: 16 * 1024 }, async (request, response) => {
+    try {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -1119,6 +1245,7 @@ export function createWebServer({
           userId: String(user.id),
           username: String(user.username || ''),
           expiresAt: Date.now() + ttlSeconds * 1000,
+          mediaTokens: new Map(),
         });
         while (activitySessions.size > 300) activitySessions.delete(activitySessions.keys().next().value);
 
@@ -1160,14 +1287,17 @@ export function createWebServer({
       const lyricsEntry = startActivityLyrics(track);
       const artworkEntry = startActivityArtwork(track);
       const queryTrackId = encodeURIComponent(track.id);
+      const mediaTicket = artworkEntry.result?.staticUrl || artworkEntry.result?.animatedUrl
+        ? issueActivityMediaToken(session, track.id)
+        : '';
       sendJson(response, 200, {
         ...snapshot,
         artworkState: artworkEntry.status,
         staticArtworkUrl: artworkEntry.result?.staticUrl
-          ? '/api/activity/media/static?trackId=' + queryTrackId + '&session=' + encodeURIComponent(activityBearer(request) || '')
+          ? '/api/activity/media/static?trackId=' + queryTrackId + '&ticket=' + encodeURIComponent(mediaTicket)
           : '',
         motionArtworkUrl: artworkEntry.result?.animatedUrl
-          ? '/api/activity/media/motion?trackId=' + queryTrackId + '&session=' + encodeURIComponent(activityBearer(request) || '')
+          ? '/api/activity/media/motion?trackId=' + queryTrackId + '&ticket=' + encodeURIComponent(mediaTicket)
           : '',
         motionArtworkSource: artworkEntry.result?.source || null,
         lyricsStatus: lyricsEntry.status,
@@ -1178,13 +1308,12 @@ export function createWebServer({
 
     if ((pathname === '/api/activity/media/static' || pathname === '/api/activity/media/motion') &&
         (request.method === 'GET' || request.method === 'HEAD')) {
-      const session = activitySession(request, requestUrl.searchParams.get('session'));
-      if (!session) {
-        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_SESSION' });
+      const requestedTrackId = String(requestUrl.searchParams.get('trackId') || '').slice(0, 200);
+      const ticket = activityMediaTicket(requestUrl.searchParams.get('ticket'), requestedTrackId);
+      if (!ticket) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_MEDIA' });
         return;
       }
-
-      const requestedTrackId = String(requestUrl.searchParams.get('trackId') || '').slice(0, 200);
       const snapshot = readActivityPlayback(activityStateFile);
       if (!requestedTrackId || !snapshot.playing || String(snapshot.track?.id) !== requestedTrackId) {
         sendJson(response, 404, { ok: false, error: 'ARTWORK_NOT_FOUND' });
@@ -1208,14 +1337,18 @@ export function createWebServer({
         const headers = { Accept: pathname.endsWith('/static') ? 'image/avif,image/webp,image/*,*/*;q=0.8' : 'video/mp4,video/*;q=0.9,*/*;q=0.8' };
         const range = String(request.headers.range || '').trim();
         if (range && pathname.endsWith('/motion')) headers.Range = range;
-        const upstream = await fetchImpl(safeUrl, {
+        const upstream = await fetchSafeActivityResource(fetchImpl, safeUrl, {
           method: request.method,
           headers,
-          redirect: 'follow',
-          signal: AbortSignal.timeout(20_000),
-        });
+        }, 20_000);
         const finalUrl = safeActivityMediaUrl(upstream.url || safeUrl);
-        if (!upstream.ok || !finalUrl) {
+        const upstreamType = String(upstream.headers.get('content-type') || '')
+          .split(';', 1)[0].trim().toLowerCase();
+        const validMediaType = !upstreamType ||
+          (pathname.endsWith('/static')
+            ? /^image\/(?:avif|gif|jpe?g|png|webp)$/.test(upstreamType)
+            : /^video\/(?:mp4|webm|quicktime|x-m4v)$/.test(upstreamType));
+        if (!upstream.ok || !finalUrl || !validMediaType) {
           try { await upstream.body?.cancel(); } catch {}
           response.writeHead(upstream.status >= 400 ? upstream.status : 502, {
             'Content-Type': 'text/plain; charset=utf-8',
@@ -1228,7 +1361,7 @@ export function createWebServer({
         const responseHeaders = {
           'Content-Type': upstream.headers.get('content-type') ||
             (pathname.endsWith('/static') ? 'image/jpeg' : 'video/mp4'),
-          'Cache-Control': 'private, max-age=300',
+          'Cache-Control': 'private, max-age=60',
           'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
         };
         for (const name of ['content-length', 'content-range']) {
@@ -1595,12 +1728,24 @@ export function createWebServer({
     }
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(request.method === 'HEAD' ? undefined : 'Not found');
+    } catch (error) {
+      // Never log URLs, request headers/bodies, authorization, or bearer values.
+      logger.error?.('[web] Request handler failed: ' + String(error?.name || 'Error').slice(0, 80));
+      if (response.headersSent || response.writableEnded) {
+        response.destroy();
+        return;
+      }
+      sendJson(response, 500, { ok: false, error: 'INTERNAL_SERVER_ERROR' });
+    }
   });
   server.headersTimeout = 10_000;
   server.requestTimeout = 30_000;
   server.keepAliveTimeout = 5_000;
   server.maxHeadersCount = 50;
-  server.on('close', () => credentialVault?.destroy());
+  server.on('close', () => {
+    credentialVault?.destroy();
+    store.destroy?.();
+  });
   return server;
 }
 

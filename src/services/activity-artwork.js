@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only; Activity artwork resolver ported from BitChord's CanvasRepository provider order.
+import { isIP } from 'node:net';
+
 const DEFAULT_MUS_API_BASE = 'https://mus-api.palabokmagtiis.workers.dev';
 const TIDAL_SEARCH = 'https://api.tidal.com/v1/search';
 const TIDAL_EMBED_TOKEN = 'vNVdglQOjFJJGG2U';
@@ -18,26 +20,67 @@ export function normalizeActivityCatalogText(value) {
 }
 
 function isPrivateHost(host) {
-  const value = String(host || '').toLowerCase();
+  const value = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (!value || value === 'localhost' || value.endsWith('.localhost') ||
       value.endsWith('.local') || value.endsWith('.internal')) return true;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) {
-    const parts = value.split('.').map(Number);
-    return parts[0] === 10 || parts[0] === 127 || parts[0] === 0 ||
-      (parts[0] === 169 && parts[1] === 254) ||
-      (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
-      (parts[0] === 192 && parts[1] === 168);
+  const family = isIP(value);
+  if (family === 4) {
+    const [a, b, c] = value.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 0 || b === 168)) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113);
   }
-  return value === '::1' || value.startsWith('fc') || value.startsWith('fd') || value.startsWith('fe80:');
+  if (family === 6) {
+    return value === '::' || value === '::1' ||
+      value.startsWith('fc') || value.startsWith('fd') ||
+      /^fe[89ab]/.test(value) || /^fec[0-9a-f]:/.test(value) ||
+      value.startsWith('2001:db8:') || value.startsWith('2002:') ||
+      value.includes('::ffff:');
+  }
+  return false;
 }
 
 export function safeActivityMediaUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    if (url.protocol !== 'https:' || url.username || url.password || isPrivateHost(url.hostname)) return '';
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        (url.port && url.port !== '443') || isPrivateHost(url.hostname)) return '';
     return url.toString();
   } catch {
     return '';
+  }
+}
+
+export async function fetchSafeActivityResource(fetchImpl, input, options = {}, timeoutMs = 12_000) {
+  let currentUrl = safeActivityMediaUrl(input);
+  if (!currentUrl) throw new Error('UNSAFE_ACTIVITY_RESOURCE_URL');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref?.();
+  const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+  try {
+    for (let redirects = 0; redirects <= 3; redirects += 1) {
+      const response = await fetchImpl(currentUrl, {
+        ...options,
+        signal: controller.signal,
+        redirect: 'manual',
+      });
+      if (!redirectStatuses.has(response.status)) return response;
+      const location = response.headers.get('location');
+      try { await response.body?.cancel(); } catch {}
+      if (!location || redirects === 3) throw new Error('ACTIVITY_RESOURCE_REDIRECT_LIMIT');
+      let nextUrl = '';
+      try { nextUrl = safeActivityMediaUrl(new URL(location, currentUrl).toString()); } catch {}
+      if (!nextUrl) throw new Error('UNSAFE_ACTIVITY_RESOURCE_REDIRECT');
+      currentUrl = nextUrl;
+    }
+    throw new Error('ACTIVITY_RESOURCE_REDIRECT_LIMIT');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -66,18 +109,7 @@ function exactTrackMatch(gotTitle, gotArtists, wantedTitle, wantedArtist) {
 }
 
 async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 12_000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  timer.unref?.();
-  try {
-    return await fetchImpl(url, {
-      ...options,
-      signal: controller.signal,
-      redirect: 'follow',
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchSafeActivityResource(fetchImpl, url, options, timeoutMs);
 }
 
 async function responseJson(fetchImpl, url, options = {}, timeoutMs = 12_000) {

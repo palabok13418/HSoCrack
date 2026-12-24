@@ -283,15 +283,43 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(snapshot.lyrics.provider, 'BiniLyrics');
   assert.equal(snapshot.lyrics.tokens.length, 3);
   assert.equal(snapshot.artworkState, 'ready');
-  assert.match(snapshot.staticArtworkUrl, /^\/api\/activity\/media\/static\?trackId=playing-track&session=/);
+  assert.match(snapshot.staticArtworkUrl, /^\/api\/activity\/media\/static\?trackId=playing-track&ticket=/);
+  assert.doesNotMatch(snapshot.staticArtworkUrl, /session=|activity-code|discord-user-access/);
 
-  // Native img/video requests cannot add Authorization; the short-lived
-  // Activity session is carried only by the same-origin media URL.
+  // Native img/video elements receive a short-lived, track-scoped media
+  // capability rather than the broader Activity session bearer token.
   const media = await fetch(baseUrl + snapshot.staticArtworkUrl);
   assert.equal(media.status, 200);
   assert.equal(media.headers.get('content-type'), 'image/jpeg');
   assert.equal(await media.text(), 'cover-bytes');
+  const stolenSessionToken = snapshot.staticArtworkUrl.replace(
+    /ticket=[^&]+/,
+    'ticket=' + encodeURIComponent(credentials.session_token),
+  );
+  const rejectedMedia = await fetch(baseUrl + stolenSessionToken);
+  assert.equal(rejectedMedia.status, 401);
 
   assert.ok(requests.some((entry) => entry.url === 'https://discord.com/api/oauth2/token'));
   assert.ok(requests.some((entry) => entry.url === 'https://discord.com/api/v10/guilds/guild-123/members/member-123'));
+});
+
+
+test('rejects an Activity media redirect to a private or loopback address', async () => {
+  const { fetchSafeActivityResource } = await import('../src/services/activity-artwork.js');
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), redirect: options.redirect });
+    return new Response(null, {
+      status: 302,
+      headers: { location: 'https://127.0.0.1/admin' },
+    });
+  };
+  await assert.rejects(
+    fetchSafeActivityResource(fetchImpl, 'https://cdn.example.test/cover.jpg'),
+    /UNSAFE_ACTIVITY_RESOURCE_REDIRECT/,
+  );
+  assert.deepEqual(calls, [{
+    url: 'https://cdn.example.test/cover.jpg',
+    redirect: 'manual',
+  }]);
 });

@@ -177,7 +177,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://7df9da61.bots.kravn.org/',
+    'https://7df9da61.bots.kravn.org/auth/discord/callback',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
@@ -435,21 +435,21 @@ test('requires same-origin POST to /auth/logout and clears the active session', 
   assert.equal(postResponse.headers.get('location'), '/');
   assert.equal(store.getUserForSession(postSession), null);
 
-  const proxySession = 'test-session-token-for-proxied-logout';
+  const proxySession = 'test-session-token-for-untrusted-forwarded-host';
   store.createSession(proxySession, postUser.discordId);
   const proxyResponse = await fetch(baseUrl + '/auth/logout', {
     method: 'POST',
     headers: {
       Cookie: '__Host-hso_session=' + proxySession,
+      Host: new URL(baseUrl).host,
       Origin: 'https://members.hso.example',
       'X-Forwarded-Host': 'members.hso.example',
       'X-Forwarded-Proto': 'https',
     },
     redirect: 'manual',
   });
-  assert.equal(proxyResponse.status, 303);
-  assert.equal(proxyResponse.headers.get('location'), '/');
-  assert.equal(store.getUserForSession(proxySession), null);
+  assert.equal(proxyResponse.status, 403);
+  assert.notEqual(store.getUserForSession(proxySession), null);
 
   const fetchMetadataSession = 'test-session-token-for-fetch-metadata-logout';
   store.createSession(fetchMetadataSession, postUser.discordId);
