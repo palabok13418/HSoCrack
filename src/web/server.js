@@ -390,7 +390,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
-    '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=dashboard-align-20261224"></script></body></html>';
+    '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=stockton-random-updates-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
