@@ -94,7 +94,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /href="https:\/\/login\.jupitered\.com\/"[^>]*>Open Jupiter Ed<\/a>/);
   assert.doesNotMatch(dashboard, /Weather data by Open-Meteo|dashboard-weather-credit|open-meteo\.com/);
   assert.match(dashboard, /margin:0 auto/);
-  assert.match(dashboard, /position:absolute;left:0;right:0;top:auto;bottom:0/);
+  assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-bottom-20261223"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
