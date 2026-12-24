@@ -1,4 +1,3 @@
-import { DiscordSDK } from '/sdk/@discord/embedded-app-sdk@2.5.0?bundle';
 import { BitChordMeshBackdrop } from './mesh-backdrop.js';
 
 // Use BitChord-PC's actual am-lyrics renderer. HSoCrack supplies the provider
@@ -11,12 +10,14 @@ const lyricsLibraryReady = import('/sdk/@uimaxbai/am-lyrics@1.8.2/am-lyrics.js?b
   });
 
 const clientId = document.body.dataset.clientId;
-const sdk = new DiscordSDK(clientId);
+let sdk = null;
 const els = {
   mesh: document.getElementById('mesh-backdrop'),
   player: document.getElementById('full-screen-player'),
   layout: document.getElementById('player-layout'),
   empty: document.getElementById('empty-state'),
+  emptyTitle: document.getElementById('empty-title'),
+  emptyDetail: document.getElementById('empty-detail'),
   artFrame: document.getElementById('artwork-frame'),
   glow: document.getElementById('artwork-glow'),
   staticArt: document.getElementById('static-artwork'),
@@ -44,6 +45,7 @@ let displayedMotionUrl = '';
 let lyricsSheet = null;
 let lyricsFadeScroller = null;
 let lyricsFadeHandler = null;
+const LYRIC_FONT = '"BitChord SF Pro Display", "DM Sans", system-ui, sans-serif';
 
 function formatTime(milliseconds) {
   const seconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
@@ -107,22 +109,42 @@ function tokensToTtml(tokens) {
 async function prepareLyricsElement() {
   const ready = await lyricsLibraryReady;
   if (!ready || !els.lyrics.shadowRoot) return false;
+  await Promise.race([
+    Promise.all([
+      document.fonts.load('700 28px ' + LYRIC_FONT),
+      document.fonts.load('400 28px ' + LYRIC_FONT),
+    ]),
+    new Promise((resolve) => window.setTimeout(resolve, 1500)),
+  ]).catch(() => undefined);
   if (!lyricsSheet) {
     lyricsSheet = new CSSStyleSheet();
     lyricsSheet.replaceSync(
       '.lyrics-footer{visibility:hidden!important;pointer-events:none!important;}' +
       '.lyrics-header{visibility:hidden!important;pointer-events:none!important;}' +
-      ':host([data-full]) .lyrics-container {' +
-      '--lyplus-font-size-base:34px;--am-lyrics-line-height:1.28;' +
-      '--am-lyrics-line-spacing:calc(34px * .7);--lyrics-scroll-padding-top:30%;' +
-      '--am-lyrics-inline-padding:0px;}' +
-      ':host([data-full]) .lyrics-line{filter:none!important;}'
+      ':host(:not([data-light])) .lyrics-line:not(.active):not(.pre-active):not(.lyrics-activest):not(.post-active-line):not(.next-active-line)' +
+      ':not(.prev-2):not(.prev-3):not(.next-2):not(.next-3):not(.lyrics-gap){opacity:.58;}' +
+      ':host(:not([data-light])){--lyplus-text-secondary:color-mix(in srgb,var(--lyplus-lyrics-palette),transparent 28%);}' +
+      ':host([data-full]) .lyrics-container{' +
+      '--lyplus-font-size-base:var(--bitchord-lyric-size,34px);' +
+      '--am-lyrics-line-height:1.28;' +
+      '--am-lyrics-line-spacing:calc(var(--bitchord-lyric-size,34px)*.7);' +
+      '--lyrics-scroll-padding-top:30%;--am-lyrics-inline-padding:0px;}' +
+      '.lyrics-container{--am-lyrics-line-height:1.28;}' +
+      '.background-vocal-container{line-height:1.28;}' +
+      '.lyrics-syllable.no-chars,.progress-text{padding-block:.22em;margin-block:-.22em;}' +
+      ':host([no-blur]) .lyrics-line{filter:none!important;}'
     );
   }
   const root = els.lyrics.shadowRoot;
   if (root && !root.adoptedStyleSheets.includes(lyricsSheet)) {
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, lyricsSheet];
   }
+  els.lyrics.fontFamily = LYRIC_FONT;
+  els.lyrics.highlightColor = '#ffffff';
+  els.lyrics.interpolate = true;
+  els.lyrics.autoScroll = true;
+  els.lyrics.noBlur = false;
+  els.lyrics.style.setProperty('--bitchord-lyric-size', window.matchMedia('(max-width: 767px)').matches ? '24px' : '34px');
   const scroller = root?.querySelector('.lyrics-container');
   if (scroller && scroller !== lyricsFadeScroller) {
     if (lyricsFadeScroller && lyricsFadeHandler) {
@@ -221,10 +243,11 @@ function setArtwork(data) {
     els.motionArt.removeAttribute('data-ready');
   }
 }
-function showEmpty(message = 'Nothing playing right now') {
+function showEmpty(message = 'Nothing playing right now', detail = '') {
   els.layout.hidden = true;
   els.empty.hidden = false;
-  els.empty.textContent = message;
+  if (els.emptyTitle) els.emptyTitle.textContent = message;
+  if (els.emptyDetail) els.emptyDetail.textContent = detail;
   clearArtwork();
   mesh.setArtwork('');
   mesh.setPlaying(false);
@@ -238,7 +261,20 @@ async function renderSnapshot(data) {
   latestSnapshot = data;
   snapshotReceivedAt = performance.now();
   if (!data.playing || !data.track) {
-    showEmpty();
+    const sourceStatus = String(data.sourceStatus || 'idle');
+    const details = {
+      state_file_missing: 'The bot playback state file was not found. The Activity now uses the exact state path configured for the bot.',
+      state_file_unavailable: 'The configured playback state path is not a readable file.',
+      state_file_unreadable: 'The playback state file could not be read or parsed. Check the web process logs.',
+      state_file_too_large: 'The playback state file exceeded the Activity safety limit.',
+      track_metadata_unavailable: 'HSoCrack has a current item, but its title and artist metadata could not be read.',
+    };
+    showEmpty(
+      sourceStatus === 'idle' ? 'Nothing playing right now' : 'HSoCrack playback not detected',
+      details[sourceStatus] || (sourceStatus === 'idle'
+        ? 'HSoCrack is connected, but there is no current track.'
+        : 'Playback source status: ' + sourceStatus)
+    );
     return;
   }
   els.empty.hidden = true;
@@ -275,13 +311,24 @@ async function requestJson(url, options = {}) {
       ...(options.headers || {}),
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || 'Activity request failed (' + response.status + ').');
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Activity request failed (' + response.status + ').');
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 async function authenticate() {
-  await sdk.ready();
+  if (!sdk) throw new Error('Discord Activity SDK was not initialized.');
+  await Promise.race([
+    sdk.ready(),
+    new Promise((_, reject) => window.setTimeout(() => reject(new Error(
+      'Discord Activity handshake timed out. Check the / and /sdk URL mappings.'
+    )), 15000)),
+  ]);
   const authorization = await sdk.commands.authorize({
     client_id: clientId,
     response_type: 'code',
@@ -308,7 +355,10 @@ async function poll() {
     await renderSnapshot(snapshot);
   } catch (error) {
     console.warn('[activity] Playback sync failed:', error);
-    showEmpty('Waiting for HSoCrack playback');
+    const message = error?.status === 401
+      ? 'The Discord Activity session is no longer authorized.'
+      : 'The Activity could not read HSoCrack playback.';
+    showEmpty(message, String(error?.message || error).slice(0, 220));
   } finally {
     pollTimer = window.setTimeout(poll, 1000);
   }
@@ -331,13 +381,26 @@ window.addEventListener('pagehide', () => {
 });
 async function start() {
   try {
+    showEmpty('Connecting to Discord', 'Loading the Discord Embedded App SDK…');
+    const params = new URLSearchParams(window.location.search);
+    const platform = String(params.get('platform') || '').toLowerCase();
+    if (!params.has('frame_id') || !params.has('instance_id') ||
+        !['desktop', 'mobile'].includes(platform)) {
+      throw new Error('Discord did not pass frame_id, instance_id, and a desktop/mobile platform. Check the root URL mapping and launch the Activity from Discord.');
+    }
+    if (!clientId) throw new Error('The Discord application client ID is missing from the Activity page.');
+    const { DiscordSDK } = await import('/sdk/@discord/embedded-app-sdk@2.5.0?bundle');
+    sdk = new DiscordSDK(clientId);
+    showEmpty('Connecting to HSoCrack', 'Authorizing this Discord server member…');
     await authenticate();
+    console.info('[activity] Discord SDK authenticated; reading HSoCrack playback state.');
+    showEmpty('Checking HSoCrack playback', 'Waiting for the shared bot state file…');
     await prepareLyricsElement();
     await poll();
     animationFrame = requestAnimationFrame(tick);
   } catch (error) {
     console.warn('[activity] Discord connection failed:', error);
-    showEmpty('Unable to connect to Discord Activity');
+    showEmpty('Unable to connect to Discord Activity', String(error?.message || error).slice(0, 260));
   }
 }
 start();
