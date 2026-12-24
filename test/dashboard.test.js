@@ -81,7 +81,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Account Details/);
   assert.match(dashboard, /Connections/);
   assert.match(dashboard, /dashboard-member@example\.com/);
-  assert.match(dashboard, /Email address shared with HSoCrack by Discord\./);
+  assert.match(dashboard, /Email address associated with this account\./);
   assert.doesNotMatch(dashboard, /Verified by Discord|No verified email shared/);
   assert.match(dashboard, /\.dashboard-account-name\{display:block;width:100%;max-width:none;[^}]*text-align:left/);
   assert.match(dashboard, /\.dashboard-account-username\{display:block;width:100%;[^}]*text-align:left/);
@@ -219,8 +219,9 @@ test('serves the Heatwave background and greeting module', async (context) => {
 
 test('uses one Jupiter save form for initial linking and subsequent credential updates', () => {
   const source = fs.readFileSync(new URL('../assets/web/jupiter.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /jupiter-edit|editButton/);
-  assert.match(source, /form\\.hidden = false/);
-  assert.match(source, /method: 'PUT'/);
-  assert.doesNotMatch(source, /form\\.reset\\(\\)/);
+  assert.equal(source.includes('jupiter-edit'), false);
+  assert.equal(source.includes('editButton'), false);
+  assert.equal(source.includes('form.hidden = false'), true);
+  assert.equal(source.includes("method: 'PUT'"), true);
+  assert.equal(source.includes('form.reset()'), false);
 });
