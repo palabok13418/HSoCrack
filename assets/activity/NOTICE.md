@@ -1,12 +1,16 @@
 # HSoCrack Discord Activity — third-party notices
 
-**Modified on 2026-12-23.** The HSoCrack Discord Activity is a web-native adaptation of the Now Playing presentation in:
+**Modified on 2026-12-23.** The HSoCrack Discord Activity directly adapts the full-screen Now Playing composition and artwork presentation from:
 
 - TeamBitChord / BitChord-PC — https://github.com/TeamBitChord/BitChord-PC
+  - Adapted source: `app/src/shell/FullScreenPlayer.tsx`, `app/src/shell/MeshBackdrop.tsx`, and `app/src/lib/meshPalette.ts`.
 - kushagrasinghx / BitChord — https://github.com/kushagrasinghx/BitChord
+  - Animated-artwork provider order and source matching.
 
-The player presentation is adapted for an embedded Discord call and omits BitChord-PC's playback, queue, favorite, device, and desktop window controls. The animated-cover lookup follows the provider approach in BitChord's CanvasRepository: Apple Music first, then Tidal, then the community canvas index. Spotify Canvas is not used because the upstream Android implementation requires a listener-specific Spotify session.
+The source composition retains BitChord-PC's two-column layout, artwork sizing and treatment, artwork-derived animated WebGL mesh backdrop, track metadata hierarchy, scrubber proportions, and full-screen lyric presentation. Unrelated playback, queue, favorite, device, desktop, and window controls are omitted for the Discord Activity.
 
-Both upstream projects are distributed under GNU GPL version 3.0. The derivative Activity component is provided under GPL-3.0-only; see [LICENSE-GPL-3.0.txt](./LICENSE-GPL-3.0.txt). The HSoCrack bot and unrelated web app code retain their existing repository terms.
+Lyrics are rendered with [am-lyrics](https://github.com/uimaxbai/am-lyrics) (MPL-2.0). HSoCrack supplies its existing syllable-timed provider results as TTML; the Activity does not use the lyric component's provider search.
+
+The BitChord-PC-derived Activity component is provided under GPL-3.0-only; see [LICENSE-GPL-3.0.txt](./LICENSE-GPL-3.0.txt). am-lyrics remains under its separate MPL-2.0 license; see the upstream project and its license file. The HSoCrack bot and unrelated web app code retain their existing repository terms.
 
 This Activity is not affiliated with or endorsed by BitChord, Apple, Tidal, Spotify, or Discord.
