@@ -18,6 +18,7 @@ function setStatus(message, state = '') {
 function statusMessage(code) {
   const messages = {
     needs_school_details: 'Update your Jupiter login with the school name, city, and region code before checking grades.',
+    UNAUTHORIZED: 'Your HSoCrack sign-in has expired or is no longer valid. Sign in again, then refresh this page before checking Jupiter.',
     browser_unavailable: 'The private browser is not available on this server yet. Your saved grades are unchanged.',
     browser_error: 'The private browser could not complete the check. Your saved grades are unchanged.',
     credentials_unavailable: 'The saved Jupiter login could not be decrypted. Update your login details.',

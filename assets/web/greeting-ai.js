@@ -87,7 +87,6 @@ async function getGreetingPipeline() {
       const { pipeline, env } = await import(TRANSFORMERS_URL);
       env.useBrowserCache = true;
       env.allowRemoteModels = true;
-      env.backends.onnx.wasm.wasmPaths = TRANSFORMERS_URL + '/dist/';
 
       return pipeline('text-generation', MODEL_ID, {
         dtype: MODEL_DTYPE,
