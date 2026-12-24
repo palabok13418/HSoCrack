@@ -578,8 +578,8 @@ export function createWebServer({
     if (failedAttempts.size > 5000) {
       for (const [key, value] of failedAttempts) {
         if (value.until <= now) failedAttempts.delete(key);
-        if (failedAttempts.size <= 4000) break;
       }
+      while (failedAttempts.size > 5000) failedAttempts.delete(failedAttempts.keys().next().value);
     }
   }
 
@@ -592,8 +592,8 @@ export function createWebServer({
     if (apiRateLimits.size > 5000) {
       for (const [candidate, value] of apiRateLimits) {
         if (value.until <= now) apiRateLimits.delete(candidate);
-        if (apiRateLimits.size <= 4000) break;
       }
+      while (apiRateLimits.size > 5000) apiRateLimits.delete(apiRateLimits.keys().next().value);
     }
     return entry.count <= limit;
   }
