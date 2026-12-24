@@ -1,5 +1,6 @@
 const heading = document.getElementById('dashboard-greeting');
 const weatherLine = document.getElementById('dashboard-weather');
+const localUpdateLine = document.getElementById('dashboard-local-update');
 let pending = false;
 
 async function refreshGreeting() {
@@ -17,6 +18,26 @@ async function refreshGreeting() {
     if (typeof data.message === 'string' && data.message) {
       heading.textContent = data.message;
     }
+    if (data.localUpdate && typeof data.localUpdate.text === 'string' && typeof data.localUpdate.url === 'string') {
+      const target = new URL(data.localUpdate.url);
+      if (target.protocol === 'https:' &&
+          ['estockton.com', 'www.estockton.com', 'stocktonia.org', 'www.stocktonia.org'].includes(target.hostname)) {
+        const link = document.createElement('a');
+        link.href = target.toString();
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = data.localUpdate.text;
+        localUpdateLine.replaceChildren(link);
+        localUpdateLine.hidden = false;
+      } else {
+        localUpdateLine.replaceChildren();
+        localUpdateLine.hidden = true;
+      }
+    } else {
+      localUpdateLine.replaceChildren();
+      localUpdateLine.hidden = true;
+    }
+
     if (data.weather) {
       const temperature = Number.isFinite(Number(data.weather.temperatureF))
         ? Math.round(Number(data.weather.temperatureF)) + '°F'
