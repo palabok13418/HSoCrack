@@ -41,6 +41,8 @@ function statusMessage(code) {
 }
 
 function renderConnection(data) {
+  const connected = Boolean(data.connected);
+  window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));
   if (!data.vaultConfigured) {
     form.hidden = true;
     checkButton.hidden = true;
@@ -52,8 +54,6 @@ function renderConnection(data) {
     return;
   }
 
-  const connected = Boolean(data.connected);
-  window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));
   form.hidden = connected;
   editButton.hidden = !connected;
   disconnectButton.hidden = !connected;
@@ -82,6 +82,7 @@ async function loadConnection() {
       headers: { accept: 'application/json' },
     });
     if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected: false } }));
       setStatus('Sign in again to manage your Jupiter connection.', 'warning');
       return;
     }

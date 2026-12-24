@@ -139,6 +139,7 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   assert.match(jupiterScript, /method: 'DELETE'/);
   assert.match(jupiterScript, /api\/jupiter\/check/);
   assert.match(jupiterScript, /hso:grades-updated/);
+  assert.match(jupiterScript, /hso:jupiter-connection/);
   assert.match(jupiterScript, /passwordInput.value = ''/);
   assert.match(jupiterScript, /credentials: 'same-origin'/);
   assert.match(jupiterScript, /Your HSoCrack sign-in has expired or is no longer valid/);
