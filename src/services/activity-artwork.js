@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only; Activity artwork resolver ported from BitChord's CanvasRepository provider order.
 const DEFAULT_MUS_API_BASE = 'https://mus-api.palabokmagtiis.workers.dev';
 const TIDAL_SEARCH = 'https://api.tidal.com/v1/search';
 const TIDAL_EMBED_TOKEN = 'vNVdglQOjFJJGG2U';
@@ -140,7 +141,7 @@ export class ActivityArtworkService {
   }
 
   async resolve(track) {
-    const result = { staticUrl: '', animatedUrl: '', source: null };
+    const result = { staticUrl: imageUrl(track.artworkUrl), animatedUrl: '', source: null };
     const apple = await this.fromApple(track).catch(() => null);
     if (apple?.staticUrl) result.staticUrl = apple.staticUrl;
     if (apple?.animatedUrl) {
