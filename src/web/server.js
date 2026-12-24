@@ -1047,6 +1047,10 @@ export function createWebServer({
     }
 
     if (pathname === '/api/activity/token' && request.method === 'POST') {
+      if (!sameOriginRequest(request)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
       let body;
       try {
         body = await readActivityJsonBody(request);
