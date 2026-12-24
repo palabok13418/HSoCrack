@@ -243,10 +243,22 @@ backgroundColorInput?.addEventListener('input', () => {
   if (/^#[0-9a-f]{6}$/i.test(color)) updateAppearance({ backgroundColor: color });
 });
 
-siteFontSelect?.addEventListener('change', () => {
-  const siteFont = siteFontSelect.value;
-  if (siteFont === 'system' || availableSiteFonts.has(siteFont)) updateAppearance({ siteFont }, { animate: true });
-});
+async function selectSiteFont(siteFont) {
+  if (siteFont === 'system') { updateAppearance({ siteFont }, { animate: true }); return; }
+  const font = availableSiteFonts.get(siteFont);
+  if (!font) return;
+  try {
+    if (!document.fonts.check('16px "' + siteFont.replace(/["\\]/g, '') + '"')) {
+      const face = new FontFace(siteFont, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
+        { style: 'normal', weight: '400', display: 'swap' });
+      document.fonts.add(await face.load());
+    }
+    updateAppearance({ siteFont }, { animate: true });
+  } catch {
+    setAppearanceStatus('That font could not be loaded from your Font CDN. The previous font is still active.', 'error');
+  }
+}
+siteFontSelect?.addEventListener('change', () => selectSiteFont(siteFontSelect.value));
 async function loadSiteFonts() {
   if (!siteFontSelect) return;
   try {
@@ -262,13 +274,11 @@ async function loadSiteFonts() {
     }
     for (const [family, font] of unique) {
       availableSiteFonts.set(family, font);
-      const face = new FontFace(family, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
-        { style: 'normal', weight: '400', display: 'swap' });
-      document.fonts.add(await face.load());
       const option = document.createElement('option'); option.value = family; option.textContent = family; siteFontSelect.append(option);
     }
     if (appearance.siteFont !== 'system' && availableSiteFonts.has(appearance.siteFont)) {
-      siteFontSelect.value = appearance.siteFont; applyAppearance();
+      siteFontSelect.value = appearance.siteFont;
+      await selectSiteFont(appearance.siteFont);
     } else if (appearance.siteFont !== 'system') {
       appearance.siteFont = 'system'; saveAppearance(); applyAppearance();
     }
