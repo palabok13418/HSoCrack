@@ -234,7 +234,6 @@ async function renderSnapshot(data) {
     activeTrackId = trackId;
     lyricKey = '';
     clearArtwork();
-    mesh.setArtwork('');
   }
   els.title.textContent = String(track.title || 'Unknown track');
   els.artist.textContent = String(track.artist || '');
