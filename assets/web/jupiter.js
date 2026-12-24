@@ -42,7 +42,6 @@ function statusMessage(code) {
 
 function renderConnection(data) {
   if (!data.vaultConfigured) {
-    window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected: Boolean(data.connected) } }));
     form.hidden = true;
     checkButton.hidden = true;
     editButton.hidden = true;
@@ -54,6 +53,7 @@ function renderConnection(data) {
   }
 
   const connected = Boolean(data.connected);
+  window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));
   form.hidden = connected;
   editButton.hidden = !connected;
   disconnectButton.hidden = !connected;

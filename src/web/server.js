@@ -598,11 +598,11 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="account-overlay-backdrop" data-account-close></div>' +
     '<section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="manage-account-title" aria-describedby="manage-account-subtitle">' +
     '<header class="account-modal-header"><div><h2 class="account-modal-title" id="manage-account-title">Manage account</h2><p class="account-modal-subtitle" id="manage-account-subtitle">Manage your sign-in details and connected services.</p></div><button class="account-modal-close" id="account-overlay-close" type="button" aria-label="Close account settings"><img src="/icons/close-circle-linear.svg" alt=""></button></header>' +
-    '<div class="account-modal-body"><nav class="account-modal-nav" aria-label="Account settings sections">' +
+    '<div class="account-modal-body"><nav class="account-modal-nav" role="tablist" aria-label="Account settings sections">' +
     '<button class="account-tab" type="button" id="account-tab-details" data-account-tab="details" role="tab" aria-selected="true" aria-controls="account-panel-details"><img src="/icons/user-circle-linear.svg" alt=""><span>Account Details</span></button>' +
     '<button class="account-tab" type="button" id="account-tab-connections" data-account-tab="connections" role="tab" aria-selected="false" aria-controls="account-panel-connections" tabindex="-1"><img src="/icons/link-linear.svg" alt=""><span>Connections</span></button>' +
     '</nav><div class="account-modal-content">' +
-    '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" aria-labelledby="account-tab-details">' +
+    '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
     '<h3 class="account-section-heading">Account Details</h3><p class="account-section-description">Your Discord identity and the sign-in security options available to this account.</p>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/user-circle-linear.svg" alt="">Discord account</h4><p class="account-detail-value">' + displayName + '</p><p class="account-detail-note">@' + username + '</p></div>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/letter-linear.svg" alt="">Email</h4>' +
@@ -613,7 +613,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/key-linear.svg" alt="">Passkeys</h4><p class="account-detail-note">Add up to five passkeys to use your device's built-in security or a hardware key.</p><span class="account-feature-status">0 of 5 · Not available yet</span></div>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Authenticator app verification is planned as an additional sign-in security option.</p><span class="account-feature-status">Not set up</span></div>' +
     '</div></section>' +
-    '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" aria-labelledby="account-tab-connections" hidden>' +
+    '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
     '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><h3 id="jupiter-connection-title">Jupiter Ed</h3><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
     '<p><a class="account-footer-button" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p>' +
     '<p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p>' +

@@ -4,6 +4,7 @@ const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
 const panels = [...document.querySelectorAll('[data-account-panel]')];
 const gradesCard = document.getElementById('dashboard-grades');
+const dashboardShell = document.querySelector('.dashboard-shell');
 
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
@@ -21,6 +22,10 @@ function openAccountOverlay() {
   overlay.setAttribute('aria-hidden', 'false');
   trigger.setAttribute('aria-expanded', 'true');
   document.body.classList.add('account-overlay-open');
+  if (dashboardShell) {
+    dashboardShell.inert = true;
+    dashboardShell.setAttribute('aria-hidden', 'true');
+  }
   selectAccountSection('details');
   closeButton?.focus();
 }
@@ -31,6 +36,10 @@ function closeAccountOverlay() {
   overlay.setAttribute('aria-hidden', 'true');
   trigger?.setAttribute('aria-expanded', 'false');
   document.body.classList.remove('account-overlay-open');
+  if (dashboardShell) {
+    dashboardShell.inert = false;
+    dashboardShell.removeAttribute('aria-hidden');
+  }
   trigger?.focus();
 }
 
@@ -84,4 +93,5 @@ window.addEventListener('hso:jupiter-connection', (event) => {
 
 window.addEventListener('pagehide', () => {
   document.body.classList.remove('account-overlay-open');
+  if (dashboardShell) dashboardShell.inert = false;
 }, { once: true });
