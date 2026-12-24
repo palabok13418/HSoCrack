@@ -96,7 +96,7 @@ A lightweight Node.js member web server starts from the main Kravn process befor
 
 ### Dashboard greeting
 
-The dashboard keeps its weather and Stockton community/news update in their own lines. Its greeting is a separate, locally generated message using **SmolLM2-135M-Instruct** with the Q4F16 ONNX weights (about **118 MB**, Apache-2.0). The model is downloaded once per browser profile and cached by the browser; text generation runs on the member's device through WebGPU, not on Kravn and not through a hosted inference API. The greeting prompt contains only the display name and time-of-day salutation. Browsers without WebGPU or a working model download keep the clean time-based salutation. Model files are not committed to this repository.
+The dashboard uses a fixed library of exactly **200 handcrafted greetings**: ten variations for each of five weather categories across four Stockton local-time periods. The server selects a greeting using Stockton's current weather from Open-Meteo and the `America/Los_Angeles` time zone. Each greeting is 5–10 words and uses the member's first name. No local AI model, browser inference, Stockton news feed, or community-events feed is used. If live weather is unavailable, the dashboard uses a neutral time-based fallback rather than guessing the conditions.
 
 ### Discord Activity — Now Playing
 

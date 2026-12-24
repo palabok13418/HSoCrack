@@ -68,7 +68,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
   assert.match(dashboard, /#heatwave-canvas\{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100dvh;pointer-events:none\}/);
   assert.match(dashboard, /body\.dashboard-page\{[^}]*background-attachment:fixed/);
-  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (morning|afternoon|evening|night), Jordan\.<\/h1>/);
+  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (morning|afternoon|evening|night), Jordan\./);
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
   assert.match(dashboard, /id="manage-account-overlay" hidden/);
@@ -101,10 +101,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes('@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}'));
   assert.match(dashboard, /height:100dvh/);
   assert.match(dashboard, /\.dashboard-heading h1\{[^}]*text-align:left/);
-  assert.match(dashboard, /\.dashboard-weather\{[^}]*text-align:left/);
-  assert.match(dashboard, /id="dashboard-local-update" hidden/);
-  assert.match(dashboard, /\.dashboard-local-update\{margin:9px 0 0/);
-  assert.ok(dashboard.includes("greeting.js?v=smollm2-local-20261224"));
+  assert.doesNotMatch(dashboard, /dashboard-weather|dashboard-local-update/);
+  assert.ok(dashboard.includes("greeting.js?v=stockton-weather-greetings-200-20261224"));
   assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden>/);
   assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
   assert.match(dashboard, /id="dashboard-grades-status">No grades saved<\/span>/);
@@ -212,8 +210,7 @@ test('serves the Heatwave background and greeting module', async (context) => {
   assert.match(script, /America\/Los_Angeles/);
   assert.match(script, /#243440/);
   assert.match(script, /#F2B866/);
-  assert.match(script, /initializeDashboardControls/);
-  assert.match(script, /stocktonGreeting/);
+  assert.doesNotMatch(script, /initializeDashboardControls|stocktonGreeting/);
   assert.match(script, /setInterval/);
   assert.doesNotMatch(script, /dashboard-account-details|is-rippling/);
   assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));

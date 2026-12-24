@@ -12,8 +12,6 @@ import { PostQuantumVault } from './post-quantum-vault.js';
 import {
   buildDashboardGreeting,
   describeStocktonWeather,
-  parseStocktonFeed,
-  selectStocktonLocalUpdate,
 } from './dashboard-greetings.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
@@ -555,7 +553,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '.dashboard-logout:hover{border-color:rgba(255,116,128,.46);background:linear-gradient(125deg,rgba(255,92,108,.22),rgba(170,34,53,.13));color:#fff2f3;transform:translateY(-1px);box-shadow:0 8px 22px rgba(120,20,35,.16),inset 1px 1px 1px rgba(255,255,255,.22)}.dashboard-logout svg{width:16px;height:16px;flex:0 0 16px;opacity:.86}' +
      '.jupiter-connection-heading{display:flex;align-items:center;gap:11px;margin-bottom:12px}.jupiter-connection-heading h3{margin:0}.jupiter-brand-icon{width:32px;height:32px;display:block;flex:0 0 32px;object-fit:contain;border-radius:8px}' +
     'html.account-overlay-open,body.account-overlay-open{overflow:hidden}.account-overlay[hidden]{display:none!important}.account-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:clamp(12px,2.8vw,30px);isolation:isolate}.account-overlay-backdrop{position:absolute;inset:0;opacity:0;background:rgba(8,14,25,.2);backdrop-filter:blur(0) saturate(100%) brightness(1);-webkit-backdrop-filter:blur(0) saturate(100%) brightness(1);transition:opacity .24s ease,backdrop-filter .24s ease,-webkit-backdrop-filter .24s ease}.account-overlay.is-open .account-overlay-backdrop{opacity:1;background:rgba(8,14,25,.38);backdrop-filter:blur(8px) saturate(128%) brightness(.82);-webkit-backdrop-filter:blur(8px) saturate(128%) brightness(.82)}.account-overlay.is-closing .account-overlay-backdrop{opacity:0;backdrop-filter:blur(0) saturate(100%) brightness(1);-webkit-backdrop-filter:blur(0) saturate(100%) brightness(1);transition-delay:.2s}.account-modal{position:relative;z-index:1;width:min(1080px,100%);max-height:min(820px,calc(100dvh - 56px));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(235,245,255,.34);border-radius:30px;background:linear-gradient(142deg,rgba(246,251,255,.19),rgba(195,218,249,.085) 34%,rgba(35,53,79,.34) 72%,rgba(12,23,41,.58)),rgba(17,29,48,.72);backdrop-filter:blur(34px) saturate(185%);-webkit-backdrop-filter:blur(34px) saturate(185%);box-shadow:0 38px 110px rgba(0,0,0,.48),inset 1.5px 1.5px 2px rgba(255,255,255,.68),inset 0 1px 22px rgba(255,255,255,.13),inset -1px -2px 7px rgba(4,11,22,.32);opacity:0;filter:blur(8px);transform:translate3d(0,24px,0) scale(.965);transform-origin:50% 48%;transition:opacity .3s ease,filter .3s ease,transform .5s cubic-bezier(.2,.82,.2,1);transition-delay:0s;will-change:opacity,filter,transform}.account-modal:before{content:"";position:absolute;inset:1px;z-index:0;border:1px solid rgba(255,255,255,.12);border-radius:29px;pointer-events:none;background:radial-gradient(720px circle at 8% -12%,rgba(255,255,255,.18),transparent 54%),linear-gradient(115deg,rgba(255,255,255,.085),transparent 35%,transparent 72%,rgba(255,255,255,.045))}.account-overlay.is-open .account-modal{opacity:1;filter:blur(0);transform:translate3d(0,0,0) scale(1);transition-delay:.17s}.account-overlay.is-closing .account-modal{opacity:0;filter:blur(6px);transform:translate3d(0,16px,0) scale(.975);transition-delay:0s}.account-modal-header,.account-modal-body{position:relative;z-index:1}.account-modal-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 30px 23px;border-bottom:1px solid rgba(237,246,255,.16);background:linear-gradient(110deg,rgba(255,255,255,.105),rgba(255,255,255,.025) 58%,rgba(255,255,255,.065));box-shadow:0 1px 0 rgba(255,255,255,.045)}.account-modal-title{margin:0;color:#fff;font-size:clamp(21px,2.3vw,27px);font-weight:720;letter-spacing:-.045em;line-height:1.15;text-shadow:0 2px 18px rgba(0,0,0,.18)}.account-modal-close{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.22);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.055));color:#fff;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.3),0 8px 22px rgba(0,0,0,.12);transition:transform .22s ease,border-color .22s ease,background .22s ease}.account-modal-close img{width:19px;height:19px;display:block;opacity:.9}.account-modal-close:hover{transform:rotate(5deg) scale(1.045);border-color:rgba(255,255,255,.48);background:rgba(255,255,255,.19)}.account-modal-close:focus-visible,.account-tab:focus-visible,.account-footer-button:focus-visible{outline:2px solid rgba(207,229,255,.95);outline-offset:3px}.account-modal-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr);min-height:0;flex:1;overflow:hidden}.account-modal-nav{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:9px;min-width:0;padding:24px 13px;border-right:1px solid rgba(237,246,255,.14);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025) 52%,rgba(5,14,27,.12));box-shadow:inset -1px 0 rgba(255,255,255,.055)}.account-tab{position:relative;width:100%;min-width:0;min-height:52px;padding:0 12px;display:flex;align-items:center;gap:11px;overflow:hidden;border:1px solid transparent;border-radius:15px;background:transparent;color:rgba(230,240,255,.67);font:600 12px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;text-align:left;cursor:pointer;transition:color .22s ease,border-color .22s ease,background .22s ease,box-shadow .22s ease,transform .22s ease}.account-tab:before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#eaf5ff,#9cc7ff);box-shadow:0 0 13px rgba(157,202,255,.8);opacity:0;transform:scaleY(.55);transition:opacity .22s ease,transform .22s ease}.account-tab img{position:relative;z-index:1;width:19px;height:19px;flex:0 0 19px;display:block;opacity:.63;filter:drop-shadow(0 0 0 transparent);transition:opacity .22s ease,filter .22s ease,transform .22s ease}.account-tab span{position:relative;z-index:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}.account-tab:hover{color:rgba(255,255,255,.96);background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.1)}.account-tab:hover img{opacity:.92}.account-tab[aria-selected="true"]{border-color:rgba(214,233,255,.22);background:linear-gradient(115deg,rgba(202,226,255,.2),rgba(255,255,255,.085) 55%,rgba(255,255,255,.045));color:#fff;font-weight:720;box-shadow:0 10px 26px rgba(0,0,0,.14),inset 1px 1px 1px rgba(255,255,255,.22),inset 0 -1px 2px rgba(0,0,0,.12)}.account-tab[aria-selected="true"]:before{opacity:1;transform:scaleY(1)}.account-tab[aria-selected="true"] img{opacity:1;filter:drop-shadow(0 0 7px rgba(174,211,255,.55));transform:scale(1.06)}.account-modal-content{min-width:0;min-height:0;overflow:auto;padding:27px 30px 30px;scrollbar-width:thin;scrollbar-color:rgba(220,233,255,.28) transparent;overscroll-behavior:contain}.account-panel[hidden]{display:none}.account-panel:not([hidden]){animation:account-panel-enter .28s cubic-bezier(.2,.75,.25,1) both}@keyframes account-panel-enter{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}.account-section-heading{margin:0 0 7px;color:#fff;font-size:20px;font-weight:720;letter-spacing:-.035em}.account-section-description{margin:0 0 22px;color:rgba(226,237,251,.63);font-size:12px;line-height:1.65}.account-detail-card{position:relative;isolation:isolate;padding:19px 20px;border:1px solid rgba(231,242,255,.17);border-radius:19px;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.105),rgba(255,255,255,.035) 58%,rgba(255,255,255,.065));backdrop-filter:blur(22px) saturate(155%);-webkit-backdrop-filter:blur(22px) saturate(155%);box-shadow:0 12px 30px rgba(0,0,0,.13),inset 1px 1px 1px rgba(255,255,255,.2),inset 0 -1px 2px rgba(0,0,0,.1)}.account-detail-card:before{content:"";position:absolute;inset:1px;z-index:-1;border-radius:18px;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.1),transparent 42%,transparent 76%,rgba(255,255,255,.04))}.account-detail-card+.account-detail-card{margin-top:13px}.account-detail-title{display:flex;align-items:center;gap:10px;margin:0;color:#f7faff;font-size:13px;font-weight:720;letter-spacing:-.01em}.account-detail-title img{width:18px;height:18px;opacity:.9}.account-detail-value{margin:10px 0 0;color:rgba(248,251,255,.94);font-size:14px;font-weight:620;overflow-wrap:anywhere}.account-detail-note{margin:7px 0 0;color:rgba(224,236,252,.59);font-size:11px;line-height:1.55}.account-detail-status{display:inline-flex;align-items:center;gap:6px;margin-top:11px;color:#b9e9cb;font-size:11px;font-weight:700}.account-detail-status img{width:14px;height:14px}.account-security-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:13px}.account-security-grid .account-detail-card{margin:0;min-height:132px}.account-feature-status{display:inline-block;margin-top:12px;padding:6px 9px;border:1px solid rgba(255,255,255,.14);border-radius:999px;background:rgba(255,255,255,.065);color:rgba(232,241,253,.7);font-size:10px;font-weight:700}.account-footer-button{min-height:38px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.045));color:#f7faff;font:650 11px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;text-decoration:none;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.18);transition:background .2s ease,border-color .2s ease,transform .2s ease}.account-footer-button img{width:16px;height:16px}.account-footer-button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.36);background:rgba(255,255,255,.15)}.jupiter-connection{margin:0;padding:0;border:0}.jupiter-connection h3{margin:0 0 8px;color:#f5f7fb;font-size:16px}.jupiter-connection p{max-width:720px;color:rgba(230,240,253,.69);font-size:12px;line-height:1.65}.jupiter-connection-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px}.jupiter-connection-form label{display:grid;gap:7px;color:rgba(235,243,255,.78);font-size:11px;font-weight:620}.jupiter-connection-form input{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:linear-gradient(135deg,rgba(3,10,20,.4),rgba(255,255,255,.045));color:#fff;font:500 13px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:inset 0 1px 2px rgba(0,0,0,.15);outline:none}.jupiter-connection-form input:focus{border-color:rgba(181,215,255,.62);box-shadow:0 0 0 3px rgba(151,194,255,.13),inset 0 1px 2px rgba(0,0,0,.15)}.jupiter-region-field{grid-column:1/-1}.jupiter-region-field span{color:rgba(224,236,252,.58);font-size:10px;line-height:1.45}.jupiter-connection-form button{grid-column:1/-1;justify-self:start}.jupiter-connection-status{min-height:18px}.jupiter-connection-status[data-state="connected"]{color:#b8e8ca}.jupiter-connection-status[data-state="warning"]{color:#f3c6a7}.jupiter-disconnect{margin-top:0}.jupiter-connection button:disabled{opacity:.5;cursor:wait}.jupiter-connection .grades-actions{margin-top:14px}@media(max-width:720px){.account-overlay{padding:10px}.account-modal{width:100%;max-height:calc(100dvh - 20px);border-radius:24px}.account-modal-header{padding:18px 18px}.account-modal-body{grid-template-columns:minmax(0,1fr) minmax(0,4fr)}.account-modal-nav{gap:8px;padding:15px 6px}.account-tab{min-height:72px;flex-direction:column;justify-content:center;gap:6px;padding:9px 3px;text-align:center;font-size:clamp(9px,2.55vw,11px)}.account-tab img{width:18px;height:18px;flex-basis:18px}.account-tab:before{left:0;top:14px;bottom:14px}.account-modal-content{padding:19px 14px 22px}.account-section-heading{font-size:18px}.account-security-grid{grid-template-columns:minmax(0,1fr)}.jupiter-connection-form{grid-template-columns:minmax(0,1fr)}.jupiter-region-field{grid-column:auto}}@media(max-width:420px){.account-modal-header{gap:10px;padding:16px 14px}.account-modal-close{width:38px;height:38px;flex-basis:38px}.account-modal-nav{padding:12px 4px}.account-tab{min-height:68px;font-size:9px}.account-modal-content{padding:16px 11px 18px}.account-detail-card{padding:15px 13px;border-radius:16px}}@media(prefers-reduced-motion:reduce){.account-overlay-backdrop,.account-modal,.account-modal-close,.account-tab,.account-footer-button{transition:none!important}.account-panel:not([hidden]){animation:none!important}}' +
-    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0;text-align:left}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:left;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}.dashboard-weather{margin:18px 0 0;color:rgba(231,239,251,.7);font-size:clamp(12px,1.35vw,15px);font-weight:550;letter-spacing:.015em;text-align:left}.dashboard-weather[hidden]{display:none}.dashboard-local-update{margin:9px 0 0;color:rgba(231,239,251,.57);font-size:12px;font-weight:500;line-height:1.45;text-align:left}.dashboard-local-update[hidden]{display:none}.dashboard-local-update a{color:inherit;text-decoration:none;transition:color .2s ease}.dashboard-local-update a:hover{color:rgba(255,255,255,.92);text-decoration:underline;text-underline-offset:3px}' +
+    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0;text-align:left}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:left;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}' +
     '.dashboard-widgets{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:clamp(26px,3.5vh,38px)}.dashboard-card[hidden]{display:none!important}.dashboard-card{position:relative;isolation:isolate;min-width:0;padding:23px 25px 22px;border:1px solid rgba(235,244,255,.2);border-radius:26px;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.045) 48%,rgba(255,255,255,.085));backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);box-shadow:0 20px 58px rgba(0,0,0,.2),inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 3px rgba(0,0,0,.16)}.dashboard-card:before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.13),transparent 32%,transparent 72%,rgba(255,255,255,.055));z-index:-1}.dashboard-card-header{display:flex;align-items:center;justify-content:space-between;gap:18px}.dashboard-card-heading{min-width:0}.dashboard-card-kicker{display:block;margin-bottom:5px;color:rgba(226,237,253,.54);font-size:10px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}.dashboard-card-title{margin:0;color:#f7f9ff;font-size:21px;font-weight:700;letter-spacing:-.025em}.dashboard-card-status{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.055);color:rgba(237,243,255,.7);font-size:11px;font-weight:650}.dashboard-grade-empty{margin-top:20px;padding:19px;border:1px solid rgba(255,255,255,.12);border-radius:19px;background:rgba(5,13,27,.16)}.dashboard-grade-message{margin:0;color:rgba(240,245,255,.84);font-size:13px;line-height:1.55}.dashboard-grade-format-label{display:block;margin-top:17px;color:rgba(218,230,249,.53);font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}.dashboard-grade-format{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:9px}.dashboard-grade-format span{padding:8px 11px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:rgba(255,255,255,.055);color:rgba(247,249,255,.9);font-size:12px;font-weight:650}.dashboard-grade-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:17px}.dashboard-grade-open{min-height:38px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.23);border-radius:12px;background:rgba(255,255,255,.1);color:#f8faff;font-size:12px;font-weight:700;text-decoration:none;transition:background .2s ease,border-color .2s ease}.dashboard-grade-open:hover{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.16)}.dashboard-grade-info{color:rgba(216,229,249,.62);font-size:11px;line-height:1.45}.dashboard-grade-details{margin-top:15px;border-top:1px solid rgba(255,255,255,.1);padding-top:13px}.dashboard-grade-details summary{width:max-content;max-width:100%;color:rgba(230,239,253,.72);font-size:11px;font-weight:650;cursor:pointer}.dashboard-grade-details p{max-width:760px;margin:10px 0 0;color:rgba(225,235,250,.64);font-size:11px;line-height:1.6}.dashboard-grade-details a{color:#dce8ff;text-underline-offset:3px}' +
     'body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220;background-attachment:fixed}' +
     '@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}.dashboard-topbar{height:66px;flex-basis:66px;margin-top:0;padding:0 12px 0 13px;border-radius:23px}.dashboard-app-icon{width:39px;height:39px;flex-basis:39px;border-radius:13px}.dashboard-brand{gap:10px;font-size:14px}.dashboard-account,.dashboard-account-trigger{width:46px;height:46px}.dashboard-account{flex-basis:46px}.dashboard-account-details{top:calc(100% + 11px);width:min(300px,calc(100vw - 32px));padding:19px;border-radius:23px}.dashboard-account-details:after{border-radius:22px}.dashboard-main{padding-top:clamp(24px,4vh,36px)}.dashboard-heading h1{font-size:clamp(32px,8vw,46px)}}' +
@@ -582,7 +580,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<form class="dashboard-logout-form" method="post" action="/auth/logout-all"><button class="dashboard-logout" type="submit"><span>Sign out all web sessions</span></button></form>' +
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
-    escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
+    escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1></div>' +
     '<style>' +
     '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
     '</style>' +
@@ -631,7 +629,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
     '</section></div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-overlay-20261224"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224-onnxruntime-fix"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-overlay-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -908,8 +906,6 @@ export function createWebServer({
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
   let faviconCache = { markup: '', fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
-  let stocktonHappeningsCache = { value: { events: [], news: [] }, fetchedAt: 0, pending: null };
-
   async function getStocktonWeather() {
     if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
       return stocktonWeatherCache.value;
@@ -959,44 +955,6 @@ export function createWebServer({
       throw error;
     });
     return stocktonWeatherCache.pending;
-  }
-
-  async function fetchStocktonFeed(url, kind) {
-    try {
-      const upstream = await fetchImpl(url, {
-        headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!upstream.ok) throw new Error('Feed returned HTTP ' + upstream.status + '.');
-      return parseStocktonFeed(await upstream.text(), kind, new Date());
-    } catch (error) {
-      logger.warn('[web] Stockton ' + kind + ' feed lookup failed: ' + String(error?.message || error).slice(0, 150));
-      return [];
-    }
-  }
-
-  async function getStocktonLocalUpdates() {
-    if (Date.now() - stocktonHappeningsCache.fetchedAt < 15 * 60 * 1000) {
-      return stocktonHappeningsCache.value;
-    }
-    if (stocktonHappeningsCache.pending) return stocktonHappeningsCache.pending;
-    stocktonHappeningsCache.pending = (async () => {
-      const [events, news] = await Promise.all([
-        fetchStocktonFeed('https://www.estockton.com/Events/rss/385', 'event'),
-        fetchStocktonFeed('https://stocktonia.org/feed/', 'news'),
-      ]);
-      return { events, news };
-    })().then((value) => {
-      stocktonHappeningsCache = { value, fetchedAt: Date.now(), pending: null };
-      return value;
-    }).catch((error) => {
-      logger.warn('[web] Stockton local updates unavailable: ' + String(error?.message || error).slice(0, 150));
-      const value = { events: [], news: [] };
-      stocktonHappeningsCache = { value, fetchedAt: Date.now(), pending: null };
-      return value;
-    });
-    return stocktonHappeningsCache.pending;
   }
 
   async function getBotAvatarUrl() {
@@ -1298,18 +1256,12 @@ export function createWebServer({
         return;
       }
       const approvedName = config.greetingNames.get(normalizeUsername(user.username)) || user.globalName || user.username || 'Member';
-      const [weather, happenings] = await Promise.all([
-        getStocktonWeather(),
-        getStocktonLocalUpdates(),
-      ]);
-      const message = buildDashboardGreeting(new Date(), approvedName);
-      const localUpdate = selectStocktonLocalUpdate(happenings);
+      const weather = await getStocktonWeather();
+      const message = buildDashboardGreeting(new Date(), approvedName, weather);
       sendJson(response, 200, {
         ok: true,
         message,
-        location: 'Stockton, CA',
         weather,
-        localUpdate,
         source: weather ? 'Open-Meteo' : null,
         updatedAt: new Date().toISOString(),
       });
@@ -1772,26 +1724,6 @@ export function createWebServer({
         logger.warn('[web] Could not read dashboard greeting script: ' + String(error?.message || error).slice(0, 120));
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Dashboard greeting script not found');
-      }
-      return;
-    }
-
-    if (pathname === '/assets/web/greeting-ai.js' && (request.method === 'GET' || request.method === 'HEAD')) {
-      const greetingAiScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'greeting-ai.js');
-      try {
-        const stats = fs.statSync(greetingAiScriptFile);
-        if (!stats.isFile()) throw new Error('Dashboard greeting AI script is not a file.');
-        response.writeHead(200, {
-          'Content-Type': 'text/javascript; charset=utf-8',
-          'Content-Length': stats.size,
-          'Cache-Control': 'no-store',
-        });
-        if (request.method === 'HEAD') response.end();
-        else fs.createReadStream(greetingAiScriptFile).pipe(response);
-      } catch (error) {
-        logger.warn('[web] Could not read dashboard greeting AI script: ' + String(error?.message || error).slice(0, 120));
-        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-        response.end(request.method === 'HEAD' ? undefined : 'Dashboard greeting AI script not found');
       }
       return;
     }

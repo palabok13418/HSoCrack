@@ -4,6 +4,86 @@ const TIME_PERIOD_LABELS = Object.freeze({
   evening: 'Good evening',
   late: 'Good night',
 });
+const TIME_PERIODS = Object.freeze(['morning', 'afternoon', 'evening', 'late']);
+const WEATHER_CATEGORIES = Object.freeze(['clear', 'cloudy', 'rain', 'snow', 'storm']);
+
+const WEATHER_GREETING_VARIANTS = Object.freeze({
+  clear: Object.freeze([
+    'Clear skies bring a bright, peaceful mood.',
+    'Sunshine adds a little warmth to everything.',
+    'The bright sky feels wonderfully refreshing.',
+    'A sunny outlook makes things feel lighter.',
+    'Enjoy the calm beneath those clear skies.',
+    'Bright conditions bring a cheerful atmosphere.',
+    'The sunshine gives everything a gentle glow.',
+    'Blue skies make the world feel open.',
+    'A clear sky creates a lovely backdrop.',
+    'Let the sunshine brighten your surroundings.',
+  ]),
+  cloudy: Object.freeze([
+    'Soft clouds create a calm, gentle atmosphere.',
+    'Overcast skies bring a quieter feeling.',
+    'Cloudy conditions keep the light pleasantly soft.',
+    'A gentle sky sets a relaxed tone.',
+    'The clouds give everything a softer feel.',
+    'Gray skies make cozy moments especially inviting.',
+    'A clouded sky feels wonderfully mellow.',
+    'Filtered sunlight adds a peaceful touch.',
+    'The softer light makes a lovely backdrop.',
+    'Clouds overhead bring a peaceful atmosphere.',
+  ]),
+  rain: Object.freeze([
+    'Light rain invites a slower, softer pace.',
+    'Steady showers make cozy moments more appealing.',
+    'Rainy skies bring a peaceful rhythm.',
+    'A little rainfall softens the atmosphere.',
+    'Let gentle showers set a calm mood.',
+    'Wet weather makes warm comforts appealing.',
+    'The rain adds a soothing background rhythm.',
+    'Drizzly skies invite a little extra comfort.',
+    'Rain outside makes indoor moments feel cozy.',
+    'A passing shower can feel refreshing.',
+  ]),
+  snow: Object.freeze([
+    'Soft snowfall makes everything feel peaceful.',
+    'Cool snowflakes bring a quiet, gentle mood.',
+    'Winter weather creates a calm atmosphere.',
+    'A snowy sky makes everything feel still.',
+    'Fresh snowfall sets a lovely scene.',
+    'Cold air brings a crisp, refreshing feeling.',
+    'Snowy weather invites extra cozy moments.',
+    'Winter calm gives everything a softer feel.',
+    'A frosty sky creates a peaceful backdrop.',
+    'Falling snow makes the world feel quiet.',
+  ]),
+  storm: Object.freeze([
+    'Stormy weather calls for a slower pace.',
+    'Thunder outside makes indoors feel extra cozy.',
+    'Heavy skies invite a little extra care.',
+    'Rain and thunder create a dramatic backdrop.',
+    'Unsettled weather makes comfort especially welcome.',
+    'A passing storm deserves a little patience.',
+    'Stay comfortable while the weather moves through.',
+    'Storm clouds bring a quieter atmosphere.',
+    'Strong winds make a cozy pause appealing.',
+    'Take care while the skies settle down.',
+  ]),
+});
+const UNKNOWN_WEATHER_VARIANTS = Object.freeze([
+  'Wishing you a calm, comfortable day ahead.',
+  'Hope the hours ahead feel peaceful.',
+  'May the day bring a little ease.',
+  'Wishing you a smooth and pleasant day.',
+  'Hope you find a comfortable rhythm today.',
+  'May your next few hours feel lighter.',
+  'Wishing you a relaxed and steady day.',
+  'Hope something good brightens your day.',
+  'May today bring a welcome calm.',
+  'Wishing you an easy, gentle pace.',
+]);
+
+export const DASHBOARD_GREETING_VARIANT_COUNT =
+  TIME_PERIODS.length * WEATHER_CATEGORIES.length * 10;
 
 function stocktonParts(date) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -25,21 +105,16 @@ export function stocktonTimePeriod(date = new Date()) {
   return 'late';
 }
 
-export function buildDashboardGreeting(date = new Date(), name = 'Member') {
-  const period = stocktonTimePeriod(date);
-  const safeName = String(name || 'Member').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 48) || 'Member';
-  return TIME_PERIOD_LABELS[period] + ', ' + safeName + '.';
-}
-
 export function stocktonWeatherCategory(weatherCode) {
+  if (weatherCode === null || weatherCode === undefined || weatherCode === '') return 'unknown';
   const code = Number(weatherCode);
+  if (!Number.isFinite(code)) return 'unknown';
   if (code === 0) return 'clear';
-  if (code === 45 || code === 48) return 'cloudy';
-  if (code >= 1 && code <= 3) return 'cloudy';
+  if ((code >= 1 && code <= 3) || code === 45 || code === 48) return 'cloudy';
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
   if (code >= 95 && code <= 99) return 'storm';
-  return 'cloudy';
+  return 'unknown';
 }
 
 export function describeStocktonWeather(weatherCode) {
@@ -66,112 +141,15 @@ function randomIndex(length, random) {
   return Math.min(length - 1, Math.max(0, Math.floor(value * length)));
 }
 
-function decodeXmlText(value) {
-  return String(value || '')
-    .replace(/^\s*<!\[CDATA\[/i, '')
-    .replace(/\]\]>\s*$/i, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
-      const key = String(code).toLowerCase();
-      if (key === 'amp') return '&';
-      if (key === 'lt') return '<';
-      if (key === 'gt') return '>';
-      if (key === 'quot') return '"';
-      if (key === 'apos') return "'";
-      if (key === 'nbsp') return ' ';
-      if (key.startsWith('#x')) return String.fromCodePoint(Number.parseInt(key.slice(2), 16) || 32);
-      if (key.startsWith('#')) return String.fromCodePoint(Number.parseInt(key.slice(1), 10) || 32);
-      return ' ';
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function xmlTag(item, tagNames) {
-  for (const tag of tagNames) {
-    const match = item.match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '\\s*>', 'i'));
-    if (match) return decodeXmlText(match[1]);
-  }
-  return '';
-}
-
-function safeLocalFeedUrl(value, kind) {
-  try {
-    const url = new URL(value);
-    const permitted = kind === 'event'
-      ? ['estockton.com', 'www.estockton.com']
-      : ['stocktonia.org', 'www.stocktonia.org'];
-    if (url.protocol !== 'https:' || !permitted.includes(url.hostname.toLowerCase())) return '';
-    return url.toString();
-  } catch {
-    return '';
-  }
-}
-
-const LOCAL_STORY_PATTERN = /\b(stockton|san joaquin|delta college|university of the pacific|stockton unified|stocktonia)\b/i;
-const SENSITIVE_STORY_PATTERN = /\b(shoot(?:ing|ings)?|homicide|murder(?:ed)?|killed|killings|death|deadly|fatal|died|assault|rape|sexual abuse|stabbing|gunfire|mass casualty)\b/i;
-
-export function parseStocktonFeed(xml, kind = 'news', now = new Date()) {
-  const items = [...String(xml || '').matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)];
-  const nowMs = new Date(now).getTime();
-  const parsed = [];
-
-  for (const match of items) {
-    const entry = match[2];
-    const title = xmlTag(entry, ['title']);
-    if (!title) continue;
-    const description = xmlTag(entry, ['description', 'content:encoded', 'summary', 'content']);
-    const rawLink = xmlTag(entry, ['link', 'guid']) ||
-      (entry.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] || '');
-    const url = safeLocalFeedUrl(rawLink, kind);
-    if (!url) continue;
-
-    let publishedAt = null;
-    const dateText = xmlTag(entry, ['pubDate', 'published', 'updated', 'dc:date']);
-    if (dateText) {
-      const parsedDate = Date.parse(dateText);
-      if (Number.isFinite(parsedDate)) publishedAt = new Date(parsedDate).toISOString();
-    }
-
-    if (kind === 'news') {
-      if (!publishedAt || nowMs - new Date(publishedAt).getTime() > 72 * 60 * 60 * 1000 ||
-          new Date(publishedAt).getTime() > nowMs + 5 * 60 * 1000) continue;
-      const storyText = title + ' ' + description;
-      if (!LOCAL_STORY_PATTERN.test(storyText) || SENSITIVE_STORY_PATTERN.test(storyText)) continue;
-    }
-
-    parsed.push(Object.freeze({
-      title: title.slice(0, 115),
-      description: description.slice(0, 220),
-      url,
-      publishedAt,
-      kind,
-    }));
-    if (parsed.length >= 12) break;
-  }
-
-  return parsed;
-}
-
-export function selectStocktonLocalUpdate(updates = {}, random = Math.random) {
-  const events = Array.isArray(updates.events) ? updates.events : [];
-  const news = Array.isArray(updates.news) ? updates.news : [];
-  let pool = [];
-  if (events.length && news.length) {
-    // Keep both community events and local reporting represented without
-    // letting whichever feed has more entries dominate the selection.
-    pool = random() < 0.5 ? events : news;
-  } else {
-    pool = events.length ? events : news;
-  }
-  if (!pool.length) return null;
-
-  const selected = pool[randomIndex(pool.length, random)];
-  if (!selected || !selected.title || !selected.url) return null;
-  return Object.freeze({
-    kind: selected.kind || (events.includes(selected) ? 'event' : 'news'),
-    title: selected.title,
-    url: selected.url,
-    text: (selected.kind === 'event' ? 'Coming up in Stockton: ' : 'Around Stockton: ') + selected.title,
-  });
+export function buildDashboardGreeting(date = new Date(), name = 'Member', weather = null, random = Math.random) {
+  const period = stocktonTimePeriod(date);
+  const safeName = String(name || 'Member')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .split(/\s+/)[0]
+    .slice(0, 48) || 'Member';
+  const category = stocktonWeatherCategory(weather?.weatherCode);
+  const variants = WEATHER_GREETING_VARIANTS[category] || UNKNOWN_WEATHER_VARIANTS;
+  const selected = variants[randomIndex(variants.length, random)];
+  return TIME_PERIOD_LABELS[period] + ', ' + safeName + '. ' + selected;
 }

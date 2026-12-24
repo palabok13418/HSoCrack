@@ -449,30 +449,7 @@ function initializeHeatwave(canvas) {
   }, { once: true });
 }
 
-function stocktonGreeting(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: STOCKTON_TIME_ZONE,
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
-  if (hour >= 5 && hour < 12) return 'Good Morning';
-  if (hour >= 12 && hour < 17) return 'Good Afternoon';
-  return 'Good Evening';
-}
-
-function initializeDashboardControls() {
-  const greeting = document.getElementById('dashboard-greeting');
-  const updateGreeting = () => {
-    if (greeting) greeting.textContent = stocktonGreeting() + ', ' + greeting.dataset.name;
-  };
-  updateGreeting();
-  const greetingTimer = window.setInterval(updateGreeting, 60000);
-  window.addEventListener('pagehide', () => window.clearInterval(greetingTimer), { once: true });
-}
-
 if (typeof document !== 'undefined') {
-  initializeDashboardControls();
   const canvas = document.getElementById('heatwave-canvas');
   if (canvas) initializeHeatwave(canvas);
 }
