@@ -72,12 +72,13 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /text-align:center/);
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /position:absolute;left:0;right:0;top:auto;bottom:0/);
-  assert.match(dashboard, /padding-top:clamp\\(26px,4vh,44px\\)/);
-  assert.match(dashboard, /heatwave\\.js\\?v=dashboard-bottom-20261223/);
+  assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
+  assert.ok(dashboard.includes("heatwave.js?v=dashboard-bottom-20261223"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
   assert.match(dashboard, /id="liquid-refraction"/);
+  assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
   assert.match(dashboard, /dashboard-account-divider/);
@@ -89,7 +90,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid|dashboard-card/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
-  assert.match(dashboard, /src="\/assets\/web\/heatwave\.js"/);
+  assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
 });
 
