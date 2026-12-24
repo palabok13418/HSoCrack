@@ -81,7 +81,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /\.dashboard-weather\{[^}]*text-align:left/);
   assert.match(dashboard, /id="dashboard-local-update" hidden/);
   assert.match(dashboard, /\.dashboard-local-update\{margin:9px 0 0/);
-  assert.ok(dashboard.includes("greeting.js?v=stockton-random-updates-20261224"));
+  assert.ok(dashboard.includes("greeting.js?v=smollm2-local-20261224"));
   assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades"/);
   assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
   assert.match(dashboard, /id="dashboard-grades-status">No grades saved<\/span>/);
