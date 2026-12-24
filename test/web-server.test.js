@@ -161,7 +161,6 @@ test('pins Discord OAuth to the requested application and root callback', async 
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/auth/discord/callback',
   };
   const server = createWebServer({ env, store });
   const baseUrl = await listen(server);
@@ -186,7 +185,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://7df9da61.bots.kravn.org/auth/discord/callback',
+    'https://7df9da61.bots.kravn.org/',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
