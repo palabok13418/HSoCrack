@@ -36,7 +36,7 @@ test('grades are private to the signed-in member and persist four editable class
   const unauthorized = await fetch(baseUrl + '/api/dashboard/grades');
   assert.equal(unauthorized.status, 401);
 
-  const headers = { Cookie: '__Host-hso_session=' + token };
+  const headers = { Cookie: '__Host-hso_session=' + token, Origin: baseUrl };
   const empty = await fetch(baseUrl + '/api/dashboard/grades', { headers });
   assert.equal(empty.status, 200);
   assert.deepEqual((await empty.json()).grades, []);
