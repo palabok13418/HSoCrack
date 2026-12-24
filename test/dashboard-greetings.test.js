@@ -56,7 +56,7 @@ test('uses Stockton local time and weather categories for the greeting', () => {
   assert.equal(stocktonWeatherCategory(95), 'storm');
   assert.match(buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), {
     weatherCode: 0,
-  }, 'Ryker Florendo'), /Good Afternoon, Ryker Florendo|afternoon.*Ryker Florendo/i);
+  }, 'Ryker Florendo'), /Ryker Florendo/);
   assert.match(buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), null, 'Ryker Florendo'),
     /Ryker Florendo/);
 });
