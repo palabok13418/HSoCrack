@@ -159,10 +159,6 @@ async function prepareLyricsElement() {
     scroller.addEventListener('scroll', lyricsFadeHandler, { passive: true });
     lyricsFadeHandler();
   }
-  els.lyrics.highlightColor = '#ffffff';
-  els.lyrics.interpolate = true;
-  els.lyrics.autoScroll = true;
-  els.lyrics.noBlur = false;
   return true;
 }
 async function renderLyrics(data, track) {
@@ -327,12 +323,19 @@ async function requestJson(url, options = {}) {
 }
 async function authenticate() {
   if (!sdk) throw new Error('Discord Activity SDK was not initialized.');
-  await Promise.race([
-    sdk.ready(),
-    new Promise((_, reject) => window.setTimeout(() => reject(new Error(
-      'Discord Activity handshake timed out. Check the / and /sdk URL mappings.'
-    )), 15000)),
-  ]);
+  let handshakeTimer = null;
+  try {
+    await Promise.race([
+      sdk.ready(),
+      new Promise((_, reject) => {
+        handshakeTimer = window.setTimeout(() => reject(new Error(
+          'Discord Activity handshake timed out. Check the / and /sdk URL mappings.'
+        )), 15000);
+      }),
+    ]);
+  } finally {
+    if (handshakeTimer) window.clearTimeout(handshakeTimer);
+  }
   const authorization = await sdk.commands.authorize({
     client_id: clientId,
     response_type: 'code',
