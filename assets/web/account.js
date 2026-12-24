@@ -174,7 +174,7 @@ function readAppearance() {
     if (typeof stored.backgroundColor === 'string' && /^#[0-9a-f]{6}$/i.test(stored.backgroundColor)) {
       next.backgroundColor = stored.backgroundColor;
     }
-    if (Object.prototype.hasOwnProperty.call(SITE_FONT_STACKS, stored.siteFont)) next.siteFont = stored.siteFont;
+    if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
     return next;
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -262,7 +262,7 @@ async function loadSiteFonts() {
     }
     for (const [family, font] of unique) {
       availableSiteFonts.set(family, font);
-      const face = new FontFace(family, 'url("' + FONT_CDN_ORIGIN + font.urlPath.replace(/["\\]/g, '') + '")',
+      const face = new FontFace(family, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
         { style: 'normal', weight: '400', display: 'swap' });
       document.fonts.add(await face.load());
       const option = document.createElement('option'); option.value = family; option.textContent = family; siteFontSelect.append(option);
