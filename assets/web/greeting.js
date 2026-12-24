@@ -1,7 +1,25 @@
+import { generateLocalGreeting } from './greeting-ai.js';
+
 const heading = document.getElementById('dashboard-greeting');
 const weatherLine = document.getElementById('dashboard-weather');
 const localUpdateLine = document.getElementById('dashboard-local-update');
 let pending = false;
+let localGreetingPending = false;
+
+async function enhanceGreeting(salutation) {
+  if (localGreetingPending || !heading || !salutation) return;
+  localGreetingPending = true;
+  try {
+    const generated = await generateLocalGreeting(heading.dataset.name || 'Member', salutation);
+    if (generated && heading.textContent === salutation) {
+      heading.textContent = generated;
+    }
+  } catch {
+    // The plain time-of-day salutation remains available if local WebGPU inference is unavailable.
+  } finally {
+    localGreetingPending = false;
+  }
+}
 
 async function refreshGreeting() {
   if (pending || document.visibilityState === 'hidden') return;
@@ -17,6 +35,7 @@ async function refreshGreeting() {
     const data = await response.json();
     if (typeof data.message === 'string' && data.message) {
       heading.textContent = data.message;
+      void enhanceGreeting(data.message);
     }
     if (data.localUpdate && typeof data.localUpdate.text === 'string' && typeof data.localUpdate.url === 'string') {
       const target = new URL(data.localUpdate.url);

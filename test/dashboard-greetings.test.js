@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
-  DASHBOARD_GREETING_MESSAGES,
   buildDashboardGreeting,
   parseStocktonFeed,
   selectStocktonLocalUpdate,
@@ -22,26 +21,23 @@ async function listen(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-test('builds exactly 100 unique Stockton time-and-weather greetings', () => {
-  assert.equal(DASHBOARD_GREETING_MESSAGES.length, 100);
-  assert.equal(new Set(DASHBOARD_GREETING_MESSAGES.map((entry) => entry.template)).size, 100);
-  assert.deepEqual(new Set(DASHBOARD_GREETING_MESSAGES.map((entry) => entry.period)),
-    new Set(['morning', 'afternoon', 'evening', 'late']));
-  assert.deepEqual(new Set(DASHBOARD_GREETING_MESSAGES.map((entry) => entry.weather)),
-    new Set(['clear', 'cloudy', 'rain', 'snow', 'storm']));
-});
-
-test('randomly selects from the matching Stockton time-and-weather greetings', () => {
-  const date = new Date('2026-12-23T20:00:00.000Z');
-  const weather = { weatherCode: 0 };
-  const first = buildDashboardGreeting(date, weather, 'Ryker Florendo', () => 0);
-  const last = buildDashboardGreeting(date, weather, 'Ryker Florendo', () => 0.999999);
-
-  assert.equal(first, 'Good Afternoon, Ryker Florendo. Stockton is clear and sunny right now.');
-  assert.equal(last, 'Wishing you a good rest of the day, Ryker Florendo. Current conditions in Stockton are looking bright and open.');
-  assert.notEqual(first, last);
-  assert.match(buildDashboardGreeting(date, null, 'Ryker Florendo', () => 0.999999),
-    /^Wishing you a good rest of the day, Ryker Florendo\./);
+test('builds a clean time-of-day salutation without mixing in weather or headlines', () => {
+  assert.equal(
+    buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), 'Ryker Florendo'),
+    'Good afternoon, Ryker Florendo.',
+  );
+  assert.equal(
+    buildDashboardGreeting(new Date('2026-12-23T16:00:00.000Z'), 'Ryker Florendo'),
+    'Good morning, Ryker Florendo.',
+  );
+  assert.equal(
+    buildDashboardGreeting(new Date('2026-12-24T08:00:00.000Z'), 'Ryker Florendo'),
+    'Good night, Ryker Florendo.',
+  );
+  assert.doesNotMatch(
+    buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), 'Ryker Florendo'),
+    /Stockton|weather|news|°F/i,
+  );
 });
 
 test('uses Stockton local time and weather categories for the greeting', () => {
@@ -54,11 +50,8 @@ test('uses Stockton local time and weather categories for the greeting', () => {
   assert.equal(stocktonWeatherCategory(61), 'rain');
   assert.equal(stocktonWeatherCategory(73), 'snow');
   assert.equal(stocktonWeatherCategory(95), 'storm');
-  assert.match(buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), {
-    weatherCode: 0,
-  }, 'Ryker Florendo'), /Ryker Florendo/);
-  assert.match(buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), null, 'Ryker Florendo'),
-    /Ryker Florendo/);
+  assert.equal(buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), 'Ryker Florendo'),
+    'Good afternoon, Ryker Florendo.');
 });
 
 test('parses upcoming Stockton events and only fresh, local, non-sensitive news', () => {
@@ -171,7 +164,7 @@ test('serves authenticated weather-aware greetings and caches Stockton weather a
   assert.equal(payload.weather.temperatureF, 72.4);
   assert.equal(payload.weather.condition, 'Clear');
   assert.match(payload.message, /Ryker Florendo/);
-  assert.match(payload.message, /Stockton/);
+  assert.doesNotMatch(payload.message, /Stockton|weather|news|°F|Around Stockton/i);
   assert.ok(['event', 'news'].includes(payload.localUpdate.kind));
   assert.match(payload.localUpdate.text, /^(Coming up in Stockton|Around Stockton):/);
   assert.match(payload.localUpdate.url, /^https:\/\/(www\.)?(estockton\.com|stocktonia\.org)\//);
@@ -188,4 +181,12 @@ test('serves authenticated weather-aware greetings and caches Stockton weather a
   assert.match(scriptContent, /api\/dashboard\/greeting/);
   assert.match(scriptContent, /dashboard-local-update/);
   assert.match(scriptContent, /noopener noreferrer/);
+
+  const localModelScript = await fetch(baseUrl + '/assets/web/greeting-ai.js');
+  assert.equal(localModelScript.status, 200);
+  const localModelContent = await localModelScript.text();
+  assert.match(localModelContent, /SmolLM2-135M-Instruct/);
+  assert.match(localModelContent, /q4f16/);
+  assert.match(localModelContent, /device: 'webgpu'/);
+  assert.match(localModelContent, /sanitizeGreetingContinuation/);
 });

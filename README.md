@@ -94,6 +94,10 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 A lightweight Node.js member web server starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks. The same server also hosts the read-only HSoCrack Discord Now Playing Activity at `/activity`.
 
+### Dashboard greeting
+
+The dashboard keeps its weather and Stockton community/news update in their own lines. Its greeting is a separate, locally generated message using **SmolLM2-135M-Instruct** with the Q4F16 ONNX weights (about **118 MB**, Apache-2.0). The model is downloaded once per browser profile and cached by the browser; text generation runs on the member's device through WebGPU, not on Kravn and not through a hosted inference API. The greeting prompt contains only the display name and time-of-day salutation. Browsers without WebGPU or a working model download keep the clean time-based salutation. Model files are not committed to this repository.
+
 ### Discord Activity — Now Playing
 
 The read-only Activity is served at the host root when Discord loads its iframe (detected by Discord's `frame_id`, `instance_id`, and `platform` query parameters), and can also be previewed directly at **https://7df9da61.bots.kravn.orgactivity**. Regular browser visits to `/` continue to show the existing member login/dashboard. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
