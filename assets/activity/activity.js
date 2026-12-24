@@ -133,10 +133,6 @@ function renderLyrics() {
   }
 }
 function clearMotion() {
-  if (hlsInstance) {
-    hlsInstance.destroy();
-    hlsInstance = null;
-  }
   els.motionArt.pause();
   els.motionArt.removeAttribute('src');
   els.motionArt.load();
@@ -194,7 +190,6 @@ function showEmpty() {
   els.ambient.removeAttribute('src');
   els.ambient.removeAttribute('data-ready');
   setText(els.sync, 'Waiting for playback');
-  lyricTokens = [];
   lyricLines = [];
   lyricLineKey = '';
   els.lyricsLines.replaceChildren();
@@ -244,7 +239,7 @@ function renderSnapshot(data) {
     if (els.lyricsProvider.textContent !== providerKey) setText(els.lyricsProvider, providerKey);
     const incomingKey = trackId + ':' + providerKey;
     if (incomingKey !== activeTrackId + ':' + (els.lyricsLines.dataset.provider || '')) {
-      lyricLines = groupLyrics(lyricTokens);
+      lyricLines = groupLyrics(data.lyrics.tokens);
       els.lyricsLines.dataset.provider = providerKey;
       buildLyricsMarkup();
     }
