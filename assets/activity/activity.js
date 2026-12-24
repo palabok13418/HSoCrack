@@ -1,75 +1,51 @@
 import { DiscordSDK } from '/sdk/@discord/embedded-app-sdk@2.5.0?bundle';
+import { BitChordMeshBackdrop } from './mesh-backdrop.js';
+
+// Use BitChord-PC's actual am-lyrics renderer. HSoCrack supplies the provider
+// results as TTML; the element is not allowed to run its own lyric search.
+const lyricsLibraryReady = import('/sdk/@uimaxbai/am-lyrics@1.8.2/am-lyrics.js?bundle')
+  .then(() => customElements.whenDefined('am-lyrics'))
+  .catch((error) => {
+    console.warn('[activity] Could not load the BitChord lyrics renderer:', error);
+    return null;
+  });
 
 const clientId = document.body.dataset.clientId;
 const sdk = new DiscordSDK(clientId);
 const els = {
-  connection: document.getElementById('connection-label'),
-  live: document.getElementById('live-indicator'),
-  sync: document.getElementById('sync-state'),
+  mesh: document.getElementById('mesh-backdrop'),
+  player: document.getElementById('full-screen-player'),
   layout: document.getElementById('player-layout'),
   empty: document.getElementById('empty-state'),
-  ambient: document.getElementById('ambient-artwork'),
+  artFrame: document.getElementById('artwork-frame'),
+  glow: document.getElementById('artwork-glow'),
   staticArt: document.getElementById('static-artwork'),
   motionArt: document.getElementById('motion-artwork'),
-  artworkFrame: document.getElementById('artwork-frame'),
-  artworkSource: document.getElementById('artwork-source'),
   title: document.getElementById('track-title'),
   artist: document.getElementById('track-artist'),
   album: document.getElementById('track-album'),
-  eyebrow: document.getElementById('track-eyebrow'),
+  separator: document.getElementById('track-separator'),
   fill: document.getElementById('timeline-fill'),
   elapsed: document.getElementById('elapsed-time'),
   remaining: document.getElementById('remaining-time'),
+  lyrics: document.getElementById('activity-lyrics'),
   lyricsPlaceholder: document.getElementById('lyrics-placeholder'),
-  lyricsLines: document.getElementById('lyrics-lines'),
-  lyricsProvider: document.getElementById('lyrics-provider'),
-  lyricsCredit: document.getElementById('lyrics-credit'),
 };
+const mesh = new BitChordMeshBackdrop(els.mesh);
 let sessionToken = '';
 let latestSnapshot = null;
 let snapshotReceivedAt = 0;
 let activeTrackId = '';
-let displayedArtworkTrackId = '';
-let displayedMotionUrl = '';
-let displayedStaticUrl = '';
-let lyricLineKey = '';
-let lyricDom = [];
-let lyricLines = [];
+let lyricKey = '';
 let pollTimer = 0;
 let animationFrame = 0;
-let lastLyricsFrame = 0;
+let displayedStaticUrl = '';
+let displayedMotionUrl = '';
+let lyricsSheet = null;
 
-function setConnection(state, label) {
-  els.live.dataset.state = state;
-  els.connection.textContent = label;
-}
 function formatTime(milliseconds) {
   const seconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
-  const minutes = Math.floor(seconds / 60);
-  return minutes + ':' + String(seconds % 60).padStart(2, '0');
-}
-function setText(element, value) {
-  element.textContent = String(value ?? '');
-}
-function groupLyrics(tokens) {
-  const groups = new Map();
-  for (const token of tokens || []) {
-    if (!token || typeof token.text !== 'string' || !Number.isFinite(Number(token.startMs))) continue;
-    const index = Number.isFinite(Number(token.lineIndex)) ? Number(token.lineIndex) : 0;
-    if (!groups.has(index)) groups.set(index, []);
-    groups.get(index).push({
-      text: token.text,
-      startMs: Math.max(0, Number(token.startMs)),
-      endMs: Math.max(Number(token.startMs), Number(token.endMs) || Number(token.startMs)),
-      endsWord: Boolean(token.endsWord),
-    });
-  }
-  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([index, syllables]) => ({
-    index,
-    syllables: syllables.sort((a, b) => a.startMs - b.startMs),
-    startMs: syllables[0]?.startMs || 0,
-    endMs: syllables[syllables.length - 1]?.endMs || 0,
-  }));
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 function currentPosition() {
   if (!latestSnapshot) return 0;
@@ -84,183 +60,196 @@ function updateTimeline() {
   const position = currentPosition();
   const duration = Number(latestSnapshot?.durationMs || 0);
   const progress = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
-  els.fill.style.width = (progress * 100).toFixed(3) + '%';
-  setText(els.elapsed, formatTime(position));
-  setText(els.remaining, duration > 0 ? '-' + formatTime(Math.max(0, duration - position)) : '--:--');
+  els.fill.style.transform = 'scaleX(' + progress.toFixed(5) + ')';
+  els.elapsed.textContent = formatTime(position);
+  els.remaining.textContent = duration > 0
+    ? '-' + formatTime(Math.max(0, duration - position))
+    : '-0:00';
 }
-function buildLyricsMarkup() {
-  els.lyricsLines.replaceChildren();
-  lyricDom = lyricLines.map((line) => {
-    const node = document.createElement('p');
-    node.className = 'lyric-line';
-    node.dataset.lineIndex = String(line.index);
-    const syllables = line.syllables.map((syllable, index) => {
-      const span = document.createElement('span');
-      span.className = 'lyric-syllable';
-      span.textContent = syllable.text;
-      span.dataset.syllable = String(index);
-      node.append(span);
-      return span;
-    });
-    els.lyricsLines.append(node);
-    return { line, node, syllables };
-  });
-  lyricLineKey = '';
+function escapeXml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+  })[character]);
 }
-function renderLyrics() {
-  const position = currentPosition();
-  if (!lyricDom.length) return;
-  let activeLine = lyricDom.findIndex(({ line }) =>
-    position >= line.startMs && position <= Math.max(line.startMs + 650, line.endMs));
-  if (activeLine < 0) activeLine = lyricDom.findIndex(({ line }) => line.startMs > position);
-  if (activeLine < 0) activeLine = lyricDom.length - 1;
-
-  lyricDom.forEach(({ line, node, syllables }, lineIndex) => {
-    node.classList.toggle('is-active', lineIndex === activeLine);
-    node.classList.toggle('is-near', Math.abs(lineIndex - activeLine) <= 1);
-    line.syllables.forEach((syllable, index) => {
-      const sung = position >= syllable.endMs;
-      const current = position >= syllable.startMs && position < syllable.endMs;
-      syllables[index].classList.toggle('is-sung', sung);
-      syllables[index].classList.toggle('is-current', current);
+function stamp(milliseconds) {
+  return (Math.max(0, Number(milliseconds) || 0) / 1000).toFixed(3);
+}
+function tokensToTtml(tokens) {
+  const groups = new Map();
+  for (const token of tokens || []) {
+    if (!token || typeof token.text !== 'string' ||
+        !Number.isFinite(Number(token.startMs)) || !Number.isFinite(Number(token.endMs))) continue;
+    const index = Number.isFinite(Number(token.lineIndex)) ? Number(token.lineIndex) : 0;
+    if (!groups.has(index)) groups.set(index, []);
+    groups.get(index).push({
+      text: token.text,
+      startMs: Math.max(0, Number(token.startMs)),
+      endMs: Math.max(Number(token.startMs), Number(token.endMs)),
     });
-  });
-  const active = lyricDom[activeLine]?.node;
-  const nextKey = active?.dataset.lineIndex || '';
-  if (nextKey && nextKey !== lyricLineKey) {
-    lyricLineKey = nextKey;
-    active.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  const paragraphs = [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, runs]) => {
+      runs.sort((a, b) => a.startMs - b.startMs);
+      const start = runs[0]?.startMs || 0;
+      const end = runs.reduce((value, run) => Math.max(value, run.endMs), start);
+      const spans = runs.map((run) =>
+        '<span begin="' + stamp(run.startMs) + '" end="' + stamp(run.endMs) + '">' +
+        escapeXml(run.text) + '</span>').join('');
+      return '<p begin="' + stamp(start) + '" end="' + stamp(end) + '">' + spans + '</p>';
+    });
+  return '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" ' +
+    'xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xml:lang="en" itunes:timing="Word">' +
+    '<head><metadata></metadata></head><body><div>' + paragraphs.join('') + '</div></body></tt>';
 }
-function clearMotion() {
+async function prepareLyricsElement() {
+  const ready = await lyricsLibraryReady;
+  if (!ready || !els.lyrics.shadowRoot) return false;
+  if (!lyricsSheet) {
+    lyricsSheet = new CSSStyleSheet();
+    lyricsSheet.replaceSync(
+      '.lyrics-footer{visibility:hidden!important;pointer-events:none!important;}' +
+      '.lyrics-header{visibility:hidden!important;pointer-events:none!important;}' +
+      ':host([data-full]) .lyrics-container {' +
+      '--lyplus-font-size-base:34px;--am-lyrics-line-height:1.28;' +
+      '--am-lyrics-line-spacing:calc(34px * .7);--lyrics-scroll-padding-top:30%;' +
+      '--am-lyrics-inline-padding:0px;}' +
+      ':host([data-full]) .lyrics-line{filter:none!important;}'
+    );
+  }
+  const root = els.lyrics.shadowRoot;
+  if (root && !root.adoptedStyleSheets.includes(lyricsSheet)) {
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, lyricsSheet];
+  }
+  els.lyrics.highlightColor = '#ffffff';
+  els.lyrics.interpolate = true;
+  els.lyrics.autoScroll = true;
+  els.lyrics.noBlur = false;
+  return true;
+}
+async function renderLyrics(data, track) {
+  const available = data.lyricsStatus === 'available' &&
+    Array.isArray(data.lyrics?.tokens) && data.lyrics.tokens.length > 0;
+  if (!available) {
+    els.lyricsPlaceholder.hidden = false;
+    els.lyricsPlaceholder.textContent = data.lyricsStatus === 'unavailable'
+      ? 'No synchronized lyrics available'
+      : 'Finding synchronized lyrics';
+    if (els.lyrics.ttml) els.lyrics.ttml = '';
+    lyricKey = '';
+    return;
+  }
+  els.lyricsPlaceholder.hidden = true;
+  const provider = String(data.lyrics.provider || 'Synchronized lyrics');
+  const nextKey = String(track.id) + ':' + provider + ':' + data.lyrics.tokens.length;
+  if (lyricKey !== nextKey) {
+    const ready = await prepareLyricsElement();
+    if (!ready) {
+      els.lyricsPlaceholder.hidden = false;
+      els.lyricsPlaceholder.textContent = 'Synchronized lyrics are temporarily unavailable';
+      return;
+    }
+    const ttml = tokensToTtml(data.lyrics.tokens);
+    els.lyrics.ttml = ttml;
+    lyricKey = nextKey;
+    await Promise.resolve(els.lyrics.updateComplete);
+    await Promise.resolve(els.lyrics.updateComplete);
+  }
+  els.lyrics.currentTime = currentPosition();
+  els.lyrics.paused = Boolean(data.paused || data.status !== 'playing');
+}
+function clearArtwork() {
   els.motionArt.pause();
   els.motionArt.removeAttribute('src');
   els.motionArt.load();
   els.motionArt.removeAttribute('data-ready');
+  els.staticArt.removeAttribute('src');
+  els.staticArt.removeAttribute('data-loaded');
+  els.glow.removeAttribute('src');
+  els.glow.removeAttribute('data-loaded');
+  displayedStaticUrl = '';
   displayedMotionUrl = '';
 }
 function setArtwork(data) {
-  const trackId = String(data.track.id);
-  if (displayedArtworkTrackId !== trackId) {
-    displayedArtworkTrackId = trackId;
-    displayedStaticUrl = '';
-    clearMotion();
-    els.staticArt.removeAttribute('src');
-    els.staticArt.removeAttribute('data-ready');
-    els.ambient.removeAttribute('src');
-    els.ambient.removeAttribute('data-ready');
-  }
   const staticUrl = data.staticArtworkUrl || '';
   if (staticUrl && staticUrl !== displayedStaticUrl) {
     displayedStaticUrl = staticUrl;
-    els.staticArt.src = staticUrl;
+    els.staticArt.removeAttribute('data-loaded');
+    els.glow.removeAttribute('data-loaded');
     els.staticArt.onload = () => {
-      els.staticArt.dataset.ready = 'true';
-      els.artworkFrame.dataset.loaded = 'true';
-      els.ambient.src = staticUrl;
-      els.ambient.dataset.ready = 'true';
+      els.staticArt.dataset.loaded = 'true';
+      els.glow.dataset.loaded = 'true';
     };
     els.staticArt.onerror = () => {
-      els.staticArt.removeAttribute('data-ready');
-      els.artworkSource.textContent = 'ARTWORK UNAVAILABLE';
+      els.staticArt.removeAttribute('data-loaded');
+      els.glow.removeAttribute('data-loaded');
     };
-    els.artworkSource.textContent = 'APPLE MUSIC';
+    els.staticArt.src = staticUrl;
+    els.glow.src = staticUrl;
   }
   const motionUrl = data.motionArtworkUrl || '';
   if (motionUrl && motionUrl !== displayedMotionUrl) {
     displayedMotionUrl = motionUrl;
-    clearMotion();
-    displayedMotionUrl = motionUrl;
+    els.motionArt.pause();
+    els.motionArt.removeAttribute('src');
+    els.motionArt.load();
+    els.motionArt.removeAttribute('data-ready');
     els.motionArt.src = motionUrl;
-    els.motionArt.addEventListener('playing', () => {
-      els.motionArt.dataset.ready = 'true';
-      if (data.motionArtworkSource) els.artworkSource.textContent = data.motionArtworkSource.toUpperCase() + ' MOTION';
-    }, { once: true });
-    els.motionArt.addEventListener('error', () => {
-      els.motionArt.removeAttribute('data-ready');
-      els.artworkSource.textContent = 'STATIC ARTWORK';
-    }, { once: true });
-    const playAttempt = els.motionArt.play();
-    if (playAttempt?.catch) playAttempt.catch(() => undefined);
+    els.motionArt.onplaying = () => { els.motionArt.dataset.ready = 'true'; };
+    els.motionArt.onerror = () => { els.motionArt.removeAttribute('data-ready'); };
+    const attempt = els.motionArt.play();
+    if (attempt?.catch) attempt.catch(() => undefined);
+  }
+  if (!motionUrl) {
+    els.motionArt.pause();
+    els.motionArt.removeAttribute('src');
+    els.motionArt.removeAttribute('data-ready');
   }
 }
-function showEmpty() {
+function showEmpty(message = 'Nothing playing right now') {
   els.layout.hidden = true;
   els.empty.hidden = false;
-  els.ambient.removeAttribute('src');
-  els.ambient.removeAttribute('data-ready');
-  setText(els.sync, 'Waiting for playback');
-  lyricLines = [];
-  lyricLineKey = '';
-  els.lyricsLines.replaceChildren();
+  els.empty.textContent = message;
+  clearArtwork();
+  mesh.setArtwork('');
+  mesh.setPlaying(false);
+  activeTrackId = '';
+  lyricKey = '';
   els.lyricsPlaceholder.hidden = false;
-  setText(els.lyricsProvider, '');
-  setText(els.lyricsCredit, '');
-  clearMotion();
-  displayedArtworkTrackId = '';
+  els.lyricsPlaceholder.textContent = 'Lyrics will appear here';
+  if (els.lyrics.ttml) els.lyrics.ttml = '';
 }
-function renderSnapshot(data) {
+async function renderSnapshot(data) {
   latestSnapshot = data;
   snapshotReceivedAt = performance.now();
   if (!data.playing || !data.track) {
-    activeTrackId = '';
     showEmpty();
     return;
   }
-
   els.empty.hidden = true;
   els.layout.hidden = false;
   const track = data.track;
   const trackId = String(track.id);
   if (activeTrackId !== trackId) {
     activeTrackId = trackId;
-    lyricLineKey = '';
-    lyricLines = [];
-    lyricDom = [];
-    lyricLineKey = '';
-    els.lyricsLines.dataset.provider = '';
-    els.lyricsLines.replaceChildren();
-    els.lyricsPlaceholder.hidden = false;
-    setText(els.lyricsProvider, '');
-    setText(els.lyricsCredit, '');
+    lyricKey = '';
+    clearArtwork();
   }
-
-  setText(els.title, track.title);
-  setText(els.artist, track.artist);
-  setText(els.album, track.album);
+  els.title.textContent = String(track.title || 'Unknown track');
+  els.artist.textContent = String(track.artist || '');
+  els.album.textContent = String(track.album || '');
   els.album.hidden = !track.album;
-  setText(els.eyebrow, data.status === 'paused' ? 'PAUSED' : data.status === 'loading' ? 'STARTING PLAYBACK' : 'CURRENTLY PLAYING');
-  setText(els.sync, data.status === 'paused' ? 'Playback paused' : data.status === 'loading' ? 'Waiting for audio stream' : 'In sync with the bot');
-  if (data.artworkState === 'ready') setArtwork(data);
-  else if (data.artworkState === 'unavailable') els.artworkSource.textContent = 'ARTWORK UNAVAILABLE';
-
-  if (data.lyricsStatus === 'available' && Array.isArray(data.lyrics?.tokens)) {
-    const providerKey = data.lyrics.provider || 'Synchronized lyrics';
-    if (els.lyricsProvider.textContent !== providerKey) setText(els.lyricsProvider, providerKey);
-    const incomingKey = trackId + ':' + providerKey;
-    if (incomingKey !== activeTrackId + ':' + (els.lyricsLines.dataset.provider || '')) {
-      lyricLines = groupLyrics(data.lyrics.tokens);
-      els.lyricsLines.dataset.provider = providerKey;
-      buildLyricsMarkup();
-    }
-    els.lyricsPlaceholder.hidden = lyricLines.length > 0;
-    if (!lyricLines.length) {
-      setText(els.lyricsPlaceholder.querySelector('p'), 'Syllable timing unavailable');
-    }
-    const contributor = data.lyrics.attribution?.submitter?.displayName;
-    setText(els.lyricsCredit, contributor ? 'Lyrics contribution: ' + contributor : 'Syllable-synced lyrics');
-  } else if (data.lyricsStatus === 'unavailable') {
-    els.lyricsPlaceholder.hidden = false;
-    setText(els.lyricsPlaceholder.querySelector('p'), 'No syllable-synced lyrics found');
-    setText(els.lyricsProvider, '');
-  } else {
-    els.lyricsPlaceholder.hidden = false;
-    setText(els.lyricsPlaceholder.querySelector('p'), 'Finding syllable-synced lyrics');
-    setText(els.lyricsProvider, 'SEARCHING PROVIDERS');
+  els.separator.hidden = !track.album || !track.artist;
+  const playing = data.status === 'playing' && !data.paused;
+  els.artFrame.dataset.playing = playing ? 'true' : 'false';
+  if (data.artworkState === 'ready') {
+    setArtwork(data);
+    const currentArtwork = data.staticArtworkUrl || data.motionArtworkUrl || '';
+    if (currentArtwork) mesh.setArtwork(currentArtwork);
   }
-  setConnection('live', 'CONNECTED');
+  mesh.setPlaying(playing);
+  await renderLyrics(data, track);
   updateTimeline();
-  renderLyrics();
 }
 async function requestJson(url, options = {}) {
   const response = await fetch(url, {
@@ -300,46 +289,40 @@ async function authenticate() {
 async function poll() {
   if (!sessionToken) return;
   try {
-    const data = await requestJson('/api/activity/now-playing');
-    renderSnapshot(data);
+    const snapshot = await requestJson('/api/activity/now-playing');
+    await renderSnapshot(snapshot);
   } catch (error) {
-    setConnection('error', 'RECONNECTING');
-    setText(els.sync, error.message || 'Connection interrupted');
-    if (String(error.message).includes('UNAUTHORIZED')) {
-      sessionToken = '';
-      await authenticate();
+    console.warn('[activity] Playback sync failed:', error);
+    showEmpty('Waiting for HSoCrack playback');
+  } finally {
+    pollTimer = window.setTimeout(poll, 1000);
+  }
+}
+function tick() {
+  if (latestSnapshot?.playing && latestSnapshot.track) {
+    const position = currentPosition();
+    els.lyrics.currentTime = position;
+    if (latestSnapshot.paused || latestSnapshot.status !== 'playing') {
+      els.lyrics.paused = true;
     }
+    updateTimeline();
   }
+  animationFrame = requestAnimationFrame(tick);
 }
-function animate(now) {
-  updateTimeline();
-  if (lyricLines.length && now - lastLyricsFrame >= 110) {
-    lastLyricsFrame = now;
-    renderLyrics();
-  }
-  animationFrame = requestAnimationFrame(animate);
-}
+window.addEventListener('pagehide', () => {
+  clearTimeout(pollTimer);
+  cancelAnimationFrame(animationFrame);
+  mesh.dispose();
+});
 async function start() {
   try {
-    setConnection('loading', 'CONNECTING');
     await authenticate();
-    setConnection('live', 'CONNECTED');
+    await prepareLyricsElement();
     await poll();
-    pollTimer = window.setInterval(poll, 1800);
-    animationFrame = requestAnimationFrame(animate);
+    animationFrame = requestAnimationFrame(tick);
   } catch (error) {
-    setConnection('error', 'NOT CONNECTED');
-    setText(els.title, 'Open this Activity in Discord');
-    setText(els.artist, error?.message || 'The Embedded App SDK could not connect.');
-    setText(els.sync, 'This screen is designed to run inside a Discord voice call.');
+    console.warn('[activity] Discord connection failed:', error);
+    showEmpty('Unable to connect to Discord Activity');
   }
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void poll();
-});
-window.addEventListener('pagehide', () => {
-  if (pollTimer) clearInterval(pollTimer);
-  if (animationFrame) cancelAnimationFrame(animationFrame);
-  clearMotion();
-}, { once: true });
 start();
