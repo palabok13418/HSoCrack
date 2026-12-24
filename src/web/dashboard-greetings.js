@@ -21,8 +21,8 @@ const TIME_PERIODS = Object.freeze({
     'Wishing you a relaxing evening, {name}.',
   ],
   late: [
-    'Good Evening, {name}.',
-    'A quiet late evening to you, {name}.',
+    'Good Night, {name}.',
+    'A quiet late night to you, {name}.',
     'Hope the night is going well, {name}.',
     'Checking in after hours, {name} — hope all is well.',
     'Wishing you a calm night, {name}.',
