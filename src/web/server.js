@@ -778,7 +778,7 @@ export function createWebServer({
     response.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     response.setHeader('X-DNS-Prefetch-Control', 'off');
     response.setHeader('Origin-Agent-Cluster', '?1');
-    response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     let requestUrl;
@@ -987,6 +987,7 @@ export function createWebServer({
       response.writeHead(status, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': ACTIVITY_CONTENT_SECURITY_POLICY,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
         'Cache-Control': 'no-store',
         'Permissions-Policy': 'autoplay=(self)',
       });
@@ -1540,7 +1541,7 @@ export function createWebServer({
           Location: '/',
           'Cache-Control': 'no-store',
           'Set-Cookie': [
-            cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)).replace('SameSite=Lax', 'SameSite=Strict'),
+            cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
             ...clearOAuthCookies(),
           ],
         });
