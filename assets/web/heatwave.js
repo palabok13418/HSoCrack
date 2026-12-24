@@ -404,7 +404,7 @@ function initializeHeatwave(canvas) {
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   if (observer) observer.observe(canvas);
-  else window.addEventListener('resize', resize);
+  window.addEventListener('resize', resize, { passive: true });
 
   const onVisibility = () => {
     visible = !document.hidden;
