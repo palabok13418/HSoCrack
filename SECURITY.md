@@ -22,7 +22,7 @@ The key must remain stable across restarts and deployments. Store it separately 
 
 - Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts.
 - Browser sessions use cryptographically random tokens; only SHA-256 token digests are persisted.
-- Session cookies are HttpOnly, Secure, host-only, and SameSite=Strict. Short-lived OAuth state cookies remain SameSite=Lax so the provider callback can complete.
+- Session cookies are HttpOnly, Secure, host-only, and SameSite=Lax (required for the Discord OAuth top-level callback). Short-lived OAuth state cookies remain SameSite=Lax so the provider callback can complete.
 - Logout is POST-only and validates the request Origin or same-origin Fetch Metadata.
 - Authenticated state-changing JSON APIs require a same-origin Origin check, JSON content type, and bounded request body.
 - Grade and Jupiter endpoints scope data to the Discord ID resolved from the active server-side session. A caller cannot choose another account ID.
@@ -40,7 +40,7 @@ The key must remain stable across restarts and deployments. Store it separately 
 ## Browser and request protections
 
 - Content Security Policy restricts scripts, workers, connections, images, fonts, frames, forms, and object embeds.
-- Responses set HSTS, frame denial (except the separately configured Discord Activity policy), nosniff, no-referrer, restrictive Permissions Policy, COOP, CORP, and other hardening headers.
+- Responses set HSTS, frame denial (except the separately configured Discord Activity policy), nosniff, no-referrer, restrictive Permissions Policy, COOP (`same-origin-allow-popups`), CORP (relaxed only for the Discord-embedded Activity), and other hardening headers.
 - API mutations have per-member/IP rate limits. Authentication attempts are separately throttled.
 - The Node HTTP server should be exposed only through the trusted HTTPS reverse proxy supplied by the hosting provider.
 
