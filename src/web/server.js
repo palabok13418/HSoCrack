@@ -47,6 +47,34 @@ function clearCookie(name) {
   return cookie(name, '', 0);
 }
 
+function sameOriginLogoutRequest(request) {
+  const fetchSite = String(request.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  const originHeader = String(request.headers.origin || '').trim();
+  if (!originHeader) return fetchSite === 'same-origin';
+
+  try {
+    const suppliedOrigin = new URL(originHeader);
+    const configuredOrigin = new URL(DEFAULT_DISCORD_REDIRECT_URI).origin;
+    if (suppliedOrigin.origin === configuredOrigin) return true;
+
+    // Hosting proxies may expose the public domain through forwarded headers,
+    // while the OAuth callback URL can remain configured to a different domain.
+    const forwardedHost = String(request.headers['x-forwarded-host'] || '')
+      .split(',', 1)[0].trim();
+    const requestHost = forwardedHost || String(request.headers.host || '').trim();
+    const forwardedProtocol = String(request.headers['x-forwarded-proto'] || '')
+      .split(',', 1)[0].trim().toLowerCase();
+    const requestProtocol = forwardedProtocol === 'http' || forwardedProtocol === 'https'
+      ? forwardedProtocol
+      : 'https';
+    const currentOrigin = requestHost ? requestProtocol + '://' + requestHost : '';
+    return Boolean(currentOrigin && suppliedOrigin.origin === currentOrigin) ||
+      fetchSite === 'same-origin';
+  } catch {
+    return fetchSite === 'same-origin';
+  }
+}
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -1252,18 +1280,11 @@ export function createWebServer({
     }
 
     if (pathname === '/auth/logout' && (request.method === 'GET' || request.method === 'POST')) {
-      if (request.method === 'POST') {
-        const origin = request.headers.origin;
-        let sameOrigin = false;
-        try {
-          sameOrigin = Boolean(origin &&
-            new URL(origin).origin === new URL(DEFAULT_DISCORD_REDIRECT_URI).origin);
-        } catch { /* Reject malformed or untrusted Origin headers. */ }
-        if (!sameOrigin) {
-          response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-          response.end('Forbidden');
-          return;
-        }
+      if (request.method === 'POST' && !sameOriginLogoutRequest(request)) {
+        logger.warn?.('[web] Rejected a cross-origin logout request.');
+        response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Forbidden');
+        return;
       }
       const cookies = parseCookies(request.headers.cookie);
       store.deleteSession(cookies[SESSION_COOKIE]);
