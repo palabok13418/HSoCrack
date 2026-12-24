@@ -122,7 +122,7 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   assert.match(markup, /id="jupiter-school"/);
   assert.match(markup, /id="jupiter-city"/);
   assert.match(markup, /id="jupiter-state"/);
-  assert.match(markup, /private one-use browser check/);
+  assert.match(markup, /Verification challenges are never bypassed/);
   assert.match(page.headers.get('content-security-policy'), /https:\/\/cdn\.jsdelivr\.net/);
 
   const scriptResponse = await fetch(baseUrl + '/assets/web/grades.js');

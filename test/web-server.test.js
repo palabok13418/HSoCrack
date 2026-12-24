@@ -576,7 +576,7 @@ test('lets a signed-in member revoke every web session without affecting another
   });
   const markup = await home.text();
   assert.match(markup, /action="\/auth\/logout-all"/);
-  assert.match(markup, /Sign out all web sessions/);
+  assert.match(markup, /Sign out all sessions/);
 
   const response = await fetch(baseUrl + '/auth/logout-all', {
     method: 'POST',
