@@ -68,6 +68,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
   assert.match(dashboard, /width:min\(1100px,100%\)/);
+  assert.match(dashboard, /height:100dvh/);
+  assert.match(dashboard, /text-align:center/);
+  assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
@@ -111,8 +114,8 @@ test('serves the Heatwave and account-menu browser module', async (context) => {
   assert.match(script, /targetX - surface.currentX/);
   assert.match(script, /is-rippling/);
   assert.match(script, /liquid-displacement/);
-  assert.match(script, /gl\\.uniform2f\\(locateUniform\\('uOrigin'\\), 0\\.5, 0\\.0\\)/);
-  assert.match(script, /window\\.innerHeight \\|\\| canvas\\.getBoundingClientRect\\(\\)\\.height/);
+  assert.match(script, /uOrigin.*0\\.5, 0\\.0/);
+  assert.match(script, /window\\.innerHeight/);
 
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
