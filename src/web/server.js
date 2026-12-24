@@ -578,6 +578,101 @@ function page(user) {
     '</style></head><body><main>' + content + '</main></body></html>';
 }
 
+
+/* Account Center appearance customization */
+body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-image:var(--hso-background-image,none);background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease,background-image .42s ease}
+body.dashboard-page *{font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important}
+#heatwave-canvas{transition:opacity .45s ease,filter .45s ease}
+body[data-hso-custom-background="true"] #heatwave-canvas{opacity:.22}
+body[data-hso-custom-background="true"].heatwave-fallback #heatwave-canvas{opacity:.08}
+body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger{animation:hso-theme-arrive .58s cubic-bezier(.2,.8,.2,1) both}
+@keyframes hso-theme-arrive{0%{filter:saturate(.72)}45%{filter:saturate(1.18)}100%{filter:saturate(1)}}
+.customization-group{margin:0 0 23px}.customization-group+.customization-group{padding-top:20px;border-top:1px solid rgba(225,236,252,.12)}
+.customization-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.customization-group-heading h4{margin:0;color:#f8fbff;font-size:13px;font-weight:720;letter-spacing:-.01em}
+.customization-group-note{margin:0 0 13px;color:rgba(226,237,251,.58);font-size:11px;line-height:1.55}
+.customization-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.customization-theme-choice{min-width:0;min-height:78px;padding:9px;display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:11px;border:1px solid rgba(231,242,255,.16);border-radius:16px;background:rgba(255,255,255,.045);color:#f6f8ff;text-align:left;cursor:pointer;transition:transform .22s ease,border-color .22s ease,background .22s ease,box-shadow .22s ease}
+.customization-theme-choice:hover{transform:translateY(-2px);border-color:rgba(208,229,255,.4);background:rgba(255,255,255,.085)}.customization-theme-choice[aria-pressed="true"]{border-color:rgba(174,211,255,.74);background:rgba(148,193,255,.13);box-shadow:0 0 0 2px rgba(142,190,255,.14),0 9px 24px rgba(0,0,0,.16)}
+.customization-theme-choice:focus-visible,.customization-control:focus-visible,.customization-reset:focus-visible{outline:2px solid rgba(204,229,255,.95);outline-offset:3px}
+.customization-theme-copy{min-width:0;display:grid;gap:4px}.customization-theme-copy strong{display:block;overflow-wrap:anywhere;font-size:11px;font-weight:720;line-height:1.3}.customization-theme-copy small{display:block;color:rgba(226,237,251,.57);font-size:9px;line-height:1.4}
+.customization-theme-preview{position:relative;display:block;width:76px;height:54px;overflow:hidden;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:#26364c;box-shadow:inset 0 1px 2px rgba(255,255,255,.22)}
+.customization-theme-preview:before{content:"";position:absolute;left:7px;right:7px;top:7px;height:9px;border-radius:6px;background:rgba(255,255,255,.46)}.customization-theme-preview:after{content:"";position:absolute;left:7px;right:23px;bottom:7px;height:20px;border-radius:6px;background:rgba(255,255,255,.22);box-shadow:31px 0 0 -5px rgba(255,255,255,.14)}
+.preview-liquid-glass{background:linear-gradient(145deg,#354b70,#10192e 68%,#7da3c9)}.preview-material-3{background:linear-gradient(145deg,#2e344b,#191d2b)}.preview-frutiger-aero{background:radial-gradient(circle at 72% 25%,#fff 0 3%,transparent 4%),linear-gradient(145deg,#64d5f8,#0c6cba 55%,#b8f4ff)}.preview-y2k{background:linear-gradient(135deg,#f2a7df,#52577e 45%,#e5e8fa 55%,#7b5caa)}.preview-aqua{background:linear-gradient(180deg,#d7f8ff,#3b9dd2 48%,#1760a0)}.preview-material-3-glass{background:linear-gradient(145deg,rgba(199,220,255,.8),rgba(42,72,118,.95)),linear-gradient(45deg,#253959,#6f90bf)}.preview-fluent{background:linear-gradient(135deg,#7fa6ce,#334b6a 58%,#1b2739)}.preview-neumorphism{background:linear-gradient(145deg,#42546d,#243349)}.preview-minimal{background:linear-gradient(145deg,#252b35,#111720)}.preview-cyberpunk{background:linear-gradient(135deg,#21203d,#152c42 55%,#6b285e)}.preview-retro-terminal{background:linear-gradient(145deg,#071e19,#0b3327 65%,#0e5c39)}
+.customization-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.customization-field{min-width:0;display:grid;align-content:start;gap:7px;color:rgba(238,245,255,.83);font-size:11px;font-weight:650}
+.customization-field input[type="color"]{width:100%;height:43px;padding:4px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(255,255,255,.075);cursor:pointer}
+.customization-control{width:100%;min-width:0;height:43px;padding:0 11px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(7,15,28,.42);color:#f8fbff;font:500 12px inherit}.customization-control option{background:#172236;color:#fff}
+.customization-file-field{grid-column:1/-1}.customization-file-input{width:100%;min-width:0;color:rgba(238,245,255,.72);font-size:11px}.customization-file-input::file-selector-button{min-height:36px;margin-right:10px;padding:0 12px;border:1px solid rgba(231,242,255,.2);border-radius:10px;background:rgba(255,255,255,.1);color:#f8fbff;font:650 11px inherit;cursor:pointer}
+.customization-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}.customization-reset{min-height:36px;padding:0 12px;border:1px solid rgba(231,242,255,.2);border-radius:11px;background:rgba(255,255,255,.07);color:#f6f8ff;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s ease,transform .2s ease}.customization-reset:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}
+.customization-status{min-height:17px;margin:11px 0 0;color:rgba(199,227,255,.76);font-size:10px;line-height:1.5}.customization-credit{margin:9px 0 0;color:rgba(226,237,251,.48);font-size:10px;line-height:1.55}.customization-credit a{color:rgba(206,227,255,.85);text-underline-offset:3px}
+
+/* Material 3 */
+body[data-hso-theme="material-3"] .dashboard-topbar,body[data-hso-theme="material-3"] .dashboard-card,body[data-hso-theme="material-3"] .account-modal,body[data-hso-theme="material-3"] .account-detail-card{border-color:rgba(204,211,236,.16);border-radius:26px;background:#202536;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 8px 22px rgba(0,0,0,.2)}
+body[data-hso-theme="material-3"] .dashboard-topbar:before,body[data-hso-theme="material-3"] .dashboard-topbar:after,body[data-hso-theme="material-3"] .account-modal:before,body[data-hso-theme="material-3"] .account-detail-card:before{display:none}
+body[data-hso-theme="material-3"] .account-tab[aria-selected="true"],body[data-hso-theme="material-3"] .grades-button.primary{border-color:transparent;background:#d2c7ff;color:#271f42;box-shadow:none}body[data-hso-theme="material-3"] .account-tab{border-radius:999px}
+body[data-hso-theme="material-3"] .dashboard-card{transition:background-color .25s ease,transform .2s ease,box-shadow .25s ease}body[data-hso-theme="material-3"] .dashboard-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.24)}
+
+/* Frutiger Aero */
+body[data-hso-theme="frutiger-aero"] .dashboard-topbar,body[data-hso-theme="frutiger-aero"] .dashboard-card,body[data-hso-theme="frutiger-aero"] .account-modal,body[data-hso-theme="frutiger-aero"] .account-detail-card{border-color:rgba(202,246,255,.48);border-radius:30px;background:linear-gradient(145deg,rgba(190,243,255,.24),rgba(39,148,207,.16) 42%,rgba(10,54,104,.48));backdrop-filter:blur(28px) saturate(205%);-webkit-backdrop-filter:blur(28px) saturate(205%);box-shadow:0 24px 56px rgba(0,42,100,.28),inset 1px 1px 2px rgba(255,255,255,.7),inset 0 -2px 8px rgba(4,80,135,.18)}
+body[data-hso-theme="frutiger-aero"] .dashboard-topbar:before,body[data-hso-theme="frutiger-aero"] .dashboard-card:before{background:linear-gradient(115deg,rgba(255,255,255,.34),transparent 36%,rgba(110,220,255,.12))}
+body[data-hso-theme="frutiger-aero"] .account-tab[aria-selected="true"]{background:linear-gradient(110deg,rgba(164,239,255,.38),rgba(255,255,255,.15));border-color:rgba(191,244,255,.5);box-shadow:0 0 20px rgba(87,202,255,.24)}
+body[data-hso-theme="frutiger-aero"] .dashboard-card:hover,body[data-hso-theme="frutiger-aero"] .account-detail-card:hover{transform:translateY(-3px);box-shadow:0 28px 60px rgba(0,74,140,.34),inset 1px 1px 2px rgba(255,255,255,.74)}
+body[data-hso-theme="frutiger-aero"] .dashboard-app-icon{border-radius:17px;background:linear-gradient(145deg,#e9ffff,#59c4ee 54%,#167ab7);box-shadow:0 0 22px rgba(105,221,255,.46),inset 1px 1px 2px #fff}
+
+/* Y2K chrome */
+body[data-hso-theme="y2k"] .dashboard-topbar,body[data-hso-theme="y2k"] .dashboard-card,body[data-hso-theme="y2k"] .account-modal,body[data-hso-theme="y2k"] .account-detail-card{border-color:rgba(236,226,255,.44);border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(132,113,164,.18) 25%,rgba(38,34,60,.86) 55%,rgba(221,223,255,.16));box-shadow:0 18px 50px rgba(12,7,31,.38),inset 0 1px 1px rgba(255,255,255,.8),inset 0 -2px 5px rgba(10,8,23,.38);backdrop-filter:blur(22px) saturate(165%);-webkit-backdrop-filter:blur(22px) saturate(165%)}
+body[data-hso-theme="y2k"] .dashboard-topbar:before,body[data-hso-theme="y2k"] .dashboard-card:before{background:linear-gradient(115deg,rgba(255,255,255,.3),transparent 28%,rgba(230,202,255,.14) 72%,rgba(255,255,255,.2))}
+body[data-hso-theme="y2k"] .account-tab[aria-selected="true"]{background:linear-gradient(135deg,#f3d7ff,#a9caff 46%,#d4faff);color:#271d40;border-color:#fff;box-shadow:0 0 20px rgba(211,174,255,.4)}
+body[data-hso-theme="y2k"] .dashboard-card:hover{transform:perspective(700px) rotateX(1deg) translateY(-2px)}
+body[data-hso-theme="y2k"] .dashboard-app-icon{border-radius:12px;background:linear-gradient(145deg,#fff,#9da9c9 38%,#525b7a 53%,#f4e6ff 72%,#8c72ba);color:#22233d;text-shadow:0 1px #fff}
+
+/* Aqua */
+body[data-hso-theme="aqua"] .dashboard-topbar,body[data-hso-theme="aqua"] .dashboard-card,body[data-hso-theme="aqua"] .account-modal,body[data-hso-theme="aqua"] .account-detail-card{border:1px solid rgba(215,246,255,.58);border-radius:23px;background:linear-gradient(180deg,rgba(213,246,255,.2),rgba(88,177,224,.15) 17%,rgba(11,61,111,.58) 50%,rgba(4,36,77,.72));box-shadow:0 16px 40px rgba(0,31,75,.34),inset 0 1px 1px rgba(255,255,255,.78),inset 0 -2px 4px rgba(0,20,55,.5);backdrop-filter:blur(25px) saturate(175%);-webkit-backdrop-filter:blur(25px) saturate(175%)}
+body[data-hso-theme="aqua"] .account-tab[aria-selected="true"]{background:linear-gradient(180deg,#f0fdff,#8ad9f6 42%,#2589c5);border-color:#e4fbff;color:#06345a;box-shadow:0 5px 14px rgba(0,18,56,.24),inset 0 1px 1px #fff}
+body[data-hso-theme="aqua"] .dashboard-card:hover{transform:translateY(-2px);box-shadow:0 20px 44px rgba(0,43,94,.42),inset 0 1px 1px #fff}
+
+/* Material 3 Glass, informed by Rahkeen/MaterialGlass */
+body[data-hso-theme="material-3-glass"] .dashboard-topbar,body[data-hso-theme="material-3-glass"] .dashboard-card,body[data-hso-theme="material-3-glass"] .account-modal,body[data-hso-theme="material-3-glass"] .account-detail-card{border-color:rgba(211,225,255,.32);border-radius:28px;background:linear-gradient(145deg,rgba(221,230,255,.22),rgba(155,181,230,.1) 48%,rgba(35,48,82,.52));backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);box-shadow:0 22px 60px rgba(8,18,46,.3),inset 1px 1px 2px rgba(255,255,255,.58),inset 0 -2px 5px rgba(6,13,31,.22)}
+body[data-hso-theme="material-3-glass"] .account-tab[aria-selected="true"]{border-radius:999px;background:linear-gradient(110deg,rgba(208,220,255,.33),rgba(255,255,255,.12));border-color:rgba(231,239,255,.42);box-shadow:0 8px 20px rgba(4,12,32,.16),inset 1px 1px 1px rgba(255,255,255,.36)}
+body[data-hso-theme="material-3-glass"] .account-tab:active,body[data-hso-theme="material-3-glass"] .account-footer-button:active,body[data-hso-theme="material-3-glass"] .dashboard-account-trigger:active{transform:scale(.965)}
+body[data-hso-theme="material-3-glass"] .dashboard-card:hover{transform:translateY(-2px) scale(1.003)}
+
+/* Windows 11 Fluent */
+body[data-hso-theme="fluent"] .dashboard-topbar,body[data-hso-theme="fluent"] .dashboard-card,body[data-hso-theme="fluent"] .account-modal,body[data-hso-theme="fluent"] .account-detail-card{border-color:rgba(225,235,250,.2);border-radius:20px;background:linear-gradient(135deg,rgba(244,248,255,.16),rgba(160,182,214,.08) 48%,rgba(20,34,57,.56));backdrop-filter:blur(30px) saturate(145%);-webkit-backdrop-filter:blur(30px) saturate(145%);box-shadow:0 18px 54px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.22)}
+body[data-hso-theme="fluent"] .account-tab[aria-selected="true"]{background:rgba(150,190,245,.17);border-color:rgba(194,220,255,.3);box-shadow:inset 3px 0 #8abaff}
+body[data-hso-theme="fluent"] .dashboard-card:hover{background:linear-gradient(135deg,rgba(245,250,255,.2),rgba(164,195,240,.12) 48%,rgba(24,45,78,.62))}
+
+/* Neumorphism */
+body[data-hso-theme="neumorphism"] .dashboard-topbar,body[data-hso-theme="neumorphism"] .dashboard-card,body[data-hso-theme="neumorphism"] .account-modal,body[data-hso-theme="neumorphism"] .account-detail-card{border:1px solid rgba(255,255,255,.06);border-radius:27px;background:#253449;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:12px 12px 28px rgba(4,10,19,.36),-8px -8px 24px rgba(113,143,177,.09),inset 1px 1px 0 rgba(255,255,255,.05)}
+body[data-hso-theme="neumorphism"] .dashboard-topbar:before,body[data-hso-theme="neumorphism"] .dashboard-topbar:after,body[data-hso-theme="neumorphism"] .account-modal:before{display:none}
+body[data-hso-theme="neumorphism"] .account-tab[aria-selected="true"]{background:#2b405b;border-color:rgba(255,255,255,.04);box-shadow:inset 4px 4px 9px rgba(3,10,20,.32),inset -3px -3px 8px rgba(120,154,192,.1)}
+
+/* Minimal */
+body[data-hso-theme="minimal"] .dashboard-topbar,body[data-hso-theme="minimal"] .dashboard-card,body[data-hso-theme="minimal"] .account-modal,body[data-hso-theme="minimal"] .account-detail-card{border-color:rgba(255,255,255,.13);border-radius:16px;background:rgba(17,25,39,.94);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 9px 28px rgba(0,0,0,.16)}
+body[data-hso-theme="minimal"] .dashboard-topbar:before,body[data-hso-theme="minimal"] .dashboard-topbar:after,body[data-hso-theme="minimal"] .account-modal:before,body[data-hso-theme="minimal"] .account-detail-card:before{display:none}
+body[data-hso-theme="minimal"] .dashboard-card:hover,body[data-hso-theme="minimal"] .account-detail-card:hover{transform:none;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+body[data-hso-theme="minimal"] .account-tab[aria-selected="true"]{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.13);box-shadow:none}
+
+/* Cyberpunk */
+body[data-hso-theme="cyberpunk"] .dashboard-topbar,body[data-hso-theme="cyberpunk"] .dashboard-card,body[data-hso-theme="cyberpunk"] .account-modal,body[data-hso-theme="cyberpunk"] .account-detail-card{border-color:rgba(0,235,255,.38);border-radius:15px;background:linear-gradient(135deg,rgba(12,25,48,.94),rgba(31,15,48,.92));box-shadow:0 0 0 1px rgba(255,0,200,.08),0 12px 36px rgba(0,0,0,.35),0 0 25px rgba(0,209,255,.09)}
+body[data-hso-theme="cyberpunk"] .account-tab[aria-selected="true"]{border-color:rgba(0,239,255,.6);background:linear-gradient(100deg,rgba(0,225,255,.2),rgba(255,0,200,.15));box-shadow:0 0 18px rgba(0,225,255,.19)}
+body[data-hso-theme="cyberpunk"] .dashboard-card:hover{box-shadow:0 0 0 1px rgba(0,237,255,.28),0 0 26px rgba(0,211,255,.2),0 12px 36px rgba(0,0,0,.3);transform:translateY(-2px)}
+body[data-hso-theme="cyberpunk"] .dashboard-app-icon{border-color:rgba(0,242,255,.7);box-shadow:0 0 18px rgba(0,242,255,.36),0 0 28px rgba(255,0,190,.18)}
+
+/* Retro Terminal */
+body[data-hso-theme="retro-terminal"] .dashboard-topbar,body[data-hso-theme="retro-terminal"] .dashboard-card,body[data-hso-theme="retro-terminal"] .account-modal,body[data-hso-theme="retro-terminal"] .account-detail-card{border:1px solid rgba(94,255,170,.32);border-radius:8px;background:rgba(3,23,18,.96);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 0 22px rgba(0,255,132,.08),inset 0 0 24px rgba(0,255,132,.025)}
+body[data-hso-theme="retro-terminal"] .account-tab[aria-selected="true"]{background:rgba(0,255,126,.12);border-color:rgba(110,255,177,.4);box-shadow:inset 3px 0 #59ffa6}
+body[data-hso-theme="retro-terminal"] .dashboard-card-title,body[data-hso-theme="retro-terminal"] .dashboard-heading h1{color:#a9ffd0;text-shadow:0 0 18px rgba(78,255,155,.18)}
+body[data-hso-theme="retro-terminal"] .dashboard-card:hover{box-shadow:0 0 26px rgba(0,255,132,.14)}
+body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon{animation:hso-gloss-drift 5.5s ease-in-out infinite}
+body[data-hso-theme="y2k"] .account-tab[aria-selected="true"]{animation:hso-chrome-shimmer 3.5s ease-in-out infinite}
+body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:hso-neon-pulse 3.2s ease-in-out infinite}
+@keyframes hso-gloss-drift{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16) saturate(1.12)}}
+@keyframes hso-chrome-shimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16)}}
+@keyframes hso-neon-pulse{0%,100%{box-shadow:0 0 12px rgba(0,242,255,.24)}50%{box-shadow:0 0 24px rgba(0,242,255,.5),0 0 32px rgba(255,0,190,.2)}}
+@media(max-width:720px){.customization-theme-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.customization-controls{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){body.dashboard-page,#heatwave-canvas,.customization-theme-choice{transition:none!important}body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger,body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon,body[data-hso-theme="y2k"] .account-tab[aria-selected="true"],body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:none!important}}
+
+
 function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
   const greetingName = escapeHtml(approvedName || 'Member');
@@ -624,11 +719,12 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     'body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220;background-attachment:fixed}' +
     '@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}.dashboard-topbar{height:66px;flex-basis:66px;margin-top:0;padding:0 12px 0 13px;border-radius:23px}.dashboard-app-icon{width:39px;height:39px;flex-basis:39px;border-radius:13px}.dashboard-brand{gap:10px;font-size:14px}.dashboard-account,.dashboard-account-trigger{width:46px;height:46px}.dashboard-account{flex-basis:46px}.dashboard-account-details{top:calc(100% + 11px);width:min(300px,calc(100vw - 32px));padding:19px;border-radius:23px}.dashboard-account-details:after{border-radius:22px}.dashboard-main{padding-top:clamp(24px,4vh,36px)}.dashboard-heading h1{font-size:clamp(32px,8vw,46px)}}' +
     '@media(prefers-reduced-motion:reduce){.dashboard-account-trigger,.dashboard-account-details,.dashboard-logout{transition:none!important}.dashboard-account.is-rippling .dashboard-account-details{filter:none!important}}' +
+    ACCOUNT_CUSTOMIZATION_STYLES +
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="theme-color" content="#0e1729"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>HSoCrack</title>' +
-    styles + '</head><body class="dashboard-page">' +
+    styles + '</head><body class="dashboard-page" data-hso-theme="liquid-glass">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
@@ -669,6 +765,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="account-modal-body"><nav class="account-modal-nav" role="tablist" aria-label="Account settings sections">' +
     '<button class="account-tab" type="button" id="account-tab-details" data-account-tab="details" role="tab" aria-selected="true" aria-controls="account-panel-details"><img src="icons/user-circle-linear.svg" alt=""><span>Account Details</span></button>' +
     '<button class="account-tab" type="button" id="account-tab-connections" data-account-tab="connections" role="tab" aria-selected="false" aria-controls="account-panel-connections" tabindex="-1"><img src="icons/link-linear.svg" alt=""><span>Connections</span></button>' +
+    '<button class="account-tab" type="button" id="account-tab-customization" data-account-tab="customization" role="tab" aria-selected="false" aria-controls="account-panel-customization" tabindex="-1"><img src="icons/settings-linear.svg" alt=""><span>Customization</span></button>' +
     '</nav><div class="account-modal-content">' +
     '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
     '<h3 class="account-section-heading">Account Details</h3><p class="account-section-description">Your Discord identity and the sign-in security options available to this account.</p>' +
@@ -693,9 +790,36 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
     '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
     '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
-    '</section></div></div>' +
+    '</section>' +
+    '<section class="account-panel" id="account-panel-customization" data-account-panel="customization" role="tabpanel" tabindex="0" aria-labelledby="account-tab-customization" hidden>' +
+    '<h3 class="account-section-heading">Customization</h3><p class="account-section-description">Shape the HSoCrack interface to match your style. Changes preview instantly and are saved in this browser.</p>' +
+    '<div class="customization-group"><div class="customization-group-heading"><h4>Interface style</h4></div><p class="customization-group-note">Each style changes surfaces, colors, depth, hover states, and motion throughout the dashboard and Account Center.</p>' +
+    '<div class="customization-theme-grid" id="hso-theme-grid">' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="liquid-glass" aria-pressed="true"><span class="customization-theme-preview preview-liquid-glass"></span><span class="customization-theme-copy"><strong>Liquid Glass</strong><small>Layered translucency and fluid depth</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="material-3" aria-pressed="false"><span class="customization-theme-preview preview-material-3"></span><span class="customization-theme-copy"><strong>Material 3</strong><small>Tonal surfaces and expressive shapes</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="frutiger-aero" aria-pressed="false"><span class="customization-theme-preview preview-frutiger-aero"></span><span class="customization-theme-copy"><strong>Frutiger Aero</strong><small>Glossy aqua, sky, and luminous depth</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="y2k" aria-pressed="false"><span class="customization-theme-preview preview-y2k"></span><span class="customization-theme-copy"><strong>Y2K</strong><small>Chrome gradients and iridescent accents</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="aqua" aria-pressed="false"><span class="customization-theme-preview preview-aqua"></span><span class="customization-theme-copy"><strong>Aqua</strong><small>Glossy blue surfaces and beveled controls</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="material-3-glass" aria-pressed="false"><span class="customization-theme-preview preview-material-3-glass"></span><span class="customization-theme-copy"><strong>Material 3 (Glass)</strong><small>Expressive tonal glass and spring motion</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="fluent" aria-pressed="false"><span class="customization-theme-preview preview-fluent"></span><span class="customization-theme-copy"><strong>Windows 11 Fluent</strong><small>Acrylic blur and calm transitions</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="neumorphism" aria-pressed="false"><span class="customization-theme-preview preview-neumorphism"></span><span class="customization-theme-copy"><strong>Neumorphism</strong><small>Soft raised and inset surfaces</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="minimal" aria-pressed="false"><span class="customization-theme-preview preview-minimal"></span><span class="customization-theme-copy"><strong>Minimal</strong><small>Quiet shapes and restrained motion</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="cyberpunk" aria-pressed="false"><span class="customization-theme-preview preview-cyberpunk"></span><span class="customization-theme-copy"><strong>Cyberpunk</strong><small>Neon edges and luminous pulses</small></span></button>' +
+    '<button class="customization-theme-choice" type="button" data-hso-theme-choice="retro-terminal" aria-pressed="false"><span class="customization-theme-preview preview-retro-terminal"></span><span class="customization-theme-copy"><strong>Retro Terminal</strong><small>Monochrome green and crisp borders</small></span></button>' +
+    '</div>' +
+    '<p class="customization-credit">Material 3 (Glass) is a web interpretation inspired by <a href="https://github.com/Rahkeen/MaterialGlass" target="_blank" rel="noopener noreferrer">Rahkeen/MaterialGlass</a>, an MIT-licensed Android design exploration.</p></div>' +
+    '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
+    '<div class="customization-controls">' +
+    '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
+    '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option><option value="inter">Inter (if installed)</option><option value="segoe">Segoe UI</option><option value="avenir">Avenir Next</option><option value="arial">Arial</option><option value="georgia">Georgia</option><option value="mono">Monospace</option></select></label>' +
+    '<label class="customization-field customization-file-field">Background image<input class="customization-file-input" id="hso-background-image" type="file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '</div>' +
+    '<div class="customization-actions"><button class="customization-reset" id="hso-background-clear" type="button">Remove background image</button><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
+    '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite">Your appearance preferences are saved in this browser. Background images are compressed locally and are never uploaded.</p></div>' +
+    '</section>' +
+    '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-overlay-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/account.js?v=account-customization-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
