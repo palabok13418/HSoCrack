@@ -137,6 +137,33 @@ function sampleArtwork(url) {
     image.src=url;
   });
 }
+function canvasRenderer(canvas) {
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) return null;
+  const sw = 64, sh = 40;
+  canvas.width = sw; canvas.height = sh;
+  return {
+    resize() {},
+    draw(seconds, trioA, trioB, mixK) {
+      const deep = mixK > .001 ? mix(trioA.deep, trioB.deep, mixK) : trioA.deep;
+      const prim = mixK > .001 ? mix(trioA.prim, trioB.prim, mixK) : trioA.prim;
+      const acc = mixK > .001 ? mix(trioA.acc, trioB.acc, mixK) : trioA.acc;
+      context.fillStyle = cssRgb(deep, 1);
+      context.fillRect(0, 0, sw, sh);
+      for (let i = 0; i < GRID * GRID; i++) {
+        const col = i % GRID, row = Math.floor(i / GRID);
+        const cx = ((col + .5) / GRID + .12 * Math.sin(seconds * .024 + i)) * sw;
+        const cy = ((row + .5) / GRID + .12 * Math.cos(seconds * .019 + i)) * sh;
+        const tint = (col + row) % 2 === 0 ? prim : acc;
+        const radial = context.createRadialGradient(cx, cy, 0, cx, cy, .7 * Math.max(sw, sh));
+        radial.addColorStop(0, cssRgb(tint, .85));
+        radial.addColorStop(1, cssRgb(tint, 0));
+        context.fillStyle = radial;
+        context.fillRect(0, 0, sw, sh);
+      }
+    },
+  };
+}
 function compile(gl,type,source){
   const shader=gl.createShader(type);
   gl.shaderSource(shader,source);
@@ -179,7 +206,7 @@ function createRenderer(canvas){
 export class BitChordMeshBackdrop {
   constructor(host) {
     this.host=host;this.canvas=document.createElement('canvas');this.canvas.className='mesh-canvas';
-    this.renderer=createRenderer(this.canvas);this.seconds=0;this.playing=false;this.frame=0;this.timer=0;
+    this.renderer=createRenderer(this.canvas)||canvasRenderer(this.canvas);this.url=null;this.seconds=0;this.playing=false;this.frame=0;this.timer=0;
     this.trioA=FALLBACK;this.trioB=FALLBACK;this.fadeStart=-Infinity;this.last=performance.now();this.disposed=false;
     this.reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.onMotion=()=>{this.reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;this.wake();};
@@ -197,11 +224,15 @@ export class BitChordMeshBackdrop {
     this.draw();
   }
   async setArtwork(url){
-    const next=await sampleArtwork(url);
-    if(this.disposed)return;
-    const old=this.trioB;
-    this.trioA=this.fadeStart===-Infinity?old:this.trioB;
-    this.trioB=next;this.fadeStart=performance.now();
+    const requestedUrl=String(url||'');
+    if(this.url===requestedUrl)return;
+    this.url=requestedUrl;
+    const next=await sampleArtwork(requestedUrl);
+    if(this.disposed||this.url!==requestedUrl)return;
+    const hadArtwork=Boolean(requestedUrl&&this.url);
+    this.trioA=hadArtwork?this.trioB:next;
+    this.trioB=next;
+    this.fadeStart=hadArtwork?performance.now():-Infinity;
     this.host.style.background=gradient(next);
     this.wake();
   }
