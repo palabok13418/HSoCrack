@@ -78,6 +78,14 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="dashboard-local-update" hidden/);
   assert.match(dashboard, /\.dashboard-local-update\{margin:9px 0 0/);
   assert.ok(dashboard.includes("greeting.js?v=stockton-random-updates-20261224"));
+  assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades"/);
+  assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
+  assert.match(dashboard, /id="dashboard-grades-status">Not connected<\/span>/);
+  assert.match(dashboard, /<span>\{Letter Grade\}<\/span><span>\{grade percentage\}<\/span><span>\{classname\}<\/span>/);
+  assert.match(dashboard, /href="https:\/\/login\.jupitered\.com\/"[^>]*>Open Jupiter Ed<\/a>/);
+  assert.match(dashboard, /https:\/\/jupitered\.com\/integrate\.php/);
+  assert.match(dashboard, /A Jupiter browser session cookie is a sign-in credential/);
+  assert.doesNotMatch(dashboard, /<input[^>]+(jupiter|cookie)|name="jupiterCookie"/i);
   assert.doesNotMatch(dashboard, /Weather data by Open-Meteo|dashboard-weather-credit|open-meteo\.com/);
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /position:absolute;left:0;right:0;top:auto;bottom:0/);
