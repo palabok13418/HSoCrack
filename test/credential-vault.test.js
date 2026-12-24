@@ -74,6 +74,24 @@ test('disposable browser workspace is removed when an adapter fails', async () =
   }
 });
 
+test('disposable browser workspace is removed when its adapter exceeds the hard timeout', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-jupiter-timeout-'));
+  let observedPath = '';
+  try {
+    await assert.rejects(withEphemeralBrowserProfile({
+      root,
+      timeoutMs: 1_000,
+      run: async ({ profileDir }) => {
+        observedPath = profileDir;
+        return new Promise(() => {});
+      },
+    }), /JUPITER_JOB_TIMEOUT/);
+    assert.equal(fs.existsSync(observedPath), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Jupiter automation remains disabled until an approved adapter is supplied', async () => {
   const vault = new CredentialVault(KEY);
   const saved = {
