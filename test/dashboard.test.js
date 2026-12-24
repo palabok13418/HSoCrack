@@ -114,8 +114,8 @@ test('serves the Heatwave and account-menu browser module', async (context) => {
   assert.match(script, /targetX - surface.currentX/);
   assert.match(script, /is-rippling/);
   assert.match(script, /liquid-displacement/);
-  assert.match(script, /uOrigin.*0\\.5, 0\\.0/);
-  assert.match(script, /window\\.innerHeight/);
+  assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));
+  assert.ok(script.includes("height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);"));
 
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
