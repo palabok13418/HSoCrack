@@ -1,0 +1,197 @@
+const LOGIN_URL = 'https://login.jupitered.com/login/';
+const TRUSTED_HOST = /(^|\.)jupitered\.com$/i;
+
+function isTrustedJupiterUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && TRUSTED_HOST.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function normalizedText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+function letterFromText(value) {
+  const match = String(value || '').match(/(?:letter\s+grade|grade)\s*[:\-]\s*(A\+?|A-|B\+?|B-|C\+?|C-|D\+?|D-|F)(?=$|[^A-Za-z])/i);
+  return match ? match[1].toUpperCase() : '';
+}
+
+function percentageFromText(value) {
+  const text = String(value || '');
+  const labelled = text.match(/(?:current|overall|course|total)\s+(?:class\s+)?(?:grade|average|score)[^\d]{0,32}(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)\s*%?/i);
+  const explicit = text.match(/\b(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)\s*%/);
+  const fallback = text.match(/\b(?:grade|average|score)\b[^\d]{0,24}(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)(?!\d)/i);
+  const raw = labelled?.[1] || explicit?.[1] || fallback?.[1] || '';
+  const number = Number(raw);
+  return raw && Number.isFinite(number) && number >= 0 && number <= 100 ? number : null;
+}
+
+export function parseJupiterCourseGrade(className, gradeText) {
+  const name = normalizedText(className).slice(0, 80);
+  const percentage = percentageFromText(gradeText);
+  if (!name || percentage === null) return null;
+  return { className: name, percentage: percentage + '%', letter: letterFromText(gradeText) };
+}
+
+async function setInput(page, selector, value) {
+  const element = await page.$(selector);
+  if (!element) throw new Error('JUPITER_LOGIN_FORM_CHANGED');
+  await page.$eval(selector, (node, nextValue) => {
+    node.focus();
+    node.value = String(nextValue);
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    node.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
+
+async function getBodyText(page) {
+  return page.evaluate(() => document.body?.innerText || document.body?.textContent || '');
+}
+
+async function collectCourseNames(page) {
+  try { await page.click('#touchnavbtn'); } catch {}
+  return page.$$eval('.navrow', (rows) => {
+    const names = rows.map((row) => {
+      const node = row.querySelector('.classnav');
+      if (!node) return '';
+      return (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+    return [...new Set(names)];
+  });
+}
+
+async function readCourseGrade(page, courseName) {
+  const previousText = await page.$eval('.printmargin', (node) => node.innerText || node.textContent || '').catch(() => '');
+  const clicked = await page.evaluate((name) => {
+    const rows = [...document.querySelectorAll('.navrow')];
+    const row = rows.find((item) => {
+      const node = item.querySelector('.classnav');
+      return node && (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim() === name;
+    });
+    const target = row?.querySelector('.classnav') || row;
+    if (!target) return false;
+    target.click();
+    return true;
+  }, courseName);
+  if (!clicked) return null;
+
+  await page.waitForFunction((previous) => {
+    const node = document.querySelector('.printmargin');
+    const current = (node?.innerText || node?.textContent || '').trim();
+    return Boolean(current && current !== previous);
+  }, { timeout: 9_000 }, previousText).catch(() => null);
+
+  const gradeText = await page.$eval('.printmargin', (root) => {
+    const panel = root.querySelector('.whitebox.wide') || root;
+    return panel.innerText || panel.textContent || '';
+  }).catch(() => '');
+  return parseJupiterCourseGrade(courseName, gradeText);
+}
+
+async function loadRuntime() {
+  process.env.LIGHTPANDA_DISABLE_TELEMETRY = 'true';
+  let browserModule;
+  let puppeteerModule;
+  try {
+    [browserModule, puppeteerModule] = await Promise.all([
+      import('@lightpanda/browser'),
+      import('puppeteer-core'),
+    ]);
+  } catch {
+    throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
+  }
+  const puppeteer = puppeteerModule.default || puppeteerModule;
+  if (typeof browserModule.CDPServer?.launch !== 'function' || typeof puppeteer.connect !== 'function') {
+    throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
+  }
+  return { CDPServer: browserModule.CDPServer, puppeteer };
+}
+
+export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime } = {}) {
+  return async ({ credentials, signal }) => {
+    if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+    const runtime = await loadBrowserRuntime();
+    let server;
+    let browser;
+    let context;
+    let page;
+    let closing;
+    const close = async () => {
+      if (closing) await closing;
+      const resources = { page, context, browser, server };
+      page = null;
+      context = null;
+      browser = null;
+      server = null;
+      const cleanup = (async () => {
+        try { await resources.page?.close(); } catch {}
+        try { await resources.context?.close(); } catch {}
+        try { resources.browser?.disconnect(); } catch {}
+        try { await resources.server?.close(); } catch {}
+      })();
+      closing = cleanup;
+      try {
+        await cleanup;
+      } finally {
+        if (closing === cleanup) closing = null;
+      }
+    };
+    const onAbort = () => { if (server) void close(); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      server = await runtime.CDPServer.launch();
+      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+      browser = await runtime.puppeteer.connect({ browserWSEndpoint: server.wsEndpoint });
+      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+      context = await browser.createBrowserContext();
+      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+      page = await context.newPage();
+      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+      page.setDefaultTimeout?.(10_000);
+      page.setDefaultNavigationTimeout?.(15_000);
+
+      await page.goto(LOGIN_URL, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+      if (!isTrustedJupiterUrl(page.url())) return { status: 'site_redirect_not_allowed' };
+      await page.waitForSelector('#text_studid1', { timeout: 12_000 });
+      const formAction = await page.$eval('#text_studid1', (input) => input.form?.action || window.location.href).catch(() => '');
+      if (!isTrustedJupiterUrl(formAction)) return { status: 'site_redirect_not_allowed' };
+
+      await setInput(page, '#text_studid1', credentials.username);
+      await setInput(page, '#text_password1', credentials.password);
+      await setInput(page, '#text_school1', credentials.school);
+      await setInput(page, '#text_city1', credentials.city);
+      await setInput(page, 'input[name="region1"]', credentials.state);
+
+      const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => null);
+      await page.click('#loginbtn');
+      await navigation;
+      if (!isTrustedJupiterUrl(page.url())) return { status: 'site_redirect_not_allowed' };
+
+      const bodyText = await getBodyText(page);
+      if (/captcha|two[- ]factor|verification code|security code|one[- ]time passcode/i.test(bodyText)) {
+        return { status: 'verification_required' };
+      }
+      const alertText = await page.$eval('#alert', (node) => (node.innerText || node.textContent || '').trim()).catch(() => '');
+      if (alertText || await page.$('#text_studid1')) return { status: 'login_failed' };
+
+      const courseNames = await collectCourseNames(page);
+      if (!courseNames.length) return { status: 'no_courses_found' };
+
+      const grades = [];
+      for (const courseName of courseNames.slice(0, 8)) {
+        if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+        const grade = await readCourseGrade(page, courseName);
+        if (grade) grades.push(grade);
+        if (grades.length >= 4) break;
+      }
+      return grades.length ? { status: 'success', grades } : { status: 'no_grades_found' };
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+      await close();
+    }
+  };
+}

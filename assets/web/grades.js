@@ -223,4 +223,14 @@ cancelButton.addEventListener('click', () => {
   editor.hidden = true;
   setMessage(savedGrades.length === 4 ? 'Showing your saved grades.' : 'Choose a screenshot or enter your four classes manually.');
 });
+
+window.addEventListener('hso:grades-updated', (event) => {
+  const data = event.detail || {};
+  if (!Array.isArray(data.grades)) return;
+  savedGrades = data.grades.map(normalizeGrade);
+  renderSavedGrades();
+  editor.hidden = true;
+  setMessage('Jupiter grades were checked and saved. Review the letter grades and percentages; letter grades may use a default percentage scale.');
+});
+
 loadGrades();

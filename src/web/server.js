@@ -7,6 +7,7 @@ import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
+import { createJupiterBrowserAdapter } from './jupiter-browser.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
 import {
   buildDashboardGreeting,
@@ -578,8 +579,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
     '<style>' +
-    '.jupiter-connection{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}.jupiter-connection h3{margin:0 0 7px;color:#f5f7fb;font-size:14px}.jupiter-connection p{max-width:720px;color:rgba(238,241,249,.68);font-size:12px;line-height:1.55}.jupiter-connection-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.jupiter-connection-form label{display:grid;gap:6px;color:rgba(238,241,249,.75);font-size:11px}.jupiter-connection-form input{width:100%;min-width:0;height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.17);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.jupiter-connection-form button{grid-column:1/-1;justify-self:start}.jupiter-connection-status{min-height:18px}.jupiter-connection-status[data-state="connected"]{color:#b8e8ca}.jupiter-connection-status[data-state="warning"]{color:#f3c6a7}.jupiter-disconnect{margin-top:8px}.jupiter-connection button:disabled{opacity:.5;cursor:wait}@media(max-width:520px){.jupiter-connection-form{grid-template-columns:minmax(0,1fr)}}' +
-    '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
+    '.jupiter-connection{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}.jupiter-connection h3{margin:0 0 7px;color:#f5f7fb;font-size:14px}.jupiter-connection p{max-width:720px;color:rgba(238,241,249,.68);font-size:12px;line-height:1.55}.jupiter-connection-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.jupiter-connection-form label{display:grid;gap:6px;color:rgba(238,241,249,.75);font-size:11px}.jupiter-connection-form input{width:100%;min-width:0;height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.17);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.jupiter-region-field{grid-column:1/-1}.jupiter-region-field span{color:rgba(238,241,249,.55);font-size:10px;line-height:1.4}.jupiter-connection-form button{grid-column:1/-1;justify-self:start}.jupiter-connection-status{min-height:18px}.jupiter-connection-status[data-state="connected"]{color:#b8e8ca}.jupiter-connection-status[data-state="warning"]{color:#f3c6a7}.jupiter-disconnect{margin-top:0}.jupiter-connection button:disabled{opacity:.5;cursor:wait}@media(max-width:520px){.jupiter-connection-form{grid-template-columns:minmax(0,1fr)}.jupiter-region-field{grid-column:auto}}'.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
     '</style>' +
     '<div class="dashboard-widgets" aria-label="Dashboard containers">' +
     '<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title">' +
@@ -590,9 +590,9 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<div id="grades-editor" class="grades-editor" hidden><div id="grades-edit-rows"></div><div class="grades-actions"><button class="grades-button primary" id="grades-save" type="button">Save grades</button><button class="grades-button" id="grades-cancel" type="button">Cancel</button></div></div>' +
     '<div id="grades-results" class="grades-list" aria-live="polite"></div>' +
     '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
-    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><h3 id="jupiter-connection-title">Jupiter Ed account connection</h3><p>Link your Jupiter login to this Discord account. Credentials are encrypted before storage and are never shown again. Automated checks remain off until an approved Jupiter integration is available.</p><p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p><form class="jupiter-connection-form" id="jupiter-connection-form"><label>Jupiter username<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label><label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label><button class="grades-button primary" id="jupiter-save" type="submit">Save encrypted login</button></form><button class="grades-button jupiter-disconnect" id="jupiter-disconnect" type="button" hidden>Disconnect and delete login</button></section>' +
+    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><h3 id="jupiter-connection-title">Jupiter Ed private browser</h3><p>Save your login details with account-bound encryption, then run a private one-use browser check. Each check gets an isolated session that is closed and deleted afterward. CAPTCHA or verification challenges are not bypassed.</p><p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p><div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-edit" type="button" hidden>Update login details</button><button class="grades-button jupiter-disconnect" id="jupiter-disconnect" type="button" hidden>Disconnect and delete login</button></div><form class="jupiter-connection-form" id="jupiter-connection-form"><label>Jupiter username or student ID<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label><label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label><label>School name<input id="jupiter-school" name="school" type="text" maxlength="128" autocomplete="organization" required></label><label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" autocomplete="address-level2" required></label><label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" placeholder="us_ca" autocomplete="off" required><span>Example: us_ca for California. Use the region code configured by your school.</span></label><button class="grades-button primary" id="jupiter-save" type="submit">Save encrypted login</button></form></section>' +
     '</section></div>' +
-    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-vault-20261223"></script></body></html>';
+    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-private-browser-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -648,7 +648,11 @@ export function createWebServer({
   if (!config.userIds.size && config.usernames.size) {
     logger.warn?.('[web] The enrollment allowlist still uses mutable Discord usernames. Configure WEB_ALLOWED_DISCORD_USER_IDS to use immutable account IDs.');
   }
-  const jupiterAutomation = new JupiterAutomationService({ store, vault: credentialVault });
+  const jupiterAutomation = new JupiterAutomationService({
+    store,
+    vault: credentialVault,
+    adapter: createJupiterBrowserAdapter(),
+  });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
@@ -1116,7 +1120,10 @@ export function createWebServer({
         const body = await readActivityJsonBody(request, 4096);
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
-        const encrypted = credentialVault.encrypt(user.discordId, { username, password });
+        const school = String(body.school || '').trim();
+        const city = String(body.city || '').trim();
+        const state = String(body.state || '').trim().toLowerCase();
+        const encrypted = credentialVault.encrypt(user.discordId, { username, password, school, city, state });
         const connectedAt = new Date().toISOString();
         store.saveUser({
           discordId: user.discordId,
@@ -1125,10 +1132,8 @@ export function createWebServer({
         });
         sendJson(response, 200, {
           ok: true,
-          connected: true,
-          connectedAt,
-          automationEnabled: false,
-          automationReason: 'APPROVED_JUPITER_INTEGRATION_REQUIRED',
+          ...jupiterAutomation.status(user.discordId),
+          vaultConfigured: true,
         });
       } catch (error) {
         const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
@@ -1139,6 +1144,41 @@ export function createWebServer({
             : 'INVALID_REQUEST';
         sendJson(response, tooLarge ? 413 : 400, { ok: false, error: code });
       }
+      return;
+    }
+
+    if (pathname === '/api/jupiter/check') {
+      const user = currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const rateKey = 'jupiter-check:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+      if (!consumeRateLimit(rateKey, 3, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      const result = await jupiterAutomation.check(user.discordId);
+      if (result.ok) {
+        sendJson(response, 200, result);
+        return;
+      }
+      const statusCode = result.status === 'browser_unavailable' ? 503
+        : result.status === 'timeout' ? 504
+          : result.status === 'busy' ? 409
+            : result.status === 'not_connected' || result.status === 'needs_school_details' ||
+              result.status === 'verification_required' || result.status === 'insufficient_courses' ? 409
+                : result.status === 'login_failed' || result.status === 'credentials_unavailable' ? 401
+                  : 422;
+      sendJson(response, statusCode, { ok: false, error: String(result.status || 'browser_error') });
       return;
     }
 

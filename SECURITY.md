@@ -39,11 +39,15 @@ Keep both values private, stable across deployments, and outside the repository 
 - The complete `data/webapp.json` account database (grades, profile data, session records, and Jupiter credential envelopes) uses ML-KEM-768 key encapsulation, HKDF-SHA-512 key derivation, and AES-256-GCM authenticated encryption when `WEB_POST_QUANTUM_ENCRYPTION_SEED` is configured.
 - Node.js 24.15+ uses the native OpenSSL ML-KEM-768 implementation. Node.js 22 and Node.js 24.12-24.14 use the pinned `@noble/post-quantum` compatibility implementation. The fallback package is not independently audited and does not claim constant-time JavaScript execution; use the native Node 24.15+ provider for the preferred production path.
 - Existing plaintext and legacy AES-encrypted account files are automatically migrated to the post-quantum envelope when the new seed is configured. A post-quantum encrypted store fails closed if the seed is missing or incorrect; do not remove or rotate the seed without a migration.
-- Jupiter username/password envelopes retain separate account-bound AES-256-GCM encryption under `WEB_CREDENTIAL_ENCRYPTION_KEY`.
+- Jupiter login details (student ID/username, password, school name, city, and region code) are encrypted together in an account-bound AES-256-GCM envelope under `WEB_CREDENTIAL_ENCRYPTION_KEY`.
+- The Jupiter checker launches Lightpanda only after a signed-in member explicitly selects **Check grades now**. It uses a fresh browser context and closes the context and browser runtime after each check; the music bot does not launch a browser at startup.
+- The checker accepts only the Jupiter login host and a same-domain credential form action. Unexpected top-level redirects or credential form destinations stop the run.
+- At most one Jupiter browser check runs at a time in the HSoCrack process. The check endpoint is same-origin POST-only and limited to three attempts per five minutes per member/IP.
+- Each check gets a mode-0700 temporary workspace that is removed after success, failure, or timeout. The browser adapter honours AbortSignal, does not persist a browser profile, and does not log credentials, cookies, or page content.
+- CAPTCHA, MFA, verification codes, and other Jupiter access controls are not bypassed. A challenge stops the check and leaves previously saved grades unchanged.
+- The checker reads up to four course percentages. When Jupiter does not expose a letter grade, HSoCrack estimates one from a conventional percentage scale and flags it for review. Screenshot OCR and manual grade editing remain available.
 - The credential vault and post-quantum key material are cleared when the web server closes.
 - Browser sessions expire after 12 hours of inactivity or 14 days absolute, whichever comes first.
-- Automated Jupiter extraction is deliberately disabled until an authorized provider integration is supplied. Do not add undocumented scraping or bypass Jupiter access controls.
-- The disposable browser-workspace helper creates a private temporary directory and removes it on success, failure, or timeout. Any future approved browser adapter must launch an isolated context, honour the supplied AbortSignal, avoid logging credentials/cookies, and close browser processes before returning.
 
 ## Browser and request protections
 

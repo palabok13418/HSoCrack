@@ -1,8 +1,13 @@
 const form = document.getElementById('jupiter-connection-form');
 const usernameInput = document.getElementById('jupiter-username');
 const passwordInput = document.getElementById('jupiter-password');
+const schoolInput = document.getElementById('jupiter-school');
+const cityInput = document.getElementById('jupiter-city');
+const stateInput = document.getElementById('jupiter-state');
 const status = document.getElementById('jupiter-connection-status');
 const disconnectButton = document.getElementById('jupiter-disconnect');
+const editButton = document.getElementById('jupiter-edit');
+const checkButton = document.getElementById('jupiter-check');
 const saveButton = document.getElementById('jupiter-save');
 
 function setStatus(message, state = '') {
@@ -10,21 +15,56 @@ function setStatus(message, state = '') {
   status.dataset.state = state;
 }
 
+function statusMessage(code) {
+  const messages = {
+    needs_school_details: 'Update your Jupiter login with the school name, city, and region code before checking grades.',
+    browser_unavailable: 'The private browser is not available on this server yet. Your saved grades are unchanged.',
+    browser_error: 'The private browser could not complete the check. Your saved grades are unchanged.',
+    credentials_unavailable: 'The saved Jupiter login could not be decrypted. Update your login details.',
+    login_failed: 'Jupiter did not accept those login details. Check the username, password, school, and region.',
+    verification_required: 'Jupiter requires an additional verification step. The automated check stopped without bypassing it.',
+    site_redirect_not_allowed: 'Jupiter redirected the private browser to an unexpected site, so the check was stopped.',
+    no_courses_found: 'Jupiter opened, but no course list was found for this account.',
+    no_grades_found: 'Jupiter opened, but no current course grades could be read.',
+    insufficient_courses: 'Fewer than four readable course grades were found. Your previously saved grades were not replaced.',
+    busy: 'Another private Jupiter check is already running. Please try again shortly.',
+    timeout: 'The Jupiter check timed out. The private browser session was closed.',
+    not_connected: 'Connect your Jupiter login before running a check.',
+    RATE_LIMITED: 'Too many Jupiter checks were requested. Please wait five minutes.',
+  };
+  return messages[code] || 'The Jupiter check could not be completed. Your saved grades are unchanged.';
+}
+
 function renderConnection(data) {
   if (!data.vaultConfigured) {
     form.hidden = true;
+    checkButton.hidden = true;
+    editButton.hidden = true;
     disconnectButton.hidden = !data.connected;
     setStatus(data.connected
-      ? 'A saved encrypted Jupiter login exists, but the vault key is unavailable. You can still disconnect and delete it.'
+      ? 'An encrypted Jupiter login exists, but the vault key is unavailable. You can still disconnect and delete it.'
       : 'Secure credential storage is not configured on the server.', 'warning');
     return;
   }
-  if (data.connected) {
-    setStatus('Jupiter login is encrypted and linked to this HSoCrack account. Automatic checks are awaiting an approved Jupiter integration.', 'connected');
-    disconnectButton.hidden = false;
+
+  const connected = Boolean(data.connected);
+  form.hidden = connected;
+  editButton.hidden = !connected;
+  disconnectButton.hidden = !connected;
+  checkButton.hidden = !connected || !data.credentialsReady;
+  if (!connected) {
+    form.hidden = false;
+    setStatus('No Jupiter account is connected. Add your school details to enable private browser checks.');
+    return;
+  }
+  if (!data.credentialsReady) {
+    setStatus('Jupiter is linked. Add the school name, city, and region code to enable checks.', 'warning');
+  } else if (data.lastCheckStatus === 'success' && data.lastCheckedAt) {
+    setStatus('Jupiter is connected. Last successful check: ' + new Date(data.lastCheckedAt).toLocaleString() + '.', 'connected');
+  } else if (data.lastCheckStatus) {
+    setStatus('Jupiter is connected. Last check: ' + statusMessage(data.lastCheckStatus), 'warning');
   } else {
-    setStatus('No Jupiter account is connected.', '');
-    disconnectButton.hidden = true;
+    setStatus('Jupiter is linked with encrypted credentials. Run a private browser check to update your grades.', 'connected');
   }
 }
 
@@ -49,7 +89,7 @@ async function loadConnection() {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   saveButton.disabled = true;
-  setStatus('Encrypting and saving your Jupiter login…');
+  setStatus('Encrypting and saving your Jupiter login details…');
   try {
     const response = await fetch('/api/jupiter/connection', {
       method: 'PUT',
@@ -59,6 +99,9 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({
         username: usernameInput.value,
         password: passwordInput.value,
+        school: schoolInput.value,
+        city: cityInput.value,
+        state: stateInput.value,
       }),
     });
     const data = await response.json().catch(() => ({}));
@@ -67,11 +110,12 @@ form.addEventListener('submit', async (event) => {
         ? 'Secure credential storage is not configured on the server.'
         : data.error === 'RATE_LIMITED'
           ? 'Too many attempts. Please wait a minute and try again.'
-          : 'The Jupiter login could not be saved. Check the fields and try again.';
+          : 'The Jupiter login details could not be saved. Check all fields and try again.';
       throw new Error(message);
     }
     passwordInput.value = '';
-    renderConnection({ ...data, vaultConfigured: true });
+    form.reset();
+    await loadConnection();
   } catch (error) {
     setStatus(error.message || 'The Jupiter login could not be saved.', 'warning');
   } finally {
@@ -79,9 +123,40 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
+editButton.addEventListener('click', () => {
+  form.hidden = false;
+  editButton.hidden = true;
+  setStatus('Update your Jupiter login details. The new values will replace the encrypted values already saved.');
+  usernameInput.focus();
+});
+
+checkButton.addEventListener('click', async () => {
+  checkButton.disabled = true;
+  setStatus('Starting your private Jupiter browser…');
+  try {
+    const response = await fetch('/api/jupiter/check', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { accept: 'application/json' },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(statusMessage(data.error));
+    window.dispatchEvent(new CustomEvent('hso:grades-updated', {
+      detail: { grades: data.grades, checkedAt: data.checkedAt, letterGradesEstimated: data.letterGradesEstimated },
+    }));
+    setStatus('Jupiter grades updated. The private browser session has been closed.', 'connected');
+  } catch (error) {
+    setStatus(error.message || 'The Jupiter check failed. Your saved grades were not changed.', 'warning');
+  } finally {
+    checkButton.disabled = false;
+  }
+});
+
 disconnectButton.addEventListener('click', async () => {
   if (!window.confirm('Disconnect Jupiter Ed and delete the saved encrypted login from your HSoCrack account?')) return;
   disconnectButton.disabled = true;
+  checkButton.disabled = true;
   try {
     const response = await fetch('/api/jupiter/connection', {
       method: 'DELETE',
@@ -96,6 +171,7 @@ disconnectButton.addEventListener('click', async () => {
     setStatus('The Jupiter login could not be deleted. Please try again.', 'warning');
   } finally {
     disconnectButton.disabled = false;
+    checkButton.disabled = false;
   }
 });
 

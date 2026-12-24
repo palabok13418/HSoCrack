@@ -120,6 +120,10 @@ The current page supports first-time Discord account linking. The app remains re
 
 The login page keeps its original layout and styling; only the Discord login button uses Discord blue with the Discord logo. Its background uses the SVG already stored at **`assets/web/d8680b1c1576ecc8.svg`**, served at `/assets/web/d8680b1c1576ecc8.svg`. The existing dark gradient overlay remains unchanged.
 
+### Grades and private Jupiter checks
+
+The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use Lightpanda headless browser context; browser automation is not launched when the music bot starts. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available. Lightpanda is an optional runtime dependency; if the host cannot install it, manual and screenshot entry continue to work.
+
 ### Account sign-in and profiles
 
 The Discord OAuth2 authorization settings for the app are:
@@ -149,7 +153,7 @@ The current listener serves the member-space page and `/healthz`. First-time Dis
 
 ## Requirements and setup
 
-- Node.js 22.20+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.
+- Node.js 22.23.4+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).

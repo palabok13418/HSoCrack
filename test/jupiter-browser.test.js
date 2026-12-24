@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
+import { CredentialVault, JupiterAutomationService } from '../src/web/credential-vault.js';
+
+const KEY = 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+const DISCORD_ID = '45678901234567890';
+
+test('Jupiter grade parser reads percentage and explicit letter grade', () => {
+  assert.deepEqual(parseJupiterCourseGrade('  English   10 ', 'Current Grade: 94.5%\nLetter Grade: A'), {
+    className: 'English 10',
+    percentage: '94.5%',
+    letter: 'A',
+  });
+});
+
+test('Jupiter grade parser accepts a labelled numeric grade without a percent sign', () => {
+  assert.deepEqual(parseJupiterCourseGrade('Biology', 'Overall Grade: 87.25'), {
+    className: 'Biology',
+    percentage: '87.25%',
+    letter: '',
+  });
+});
+
+test('Jupiter grade parser rejects rows without a readable percentage', () => {
+  assert.equal(parseJupiterCourseGrade('Algebra II', 'Missing assignments: 3'), null);
+  assert.equal(parseJupiterCourseGrade('', 'Current Grade: 99%'), null);
+});
+
+function makeService(adapter) {
+  const vault = new CredentialVault(KEY);
+  const user = {
+    discordId: DISCORD_ID,
+    jupiterCredentials: vault.encrypt(DISCORD_ID, {
+      username: 'student',
+      password: 'private-password',
+      school: 'Sample High School',
+      city: 'Stockton',
+      state: 'us_ca',
+    }),
+  };
+  const store = {
+    getUser: (id) => id === DISCORD_ID ? user : null,
+    saveUser: (update) => Object.assign(user, update),
+  };
+  return { service: new JupiterAutomationService({ store, vault, adapter, timeoutMs: 5_000 }), vault, user };
+}
+
+test('Jupiter check stores four grades and identifies estimated letter grades', async () => {
+  const data = makeService(async ({ credentials, signal }) => {
+    assert.equal(credentials.school, 'Sample High School');
+    assert.equal(credentials.city, 'Stockton');
+    assert.equal(signal.aborted, false);
+    return {
+      status: 'success',
+      grades: [
+        { className: 'English 10', percentage: '95%' },
+        { className: 'Biology', percentage: '88%', letter: 'B+' },
+        { className: 'Algebra II', percentage: '91.5%' },
+        { className: 'World History', percentage: '85%' },
+      ],
+    };
+  });
+  try {
+    const result = await data.service.check(DISCORD_ID);
+    assert.equal(result.ok, true);
+    assert.equal(result.grades.length, 4);
+    assert.equal(result.letterGradesEstimated, true);
+    assert.equal(data.user.jupiterLastCheckStatus, 'success');
+    assert.equal(data.user.grades[0].letter, 'A');
+    assert.equal(data.user.grades[1].letter, 'B+');
+  } finally {
+    data.vault.destroy();
+  }
+});
+
+test('Jupiter check serializes browser use and reports another active check', async () => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  let started;
+  const hasStarted = new Promise((resolve) => { started = resolve; });
+  const data = makeService(async () => {
+    started();
+    await pending;
+    return {
+      status: 'success',
+      grades: [
+        { className: 'English', percentage: '95%' },
+        { className: 'Biology', percentage: '88%' },
+        { className: 'Math', percentage: '91%' },
+        { className: 'History', percentage: '85%' },
+      ],
+    };
+  });
+  try {
+    const first = data.service.check(DISCORD_ID);
+    await hasStarted;
+    assert.deepEqual(await data.service.check(DISCORD_ID), { ok: false, status: 'busy' });
+    release();
+    assert.equal((await first).ok, true);
+  } finally {
+    data.vault.destroy();
+  }
+});

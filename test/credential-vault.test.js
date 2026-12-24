@@ -25,6 +25,9 @@ test('Jupiter credentials are authenticated-encrypted and account-bound', () => 
   assert.deepEqual(vault.decrypt(USER_A, envelope), {
     username: 'student@example.test',
     password: 'private-jupiter-password',
+    school: '',
+    city: '',
+    state: '',
   });
   assert.throws(() => vault.decrypt(USER_B, envelope), /CANNOT_BE_DECRYPTED/);
   const tampered = { ...envelope, ciphertext: Buffer.from('tampered').toString('base64') };
@@ -92,7 +95,7 @@ test('disposable browser workspace is removed when its adapter exceeds the hard 
   }
 });
 
-test('Jupiter automation remains disabled until an approved adapter is supplied', async () => {
+test('Jupiter automation requires encrypted school details before a check', async () => {
   const vault = new CredentialVault(KEY);
   const saved = {
     discordId: USER_A,
@@ -104,10 +107,13 @@ test('Jupiter automation remains disabled until an approved adapter is supplied'
   assert.deepEqual(service.status(USER_A), {
     connected: true,
     connectedAt: saved.jupiterConnectedAt,
+    credentialsReady: false,
     automationEnabled: false,
-    automationReason: 'APPROVED_JUPITER_INTEGRATION_REQUIRED',
+    automationReason: 'JUPITER_SCHOOL_DETAILS_REQUIRED',
+    lastCheckedAt: null,
+    lastCheckStatus: null,
   });
-  assert.deepEqual(await service.check(USER_A), { ok: false, status: 'integration_required' });
+  assert.deepEqual(await service.check(USER_A), { ok: false, status: 'needs_school_details' });
   vault.destroy();
 });
 
@@ -171,7 +177,14 @@ test('Jupiter credential API encrypts per member, rejects cross-origin writes, a
   const memberA = await fetch(baseUrl + '/api/jupiter/connection', { headers: headersA });
   const memberAStatus = await memberA.json();
   assert.equal(memberAStatus.connected, true);
+  assert.equal(memberAStatus.credentialsReady, false);
   assert.equal(memberAStatus.automationEnabled, false);
+  const checkNeedsSchool = await fetch(baseUrl + '/api/jupiter/check', {
+    method: 'POST',
+    headers: { Cookie: '__Host-hso_session=' + tokenA, Origin: baseUrl },
+  });
+  assert.equal(checkNeedsSchool.status, 409);
+  assert.equal((await checkNeedsSchool.json()).error, 'needs_school_details');
   assert.equal(JSON.stringify(memberAStatus).includes('password'), false);
   assert.equal(JSON.stringify(memberAStatus).includes('student@example.test'), false);
 
