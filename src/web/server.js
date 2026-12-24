@@ -769,7 +769,7 @@ export function createWebServer({
     return faviconCache.pending;
   }
 
-  return createServer(async (request, response) => {
+  const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'no-referrer');
@@ -1584,6 +1584,8 @@ export function createWebServer({
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(request.method === 'HEAD' ? undefined : 'Not found');
   });
+  server.on('close', () => credentialVault?.destroy());
+  return server;
 }
 
 export async function startWebServer({
