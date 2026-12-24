@@ -41,7 +41,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
   assert.match(markup, /Log In with Discord/);
-  assert.match(markup, /<link rel="icon" type="image\\/svg\\+xml" href="\\/favicon\\.svg\\?v=hso-app-icon">/);
+  assert.ok(markup.includes('<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon">'));
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
@@ -85,11 +85,11 @@ test('serves a rounded HSoCrack Discord application icon as the site favicon', a
 
   const response = await fetch(baseUrl + '/favicon.svg');
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /^image\\/svg\\+xml/);
+  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
   const favicon = await response.text();
   assert.match(favicon, /viewBox="0 0 128 128"/);
   assert.match(favicon, /<rect width="128" height="128" rx="29"/);
-  assert.match(favicon, /clip-path="url\\(#hso-app-icon-mask\\)"/);
+  assert.ok(favicon.includes('clip-path="url(#hso-app-icon-mask)"'));
   assert.ok(favicon.includes('data:image/png;base64,' + iconBytes.toString('base64')));
   assert.match(response.headers.get('cache-control'), /max-age=3600/);
 
@@ -113,7 +113,7 @@ test('serves the repository SVG login background as an image', async (context) =
 
   const response = await fetch(baseUrl + '/assets/web/d8680b1c1576ecc8.svg');
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
+  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), imageBytes);
 
   const head = await fetch(baseUrl + '/assets/web/d8680b1c1576ecc8.svg', { method: 'HEAD' });
