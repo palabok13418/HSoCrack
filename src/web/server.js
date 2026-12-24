@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
+import { buildDashboardGreeting, describeStocktonWeather } from './dashboard-greetings.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
 const STATE_COOKIE = '__Host-hso_oauth_state';
@@ -330,7 +331,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '.dashboard-account-divider{height:1px;margin:18px 0 15px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4) 14%,rgba(255,255,255,.23) 86%,transparent);box-shadow:0 1px 2px rgba(0,0,0,.12)}' +
     '.dashboard-logout-form{margin:0}.dashboard-logout{width:100%;min-height:42px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.06));color:rgba(255,255,255,.92);font:650 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 2px rgba(0,0,0,.14);transition:background .25s ease,border-color .25s ease,color .25s ease,transform .25s ease,box-shadow .25s ease}' +
     '.dashboard-logout:hover{border-color:rgba(255,116,128,.46);background:linear-gradient(125deg,rgba(255,92,108,.22),rgba(170,34,53,.13));color:#fff2f3;transform:translateY(-1px);box-shadow:0 8px 22px rgba(120,20,35,.16),inset 1px 1px 1px rgba(255,255,255,.22)}.dashboard-logout svg{width:16px;height:16px;flex:0 0 16px;opacity:.86}' +
-    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0 auto}.dashboard-heading h1{max-width:100%;margin:0 auto;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:center;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}' +
+    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0 auto}.dashboard-heading h1{max-width:100%;margin:0 auto;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:center;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}.dashboard-weather{margin:18px auto 0;color:rgba(231,239,251,.7);font-size:clamp(12px,1.35vw,15px);font-weight:550;letter-spacing:.015em;text-align:center}.dashboard-weather[hidden]{display:none}.dashboard-weather-credit{margin:10px auto 0;color:rgba(219,230,247,.34);font-size:10px;text-align:center}.dashboard-weather-credit a{color:inherit;text-decoration:none}.dashboard-weather-credit a:hover{text-decoration:underline;color:rgba(255,255,255,.76)}' +
     'body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220}' +
     '@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}.dashboard-topbar{height:66px;flex-basis:66px;margin-top:0;padding:0 12px 0 13px;border-radius:23px}.dashboard-app-icon{width:39px;height:39px;flex-basis:39px;border-radius:13px}.dashboard-brand{gap:10px;font-size:14px}.dashboard-account,.dashboard-account-trigger{width:46px;height:46px}.dashboard-account{flex-basis:46px}.dashboard-account-details{top:calc(100% + 11px);width:min(300px,calc(100vw - 32px));padding:19px;border-radius:23px}.dashboard-account-details:after{border-radius:22px}.dashboard-main{padding-top:clamp(24px,4vh,36px)}.dashboard-heading h1{font-size:clamp(32px,8vw,46px)}}' +
     '@media(prefers-reduced-motion:reduce){.dashboard-account-trigger,.dashboard-account-details,.dashboard-logout{transition:none!important}.dashboard-account.is-rippling .dashboard-account-details{filter:none!important}}' +
@@ -355,8 +356,8 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log out</span></button></form>' +
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
-    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1></div>' +
-    '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script></body></html>';
+    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-weather-credit"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo</a></p></div>' +
+    '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-20261223"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -508,6 +509,58 @@ export function createWebServer({
   }
 
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
+  let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
+
+  async function getStocktonWeather() {
+    if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
+      return stocktonWeatherCache.value;
+    }
+    if (stocktonWeatherCache.pending) return stocktonWeatherCache.pending;
+    stocktonWeatherCache.pending = (async () => {
+      const url = new URL('https://api.open-meteo.com/v1/forecast');
+      url.searchParams.set('latitude', '37.9577');
+      url.searchParams.set('longitude', '-121.2908');
+      url.searchParams.set('current', 'temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m');
+      url.searchParams.set('temperature_unit', 'fahrenheit');
+      url.searchParams.set('wind_speed_unit', 'mph');
+      url.searchParams.set('timezone', 'America/Los_Angeles');
+      try {
+        const upstream = await fetchImpl(url, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!upstream.ok) throw new Error('Open-Meteo returned HTTP ' + upstream.status + '.');
+        const payload = await upstream.json();
+        const current = payload?.current;
+        const weatherCode = Number(current?.weather_code);
+        const temperatureF = Number(current?.temperature_2m);
+        if (!Number.isFinite(weatherCode) || !Number.isFinite(temperatureF)) {
+          throw new Error('Open-Meteo returned incomplete current weather.');
+        }
+        return {
+          weatherCode,
+          temperatureF,
+          apparentTemperatureF: Number.isFinite(Number(current.apparent_temperature))
+            ? Number(current.apparent_temperature) : null,
+          humidity: Number.isFinite(Number(current.relative_humidity_2m))
+            ? Number(current.relative_humidity_2m) : null,
+          windMph: Number.isFinite(Number(current.wind_speed_10m))
+            ? Number(current.wind_speed_10m) : null,
+          condition: describeStocktonWeather(weatherCode),
+        };
+      } catch (error) {
+        logger.warn('[web] Stockton weather lookup failed: ' + String(error?.message || error).slice(0, 150));
+        return null;
+      }
+    })().then((value) => {
+      stocktonWeatherCache = { value, fetchedAt: Date.now(), pending: null };
+      return value;
+    }).catch((error) => {
+      stocktonWeatherCache = { value: null, fetchedAt: Date.now(), pending: null };
+      throw error;
+    });
+    return stocktonWeatherCache.pending;
+  }
 
   async function getBotAvatarUrl() {
     if (!config.botToken) return '';
@@ -562,6 +615,30 @@ export function createWebServer({
       }
       response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, service: 'hsocrack-web' }));
+      return;
+    }
+
+    if (pathname === '/api/dashboard/greeting') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      const approvedName = config.greetingNames.get(normalizeUsername(user.username)) || 'Member';
+      const weather = await getStocktonWeather();
+      const message = buildDashboardGreeting(new Date(), weather, approvedName);
+      sendJson(response, 200, {
+        ok: true,
+        message,
+        location: 'Stockton, CA',
+        weather,
+        source: weather ? 'Open-Meteo' : null,
+        updatedAt: new Date().toISOString(),
+      });
       return;
     }
 
@@ -853,6 +930,26 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Login background not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/greeting.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const greetingScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'greeting.js');
+      try {
+        const stats = fs.statSync(greetingScriptFile);
+        if (!stats.isFile()) throw new Error('Dashboard greeting script is not a file.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=300',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(greetingScriptFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read dashboard greeting script: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Dashboard greeting script not found');
       }
       return;
     }
