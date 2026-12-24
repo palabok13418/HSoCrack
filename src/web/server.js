@@ -570,8 +570,9 @@ function page(user) {
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
     '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{height:100vh;height:100dvh;min-height:0;display:grid;place-items:center;padding:0;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
     'main{width:100%;height:100%;min-height:0;display:grid;place-items:center;padding:0}' +
+    '@font-face{font-family:"ABC Ginto Discord Nord";src:url("/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}' +
     '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:0 20px;border:0;border-radius:13px;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}' +
-    '.button.discord-button{position:relative;width:240px;padding:0 48px;background:#5865f2;font-family:"gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif}.button.discord-button:hover{background:#4752c4}.discord-icon{position:absolute;left:17px;top:50%;display:block;width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain;transform:translateY(-50%)}' +
+    '.button.discord-button{position:relative;width:240px;padding:0 48px;background:#5865f2;font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-weight:700}.button.discord-button:hover{background:#4752c4}.discord-icon{position:absolute;left:17px;top:50%;display:block;width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain;transform:translateY(-50%)}' +
     '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
     '</style></head><body><main>' + content + '</main></body></html>';
@@ -758,6 +759,7 @@ export function createWebServer({
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const discordLoginIconFile = path.resolve(path.join(process.cwd(), 'assets', 'web', '5abc27131b4da101245e010771dff1cdbefd7f38.svg'));
+  const discordLoginFontFile = path.resolve(path.join(process.cwd(), 'assets', 'web', '67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2'));
   const failedAttempts = new Map();
   const apiRateLimits = new Map();
   const guildMemberCache = new Map();
@@ -1810,6 +1812,34 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Discord sign-in icon not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2' && (request.method === 'GET' || request.method === 'HEAD')) {
+      try {
+        const stats = fs.statSync(discordLoginFontFile);
+        if (!stats.isFile() || stats.size > 256 * 1024) throw new Error('Discord sign-in font is not a valid file.');
+        response.writeHead(200, {
+          'Content-Type': 'font/woff2',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') {
+          response.end();
+          return;
+        }
+        const stream = fs.createReadStream(discordLoginFontFile);
+        stream.on('error', (error) => {
+          logger.warn('[web] Could not read the Discord sign-in font: ' + String(error?.message || error).slice(0, 160));
+          if (!response.headersSent) response.writeHead(404);
+          response.end();
+        });
+        stream.pipe(response);
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Discord sign-in font not found');
       }
       return;
     }

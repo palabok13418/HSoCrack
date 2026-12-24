@@ -56,7 +56,8 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /overflow:hidden/);
   assert.match(markup, /width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain/);
   assert.ok(markup.includes('src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
-  assert.match(markup, /font-family:"gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif/);
+  assert.ok(markup.includes('@font-face{font-family:"ABC Ginto Discord Nord";src:url("/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}'));
+  assert.match(markup, /font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-weight:700/);
   assert.doesNotMatch(markup, /<svg class="discord-icon"/);
   assert.match(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
@@ -157,6 +158,29 @@ test('serves the Discord sign-in logo from its repository SVG asset', async (con
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
 
   const head = await fetch(baseUrl + '/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(expected.length));
+});
+
+test('serves the Discord login font as a WOFF2 asset', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-discord-font-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ store, env: {} });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const expected = fs.readFileSync(path.join(process.cwd(), 'assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2'));
+  const response = await fetch(baseUrl + '/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'font/woff2');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
+
+  const head = await fetch(baseUrl + '/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), String(expected.length));
 });
