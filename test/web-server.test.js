@@ -54,8 +54,10 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
   assert.match(markup, /overflow:hidden/);
-  assert.match(markup, /width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible/);
-  assert.match(markup, /viewBox="0 0 25 24"/);
+  assert.match(markup, /width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain/);
+  assert.match(markup, /src="\\/assets\\/web\\/5abc27131b4da101245e010771dff1cdbefd7f38\\.svg"/);
+  assert.match(markup, /font-family:"gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif/);
+  assert.doesNotMatch(markup, /<svg class="discord-icon"/);
   assert.match(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
@@ -137,6 +139,28 @@ test('serves the repository SVG login background as an image', async (context) =
   assert.equal(head.headers.get('content-length'), String(imageBytes.length));
 });
 
+test('serves the Discord sign-in logo from its repository SVG asset', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-discord-logo-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ store, env: {} });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const expected = fs.readFileSync(path.join(process.cwd(), 'assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg'));
+  const response = await fetch(baseUrl + '/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
+
+  const head = await fetch(baseUrl + '/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(expected.length));
+});
+
 test('keeps Discord sign-in disabled until private credentials and an allowlist exist', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-auth-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
@@ -174,7 +198,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   const pageMarkup = await home.text();
   assert.match(pageMarkup, /class="button discord-button"/);
   assert.match(pageMarkup, /Log In with Discord/);
-  assert.match(pageMarkup, /<svg class="discord-icon"/);
+  assert.match(pageMarkup, /<img class="discord-icon" src="\\/assets\\/web\\/5abc27131b4da101245e010771dff1cdbefd7f38\\.svg"/);
   assert.match(pageMarkup, /#5865f2/);
 
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });

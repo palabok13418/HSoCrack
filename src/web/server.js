@@ -560,9 +560,8 @@ function page(user) {
       '</strong><span>@' + escapeHtml(user.username || '') + '</span></div></section>' +
       '<form method="post" action="/auth/logout"><button class="secondary" type="submit">Sign out</button></form>'
     : '<a class="button discord-button" href="/auth/discord">' +
-      '<svg class="discord-icon" viewBox="0 0 25 24" aria-hidden="true" focusable="false">' +
-      '<path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 0 0-4.8851-1.5152.0741.0741 0 0 0-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8452-.2762-3.68-.2762-5.4868 0-.1636-.3932-.4067-.8742-.6177-1.2495a.077.077 0 0 0-.0785-.037 19.7363 19.7363 0 0 0-4.8852 1.515.0707.0707 0 0 0-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 0 0 .0312.0561 19.9 19.9 0 0 0 6.003 3.03.0782.0782 0 0 0 .0842-.0277c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 0 0-.0416-.1057 13.122 13.122 0 0 1-1.872-.8926.077.077 0 0 1-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 0 1 .0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 0 1 .0785.0095c.1201.0991.246.198.3728.2924a.077.077 0 0 1-.0067.1276c-.5982.35-1.22.6476-1.872.8917a.077.077 0 0 0-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 0 0 .0842.0287 19.876 19.876 0 0 0 6.0097-3.0304.077.077 0 0 0 .0312-.0551c.5004-5.177.838-9.6702-1.4128-13.6613a.061.061 0 0 0-.0312-.0277zM8.02 14.331c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419zm7.952 0c-1.1825 0-2.1569-1.0857-2.1569-2.419s.9555-2.419 2.1379-2.419c1.191 0 2.1664 1.0952 2.1474 2.419-.019 1.3333-.9555 2.419-2.1284 2.419z"/>' +
-      '</svg><span>Log In with Discord</span></a>';
+      '<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg" alt="" aria-hidden="true">' +
+      '<span>Log In with Discord</span></a>';
 
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -572,7 +571,7 @@ function page(user) {
     '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{height:100vh;height:100dvh;min-height:0;display:grid;place-items:center;padding:0;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
     'main{width:100%;height:100%;min-height:0;display:grid;place-items:center;padding:0}' +
     '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:0 20px;border:0;border-radius:13px;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}' +
-    '.button.discord-button{position:relative;width:240px;padding:0 48px;background:#5865f2}.button.discord-button:hover{background:#4752c4}.discord-icon{position:absolute;left:17px;top:50%;display:block;width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible;transform:translateY(-50%)}' +
+    '.button.discord-button{position:relative;width:240px;padding:0 48px;background:#5865f2;font-family:"gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif}.button.discord-button:hover{background:#4752c4}.discord-icon{position:absolute;left:17px;top:50%;display:block;width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain;transform:translateY(-50%)}' +
     '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
     '</style></head><body><main>' + content + '</main></body></html>';
@@ -758,6 +757,7 @@ export function createWebServer({
   });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
+  const discordLoginIconFile = path.resolve(path.join(process.cwd(), 'assets', 'web', '5abc27131b4da101245e010771dff1cdbefd7f38.svg'));
   const failedAttempts = new Map();
   const apiRateLimits = new Map();
   const guildMemberCache = new Map();
@@ -1783,6 +1783,33 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Login background not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
+      try {
+        const stats = fs.statSync(discordLoginIconFile);
+        if (!stats.isFile() || stats.size > 32 * 1024) throw new Error('Discord sign-in icon is not a valid file.');
+        response.writeHead(200, {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        });
+        if (request.method === 'HEAD') {
+          response.end();
+          return;
+        }
+        const stream = fs.createReadStream(discordLoginIconFile);
+        stream.on('error', (error) => {
+          logger.warn('[web] Could not read the Discord sign-in icon: ' + String(error?.message || error).slice(0, 160));
+          if (!response.headersSent) response.writeHead(404);
+          response.end();
+        });
+        stream.pipe(response);
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Discord sign-in icon not found');
       }
       return;
     }
