@@ -576,7 +576,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="dashboard-account-copy"><strong class="dashboard-account-name">' + displayName + '</strong><span class="dashboard-account-username">@' + username + '</span></div>' +
     '</div>' +
     '<button class="account-manage-trigger" id="dashboard-account-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="manage-account-overlay"><img src="/icons/settings-linear.svg" alt="" aria-hidden="true"><span>Manage account</span></button>' +
-    '</div></header><main class="dashboard-main">';
+    '</div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
     '<style>' +
