@@ -211,6 +211,10 @@ test('serves the Activity inside Discord and authenticates guild members before 
   const activityMarkup = await page.text();
   assert.match(activityMarkup, /Now Playing/);
   assert.match(activityMarkup, /data-full-screen/);
+  assert.match(activityMarkup, /id="base-artwork"/);
+  assert.match(activityMarkup, /data-fs-controls/);
+  assert.match(activityMarkup, /data-fs-column/);
+  assert.match(activityMarkup, /data-lyrics/);
 
   const head = await fetch(baseUrl + '/activity', { method: 'HEAD' });
   assert.equal(head.status, 200);
@@ -238,6 +242,8 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.ok(activityStyles.includes('--art: min(32vw, calc(100dvh - 330px), 720px)'));
   assert.ok(activityStyles.includes('"DM Sans"'));
   assert.ok(activityStyles.includes('BitChord SF Pro Display'));
+  assert.match(activityStyles, /\.artwork-base,/);
+  assert.match(activityStyles, /\.player-layout\[data-lyrics\] \.artwork-slot \{ display: none; \}/);
   const meshJs = await fetch(baseUrl + '/assets/activity/mesh-backdrop.js');
   assert.equal(meshJs.status, 200);
   assert.match(await meshJs.text(), /const FRAGMENT =/);
