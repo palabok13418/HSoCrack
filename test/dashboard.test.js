@@ -55,6 +55,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
 
   const signedOut = await fetch(baseUrl + '/');
   const signedOutMarkup = await signedOut.text();
+  assert.match(signedOutMarkup, /<title>HSoCrack<\/title>/);
   assert.match(signedOutMarkup, /class="button discord-button"/);
   assert.doesNotMatch(signedOutMarkup, /heatwave-canvas|Dashboard Member/);
 
@@ -63,6 +64,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   });
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
+  assert.match(dashboard, /<title>HSoCrack<\/title>/);
   assert.match(dashboard, /id="heatwave-canvas"/);
   assert.match(dashboard, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
   assert.match(dashboard, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);

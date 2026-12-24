@@ -209,6 +209,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(page.headers.get('x-frame-options'), null);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors https:\/\/discord\.com/);
   const activityMarkup = await page.text();
+  assert.match(activityMarkup, /<title>HSoCrack<\/title>/);
   assert.match(activityMarkup, /Now Playing/);
   assert.match(activityMarkup, /data-full-screen/);
   assert.match(activityMarkup, /id="base-artwork"/);
@@ -227,7 +228,9 @@ test('serves the Activity inside Discord and authenticates guild members before 
 
   const notices = await fetch(baseUrl + '/activity/notices');
   assert.equal(notices.status, 200);
-  assert.match(await notices.text(), /GPL-3\.0-only/);
+  const noticesMarkup = await notices.text();
+  assert.match(noticesMarkup, /<title>HSoCrack<\/title>/);
+  assert.match(noticesMarkup, /GPL-3\.0-only/);
 
   const appJs = await fetch(baseUrl + '/assets/activity/activity.js');
   assert.equal(appJs.status, 200);

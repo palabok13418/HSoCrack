@@ -46,6 +46,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   const page = await fetch(baseUrl + '/');
   assert.equal(page.status, 200);
   const markup = await page.text();
+  assert.match(markup, /<title>HSoCrack<\/title>/);
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
   assert.match(markup, /Log In with Discord/);
