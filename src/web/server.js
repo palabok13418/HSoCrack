@@ -1058,7 +1058,7 @@ export function createWebServer({
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
       }
-      if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+      if (!/^application\/json(?:\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
         sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
         return;
       }
