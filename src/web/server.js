@@ -402,8 +402,11 @@ export function createWebServer({
     musApiBaseUrl: env.MUS_API_BASE_URL || env.MUS_API_BASE || env.musaudio_api_base,
   });
 
-  function activitySession(request) {
-    const token = activityBearer(request);
+  function activitySession(request, mediaQueryToken = '') {
+    // Native image/video elements cannot attach Authorization headers. Only the
+    // media proxy passes this query token; JSON and token-exchange routes remain
+    // header-authenticated. The value is the same short-lived Activity session.
+    const token = activityBearer(request) || String(mediaQueryToken || '').slice(0, 256);
     if (!token) return null;
     const key = digest(token);
     const session = activitySessions.get(key);
@@ -822,10 +825,10 @@ export function createWebServer({
         ...snapshot,
         artworkState: artworkEntry.status,
         staticArtworkUrl: artworkEntry.result?.staticUrl
-          ? '/api/activity/media/static?trackId=' + queryTrackId
+          ? '/api/activity/media/static?trackId=' + queryTrackId + '&session=' + encodeURIComponent(activityBearer(request) || '')
           : '',
         motionArtworkUrl: artworkEntry.result?.animatedUrl
-          ? '/api/activity/media/motion?trackId=' + queryTrackId
+          ? '/api/activity/media/motion?trackId=' + queryTrackId + '&session=' + encodeURIComponent(activityBearer(request) || '')
           : '',
         motionArtworkSource: artworkEntry.result?.source || null,
         lyricsStatus: lyricsEntry.status,
@@ -836,7 +839,7 @@ export function createWebServer({
 
     if ((pathname === '/api/activity/media/static' || pathname === '/api/activity/media/motion') &&
         (request.method === 'GET' || request.method === 'HEAD')) {
-      const session = activitySession(request);
+      const session = activitySession(request, requestUrl.searchParams.get('session'));
       if (!session) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_SESSION' });
         return;
