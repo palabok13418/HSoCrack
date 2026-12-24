@@ -229,5 +229,9 @@ test('uses one Jupiter save form for initial linking and subsequent credential u
   assert.equal(source.includes('editButton'), false);
   assert.equal(source.includes('form.hidden = false'), true);
   assert.equal(source.includes("method: 'PUT'"), true);
-  assert.equal(source.includes('form.reset()'), false);
+  const saveStart = source.indexOf("form.addEventListener('submit'");
+  const saveEnd = source.indexOf("checkButton.addEventListener", saveStart);
+  const saveHandler = source.slice(saveStart, saveEnd);
+  assert.ok(saveHandler.includes("passwordInput.value = ''"));
+  assert.equal(saveHandler.includes('form.reset()'), false);
 });
