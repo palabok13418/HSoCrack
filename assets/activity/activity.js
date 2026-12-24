@@ -33,11 +33,13 @@ let displayedArtworkTrackId = '';
 let displayedMotionUrl = '';
 let displayedStaticUrl = '';
 let lyricLineKey = '';
+let lyricDom = [];
 let lyricTokens = [];
 let lyricLines = [];
 let pollTimer = 0;
 let animationFrame = 0;
 let hlsInstance = null;
+let lastLyricsFrame = 0;
 let sdkReady = false;
 
 function setConnection(state, label) {
@@ -89,40 +91,44 @@ function updateTimeline() {
   setText(els.elapsed, formatTime(position));
   setText(els.remaining, duration > 0 ? '-' + formatTime(Math.max(0, duration - position)) : '--:--');
 }
+function buildLyricsMarkup() {
+  els.lyricsLines.replaceChildren();
+  lyricDom = lyricLines.map((line) => {
+    const node = document.createElement('p');
+    node.className = 'lyric-line';
+    node.dataset.lineIndex = String(line.index);
+    const syllables = line.syllables.map((syllable, index) => {
+      const span = document.createElement('span');
+      span.className = 'lyric-syllable';
+      span.textContent = syllable.text;
+      span.dataset.syllable = String(index);
+      node.append(span);
+      return span;
+    });
+    els.lyricsLines.append(node);
+    return { line, node, syllables };
+  });
+  lyricLineKey = '';
+}
 function renderLyrics() {
   const position = currentPosition();
-  if (!lyricLines.length) return;
-  let activeLine = lyricLines.findIndex((line) =>
+  if (!lyricDom.length) return;
+  let activeLine = lyricDom.findIndex(({ line }) =>
     position >= line.startMs && position <= Math.max(line.startMs + 650, line.endMs));
-  if (activeLine < 0) activeLine = lyricLines.findIndex((line) => line.startMs > position);
-  if (activeLine < 0) activeLine = lyricLines.length - 1;
+  if (activeLine < 0) activeLine = lyricDom.findIndex(({ line }) => line.startMs > position);
+  if (activeLine < 0) activeLine = lyricDom.length - 1;
 
-  const nodes = [...els.lyricsLines.children];
-  lyricLines.forEach((line, lineIndex) => {
-    let node = nodes[lineIndex];
-    if (!node) {
-      node = document.createElement('p');
-      node.className = 'lyric-line';
-      node.dataset.lineIndex = String(line.index);
-      els.lyricsLines.append(node);
-    }
+  lyricDom.forEach(({ line, node, syllables }, lineIndex) => {
     node.classList.toggle('is-active', lineIndex === activeLine);
     node.classList.toggle('is-near', Math.abs(lineIndex - activeLine) <= 1);
-    node.replaceChildren();
-    line.syllables.forEach((syllable, syllableIndex) => {
-      const span = document.createElement('span');
+    line.syllables.forEach((syllable, index) => {
       const sung = position >= syllable.endMs;
       const current = position >= syllable.startMs && position < syllable.endMs;
-      span.className = 'lyric-syllable' + (sung ? ' is-sung' : '') + (current ? ' is-current' : '');
-      span.textContent = syllable.text;
-      span.dataset.syllable = String(syllableIndex);
-      node.append(span);
+      syllables[index].classList.toggle('is-sung', sung);
+      syllables[index].classList.toggle('is-current', current);
     });
   });
-  while (els.lyricsLines.children.length > lyricLines.length) {
-    els.lyricsLines.lastElementChild.remove();
-  }
-  const active = els.lyricsLines.children[activeLine];
+  const active = lyricDom[activeLine]?.node;
   const nextKey = active?.dataset.lineIndex || '';
   if (nextKey && nextKey !== lyricLineKey) {
     lyricLineKey = nextKey;
@@ -219,6 +225,9 @@ function renderSnapshot(data) {
     lyricLineKey = '';
     lyricTokens = [];
     lyricLines = [];
+    lyricDom = [];
+    lyricLineKey = '';
+    els.lyricsLines.dataset.provider = '';
     els.lyricsLines.replaceChildren();
     els.lyricsPlaceholder.hidden = false;
     setText(els.lyricsProvider, '');
@@ -242,14 +251,7 @@ function renderSnapshot(data) {
       lyricTokens = data.lyrics.tokens;
       lyricLines = groupLyrics(lyricTokens);
       els.lyricsLines.dataset.provider = providerKey;
-      lyricLineKey = '';
-      els.lyricsLines.replaceChildren();
-      lyricLines.forEach((line) => {
-        const node = document.createElement('p');
-        node.className = 'lyric-line';
-        node.dataset.lineIndex = String(line.index);
-        els.lyricsLines.append(node);
-      });
+      buildLyricsMarkup();
     }
     els.lyricsPlaceholder.hidden = lyricLines.length > 0;
     if (!lyricLines.length) {
@@ -300,9 +302,11 @@ async function authenticate() {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: authorization.code }),
   });
-  if (!result.access_token || !result.user) throw new Error('Discord authorization did not return an Activity session.');
+  if (!result.access_token || !result.session_token || !result.user) {
+    throw new Error('Discord authorization did not return an Activity session.');
+  }
   await sdk.commands.authenticate({ access_token: result.access_token });
-  sessionToken = result.access_token;
+  sessionToken = result.session_token;
 }
 async function poll() {
   if (!sessionToken) return;
@@ -318,9 +322,12 @@ async function poll() {
     }
   }
 }
-function animate() {
+function animate(now) {
   updateTimeline();
-  if (lyricLines.length) renderLyrics();
+  if (lyricLines.length && now - lastLyricsFrame >= 110) {
+    lastLyricsFrame = now;
+    renderLyrics();
+  }
   animationFrame = requestAnimationFrame(animate);
 }
 async function start() {
