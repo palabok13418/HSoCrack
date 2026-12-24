@@ -215,6 +215,14 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(appJs.status, 200);
   assert.match(appJs.headers.get('content-type'), /^text\/javascript/);
   assert.match(await appJs.text(), /new DiscordSDK/);
+  const activityCss = await fetch(baseUrl + '/assets/activity/activity.css');
+  assert.equal(activityCss.status, 200);
+  assert.match(await activityCss.text(), /--art: min\\(32vw, calc\\(100dvh - 330px\\), 720px\\)/);
+  const meshJs = await fetch(baseUrl + '/assets/activity/mesh-backdrop.js');
+  assert.equal(meshJs.status, 200);
+  assert.match(await meshJs.text(), /const FRAGMENT =/);
+  assert.match(await (await fetch(baseUrl + '/activity')).text(), /<am-lyrics id="activity-lyrics" data-full>/);
+
 
   const unauthenticated = await fetch(baseUrl + '/api/activity/now-playing');
   assert.equal(unauthenticated.status, 401);
