@@ -639,6 +639,11 @@ export function createWebServer({
   const config = authConfiguration(env);
   const credentialEncryptionKey = String(env.WEB_CREDENTIAL_ENCRYPTION_KEY || '').trim();
   const postQuantumSeed = String(env.WEB_POST_QUANTUM_ENCRYPTION_SEED || '').trim();
+  // Production must never silently fall back to plaintext/legacy account-store encryption.
+  // Keep the compatibility path available to local development and explicit test stores.
+  if (String(env.NODE_ENV || '').trim().toLowerCase() === 'production' && !postQuantumSeed) {
+    throw new Error('WEB_POST_QUANTUM_ENCRYPTION_SEED is required in production; refusing to start with an unprotected or legacy account store.');
+  }
   const credentialVault = credentialEncryptionKey ? new CredentialVault(credentialEncryptionKey) : null;
   const store = suppliedStore || new WebStore(env.WEB_APP_DATA_FILE || './data/webapp.json', {
     encryptionKey: credentialEncryptionKey,
