@@ -12,9 +12,11 @@ function setStatus(message, state = '') {
 
 function renderConnection(data) {
   if (!data.vaultConfigured) {
-    setStatus('Secure credential storage is not configured on the server.', 'warning');
     form.hidden = true;
-    disconnectButton.hidden = true;
+    disconnectButton.hidden = !data.connected;
+    setStatus(data.connected
+      ? 'A saved encrypted Jupiter login exists, but the vault key is unavailable. You can still disconnect and delete it.'
+      : 'Secure credential storage is not configured on the server.', 'warning');
     return;
   }
   if (data.connected) {
