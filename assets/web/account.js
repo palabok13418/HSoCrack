@@ -3,11 +3,15 @@ const avatarAccount = document.getElementById('dashboard-account');
 const avatarTrigger = document.getElementById('dashboard-account-trigger');
 const avatarMenu = document.getElementById('dashboard-account-details');
 const overlay = document.getElementById('manage-account-overlay');
+const modal = overlay?.querySelector('.account-modal');
+const backdrop = overlay?.querySelector('.account-overlay-backdrop');
 const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
 const panels = [...document.querySelectorAll('[data-account-panel]')];
 const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
+
+let closeTimer = null;
 
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
@@ -19,37 +23,6 @@ function selectAccountSection(name, moveFocus = false) {
   if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
 }
 
-function openAccountOverlay() {
-  if (!overlay || !trigger) return;
-  setAvatarMenuOpen(false);
-  overlay.hidden = false;
-  overlay.setAttribute('aria-hidden', 'false');
-  trigger.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('account-overlay-open');
-  if (dashboardShell) {
-    dashboardShell.inert = true;
-    dashboardShell.setAttribute('aria-hidden', 'true');
-  }
-  selectAccountSection('details');
-  closeButton?.focus();
-}
-
-function closeAccountOverlay() {
-  if (!overlay || overlay.hidden) return;
-  overlay.hidden = true;
-  overlay.setAttribute('aria-hidden', 'true');
-  trigger?.setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('account-overlay-open');
-  if (dashboardShell) {
-    dashboardShell.inert = false;
-    dashboardShell.removeAttribute('aria-hidden');
-  }
-  avatarTrigger?.focus();
-}
-
-trigger?.addEventListener('click', openAccountOverlay);
-closeButton?.addEventListener('click', closeAccountOverlay);
-
 function setAvatarMenuOpen(open) {
   if (!avatarAccount || !avatarTrigger || !avatarMenu) return;
   avatarAccount.classList.toggle('is-open', open);
@@ -57,6 +30,63 @@ function setAvatarMenuOpen(open) {
   avatarTrigger.setAttribute('aria-expanded', String(open));
   avatarMenu.setAttribute('aria-hidden', String(!open));
 }
+
+function restoreDashboardAfterOverlay() {
+  if (!overlay) return;
+  overlay.hidden = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.classList.remove('is-open', 'is-closing');
+  document.body.classList.remove('account-overlay-open');
+  if (dashboardShell) {
+    dashboardShell.inert = false;
+    dashboardShell.removeAttribute('aria-hidden');
+  }
+  trigger?.setAttribute('aria-expanded', 'false');
+  closeTimer = null;
+  avatarTrigger?.focus();
+}
+
+function openAccountOverlay() {
+  if (!overlay || !trigger || !modal || overlay.classList.contains('is-open')) return;
+  if (closeTimer !== null) {
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+
+  // First freeze the page and reveal its soft blur. The glass panel enters after the blur begins.
+  setAvatarMenuOpen(false);
+  overlay.hidden = false;
+  overlay.setAttribute('aria-hidden', 'false');
+  overlay.classList.remove('is-closing', 'is-open');
+  document.body.classList.add('account-overlay-open');
+  trigger.setAttribute('aria-expanded', 'true');
+  if (dashboardShell) {
+    dashboardShell.inert = true;
+    dashboardShell.setAttribute('aria-hidden', 'true');
+  }
+  selectAccountSection('details');
+
+  const frame = window.requestAnimationFrame?.bind(window) || ((callback) => window.setTimeout(callback, 16));
+  frame(() => frame(() => {
+    if (!overlay.hidden && !overlay.classList.contains('is-closing')) {
+      overlay.classList.add('is-open');
+    }
+  }));
+  closeButton?.focus();
+}
+
+function closeAccountOverlay() {
+  if (!overlay || overlay.hidden || overlay.classList.contains('is-closing')) return;
+  overlay.classList.remove('is-open');
+  overlay.classList.add('is-closing');
+  trigger?.setAttribute('aria-expanded', 'false');
+
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  closeTimer = window.setTimeout(restoreDashboardAfterOverlay, reducedMotion ? 0 : 520);
+}
+
+trigger?.addEventListener('click', openAccountOverlay);
+closeButton?.addEventListener('click', closeAccountOverlay);
 
 avatarTrigger?.addEventListener('click', (event) => {
   event.stopPropagation();
@@ -66,6 +96,7 @@ avatarTrigger?.addEventListener('click', (event) => {
 document.addEventListener('pointerdown', (event) => {
   if (avatarAccount && !avatarAccount.contains(event.target)) setAvatarMenuOpen(false);
 });
+
 overlay?.addEventListener('click', (event) => {
   if (event.target?.matches?.('[data-account-close]')) closeAccountOverlay();
 });
@@ -95,7 +126,7 @@ document.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (!overlay || overlay.hidden || event.key !== 'Tab') return;
+  if (!overlay || overlay.hidden || overlay.classList.contains('is-closing') || event.key !== 'Tab') return;
   const focusable = [...overlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')]
     .filter((element) => !element.closest('[hidden]'));
   if (!focusable.length) return;
@@ -118,7 +149,12 @@ window.addEventListener('hso:jupiter-connection', (event) => {
 });
 
 window.addEventListener('pagehide', () => {
+  if (closeTimer !== null) window.clearTimeout(closeTimer);
   document.body.classList.remove('account-overlay-open');
-  if (dashboardShell) dashboardShell.inert = false;
+  if (dashboardShell) {
+    dashboardShell.inert = false;
+    dashboardShell.removeAttribute('aria-hidden');
+  }
+  overlay?.classList.remove('is-open', 'is-closing');
   setAvatarMenuOpen(false);
 }, { once: true });

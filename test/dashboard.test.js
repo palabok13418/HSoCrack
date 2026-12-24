@@ -136,6 +136,16 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden/);
   assert.match(dashboard, /id="account-panel-details"/);
   assert.match(dashboard, /id="account-panel-connections"/);
+  assert.match(dashboard, /Account Center/);
+  assert.match(dashboard, /account-modal-nav-label/);
+  assert.match(dashboard, /grid-template-columns:minmax\\(0,1fr\\) minmax\\(0,4fr\\)/);
+  assert.match(dashboard, /backdrop-filter:blur\\(8px\\) saturate\\(128%\\) brightness\\(\.82\\)/);
+  assert.match(dashboard, /transition-delay:\.17s/);
+  assert.match(dashboard, /account-tab\\[aria-selected="true"\\]/);
+  assert.match(dashboard, /account-tab\\[aria-selected="true"\\] img/);
+  assert.match(dashboard, /@media\\(max-width:720px\\)/);
+  assert.match(dashboard, /grid-template-columns:minmax\\(0,1fr\\) minmax\\(0,4fr\\)/);
+  assert.match(dashboard, /account-panel-enter/);
   assert.match(dashboard, /Log out/);
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
@@ -156,6 +166,10 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.equal(moduleResponse.status, 200);
   const moduleSource = await moduleResponse.text();
   assert.match(moduleSource, /manage-account-overlay/);
+  assert.match(moduleSource, /account-overlay-open/);
+  assert.match(moduleSource, /is-closing/);
+  assert.match(moduleSource, /requestAnimationFrame/);
+  assert.match(moduleSource, /520/);
   assert.match(moduleSource, /Escape/);
   const iconResponse = await fetch(baseUrl + '/icons/settings-linear.svg');
   assert.equal(iconResponse.status, 200);
