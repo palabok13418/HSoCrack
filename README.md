@@ -92,7 +92,25 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-The former Discord Activity remains removed. A lightweight standalone member web server now starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks.
+A lightweight Node.js member web server starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks. The same server also hosts the read-only HSoCrack Discord Now Playing Activity at `/activity`.
+
+### Discord Activity — Now Playing
+
+The read-only Activity is served at **https://7df9da61.bots.kravn.org/activity**. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
+
+Artwork lookup follows BitChord's provider order: Mus-API's Apple Music artwork resolver supplies the high-resolution static cover and Apple motion artwork first; Tidal video covers and the community canvas index are fallback animated sources. Static artwork already attached to the bot track is a last-resort still image. `MUS_API_BASE_URL` is optional; it defaults to `https://mus-api.palabokmagtiis.workers.dev`.
+
+The Activity uses the existing `DISCORD_CLIENT_ID` (default `1582977609359294616`), `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_GUILD_ID`, and `DISCORD_TOKEN`. No new secret or package dependency is required. Its backend exchanges the SDK authorization code, verifies the user belongs to the configured guild, and issues a short-lived Activity session. Playback snapshots are read from the same `STATE_FILE` path used by the bot process.
+
+**Discord Developer Portal setup (required before launch):**
+
+1. Under **Activities → URL Mappings**, add `/` → `7df9da61.bots.kravn.org`. This maps the Activity page and same-origin API/media routes through Discord's proxy.
+2. Add `/sdk` → `esm.sh`. The Activity loads the Embedded App SDK from `/sdk/@discord/embedded-app-sdk@2.5.0?bundle`.
+3. Under **Activities → Settings**, enable **Activities**. Discord automatically creates the default **Launch** Entry Point command.
+4. Under **OAuth2 → Redirects**, add the placeholder `https://127.0.0.1`. The Embedded App SDK handles returning the user to the Activity after authorization.
+5. Test from the server's App Launcher in a voice call. During development, Discord limits non-distributed Activities to members of the application's developer team.
+
+The Activity and its adapted BitChord presentation/provider logic are GPL-3.0-only. Open-source notices are accessible from the Activity footer at **Open-source notices**; see `assets/activity/NOTICE.md` and `assets/activity/LICENSE-GPL-3.0.txt`.
 
 The current page supports first-time Discord account linking. The app remains restricted to the approved group from the one configured Discord server; it is not an open-registration site. Email magic-link sign-in, passkeys, full profiles, and member messaging are follow-on stages.
 
