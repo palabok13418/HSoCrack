@@ -513,18 +513,6 @@ function page(user) {
     '</style></head><body><main>' + content + '</main></body></html>';
 }
 
-function stocktonGreeting(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
-  if (hour >= 5 && hour < 12) return 'Good Morning';
-  if (hour >= 12 && hour < 17) return 'Good Afternoon';
-  return 'Good Evening';
-}
-
 function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
   const greetingName = escapeHtml(approvedName || 'Member');
@@ -588,7 +576,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<form class="dashboard-logout-form" method="post" action="/auth/logout-all"><button class="dashboard-logout" type="submit"><span>Sign out all web sessions</span></button></form>' +
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
-    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
+    escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
     '<style>' +
     '.jupiter-connection{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}.jupiter-connection h3{margin:0 0 7px;color:#f5f7fb;font-size:14px}.jupiter-connection p{max-width:720px;color:rgba(238,241,249,.68);font-size:12px;line-height:1.55}.jupiter-connection-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.jupiter-connection-form label{display:grid;gap:6px;color:rgba(238,241,249,.75);font-size:11px}.jupiter-connection-form input{width:100%;min-width:0;height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.17);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.jupiter-connection-form button{grid-column:1/-1;justify-self:start}.jupiter-connection-status{min-height:18px}.jupiter-connection-status[data-state="connected"]{color:#b8e8ca}.jupiter-connection-status[data-state="warning"]{color:#f3c6a7}.jupiter-disconnect{margin-top:8px}.jupiter-connection button:disabled{opacity:.5;cursor:wait}@media(max-width:520px){.jupiter-connection-form{grid-template-columns:minmax(0,1fr)}}' +
     '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
@@ -604,7 +592,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
     '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><h3 id="jupiter-connection-title">Jupiter Ed account connection</h3><p>Link your Jupiter login to this Discord account. Credentials are encrypted before storage and are never shown again. Automated checks remain off until an approved Jupiter integration is available.</p><p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p><form class="jupiter-connection-form" id="jupiter-connection-form"><label>Jupiter username<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label><label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label><button class="grades-button primary" id="jupiter-save" type="submit">Save encrypted login</button></form><button class="grades-button jupiter-disconnect" id="jupiter-disconnect" type="button" hidden>Disconnect and delete login</button></section>' +
     '</section></div>' +
-    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=stockton-random-updates-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-vault-20261223"></script></body></html>';
+    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-vault-20261223"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -1051,7 +1039,7 @@ export function createWebServer({
     response.setHeader('Origin-Agent-Cluster', '?1');
     response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     const requestTarget = String(request.url || '/');
     if (Buffer.byteLength(requestTarget, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
       response.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1235,7 +1223,7 @@ export function createWebServer({
         getStocktonWeather(),
         getStocktonLocalUpdates(),
       ]);
-      const message = buildDashboardGreeting(new Date(), weather, approvedName);
+      const message = buildDashboardGreeting(new Date(), approvedName);
       const localUpdate = selectStocktonLocalUpdate(happenings);
       sendJson(response, 200, {
         ok: true,
@@ -1651,6 +1639,26 @@ export function createWebServer({
         logger.warn('[web] Could not read dashboard greeting script: ' + String(error?.message || error).slice(0, 120));
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Dashboard greeting script not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/greeting-ai.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const greetingAiScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'greeting-ai.js');
+      try {
+        const stats = fs.statSync(greetingAiScriptFile);
+        if (!stats.isFile()) throw new Error('Dashboard greeting AI script is not a file.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=3600',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(greetingAiScriptFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read dashboard greeting AI script: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Dashboard greeting AI script not found');
       }
       return;
     }

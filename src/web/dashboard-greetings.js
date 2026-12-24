@@ -1,84 +1,9 @@
-const TIME_PERIODS = Object.freeze({
-  morning: [
-    'Good Morning, {name}.',
-    'A bright morning to you, {name}.',
-    'Morning, {name} — hope you are doing well.',
-    'Wishing you a great start, {name}.',
-    'Rise and shine, {name}.',
-  ],
-  afternoon: [
-    'Good Afternoon, {name}.',
-    'A pleasant afternoon to you, {name}.',
-    'Hope your afternoon is going smoothly, {name}.',
-    'Afternoon, {name} — take a moment to enjoy it.',
-    'Wishing you a good rest of the day, {name}.',
-  ],
-  evening: [
-    'Good Evening, {name}.',
-    'A peaceful evening to you, {name}.',
-    'Hope your evening is treating you well, {name}.',
-    'Evening, {name} — settle in and make it a good one.',
-    'Wishing you a relaxing evening, {name}.',
-  ],
-  late: [
-    'Good Night, {name}.',
-    'A quiet late night to you, {name}.',
-    'Hope the night is going well, {name}.',
-    'Checking in after hours, {name} — hope all is well.',
-    'Wishing you a calm night, {name}.',
-  ],
+const TIME_PERIOD_LABELS = Object.freeze({
+  morning: 'Good morning',
+  afternoon: 'Good afternoon',
+  evening: 'Good evening',
+  late: 'Good night',
 });
-
-const WEATHER_LINES = Object.freeze({
-  clear: [
-    'Stockton is clear and sunny right now.',
-    'The skies over Stockton are bright and clear.',
-    'It is a lovely, sunlit stretch in Stockton today.',
-    'Stockton is getting a clear sky and plenty of sunshine.',
-    'Current conditions in Stockton are looking bright and open.',
-  ],
-  cloudy: [
-    'Stockton has a mix of clouds and softer skies right now.',
-    'Clouds are moving across Stockton, giving the sky a softer look.',
-    'It is cloudy around Stockton at the moment.',
-    'Stockton is seeing a mostly cloudy sky right now.',
-    'The sky over Stockton is muted with cloud cover today.',
-  ],
-  rain: [
-    'Rain or showers are moving through Stockton, so an umbrella may help.',
-    'Stockton is seeing wet weather right now — take care if you head outside.',
-    'There is some rain around Stockton at the moment.',
-    'Showers are in the picture for Stockton; keep a jacket handy.',
-    'It is a damp stretch in Stockton, so watch for slick roads.',
-  ],
-  snow: [
-    'Stockton is seeing wintry precipitation, so take care on the roads.',
-    'Wintry weather is showing up around Stockton right now.',
-    'There may be snow or icy precipitation around Stockton; stay cautious outside.',
-    'Stockton has wintry conditions at the moment — keep warm.',
-    'A colder, wintry spell is showing up in Stockton today.',
-  ],
-  storm: [
-    'Stormy weather is affecting Stockton; keep an eye on local conditions.',
-    'Stockton is seeing thunderstorm conditions — stay weather-aware.',
-    'There is unsettled storm activity around Stockton right now.',
-    'Thunderstorms are in the forecast picture for Stockton; take care outside.',
-    'Stockton has stormy skies at the moment, so keep safety in mind.',
-  ],
-});
-
-export const DASHBOARD_GREETING_MESSAGES = Object.freeze(
-  Object.entries(TIME_PERIODS).flatMap(([period, openers]) =>
-    Object.entries(WEATHER_LINES).flatMap(([weather, lines]) =>
-      openers.map((opener, variant) => Object.freeze({
-        period,
-        weather,
-        variant,
-        template: opener + ' ' + lines[variant],
-      })),
-    ),
-  ),
-);
 
 function stocktonParts(date) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -98,6 +23,12 @@ export function stocktonTimePeriod(date = new Date()) {
   if (hour >= 12 && hour < 17) return 'afternoon';
   if (hour >= 17 && hour < 22) return 'evening';
   return 'late';
+}
+
+export function buildDashboardGreeting(date = new Date(), name = 'Member') {
+  const period = stocktonTimePeriod(date);
+  const safeName = String(name || 'Member').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 48) || 'Member';
+  return TIME_PERIOD_LABELS[period] + ', ' + safeName + '.';
 }
 
 export function stocktonWeatherCategory(weatherCode) {
