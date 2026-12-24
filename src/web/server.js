@@ -391,15 +391,20 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
+    '<style>' +
+    '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px inherit;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
+    '</style>' +
     '<div class="dashboard-widgets" aria-label="Dashboard containers">' +
     '<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title">' +
-    '<div class="dashboard-card-header"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Academics</span><h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2></div><span class="dashboard-card-status" id="dashboard-grades-status">Not connected</span></div>' +
-    '<div class="dashboard-grade-empty" id="dashboard-grades-empty"><p class="dashboard-grade-message">Connect your Jupiter Ed account to see your current class grades here.</p>' +
-    '<span class="dashboard-grade-format-label">Grade display format</span><div class="dashboard-grade-format" aria-label="Example grade row format"><span>{Letter Grade}</span><span>{grade percentage}</span><span>{classname}</span></div>' +
-    '<div class="dashboard-grade-actions"><a class="dashboard-grade-open" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a><span class="dashboard-grade-info">Your grades will appear here once a supported connection is available.</span></div>' +
-    '<details class="dashboard-grade-details"><summary>About connecting Jupiter Ed</summary><p>A Jupiter browser session cookie is a sign-in credential, not a normal API key. HSoCrack will not ask you to paste it into the dashboard. Jupiter’s public integration information describes school-managed data exports and authorized integrations, but does not document a student cookie-based API for third-party dashboards. We need an approved connection method before automatically fetching grades.</p><p><a href="https://jupitered.com/integrate.php" target="_blank" rel="noopener noreferrer">Jupiter Ed integration information</a></p></details>' +
-    '</div></section></div>' +
-    '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=stockton-random-updates-20261224"></script></body></html>';
+    '<div class="dashboard-card-header"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Academics</span><h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2></div><span class="dashboard-card-status" id="dashboard-grades-status">No grades saved</span></div>' +
+    '<p class="grades-empty-note" id="grades-intro">Upload a screenshot of your Jupiter Ed grades. You can add multiple screenshots if all four classes do not fit on one page.</p>' +
+    '<div class="grades-toolbar"><label class="grades-upload-label">Upload screenshot(s)<input id="grades-screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><button class="grades-button" id="grades-manual" type="button">Enter manually</button></div>' +
+    '<p class="grades-status-message" id="grades-message" role="status" aria-live="polite">Screenshots are read in your browser and are not sent to HSoCrack.</p>' +
+    '<div id="grades-editor" class="grades-editor" hidden><div id="grades-edit-rows"></div><div class="grades-actions"><button class="grades-button primary" id="grades-save" type="button">Save grades</button><button class="grades-button" id="grades-cancel" type="button">Cancel</button></div></div>' +
+    '<div id="grades-results" class="grades-list" aria-live="polite"></div>' +
+    '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
+    '</section></div>' +
+    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=stockton-random-updates-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -766,6 +771,55 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/dashboard/grades') {
+      const user = currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        sendJson(response, 200, {
+          ok: true,
+          grades: Array.isArray(user.grades) ? user.grades : [],
+          updatedAt: user.gradesUpdatedAt || null,
+        });
+        return;
+      }
+      if (request.method === 'PUT') {
+        try {
+          const body = await readActivityJsonBody(request, 12_000);
+          if (!Array.isArray(body.grades) || body.grades.length !== 4) {
+            sendJson(response, 400, { ok: false, error: 'FOUR_CLASSES_REQUIRED' });
+            return;
+          }
+          const grades = body.grades.map((entry) => ({
+            letter: String(entry?.letter || '').trim().toUpperCase().slice(0, 3),
+            percentage: String(entry?.percentage || '').trim().slice(0, 8),
+            className: String(entry?.className || '').trim().replace(/\\s+/g, ' ').slice(0, 80),
+          }));
+          const validLetter = /^(A\\+?|A-|B\\+?|B-|C\\+?|C-|D\\+?|D-|F|P|I|W)$/;
+          const validPercentage = /^(?:100(?:\\.0)?|\\d{1,2}(?:\\.\\d{1,2})?)%?$/;
+          if (grades.some((grade) => !validLetter.test(grade.letter) ||
+              !validPercentage.test(grade.percentage) || !grade.className)) {
+            sendJson(response, 400, { ok: false, error: 'INVALID_GRADE_ENTRY' });
+            return;
+          }
+          for (const grade of grades) {
+            const number = Number(grade.percentage.replace('%', ''));
+            grade.percentage = number + '%';
+          }
+          const gradesUpdatedAt = new Date().toISOString();
+          store.saveUser({ discordId: user.discordId, grades, gradesUpdatedAt });
+          sendJson(response, 200, { ok: true, grades, updatedAt: gradesUpdatedAt });
+        } catch (error) {
+          sendJson(response, 400, { ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_REQUEST' });
+        }
+        return;
+      }
+      sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
+      return;
+    }
+
     if (pathname === '/api/dashboard/greeting') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -1108,6 +1162,26 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Login background not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/grades.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const gradesScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'grades.js');
+      try {
+        const stats = fs.statSync(gradesScriptFile);
+        if (!stats.isFile()) throw new Error('Grades script is not a file.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-store',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(gradesScriptFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read Grades script: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Grades script not found');
       }
       return;
     }
