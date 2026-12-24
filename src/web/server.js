@@ -1544,6 +1544,7 @@ export function createWebServer({
           lastLoginAt: Date.now(),
         };
         store.saveUser(user);
+        failedAttempts.delete(ip);
 
         const sessionToken = randomBytes(32).toString('base64url');
         store.createSession(sessionToken, user.discordId);
