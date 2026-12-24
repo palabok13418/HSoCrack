@@ -92,7 +92,7 @@ function openEditor(grades = savedGrades) {
 function parseOcrText(text) {
   const found = [];
   const lines = String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const gradePattern = /\b(A\+|A-|A|B\+|B-|B|C\+|C-|C|D\+|D-|D|F|P|I|W)\b/i;
+  const gradePattern = /\b(A[+-]?|B[+-]?|C[+-]?|D[+-]?|F|P|I|W)(?=$|[^A-Za-z])/i;
   const percentPattern = /\b(100(?:\.0)?|\d{1,2}(?:\.\d{1,2})?)\s*%/;
   for (const line of lines) {
     const percent = line.match(percentPattern);
