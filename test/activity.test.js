@@ -238,6 +238,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.match(activityScript, /HSoCrack playback not detected/);
   const activityCss = await fetch(baseUrl + '/assets/activity/activity.css');
   assert.equal(activityCss.status, 200);
+  assert.equal(activityCss.headers.get('cache-control'), 'no-store');
   const activityStyles = await activityCss.text();
   assert.ok(activityStyles.includes('--art: min(32vw, calc(100dvh - 330px), 720px)'));
   assert.ok(activityStyles.includes('"DM Sans"'));
