@@ -6,7 +6,12 @@ import { Readable } from 'node:stream';
 import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
-import { buildDashboardGreeting, describeStocktonWeather } from './dashboard-greetings.js';
+import {
+  buildDashboardGreeting,
+  describeStocktonWeather,
+  parseStocktonFeed,
+  selectStocktonLocalUpdate,
+} from './dashboard-greetings.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
 const STATE_COOKIE = '__Host-hso_oauth_state';
@@ -359,7 +364,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '.dashboard-account-divider{height:1px;margin:18px 0 15px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4) 14%,rgba(255,255,255,.23) 86%,transparent);box-shadow:0 1px 2px rgba(0,0,0,.12)}' +
     '.dashboard-logout-form{margin:0}.dashboard-logout{width:100%;min-height:42px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.06));color:rgba(255,255,255,.92);font:650 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 2px rgba(0,0,0,.14);transition:background .25s ease,border-color .25s ease,color .25s ease,transform .25s ease,box-shadow .25s ease}' +
     '.dashboard-logout:hover{border-color:rgba(255,116,128,.46);background:linear-gradient(125deg,rgba(255,92,108,.22),rgba(170,34,53,.13));color:#fff2f3;transform:translateY(-1px);box-shadow:0 8px 22px rgba(120,20,35,.16),inset 1px 1px 1px rgba(255,255,255,.22)}.dashboard-logout svg{width:16px;height:16px;flex:0 0 16px;opacity:.86}' +
-    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0;text-align:left}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:left;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}.dashboard-weather{margin:18px 0 0;color:rgba(231,239,251,.7);font-size:clamp(12px,1.35vw,15px);font-weight:550;letter-spacing:.015em;text-align:left}.dashboard-weather[hidden]{display:none}' +
+    '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0;text-align:left}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:left;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}.dashboard-weather{margin:18px 0 0;color:rgba(231,239,251,.7);font-size:clamp(12px,1.35vw,15px);font-weight:550;letter-spacing:.015em;text-align:left}.dashboard-weather[hidden]{display:none}.dashboard-local-update{margin:9px 0 0;color:rgba(231,239,251,.57);font-size:12px;font-weight:500;line-height:1.45;text-align:left}.dashboard-local-update[hidden]{display:none}.dashboard-local-update a{color:inherit;text-decoration:none;transition:color .2s ease}.dashboard-local-update a:hover{color:rgba(255,255,255,.92);text-decoration:underline;text-underline-offset:3px}' +
     'body.dashboard-page.heatwave-fallback{background:radial-gradient(ellipse at 50% 100%,#1d3557 0,transparent 58%),#0b1220}' +
     '@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}.dashboard-topbar{height:66px;flex-basis:66px;margin-top:0;padding:0 12px 0 13px;border-radius:23px}.dashboard-app-icon{width:39px;height:39px;flex-basis:39px;border-radius:13px}.dashboard-brand{gap:10px;font-size:14px}.dashboard-account,.dashboard-account-trigger{width:46px;height:46px}.dashboard-account{flex-basis:46px}.dashboard-account-details{top:calc(100% + 11px);width:min(300px,calc(100vw - 32px));padding:19px;border-radius:23px}.dashboard-account-details:after{border-radius:22px}.dashboard-main{padding-top:clamp(24px,4vh,36px)}.dashboard-heading h1{font-size:clamp(32px,8vw,46px)}}' +
     '@media(prefers-reduced-motion:reduce){.dashboard-account-trigger,.dashboard-account-details,.dashboard-logout{transition:none!important}.dashboard-account.is-rippling .dashboard-account-details{filter:none!important}}' +
@@ -384,7 +389,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log out</span></button></form>' +
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
-    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p></div>' +
+    escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
     '</main></div><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=dashboard-align-20261224"></script></body></html>';
 }
 
@@ -564,6 +569,7 @@ export function createWebServer({
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
   let faviconCache = { markup: '', fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
+  let stocktonHappeningsCache = { value: { events: [], news: [] }, fetchedAt: 0, pending: null };
 
   async function getStocktonWeather() {
     if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
@@ -614,6 +620,44 @@ export function createWebServer({
       throw error;
     });
     return stocktonWeatherCache.pending;
+  }
+
+  async function fetchStocktonFeed(url, kind) {
+    try {
+      const upstream = await fetchImpl(url, {
+        headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) throw new Error('Feed returned HTTP ' + upstream.status + '.');
+      return parseStocktonFeed(await upstream.text(), kind, new Date());
+    } catch (error) {
+      logger.warn('[web] Stockton ' + kind + ' feed lookup failed: ' + String(error?.message || error).slice(0, 150));
+      return [];
+    }
+  }
+
+  async function getStocktonLocalUpdates() {
+    if (Date.now() - stocktonHappeningsCache.fetchedAt < 15 * 60 * 1000) {
+      return stocktonHappeningsCache.value;
+    }
+    if (stocktonHappeningsCache.pending) return stocktonHappeningsCache.pending;
+    stocktonHappeningsCache.pending = (async () => {
+      const [events, news] = await Promise.all([
+        fetchStocktonFeed('https://www.estockton.com/Events/rss/385', 'event'),
+        fetchStocktonFeed('https://stocktonia.org/feed/', 'news'),
+      ]);
+      return { events, news };
+    })().then((value) => {
+      stocktonHappeningsCache = { value, fetchedAt: Date.now(), pending: null };
+      return value;
+    }).catch((error) => {
+      logger.warn('[web] Stockton local updates unavailable: ' + String(error?.message || error).slice(0, 150));
+      const value = { events: [], news: [] };
+      stocktonHappeningsCache = { value, fetchedAt: Date.now(), pending: null };
+      return value;
+    });
+    return stocktonHappeningsCache.pending;
   }
 
   async function getBotAvatarUrl() {
@@ -724,13 +768,18 @@ export function createWebServer({
         return;
       }
       const approvedName = config.greetingNames.get(normalizeUsername(user.username)) || user.globalName || user.username || 'Member';
-      const weather = await getStocktonWeather();
+      const [weather, happenings] = await Promise.all([
+        getStocktonWeather(),
+        getStocktonLocalUpdates(),
+      ]);
       const message = buildDashboardGreeting(new Date(), weather, approvedName);
+      const localUpdate = selectStocktonLocalUpdate(happenings);
       sendJson(response, 200, {
         ok: true,
         message,
         location: 'Stockton, CA',
         weather,
+        localUpdate,
         source: weather ? 'Open-Meteo' : null,
         updatedAt: new Date().toISOString(),
       });
