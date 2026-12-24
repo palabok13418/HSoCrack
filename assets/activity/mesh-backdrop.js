@@ -225,11 +225,12 @@ export class BitChordMeshBackdrop {
   }
   async setArtwork(url){
     const requestedUrl=String(url||'');
-    if(this.url===requestedUrl)return;
+    const previousUrl=this.url;
+    if(previousUrl===requestedUrl)return;
     this.url=requestedUrl;
     const next=await sampleArtwork(requestedUrl);
     if(this.disposed||this.url!==requestedUrl)return;
-    const hadArtwork=Boolean(requestedUrl&&this.url);
+    const hadArtwork=Boolean(previousUrl);
     this.trioA=hadArtwork?this.trioB:next;
     this.trioB=next;
     this.fadeStart=hadArtwork?performance.now():-Infinity;
