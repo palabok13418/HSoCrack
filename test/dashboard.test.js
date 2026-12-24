@@ -113,7 +113,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
-  assert.doesNotMatch(dashboard, /dashboard-account-card|dashboard-profile-row/);
+  assert.doesNotMatch(dashboard, /dashboard-account-card|dashboard-profile-row|dashboard-profile-avatar|account-settings-trigger/);
   assert.match(dashboard, /class="dashboard-account-identity"/);
   assert.match(dashboard, /id="manage-account-trigger"/);
   assert.match(dashboard, /class="dashboard-manage-account-trigger"/);
