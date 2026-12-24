@@ -6,11 +6,10 @@ const cityInput = document.getElementById('jupiter-city');
 const stateInput = document.getElementById('jupiter-state');
 const status = document.getElementById('jupiter-connection-status');
 const disconnectButton = document.getElementById('jupiter-disconnect');
-const editButton = document.getElementById('jupiter-edit');
 const checkButton = document.getElementById('jupiter-check');
 const saveButton = document.getElementById('jupiter-save');
 
-if (!form || !usernameInput || !passwordInput || !schoolInput || !cityInput || !stateInput || !status || !disconnectButton || !editButton || !checkButton || !saveButton) {
+if (!form || !usernameInput || !passwordInput || !schoolInput || !cityInput || !stateInput || !status || !disconnectButton || !checkButton || !saveButton) {
   console.warn('Jupiter connection controls are unavailable on this page.');
 } else {
 
@@ -21,11 +20,11 @@ function setStatus(message, state = '') {
 
 function statusMessage(code) {
   const messages = {
-    needs_school_details: 'Update your Jupiter login with the school name, city, and region code before checking grades.',
+    needs_school_details: 'Complete your Jupiter school details and save the connection before checking grades.',
     UNAUTHORIZED: 'Your HSoCrack sign-in has expired or is no longer valid. Sign in again, then refresh this page before checking Jupiter.',
     browser_unavailable: 'The private browser is not available on this server yet. Your saved grades are unchanged.',
     browser_error: 'The private browser could not complete the check. Your saved grades are unchanged.',
-    credentials_unavailable: 'The saved Jupiter login could not be decrypted. Update your login details.',
+    credentials_unavailable: 'The saved Jupiter login could not be decrypted. Save your Jupiter connection again to replace it.',
     login_failed: 'Jupiter did not accept those login details. Check the username, password, school, and region.',
     verification_required: 'Jupiter requires an additional verification step. The automated check stopped without bypassing it.',
     site_redirect_not_allowed: 'Jupiter redirected the private browser to an unexpected site, so the check was stopped.',
@@ -46,7 +45,6 @@ function renderConnection(data) {
   if (!data.vaultConfigured) {
     form.hidden = true;
     checkButton.hidden = true;
-    editButton.hidden = true;
     disconnectButton.hidden = !data.connected;
     setStatus(data.connected
       ? 'An encrypted Jupiter login exists, but the vault key is unavailable. You can still disconnect and delete it.'
@@ -54,8 +52,7 @@ function renderConnection(data) {
     return;
   }
 
-  form.hidden = connected;
-  editButton.hidden = !connected;
+  form.hidden = false;
   disconnectButton.hidden = !connected;
   checkButton.hidden = !connected || !data.credentialsReady;
   if (!connected) {
@@ -64,7 +61,7 @@ function renderConnection(data) {
     return;
   }
   if (!data.credentialsReady) {
-    setStatus('Jupiter is linked. Add the school name, city, and region code to enable checks.', 'warning');
+    setStatus('Jupiter is linked. Complete the school details and save the connection to enable checks.', 'warning');
   } else if (data.lastCheckStatus === 'success' && data.lastCheckedAt) {
     setStatus('Jupiter is connected. Last successful check: ' + new Date(data.lastCheckedAt).toLocaleString() + '.', 'connected');
   } else if (data.lastCheckStatus) {
@@ -121,20 +118,12 @@ form.addEventListener('submit', async (event) => {
       throw new Error(message);
     }
     passwordInput.value = '';
-    form.reset();
     await loadConnection();
   } catch (error) {
     setStatus(error.message || 'The Jupiter login could not be saved.', 'warning');
   } finally {
     saveButton.disabled = false;
   }
-});
-
-editButton.addEventListener('click', () => {
-  form.hidden = false;
-  editButton.hidden = true;
-  setStatus('Update your Jupiter login details. The new values will replace the encrypted values already saved.');
-  usernameInput.focus();
 });
 
 checkButton.addEventListener('click', async () => {

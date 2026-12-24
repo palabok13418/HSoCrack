@@ -22,7 +22,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     username: 'dashboard-member',
     globalName: 'Dashboard Member',
     email: 'dashboard-member@example.com',
-    emailVerified: true,
+    emailVerified: false,
     avatarUrl: 'https://cdn.discordapp.com/avatars/78901234567890123/member-icon.png?size=128',
   };
   const sessionToken = 'dashboard-test-session-token';
@@ -72,9 +72,17 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
   assert.match(dashboard, /id="manage-account-overlay" hidden/);
+  const overlayStart = dashboard.indexOf('id="manage-account-overlay"');
+  const overlayEnd = dashboard.indexOf('<script src=', overlayStart);
+  const accountCenter = dashboard.slice(overlayStart, overlayEnd);
+  assert.doesNotMatch(accountCenter, /HSOCRACK · PERSONAL SPACE|Your profile, sign-in security, and connected services\\.|YOUR SETTINGS|Your account data stays private to your account\\.|Sign out all sessions|Log out/);
+  assert.doesNotMatch(accountCenter, /jupiter-edit|Update login details|Defaults to Edison High School in Stockton, California/);
+  assert.match(accountCenter, /id="jupiter-save"[^>]*>Save Jupiter connection/);
   assert.match(dashboard, /Account Details/);
   assert.match(dashboard, /Connections/);
-  assert.match(dashboard, /Verified by Discord/);
+  assert.match(dashboard, /dashboard-member@example\.com/);
+  assert.match(dashboard, /Email address shared with HSoCrack by Discord\./);
+  assert.doesNotMatch(dashboard, /Verified by Discord|No verified email shared/);
   assert.match(dashboard, /\.dashboard-account-name\{display:block;width:100%;max-width:none;[^}]*text-align:left/);
   assert.match(dashboard, /\.dashboard-account-username\{display:block;width:100%;[^}]*text-align:left/);
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
@@ -206,4 +214,13 @@ test('serves the Heatwave background and greeting module', async (context) => {
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), response.headers.get('content-length'));
+});
+
+
+test('uses one Jupiter save form for initial linking and subsequent credential updates', () => {
+  const source = fs.readFileSync(new URL('../assets/web/jupiter.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /jupiter-edit|editButton/);
+  assert.match(source, /form\\.hidden = false/);
+  assert.match(source, /method: 'PUT'/);
+  assert.doesNotMatch(source, /form\\.reset\\(\\)/);
 });
