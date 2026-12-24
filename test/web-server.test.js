@@ -54,6 +54,8 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /height:100dvh/);
   assert.match(markup, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
   assert.match(markup, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
+  assert.match(markup, /#heatwave-canvas\{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100dvh;pointer-events:none\}/);
+  assert.match(markup, /body\.dashboard-page\.heatwave-fallback\{[^}]*background-attachment:fixed\}/);
   assert.match(markup, /body\.dashboard-page\{position:relative;width:100%;min-height:100vh;min-height:100dvh;height:auto;overflow-x:clip;overflow-y:visible/);
   assert.match(markup, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:auto;min-height:100vh;min-height:100dvh/);
   assert.match(markup, /overflow:hidden/);
