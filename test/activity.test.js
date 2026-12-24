@@ -1,0 +1,251 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { buildActivityPlayback } from '../src/services/activity-player-state.js';
+import { ActivityArtworkService } from '../src/services/activity-artwork.js';
+import { createWebServer, WebStore } from '../src/web/server.js';
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('maps bot playback state to a current Activity snapshot and respects paused positions', () => {
+  const state = {
+    current: {
+      id: 'track-1',
+      title: 'Stay With Me',
+      artist: 'Sam Smith',
+      album: 'In the Lonely Hour',
+      duration: 190,
+      isrc: 'GBUM71301349',
+    },
+    currentStartedAt: 80_000,
+    currentPausedAt: null,
+    currentPositionMs: 0,
+  };
+  const playing = buildActivityPlayback(state, 100_000);
+  assert.equal(playing.playing, true);
+  assert.equal(playing.status, 'playing');
+  assert.equal(playing.positionMs, 20_000);
+  assert.equal(playing.durationMs, 190_000);
+  assert.equal(playing.track.title, 'Stay With Me');
+  assert.equal(playing.track.artist, 'Sam Smith');
+  assert.equal(playing.track.album, 'In the Lonely Hour');
+  assert.equal(playing.track.isrc, 'GBUM71301349');
+
+  const paused = buildActivityPlayback({
+    ...state,
+    currentPausedAt: 99_000,
+    currentPositionMs: 37_500,
+  }, 100_000);
+  assert.equal(paused.status, 'paused');
+  assert.equal(paused.positionMs, 37_500);
+
+  assert.equal(buildActivityPlayback({ current: null }, 100_000).playing, false);
+});
+
+test('looks up Apple high-resolution static and motion artwork before other providers', async () => {
+  const calls = [];
+  const service = new ActivityArtworkService({
+    musApiBaseUrl: 'https://mus-api.example',
+    fetchImpl: async (input) => {
+      calls.push(String(input));
+      return new Response(JSON.stringify({
+        ok: true,
+        coverUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music123/1000x1000bb.jpg',
+        animatedVideoUrlSquare: 'https://mvod.itunes.apple.com/video/1080x1080.mp4',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  const artwork = await service.lookup({
+    id: 'track-1',
+    title: 'Stay With Me',
+    artist: 'Sam Smith',
+    album: 'In the Lonely Hour',
+    isrc: 'GBUM71301349',
+  });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^https:\/\/mus-api\.example\/api\/apple\/animated\?/);
+  assert.equal(artwork.staticUrl, 'https://is1-ssl.mzstatic.com/image/thumb/Music123/1000x1000bb.jpg');
+  assert.equal(artwork.animatedUrl, 'https://mvod.itunes.apple.com/video/1080x1080.mp4');
+  assert.equal(artwork.source, 'Apple Music');
+});
+
+test('falls back to an attached static image and Tidal motion when Apple motion is unavailable', async () => {
+  const calls = [];
+  const service = new ActivityArtworkService({
+    musApiBaseUrl: 'https://mus-api.example',
+    fetchImpl: async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith('https://mus-api.example/')) {
+        return new Response(JSON.stringify({
+          ok: true,
+          coverUrl: '',
+          animatedVideoUrl: '',
+        }), { status: 200 });
+      }
+      if (url.startsWith('https://api.tidal.com/')) {
+        return new Response(JSON.stringify({
+          tracks: { items: [{
+            title: 'Stay With Me',
+            artists: [{ name: 'Sam Smith' }],
+            album: { videoCover: 'a1-b2-c3-d4-e5' },
+          }] },
+        }), { status: 200 });
+      }
+      throw new Error('Unexpected URL ' + url);
+    },
+  });
+  const artwork = await service.lookup({
+    id: 'track-2',
+    title: 'Stay With Me',
+    artist: 'Sam Smith',
+    artworkUrl: 'https://cdn.example.test/covers/still.jpg',
+  });
+  assert.equal(artwork.staticUrl, 'https://cdn.example.test/covers/still.jpg');
+  assert.equal(artwork.animatedUrl, 'https://resources.tidal.com/videos/a1/b2/c3/d4/e5/1280x1280.mp4');
+  assert.equal(artwork.source, 'Tidal');
+  assert.equal(calls.some((url) => url.startsWith('https://api.tidal.com/')), true);
+});
+
+test('serves the Activity inside Discord and authenticates guild members before returning playback', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-activity-'));
+  const stateFile = path.join(directory, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({
+    current: {
+      id: 'playing-track',
+      title: 'Stay With Me',
+      artist: 'Sam Smith',
+      album: 'In the Lonely Hour',
+      duration: 190,
+    },
+    currentStartedAt: Date.now() - 25_000,
+    currentPausedAt: null,
+    currentPositionMs: 0,
+  }));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const requests = [];
+  const fetchImpl = async (input, options = {}) => {
+    const url = String(input);
+    requests.push({ url, options });
+    if (url === 'https://discord.com/api/oauth2/token') {
+      return new Response(JSON.stringify({ access_token: 'discord-user-access', expires_in: 3600 }), { status: 200 });
+    }
+    if (url === 'https://discord.com/api/v10/users/@me') {
+      assert.equal(options.headers.Authorization, 'Bearer discord-user-access');
+      return new Response(JSON.stringify({ id: 'member-123', username: 'music-listener', global_name: 'Music Listener' }), { status: 200 });
+    }
+    if (url === 'https://discord.com/api/v10/guilds/guild-123/members/member-123') {
+      assert.equal(options.headers.Authorization, 'Bot test-bot-token');
+      return new Response(JSON.stringify({ user: { id: 'member-123' } }), { status: 200 });
+    }
+    if (url === 'https://cdn.example.test/covers/still.jpg') {
+      return new Response('cover-bytes', { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    }
+    throw new Error('Unexpected fetch ' + url);
+  };
+
+  const server = createWebServer({
+    env: {
+      STATE_FILE: stateFile,
+      DISCORD_OAUTH_CLIENT_SECRET: 'test-client-secret',
+      DISCORD_GUILD_ID: 'guild-123',
+      DISCORD_TOKEN: 'test-bot-token',
+    },
+    store,
+    fetchImpl,
+    logger: { warn() {} },
+    lyricMixerService: {
+      async fetchTrack() {
+        return {
+          provider: 'BiniLyrics',
+          tokens: [
+            { text: 'Stay', startMs: 0, endMs: 350, lineIndex: 0 },
+            { text: ' with ', startMs: 350, endMs: 650, lineIndex: 0 },
+            { text: 'me', startMs: 650, endMs: 1000, lineIndex: 0 },
+          ],
+          attribution: null,
+        };
+      },
+    },
+    activityArtworkService: {
+      async lookup() {
+        return {
+          staticUrl: 'https://cdn.example.test/covers/still.jpg',
+          animatedUrl: '',
+          source: 'Apple Music',
+        };
+      },
+    },
+  });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const page = await fetch(baseUrl + '/activity');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('x-frame-options'), null);
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors https:\/\/discord\.com/);
+  assert.match(await page.text(), /Now Playing/);
+
+  const head = await fetch(baseUrl + '/activity', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+
+  const notices = await fetch(baseUrl + '/activity/notices');
+  assert.equal(notices.status, 200);
+  assert.match(await notices.text(), /GPL-3\.0-only/);
+
+  const appJs = await fetch(baseUrl + '/assets/activity/activity.js');
+  assert.equal(appJs.status, 200);
+  assert.match(appJs.headers.get('content-type'), /^text\/javascript/);
+  assert.match(await appJs.text(), /new DiscordSDK/);
+
+  const unauthenticated = await fetch(baseUrl + '/api/activity/now-playing');
+  assert.equal(unauthenticated.status, 401);
+
+  const auth = await fetch(baseUrl + '/api/activity/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: 'activity-code' }),
+  });
+  assert.equal(auth.status, 200);
+  const credentials = await auth.json();
+  assert.equal(credentials.access_token, 'discord-user-access');
+  assert.ok(credentials.session_token);
+
+  // Give the two provider lookups a turn to finish before fetching the snapshot.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const playing = await fetch(baseUrl + '/api/activity/now-playing', {
+    headers: { Authorization: 'Bearer ' + credentials.session_token },
+  });
+  assert.equal(playing.status, 200);
+  const snapshot = await playing.json();
+  assert.equal(snapshot.playing, true);
+  assert.equal(snapshot.track.title, 'Stay With Me');
+  assert.equal(snapshot.lyricsStatus, 'available');
+  assert.equal(snapshot.lyrics.provider, 'BiniLyrics');
+  assert.equal(snapshot.lyrics.tokens.length, 3);
+  assert.equal(snapshot.artworkState, 'ready');
+  assert.equal(snapshot.staticArtworkUrl, '/api/activity/media/static?trackId=playing-track');
+
+  const media = await fetch(baseUrl + snapshot.staticArtworkUrl, {
+    headers: { Authorization: 'Bearer ' + credentials.session_token },
+  });
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get('content-type'), 'image/jpeg');
+  assert.equal(await media.text(), 'cover-bytes');
+
+  assert.ok(requests.some((entry) => entry.url === 'https://discord.com/api/oauth2/token'));
+  assert.ok(requests.some((entry) => entry.url === 'https://discord.com/api/v10/guilds/guild-123/members/member-123'));
+});
