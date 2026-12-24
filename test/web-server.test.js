@@ -485,3 +485,61 @@ test('requires same-origin POST to /auth/logout and clears the active session', 
   assert.match(markup, /Log In with Discord/);
   assert.doesNotMatch(markup, /Logout Member|@logout-member/);
 });
+
+
+test('prefers immutable Discord IDs over usernames for first-time enrollment', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-id-allowlist-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const env = {
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    if (target.endsWith('/users/@me')) return new Response(JSON.stringify({ id: '34567890123456789', username: 'approved' }), { status: 200 });
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) throw new Error('Rejected ID reached guild lookup.');
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => { server.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  const authorization = new URL(start.headers.get('location'));
+  const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
+    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' });
+  assert.equal(callback.status, 403);
+  assert.equal(store.getUser('34567890123456789'), null);
+});
+
+test('accepts a first-time Discord member by immutable user ID after a username change', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-id-approved-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const env = {
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    if (target.endsWith('/users/@me')) return new Response(JSON.stringify({ id: '23456789012345678', username: 'renamed-user' }), { status: 200 });
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) return new Response(JSON.stringify({ pending: false }), { status: 200 });
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => { server.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  const authorization = new URL(start.headers.get('location'));
+  const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
+    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' });
+  assert.equal(callback.status, 302);
+  assert.equal(store.getUser('23456789012345678').username, 'renamed-user');
+});
