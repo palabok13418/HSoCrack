@@ -22,7 +22,7 @@ test('encrypts the complete web account store and opens it only with the correct
   });
   const raw = fs.readFileSync(filePath, 'utf8');
   assert.match(raw, /hsocrack-post-quantum-web-store-v2/);
-  assert.match(raw, /ML-KEM-768\\+HKDF-SHA512\\+AES-256-GCM/);
+  assert.ok(raw.includes('"algorithm":"ML-KEM-768+HKDF-SHA512+AES-256-GCM"'));
   assert.doesNotMatch(raw, /member-private-name|Private Class Name|98%/);
 
   const reopened = new WebStore(filePath, { encryptionKey: KEY, postQuantumSeed: PQ_SEED });
