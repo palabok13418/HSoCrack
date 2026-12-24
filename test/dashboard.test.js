@@ -68,8 +68,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
   assert.match(dashboard, /width:90\.4762%;max-width:none/);
-  assert.match(dashboard, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:100vh;height:100dvh;min-height:100dvh;margin:0 auto;padding:0 0 20px/);
-  assert.ok(dashboard.includes('@media(max-width:680px){.dashboard-shell{padding:0 0 12px}'));
+  assert.match(dashboard, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:100vh;height:100dvh;min-height:100dvh;margin:0 auto;padding:16px 0 20px/);
+  assert.ok(dashboard.includes('@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}'));
   assert.match(dashboard, /height:100dvh/);
   assert.match(dashboard, /text-align:center/);
   assert.match(dashboard, /margin:0 auto/);
