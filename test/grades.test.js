@@ -115,7 +115,9 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   assert.match(markup, /tesseract\.js@5/);
   assert.match(markup, /id="grades-save"/);
   assert.match(markup, /id="jupiter-connection-form"/);
-  assert.match(markup, /Jupiter Ed private browser/);
+  assert.match(markup, /Jupiter Ed/);
+  assert.match(markup, /id="manage-account-overlay" hidden/);
+  assert.match(markup, /id="account-panel-connections"/);
   assert.match(markup, /id="jupiter-check"/);
   assert.match(markup, /id="jupiter-school"/);
   assert.match(markup, /id="jupiter-city"/);

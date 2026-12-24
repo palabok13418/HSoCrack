@@ -10,6 +10,10 @@ const editButton = document.getElementById('jupiter-edit');
 const checkButton = document.getElementById('jupiter-check');
 const saveButton = document.getElementById('jupiter-save');
 
+if (!form || !usernameInput || !passwordInput || !schoolInput || !cityInput || !stateInput || !status || !disconnectButton || !editButton || !checkButton || !saveButton) {
+  console.warn('Jupiter connection controls are unavailable on this page.');
+} else {
+
 function setStatus(message, state = '') {
   status.textContent = message;
   status.dataset.state = state;
@@ -38,6 +42,7 @@ function statusMessage(code) {
 
 function renderConnection(data) {
   if (!data.vaultConfigured) {
+    window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected: Boolean(data.connected) } }));
     form.hidden = true;
     checkButton.hidden = true;
     editButton.hidden = true;
@@ -177,3 +182,4 @@ disconnectButton.addEventListener('click', async () => {
 });
 
 loadConnection();
+}

@@ -69,6 +69,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (morning|afternoon|evening|night), Jordan\.<\/h1>/);
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
+  assert.match(dashboard, /id="manage-account-overlay" hidden/);
+  assert.match(dashboard, /Account Details/);
+  assert.match(dashboard, /Connections/);
+  assert.match(dashboard, /Verified by Discord/);
   assert.match(dashboard, /\.dashboard-account-name\{display:block;width:100%;max-width:none;[^}]*text-align:left/);
   assert.match(dashboard, /\.dashboard-account-username\{display:block;width:100%;[^}]*text-align:left/);
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
@@ -82,7 +86,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="dashboard-local-update" hidden/);
   assert.match(dashboard, /\.dashboard-local-update\{margin:9px 0 0/);
   assert.ok(dashboard.includes("greeting.js?v=smollm2-local-20261224"));
-  assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades"/);
+  assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden>/);
   assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
   assert.match(dashboard, /id="dashboard-grades-status">No grades saved<\/span>/);
   assert.match(dashboard, /id="grades-screenshots" type="file"[^>]*multiple/);
@@ -107,17 +111,36 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
-  assert.match(dashboard, /dashboard-account-divider/);
   assert.match(dashboard, /<svg viewBox="0 0 24 24"/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
-  assert.match(dashboard, /aria-expanded="false"/);
-  assert.match(dashboard, /id="dashboard-account-details"/);
+  assert.match(dashboard, /aria-haspopup="dialog"/);
+  assert.match(dashboard, /aria-controls="manage-account-overlay"/);
+  assert.match(dashboard, /id="account-panel-details"/);
+  assert.match(dashboard, /id="account-panel-connections"/);
   assert.match(dashboard, /Log out/);
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
-  assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"'));
+  assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-overlay-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
+});
+
+test('serves the Manage account module and icons-d2 SVG assets', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-account-assets-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: {}, store });
+  const baseUrl = await listen(server);
+  context.after(() => { server.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+  const moduleResponse = await fetch(baseUrl + '/assets/web/account.js');
+  assert.equal(moduleResponse.status, 200);
+  const moduleSource = await moduleResponse.text();
+  assert.match(moduleSource, /manage-account-overlay/);
+  assert.match(moduleSource, /Escape/);
+  const iconResponse = await fetch(baseUrl + '/icons/settings-linear.svg');
+  assert.equal(iconResponse.status, 200);
+  assert.match(iconResponse.headers.get('content-type'), /image\\/svg\\+xml/);
+  assert.match(await iconResponse.text(), /<svg/);
 });
 
 test('serves the Heatwave and account-menu browser module', async (context) => {

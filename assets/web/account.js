@@ -1,0 +1,87 @@
+const trigger = document.getElementById('dashboard-account-trigger');
+const overlay = document.getElementById('manage-account-overlay');
+const closeButton = document.getElementById('account-overlay-close');
+const tabs = [...document.querySelectorAll('[data-account-tab]')];
+const panels = [...document.querySelectorAll('[data-account-panel]')];
+const gradesCard = document.getElementById('dashboard-grades');
+
+function selectAccountSection(name, moveFocus = false) {
+  for (const tab of tabs) {
+    const selected = tab.dataset.accountTab === name;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  for (const panel of panels) panel.hidden = panel.dataset.accountPanel !== name;
+  if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
+}
+
+function openAccountOverlay() {
+  if (!overlay || !trigger) return;
+  overlay.hidden = false;
+  overlay.setAttribute('aria-hidden', 'false');
+  trigger.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('account-overlay-open');
+  selectAccountSection('details');
+  closeButton?.focus();
+}
+
+function closeAccountOverlay() {
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  trigger?.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('account-overlay-open');
+  trigger?.focus();
+}
+
+trigger?.addEventListener('click', openAccountOverlay);
+closeButton?.addEventListener('click', closeAccountOverlay);
+overlay?.addEventListener('click', (event) => {
+  if (event.target?.matches?.('[data-account-close]')) closeAccountOverlay();
+});
+
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectAccountSection(tab.dataset.accountTab));
+  tab.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = tabs.indexOf(tab);
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? tabs.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+    selectAccountSection(tabs[next].dataset.accountTab, true);
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (!overlay || overlay.hidden) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeAccountOverlay();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const focusable = [...overlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')]
+    .filter((element) => !element.closest('[hidden]'));
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+window.addEventListener('hso:jupiter-connection', (event) => {
+  if (!gradesCard) return;
+  const connected = Boolean(event.detail?.connected);
+  gradesCard.hidden = !connected;
+  if (connected) window.dispatchEvent(new CustomEvent('hso:grades-connection-ready'));
+});
+
+window.addEventListener('pagehide', () => {
+  document.body.classList.remove('account-overlay-open');
+}, { once: true });
