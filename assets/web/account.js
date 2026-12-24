@@ -265,6 +265,9 @@ async function compressBackgroundImage(file) {
         loaded.src = objectUrl;
       });
     }
+    if (!image.width || !image.height || image.width * image.height > 40_000_000) {
+      throw new Error('Choose an image with no more than 40 megapixels.');
+    }
     const scale = Math.min(1, 1800 / image.width, 1200 / image.height);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.width * scale));
