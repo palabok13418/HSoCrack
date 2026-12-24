@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createWebServer, WebStore } from '../src/web/server.js';
 
 function cookieHeader(response) {
@@ -337,9 +338,10 @@ test('accepts the site root as an alternate Discord OAuth callback', async (cont
   assert.match(signedInMarkup, /@approved/);
 });
 
-test('denies first-time Discord accounts outside the private allowlist', async (context) => {
+test('denies unapproved Discord accounts and persistently bans their IP and browser profile', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
+  const clientIp = '203.0.113.44';
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
@@ -347,12 +349,11 @@ test('denies first-time Discord accounts outside the private allowlist', async (
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_TRUST_PROXY: 'true',
   };
   const fetchImpl = async (url) => {
     const target = String(url);
-    if (target.endsWith('/oauth2/token')) {
-      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
-    }
+    if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
     if (target.endsWith('/users/@me')) {
       return new Response(JSON.stringify({
         id: '34567890123456789',
@@ -360,7 +361,10 @@ test('denies first-time Discord accounts outside the private allowlist', async (
         email: 'intruder@example.test',
       }), { status: 200 });
     }
-    throw new Error('Guild membership must not be checked for a rejected account.');
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
   const baseUrl = await listen(server);
@@ -369,15 +373,29 @@ test('denies first-time Discord accounts outside the private allowlist', async (
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  const forwardedHeaders = { 'X-Forwarded-For': clientIp };
+  const start = await fetch(baseUrl + '/auth/discord', { headers: forwardedHeaders, redirect: 'manual' });
   const authorization = new URL(start.headers.get('location'));
+  const initialCookies = cookieHeader(start);
+  assert.match(initialCookies, /__Host-hso_device=/);
   const callback = await fetch(
-    baseUrl + '/?code=mock-code&state=' +
-      encodeURIComponent(authorization.searchParams.get('state')),
-    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' },
+    baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
+    { headers: { ...forwardedHeaders, Cookie: initialCookies }, redirect: 'manual' },
   );
   assert.equal(callback.status, 403);
   assert.equal(store.getUser('34567890123456789'), null);
+  assert.deepEqual(store.getAccessBanCounts(), { ips: 1, devices: 1 });
+
+  const deviceToken = initialCookies.match(/__Host-hso_device=([^;]+)/)?.[1];
+  assert.ok(deviceToken);
+  const ipHash = createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex');
+  const deviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + deviceToken).digest('hex');
+  assert.equal(store.isAccessBanned({ ipHash, deviceHash }), true);
+
+  const blocked = await fetch(baseUrl + '/', {
+    headers: { ...forwardedHeaders, Cookie: initialCookies },
+  });
+  assert.equal(blocked.status, 403);
 });
 
 
@@ -510,7 +528,7 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
     const target = String(url);
     if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
     if (target.endsWith('/users/@me')) return new Response(JSON.stringify({ id: '34567890123456789', username: 'approved' }), { status: 200 });
-    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) throw new Error('Rejected ID reached guild lookup.');
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
@@ -552,6 +570,53 @@ test('accepts a first-time Discord member by immutable user ID after a username 
   assert.equal(store.getUser('23456789012345678').username, 'renamed-user');
 });
 
+
+
+test('grants first-time access to a non-original member who holds the required Discord role', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-role-approved-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const roleId = '1585749786731225138';
+  const env = {
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'original-four',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '34567890123456789',
+        username: 'role-holder',
+        global_name: 'Role Holder',
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ pending: false, roles: [roleId] }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => { server.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+
+  const start = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
+  const authorization = new URL(start.headers.get('location'));
+  const callback = await fetch(
+    baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
+    { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' },
+  );
+  assert.equal(callback.status, 302);
+  assert.equal(store.getUser('34567890123456789')?.username, 'role-holder');
+  const sessionCookie = cookieHeader(callback).split('; ').find((part) => part.startsWith('__Host-hso_session='));
+  assert.ok(sessionCookie);
+  const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /Role Holder/);
+});
 
 test('lets a signed-in member revoke every web session without affecting another account', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-revoke-all-'));

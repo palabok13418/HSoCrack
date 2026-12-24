@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,9 @@ import {
 } from './dashboard-greetings.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
+const DEVICE_COOKIE = '__Host-hso_device';
+const DEVICE_COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
+const DEFAULT_WEB_ACCESS_ROLE_ID = '1585749786731225138';
 const STATE_COOKIE = '__Host-hso_oauth_state';
 const VERIFIER_COOKIE = '__Host-hso_oauth_verifier';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -61,6 +65,39 @@ function cookie(name, value, maxAge) {
 
 function clearCookie(name) {
   return cookie(name, '', 0);
+}
+
+function validDeviceToken(value) {
+  return /^[A-Za-z0-9_-]{40,64}$/.test(String(value || ''));
+}
+
+function getRequestClientIp(request, trustProxy = false) {
+  const normalizeIp = (value) => {
+    let address = String(value || '').trim().replace(/^["']|["']$/g, '');
+    if (address.startsWith('[') && address.includes(']')) address = address.slice(1, address.indexOf(']'));
+    address = address.split('%', 1)[0];
+    if (address.toLowerCase().startsWith('::ffff:')) address = address.slice(7);
+    return isIP(address) ? address.toLowerCase() : '';
+  };
+  if (trustProxy) {
+    const forwarded = request.headers['x-forwarded-for'];
+    const entries = (Array.isArray(forwarded) ? forwarded.join(',') : String(forwarded || ''))
+      .split(',').map(normalizeIp).filter(Boolean);
+    if (entries.length) return entries[entries.length - 1];
+  }
+  return normalizeIp(request.socket?.remoteAddress) || 'unknown';
+}
+
+function accessBanKeys(request, trustProxy = false) {
+  const ip = getRequestClientIp(request, trustProxy);
+  const cookies = parseCookies(request.headers.cookie);
+  const deviceToken = cookies[DEVICE_COOKIE] || '';
+  return {
+    ipHash: ip === 'unknown' ? '' : digest('hsocrack:ip-ban:v1:' + ip),
+    deviceHash: validDeviceToken(deviceToken)
+      ? digest('hsocrack:device-ban:v1:' + deviceToken)
+      : '',
+  };
 }
 
 function sameOriginRequest(request) {
@@ -162,13 +199,16 @@ function authConfiguration(env) {
   }
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
+  const accessRoleId = String(env.WEB_ACCESS_ROLE_ID || DEFAULT_WEB_ACCESS_ROLE_ID).trim();
+  if (!/^\d{15,25}$/.test(accessRoleId)) throw new Error('WEB_ACCESS_ROLE_ID must be a valid Discord role ID.');
+  const trustProxy = ['1', 'true', 'yes'].includes(String(env.WEB_TRUST_PROXY || '').trim().toLowerCase());
   const usernames = allowedUsernames(env);
   const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
   return {
-    clientId, clientSecret, redirectUri, guildId, botToken, usernames, userIds, greetingNames,
-    ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken &&
-      (userIds.size || usernames.size)),
+    clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
+    usernames, userIds, greetingNames,
+    ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
 
@@ -187,7 +227,7 @@ export class WebStore {
     this.filePath = path.resolve(filePath);
     this.encryptionKey = encryptionKey ? deriveWebStoreKey(encryptionKey) : null;
     this.postQuantumVault = postQuantumSeed ? new PostQuantumVault(postQuantumSeed) : null;
-    this.state = { version: 1, users: {}, sessions: {} };
+    this.state = { version: 1, users: {}, sessions: {}, securityBans: { ips: {}, devices: {} } };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
     try { fs.chmodSync(path.dirname(this.filePath), 0o700); } catch { /* Host filesystem may not support POSIX modes. */ }
     let migrateStore = false;
@@ -223,7 +263,13 @@ export class WebStore {
           !parsed.sessions || typeof parsed.sessions !== 'object' || Array.isArray(parsed.sessions)) {
         throw new Error('Unsupported web account database format.');
       }
-      this.state = parsed;
+      const storedBans = parsed.securityBans || {};
+      if (typeof storedBans !== 'object' || Array.isArray(storedBans) ||
+          (storedBans.ips !== undefined && (!storedBans.ips || typeof storedBans.ips !== 'object' || Array.isArray(storedBans.ips))) ||
+          (storedBans.devices !== undefined && (!storedBans.devices || typeof storedBans.devices !== 'object' || Array.isArray(storedBans.devices)))) {
+        throw new Error('The web account database contains an invalid security-ban registry.');
+      }
+      this.state = { ...parsed, securityBans: { ips: storedBans.ips || {}, devices: storedBans.devices || {} } };
       try { fs.chmodSync(this.filePath, 0o600); } catch { /* Host filesystem may not support POSIX modes. */ }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -362,6 +408,26 @@ export class WebStore {
     }
     if (removed) this.save();
     return removed;
+  }
+
+  isAccessBanned({ ipHash = '', deviceHash = '' } = {}) {
+    const bans = this.state.securityBans || { ips: {}, devices: {} };
+    return Boolean((ipHash && bans.ips?.[ipHash]) || (deviceHash && bans.devices?.[deviceHash]));
+  }
+
+  addAccessBan({ ipHash = '', deviceHash = '', discordId = '', reason = 'access_not_granted' } = {}, now = Date.now()) {
+    if (!ipHash && !deviceHash) return false;
+    if (!this.state.securityBans) this.state.securityBans = { ips: {}, devices: {} };
+    const record = { createdAt: now, discordId: String(discordId || '').slice(0, 25), reason: String(reason || 'access_not_granted').slice(0, 64) };
+    if (ipHash) this.state.securityBans.ips[ipHash] = { ...record };
+    if (deviceHash) this.state.securityBans.devices[deviceHash] = { ...record };
+    this.save();
+    return true;
+  }
+
+  getAccessBanCounts() {
+    const bans = this.state.securityBans || { ips: {}, devices: {} };
+    return { ips: Object.keys(bans.ips || {}).length, devices: Object.keys(bans.devices || {}).length };
   }
 }
 function authorizationUrl(config, state, verifier) {
@@ -694,6 +760,7 @@ export function createWebServer({
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
   const apiRateLimits = new Map();
+  const guildMemberCache = new Map();
   const activityStateFile = path.resolve(String(stateFile || env.STATE_FILE || './data/state.json'));
   let lastActivityPlaybackSignature = '';
   logger.info?.('[activity] Shared playback state configured.');
@@ -899,6 +966,40 @@ export function createWebServer({
     return store.getUserForSession(cookies[SESSION_COOKIE]);
   }
 
+  function isOriginalApproved(user) {
+    if (!user) return false;
+    return config.userIds.size
+      ? config.userIds.has(String(user.discordId))
+      : config.usernames.has(normalizeUsername(user.username));
+  }
+
+  async function getGuildMember(discordId) {
+    const key = String(discordId || '');
+    const cached = guildMemberCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.promise || cached.value;
+    const promise = (async () => {
+      try {
+        const response = await fetchImpl(
+          'https://discord.com/api/v10/guilds/' + encodeURIComponent(config.guildId) +
+          '/members/' + encodeURIComponent(key),
+          { headers: { Authorization: 'Bot ' + config.botToken }, signal: AbortSignal.timeout(12000) },
+        );
+        if (response.status === 404) return { ok: true, member: null };
+        if (!response.ok) return { ok: false, status: response.status };
+        const member = await response.json().catch(() => null);
+        if (!member || typeof member !== 'object' || Array.isArray(member)) return { ok: false, status: 502 };
+        return { ok: true, member };
+      } catch {
+        return { ok: false, status: 502 };
+      }
+    })();
+    guildMemberCache.set(key, { promise, expiresAt: Date.now() + 60_000 });
+    const result = await promise;
+    if (result.ok) guildMemberCache.set(key, { value: result, expiresAt: Date.now() + 60_000 });
+    else guildMemberCache.delete(key);
+    return result;
+  }
+
   function clearOAuthCookies() {
     return [clearCookie(STATE_COOKIE), clearCookie(VERIFIER_COOKIE)];
   }
@@ -1056,6 +1157,7 @@ export function createWebServer({
       return;
     }
     const pathname = requestUrl.pathname;
+    const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
 
     if (pathname === '/healthz') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -1068,13 +1170,45 @@ export function createWebServer({
       return;
     }
 
+    const isDiscordAuthFlow = pathname.startsWith('/auth/') || isRootOAuthCallback;
+    if (!isDiscordAuthFlow) {
+      const accessKeys = accessBanKeys(request, config.trustProxy);
+      const sessionUser = currentUser(request);
+      if (!sessionUser && store.isAccessBanned(accessKeys)) {
+        sendHtml(response, 403, page(null, config.ready,
+          'Access from this browser or network is blocked. Approved members can verify their Discord access below.'));
+        return;
+      }
+      if (config.ready && sessionUser && !isOriginalApproved(sessionUser)) {
+        const membership = await getGuildMember(sessionUser.discordId);
+        if (!membership.ok) {
+          const message = 'Discord role verification is temporarily unavailable. Please try again.';
+          if (pathname.startsWith('/api/')) sendJson(response, 503, { ok: false, error: 'ROLE_VERIFICATION_UNAVAILABLE' });
+          else sendHtml(response, 503, page(null, config.ready, message));
+          return;
+        }
+        const roles = Array.isArray(membership.member?.roles) ? membership.member.roles : [];
+        const roleStillPresent = membership.member && membership.member.pending !== true && roles.includes(config.accessRoleId);
+        if (!roleStillPresent) {
+          store.revokeSessions(sessionUser.discordId);
+          store.addAccessBan({ ...accessKeys, discordId: sessionUser.discordId, reason: 'access_role_missing' });
+          if (pathname.startsWith('/api/')) sendJson(response, 403, { ok: false, error: 'SITE_ACCESS_NOT_APPROVED' });
+          else sendHtml(response, 403, page(null, config.ready,
+            'Your approved Discord role is no longer present. Access has been blocked.'), {
+            'Set-Cookie': clearCookie(SESSION_COOKIE),
+          });
+          return;
+        }
+      }
+    }
+
     if (pathname === '/api/jupiter/connection') {
       const user = currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
-      const rateKey = 'jupiter:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+      const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
       if (request.method === 'GET' || request.method === 'HEAD') {
         const status = jupiterAutomation.status(user.discordId);
         sendJson(response, 200, {
@@ -1158,7 +1292,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
-      const rateKey = 'jupiter-check:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+      const rateKey = 'jupiter-check:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
       if (!consumeRateLimit(rateKey, 3, 5 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
         return;
@@ -1194,7 +1328,7 @@ export function createWebServer({
         return;
       }
       if (request.method === 'PUT') {
-        const rateKey = 'grades:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+        const rateKey = 'grades:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
         if (!sameOriginRequest(request)) {
           sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
           return;
@@ -1353,7 +1487,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
-      const activityIp = String(request.socket.remoteAddress || 'unknown');
+      const activityIp = getRequestClientIp(request, config.trustProxy);
       if (!consumeRateLimit('activity-auth:' + activityIp, 15, 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
@@ -1768,9 +1902,6 @@ export function createWebServer({
       return;
     }
 
-    const isRootOAuthCallback = pathname === '/' &&
-      ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
-
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
       const user = currentUser(request);
       const appIconUrl = user ? await getBotAvatarUrl() : '';
@@ -1778,13 +1909,18 @@ export function createWebServer({
         ? config.greetingNames.get(normalizeUsername(user.username)) || 'Member'
         : 'Member';
       const markup = user ? dashboardPage(user, appIconUrl, approvedName, jupiterAutomation.status(user.discordId)) : page(null, config.ready);
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      const cookies = parseCookies(request.headers.cookie);
+      const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
+      const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
+      const responseHeaders = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' };
+      if (!hasDeviceToken) responseHeaders['Set-Cookie'] = cookie(DEVICE_COOKIE, deviceToken, DEVICE_COOKIE_MAX_AGE);
+      response.writeHead(200, responseHeaders);
       response.end(request.method === 'HEAD' ? undefined : markup);
       return;
     }
 
     if (pathname === '/auth/discord' && request.method === 'GET') {
-      const ip = request.socket.remoteAddress || 'unknown';
+      const ip = getRequestClientIp(request, config.trustProxy);
       if (!config.ready) {
         sendHtml(response, 503, page(null, false, 'Discord sign-in needs private OAuth and allowlist settings on the server.'));
         return;
@@ -1795,6 +1931,9 @@ export function createWebServer({
         });
         return;
       }
+      const cookies = parseCookies(request.headers.cookie);
+      const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
+      const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
       const state = randomBytes(32).toString('hex');
       const verifier = randomBytes(48).toString('base64url');
       response.writeHead(302, {
@@ -1803,6 +1942,7 @@ export function createWebServer({
         'Set-Cookie': [
           cookie(STATE_COOKIE, state, 600),
           cookie(VERIFIER_COOKIE, verifier, 600),
+          ...(hasDeviceToken ? [] : [cookie(DEVICE_COOKIE, deviceToken, DEVICE_COOKIE_MAX_AGE)]),
         ],
       });
       response.end();
@@ -1810,9 +1950,18 @@ export function createWebServer({
     }
 
     if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
-      const ip = request.socket.remoteAddress || 'unknown';
+      const ip = getRequestClientIp(request, config.trustProxy);
       const cookies = parseCookies(request.headers.cookie);
-      const clearHeaders = { 'Set-Cookie': clearOAuthCookies(), 'Cache-Control': 'no-store' };
+      const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
+      const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
+      const accessKeys = accessBanKeys(request, config.trustProxy);
+      const clearHeaders = {
+        'Set-Cookie': [
+          ...clearOAuthCookies(),
+          ...(hasDeviceToken ? [] : [cookie(DEVICE_COOKIE, deviceToken, DEVICE_COOKIE_MAX_AGE)]),
+        ],
+        'Cache-Control': 'no-store',
+      };
       if (!config.ready || isRateLimited(ip)) {
         sendHtml(response, config.ready ? 429 : 503,
           page(null, config.ready, config.ready ? 'Too many unsuccessful sign-in attempts. Try again later.' : 'Discord sign-in is not configured.'), clearHeaders);
@@ -1862,36 +2011,42 @@ export function createWebServer({
         }
 
         const existing = store.getUser(discordUser.id);
-        const identityAllowed = config.userIds.size
-          ? config.userIds.has(String(discordUser.id))
-          : config.usernames.has(normalizeUsername(discordUser.username));
-        if (!existing && !identityAllowed) {
-          recordFailedAttempt(ip);
-          logger.warn('[web] Denied a Discord account that is not on the initial member allowlist.');
-          sendHtml(response, 403, page(null, config.ready, 'This Discord account is not approved for the HSoCrack member space.'), clearHeaders);
-          return;
-        }
-
-        const memberResponse = await fetchImpl(
-          'https://discord.com/api/v10/guilds/' + encodeURIComponent(config.guildId) +
-          '/members/' + encodeURIComponent(discordUser.id),
-          {
-            headers: { Authorization: 'Bot ' + config.botToken },
-            signal: AbortSignal.timeout(12000),
-          },
-        );
-        if (memberResponse.status === 404) {
-          recordFailedAttempt(ip);
-          sendHtml(response, 403, page(null, config.ready, 'You must still be a member of the configured Discord server to sign in.'), clearHeaders);
-          return;
-        }
-        if (!memberResponse.ok) {
-          throw new Error('Could not verify Discord server membership (HTTP ' + memberResponse.status + ').');
-        }
-        const guildMember = await memberResponse.json().catch(() => null);
+        const originalApproved = isOriginalApproved({
+          discordId: String(discordUser.id),
+          username: String(discordUser.username),
+        });
+        const membership = await getGuildMember(discordUser.id);
+        if (!membership.ok) throw new Error('Could not verify Discord server membership (HTTP ' + membership.status + ').');
+        const guildMember = membership.member;
         if (!guildMember || guildMember.pending === true) {
+          if (!originalApproved) {
+            store.addAccessBan({
+              ...accessKeys,
+              discordId: discordUser.id,
+              reason: guildMember ? 'membership_screening_incomplete' : 'not_in_discord_server',
+            });
+            recordFailedAttempt(ip);
+          }
+          sendHtml(response, 403, page(null, config.ready,
+            guildMember
+              ? 'Complete the configured Discord server membership screening before signing in.'
+              : 'You must be a member of the configured Discord server to use the role-based access path.'
+          ), clearHeaders);
+          return;
+        }
+        const guildRoles = Array.isArray(guildMember.roles) ? guildMember.roles : [];
+        const roleApproved = guildRoles.includes(config.accessRoleId);
+        if (!originalApproved && !roleApproved) {
+          store.addAccessBan({
+            ...accessKeys,
+            discordId: discordUser.id,
+            reason: 'not_on_original_list_or_access_role',
+          });
           recordFailedAttempt(ip);
-          sendHtml(response, 403, page(null, config.ready, 'Complete the configured Discord server membership screening before signing in.'), clearHeaders);
+          logger.warn('[web] Denied a Discord account without the original approval or required access role.');
+          sendHtml(response, 403, page(null, config.ready,
+            'This Discord account is not approved. Access requires an original approved account or the designated server role.'
+          ), clearHeaders);
           return;
         }
 
@@ -1925,6 +2080,7 @@ export function createWebServer({
           'Set-Cookie': [
             cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
             ...clearOAuthCookies(),
+            ...(hasDeviceToken ? [] : [cookie(DEVICE_COOKIE, deviceToken, DEVICE_COOKIE_MAX_AGE)]),
           ],
         });
         response.end();
