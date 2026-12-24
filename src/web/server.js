@@ -2,6 +2,10 @@ import { createServer } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { LyricMixerService } from '../services/lyric-mixer.js';
+import { ActivityArtworkService, safeActivityMediaUrl } from '../services/activity-artwork.js';
+import { readActivityPlayback } from '../services/activity-player-state.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
 const STATE_COOKIE = '__Host-hso_oauth_state';
@@ -197,6 +201,51 @@ function authorizationUrl(config, state, verifier) {
   return url.toString();
 }
 
+function sendJson(response, status, payload, headers = {}) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...headers,
+  });
+  response.end(JSON.stringify(payload));
+}
+
+async function readActivityJsonBody(request, maxBytes = 8192) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxBytes) throw new Error('REQUEST_BODY_TOO_LARGE');
+    chunks.push(chunk);
+  }
+  if (!size) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new Error('INVALID_JSON');
+  }
+}
+
+function activityBearer(request) {
+  const header = String(request.headers.authorization || '');
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || '';
+}
+
+const ACTIVITY_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "font-src 'self' data:",
+  "frame-ancestors https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://*.discordsays.com",
+  "base-uri 'none'",
+  "object-src 'none'",
+  "form-action 'self'",
+].join('; ');
+
 function sendHtml(response, status, markup, headers = {}) {
   response.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8',
@@ -335,11 +384,101 @@ export function createWebServer({
   store = new WebStore(env.WEB_APP_DATA_FILE || './data/webapp.json'),
   fetchImpl = fetch,
   logger = console,
+  lyricMixerService = null,
+  activityArtworkService = null,
 } = {}) {
   const config = authConfiguration(env);
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
+  const activityStateFile = path.resolve(String(env.STATE_FILE || './data/state.json'));
+  const activityLyrics = new Map();
+  const activityArtwork = new Map();
+  const activitySessions = new Map();
+  const activityLyricsService = lyricMixerService || new LyricMixerService({ fetchImpl, timeoutMs: 1800 });
+  const activityArtService = activityArtworkService || new ActivityArtworkService({
+    fetchImpl,
+    musApiBaseUrl: env.MUS_API_BASE_URL || env.MUS_API_BASE || env.musaudio_api_base,
+  });
+
+  function activitySession(request) {
+    const token = activityBearer(request);
+    if (!token) return null;
+    const key = digest(token);
+    const session = activitySessions.get(key);
+    if (!session) return null;
+    if (session.expiresAt <= Date.now()) {
+      activitySessions.delete(key);
+      return null;
+    }
+    return session;
+  }
+
+  function startActivityLyrics(track) {
+    const key = String(track.id);
+    let entry = activityLyrics.get(key);
+    if (entry && (entry.status === 'loading' || entry.expiresAt > Date.now())) return entry;
+    if (entry) activityLyrics.delete(key);
+
+    entry = { status: 'loading', result: null, expiresAt: Number.MAX_SAFE_INTEGER, promise: null };
+    activityLyrics.set(key, entry);
+    entry.promise = Promise.resolve().then(() => activityLyricsService.fetchTrack({
+      ...track,
+      duration: Number(track.durationMs || 0) / 1000,
+    })).then((result) => {
+      const tokens = Array.isArray(result?.tokens) ? result.tokens : [];
+      if (tokens.length) {
+        entry.status = 'available';
+        entry.result = {
+          provider: String(result.provider || 'Synced lyrics'),
+          tokens,
+          attribution: result.attribution || null,
+        };
+        entry.expiresAt = Date.now() + 6 * 60 * 60 * 1000;
+      } else {
+        entry.status = 'unavailable';
+        entry.result = null;
+        entry.expiresAt = Date.now() + 10 * 60 * 1000;
+      }
+      return entry.result;
+    }).catch((error) => {
+      logger.warn('[activity] Syllable lyrics lookup failed: ' + String(error?.message || error).slice(0, 140));
+      entry.status = 'unavailable';
+      entry.result = null;
+      entry.expiresAt = Date.now() + 10 * 60 * 1000;
+      return null;
+    }).finally(() => {
+      entry.promise = null;
+      while (activityLyrics.size > 100) activityLyrics.delete(activityLyrics.keys().next().value);
+    });
+    return entry;
+  }
+
+  function startActivityArtwork(track) {
+    const key = String(track.id);
+    let entry = activityArtwork.get(key);
+    if (entry && (entry.status === 'loading' || entry.expiresAt > Date.now())) return entry;
+    if (entry) activityArtwork.delete(key);
+
+    entry = { status: 'loading', result: null, expiresAt: Number.MAX_SAFE_INTEGER, promise: null };
+    activityArtwork.set(key, entry);
+    entry.promise = activityArtService.lookup(track).then((result) => {
+      entry.result = result || { staticUrl: '', animatedUrl: '', source: null };
+      entry.status = entry.result.staticUrl || entry.result.animatedUrl ? 'ready' : 'unavailable';
+      entry.expiresAt = Date.now() + (entry.status === 'ready' ? 6 * 60 * 60 * 1000 : 30 * 60 * 1000);
+      return entry.result;
+    }).catch((error) => {
+      logger.warn('[activity] Artwork lookup failed: ' + String(error?.message || error).slice(0, 140));
+      entry.result = { staticUrl: '', animatedUrl: '', source: null };
+      entry.status = 'unavailable';
+      entry.expiresAt = Date.now() + 30 * 60 * 1000;
+      return entry.result;
+    }).finally(() => {
+      entry.promise = null;
+      while (activityArtwork.size > 100) activityArtwork.delete(activityArtwork.keys().next().value);
+    });
+    return entry;
+  }
 
   function isRateLimited(ip, now = Date.now()) {
     const entry = failedAttempts.get(ip);
@@ -423,6 +562,247 @@ export function createWebServer({
       }
       response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, service: 'hsocrack-web' }));
+      return;
+    }
+
+    if ((pathname === '/activity' || pathname === '/activity/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const activityPageFile = path.resolve(process.cwd(), 'assets', 'activity', 'index.html');
+      try {
+        const markup = fs.readFileSync(activityPageFile, 'utf8');
+        response.removeHeader('X-Frame-Options');
+        sendHtml(response, 200, markup, {
+          'Content-Security-Policy': ACTIVITY_CONTENT_SECURITY_POLICY,
+          'Cache-Control': 'no-store',
+          'Permissions-Policy': 'autoplay=(self)',
+        });
+      } catch (error) {
+        logger.warn('[activity] Could not read Activity page: ' + String(error?.message || error).slice(0, 120));
+        sendHtml(response, 503, '<!doctype html><title>Activity unavailable</title><p>The HSoCrack Activity files are not installed.</p>');
+      }
+      if (request.method === 'HEAD') response.end();
+      return;
+    }
+
+    const activityAssetTypes = new Map([
+      ['/assets/activity/activity.js', 'text/javascript; charset=utf-8'],
+      ['/assets/activity/activity.css', 'text/css; charset=utf-8'],
+    ]);
+    if (activityAssetTypes.has(pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const activityAssetFile = path.resolve(process.cwd(), 'assets', 'activity', path.basename(pathname));
+      try {
+        const stats = fs.statSync(activityAssetFile);
+        if (!stats.isFile()) throw new Error('Activity asset is not a file.');
+        response.writeHead(200, {
+          'Content-Type': activityAssetTypes.get(pathname),
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=300',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(activityAssetFile).pipe(response);
+      } catch (error) {
+        logger.warn('[activity] Could not read Activity asset: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Activity asset not found');
+      }
+      return;
+    }
+
+    if ((pathname === '/api/activity/token' || pathname === '/api/activity/now-playing') &&
+        request.method !== (pathname.endsWith('/token') ? 'POST' : 'GET')) {
+      response.writeHead(405, {
+        Allow: pathname.endsWith('/token') ? 'POST' : 'GET',
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      response.end(JSON.stringify({ ok: false, error: 'METHOD_NOT_ALLOWED' }));
+      return;
+    }
+
+    if (pathname === '/api/activity/token' && request.method === 'POST') {
+      let body;
+      try {
+        body = await readActivityJsonBody(request);
+      } catch (error) {
+        sendJson(response, 400, { ok: false, error: String(error?.message || 'INVALID_JSON') });
+        return;
+      }
+
+      const code = String(body.code || '').trim();
+      if (!code || code.length > 2048) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_AUTHORIZATION_CODE' });
+        return;
+      }
+      if (!config.clientSecret || !config.guildId || !config.botToken) {
+        sendJson(response, 503, { ok: false, error: 'ACTIVITY_AUTH_NOT_CONFIGURED' });
+        return;
+      }
+
+      try {
+        const tokenResponse = await fetchImpl('https://discord.com/api/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: new URLSearchParams({
+            client_id: config.clientId,
+            client_secret: config.clientSecret,
+            grant_type: 'authorization_code',
+            code,
+          }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        const tokenPayload = await tokenResponse.json().catch(() => ({}));
+        if (!tokenResponse.ok || !tokenPayload.access_token) {
+          sendJson(response, 401, { ok: false, error: 'DISCORD_AUTHORIZATION_FAILED' });
+          return;
+        }
+
+        const user = await discordFetch('https://discord.com/api/v10/users/@me', {
+          headers: { Authorization: 'Bearer ' + tokenPayload.access_token },
+        }, fetchImpl);
+
+        const member = await discordFetch(
+          'https://discord.com/api/v10/guilds/' + encodeURIComponent(config.guildId) +
+            '/members/' + encodeURIComponent(String(user.id)),
+          { headers: { Authorization: 'Bot ' + config.botToken } },
+          fetchImpl,
+        );
+        if (!member?.user?.id || String(member.user.id) !== String(user.id)) {
+          sendJson(response, 403, { ok: false, error: 'ACTIVITY_SERVER_MEMBERSHIP_REQUIRED' });
+          return;
+        }
+
+        const sessionToken = randomBytes(32).toString('base64url');
+        const ttlSeconds = Math.max(300, Math.min(Number(tokenPayload.expires_in) || 21_600, 21_600));
+        activitySessions.set(digest(sessionToken), {
+          userId: String(user.id),
+          username: String(user.username || ''),
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        });
+        while (activitySessions.size > 300) activitySessions.delete(activitySessions.keys().next().value);
+
+        sendJson(response, 200, {
+          ok: true,
+          access_token: tokenPayload.access_token,
+          session_token: sessionToken,
+          user: {
+            id: String(user.id),
+            username: String(user.username || ''),
+            global_name: String(user.global_name || user.username || ''),
+          },
+        });
+      } catch (error) {
+        logger.warn('[activity] Discord authorization failed: ' + String(error?.message || error).slice(0, 140));
+        const status = Number(error?.status) === 404 ? 403 : 502;
+        sendJson(response, status, {
+          ok: false,
+          error: status === 403 ? 'ACTIVITY_SERVER_MEMBERSHIP_REQUIRED' : 'DISCORD_AUTHORIZATION_UNAVAILABLE',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/activity/now-playing' && request.method === 'GET') {
+      const session = activitySession(request);
+      if (!session) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_SESSION' });
+        return;
+      }
+      const snapshot = readActivityPlayback(activityStateFile);
+      if (!snapshot.playing || !snapshot.track) {
+        sendJson(response, 200, snapshot);
+        return;
+      }
+
+      const track = snapshot.track;
+      const lyricsEntry = startActivityLyrics(track);
+      const artworkEntry = startActivityArtwork(track);
+      const queryTrackId = encodeURIComponent(track.id);
+      sendJson(response, 200, {
+        ...snapshot,
+        artworkState: artworkEntry.status,
+        staticArtworkUrl: artworkEntry.result?.staticUrl
+          ? '/api/activity/media/static?trackId=' + queryTrackId
+          : '',
+        motionArtworkUrl: artworkEntry.result?.animatedUrl
+          ? '/api/activity/media/motion?trackId=' + queryTrackId
+          : '',
+        motionArtworkSource: artworkEntry.result?.source || null,
+        lyricsStatus: lyricsEntry.status,
+        lyrics: lyricsEntry.result,
+      });
+      return;
+    }
+
+    if ((pathname === '/api/activity/media/static' || pathname === '/api/activity/media/motion') &&
+        (request.method === 'GET' || request.method === 'HEAD')) {
+      const session = activitySession(request);
+      if (!session) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_SESSION' });
+        return;
+      }
+
+      const requestedTrackId = String(requestUrl.searchParams.get('trackId') || '').slice(0, 200);
+      const snapshot = readActivityPlayback(activityStateFile);
+      if (!requestedTrackId || !snapshot.playing || String(snapshot.track?.id) !== requestedTrackId) {
+        sendJson(response, 404, { ok: false, error: 'ARTWORK_NOT_FOUND' });
+        return;
+      }
+
+      const entry = activityArtwork.get(requestedTrackId) || startActivityArtwork(snapshot.track);
+      if (entry.status === 'loading' && entry.promise) {
+        try { await entry.promise; } catch { /* Missing artwork is a graceful fallback. */ }
+      }
+      const mediaUrl = pathname.endsWith('/static')
+        ? entry.result?.staticUrl
+        : entry.result?.animatedUrl;
+      const safeUrl = safeActivityMediaUrl(mediaUrl);
+      if (!safeUrl) {
+        sendJson(response, 404, { ok: false, error: 'ARTWORK_NOT_FOUND' });
+        return;
+      }
+
+      try {
+        const headers = { Accept: pathname.endsWith('/static') ? 'image/avif,image/webp,image/*,*/*;q=0.8' : 'video/mp4,video/*;q=0.9,*/*;q=0.8' };
+        const range = String(request.headers.range || '').trim();
+        if (range && pathname.endsWith('/motion')) headers.Range = range;
+        const upstream = await fetchImpl(safeUrl, {
+          method: request.method,
+          headers,
+          redirect: 'follow',
+          signal: AbortSignal.timeout(20_000),
+        });
+        const finalUrl = safeActivityMediaUrl(upstream.url || safeUrl);
+        if (!upstream.ok || !finalUrl) {
+          try { await upstream.body?.cancel(); } catch {}
+          response.writeHead(upstream.status >= 400 ? upstream.status : 502, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          response.end('Artwork unavailable');
+          return;
+        }
+
+        const responseHeaders = {
+          'Content-Type': upstream.headers.get('content-type') ||
+            (pathname.endsWith('/static') ? 'image/jpeg' : 'video/mp4'),
+          'Cache-Control': 'private, max-age=300',
+          'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
+        };
+        for (const name of ['content-length', 'content-range']) {
+          const value = upstream.headers.get(name);
+          if (value) responseHeaders[name] = value;
+        }
+        response.writeHead(upstream.status, responseHeaders);
+        if (request.method === 'HEAD' || !upstream.body) {
+          try { await upstream.body?.cancel(); } catch {}
+          response.end();
+          return;
+        }
+        Readable.fromWeb(upstream.body).on('error', () => response.destroy()).pipe(response);
+      } catch (error) {
+        logger.warn('[activity] Media proxy failed: ' + String(error?.message || error).slice(0, 120));
+        if (!response.headersSent) sendJson(response, 502, { ok: false, error: 'ARTWORK_PROXY_FAILED' });
+        else response.destroy();
+      }
       return;
     }
 
