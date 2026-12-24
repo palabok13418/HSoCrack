@@ -21,7 +21,11 @@ const VERIFIER_COOKIE = '__Host-hso_oauth_verifier';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SESSION_IDLE_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_WEB_SESSIONS_PER_ACCOUNT = 8;
 const ACTIVITY_MEDIA_TOKEN_TTL_MS = 2 * 60 * 1000;
+const ACTIVITY_POLL_WINDOW_MS = 10_000;
+const ACTIVITY_POLL_LIMIT = 15;
+const MAX_REQUEST_TARGET_BYTES = 8 * 1024;
 const WEB_STORE_FORMAT = 'hsocrack-encrypted-web-store-v1';
 const WEB_STORE_PQ_FORMAT = 'hsocrack-post-quantum-web-store-v2';
 const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
@@ -299,9 +303,21 @@ export class WebStore {
   }
 
   createSession(rawToken, discordId, now = Date.now()) {
+    const accountId = String(discordId);
+    const existing = Object.entries(this.state.sessions)
+      .filter(([, session]) => String(session?.discordId) === accountId)
+      .sort(([, left], [, right]) =>
+        Number(left?.lastSeenAt ?? left?.createdAt ?? 0) -
+        Number(right?.lastSeenAt ?? right?.createdAt ?? 0));
+
+    while (existing.length >= MAX_WEB_SESSIONS_PER_ACCOUNT) {
+      const [oldestHash] = existing.shift();
+      delete this.state.sessions[oldestHash];
+    }
+
     const tokenHash = digest(rawToken);
     this.state.sessions[tokenHash] = {
-      discordId: String(discordId),
+      discordId: accountId,
       createdAt: now,
       lastSeenAt: now,
       expiresAt: now + SESSION_TTL_MS,
@@ -335,6 +351,19 @@ export class WebStore {
       this.save();
     }
   }
+
+  revokeSessions(discordId) {
+    const accountId = String(discordId);
+    let removed = 0;
+    for (const [tokenHash, session] of Object.entries(this.state.sessions)) {
+      if (String(session?.discordId) === accountId) {
+        delete this.state.sessions[tokenHash];
+        removed += 1;
+      }
+    }
+    if (removed) this.save();
+    return removed;
+  }
 }
 function authorizationUrl(config, state, verifier) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -359,19 +388,73 @@ function sendJson(response, status, payload, headers = {}) {
 }
 
 async function readActivityJsonBody(request, maxBytes = 8192) {
+  const declaredLength = request.headers['content-length'];
+  if (declaredLength !== undefined) {
+    const textLength = String(declaredLength);
+    if (!/^\d+$/.test(textLength) || !Number.isSafeInteger(Number(textLength))) {
+      request.resume();
+      throw new Error('INVALID_JSON');
+    }
+    if (Number(textLength) > maxBytes) {
+      request.resume();
+      throw new Error('REQUEST_BODY_TOO_LARGE');
+    }
+  }
+
   const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > maxBytes) throw new Error('REQUEST_BODY_TOO_LARGE');
-    chunks.push(chunk);
-  }
-  if (!size) return {};
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw new Error('INVALID_JSON');
-  }
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let settled = false;
+    const cleanup = () => {
+      request.removeListener('data', onData);
+      request.removeListener('end', onEnd);
+      request.removeListener('error', onError);
+      request.removeListener('aborted', onAborted);
+    };
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      chunks.length = 0;
+      request.resume();
+      reject(error);
+    };
+    const onData = (chunk) => {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += bytes.length;
+      if (size > maxBytes) {
+        fail(new Error('REQUEST_BODY_TOO_LARGE'));
+        return;
+      }
+      chunks.push(bytes);
+    };
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (!size) {
+        resolve({});
+        return;
+      }
+      try {
+        const decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+        const parsed = JSON.parse(decoded);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('JSON object required.');
+        }
+        resolve(parsed);
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    };
+    const onError = () => fail(new Error('INVALID_JSON'));
+    const onAborted = () => fail(new Error('INVALID_JSON'));
+
+    request.on('data', onData);
+    request.once('end', onEnd);
+    request.once('error', onError);
+    request.once('aborted', onAborted);
+  });
 }
 
 function activityBearer(request) {
@@ -476,7 +559,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '.dashboard-account-name{display:block;width:100%;max-width:none;overflow:hidden;color:#fff;font-size:17px;font-weight:750;letter-spacing:-.02em;text-align:left;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 14px rgba(0,0,0,.22)}' +
     '.dashboard-account-username{display:block;width:100%;margin-top:6px;color:rgba(242,247,255,.72);font-size:13px;letter-spacing:.01em;text-align:left}' +
     '.dashboard-account-divider{height:1px;margin:18px 0 15px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4) 14%,rgba(255,255,255,.23) 86%,transparent);box-shadow:0 1px 2px rgba(0,0,0,.12)}' +
-    '.dashboard-logout-form{margin:0}.dashboard-logout{width:100%;min-height:42px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.06));color:rgba(255,255,255,.92);font:650 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 2px rgba(0,0,0,.14);transition:background .25s ease,border-color .25s ease,color .25s ease,transform .25s ease,box-shadow .25s ease}' +
+    '.dashboard-logout-form{margin:0}.dashboard-logout-form+.dashboard-logout-form{margin-top:8px}.dashboard-logout{width:100%;min-height:42px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.06));color:rgba(255,255,255,.92);font:650 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 2px rgba(0,0,0,.14);transition:background .25s ease,border-color .25s ease,color .25s ease,transform .25s ease,box-shadow .25s ease}' +
     '.dashboard-logout:hover{border-color:rgba(255,116,128,.46);background:linear-gradient(125deg,rgba(255,92,108,.22),rgba(170,34,53,.13));color:#fff2f3;transform:translateY(-1px);box-shadow:0 8px 22px rgba(120,20,35,.16),inset 1px 1px 1px rgba(255,255,255,.22)}.dashboard-logout svg{width:16px;height:16px;flex:0 0 16px;opacity:.86}' +
     '.dashboard-main{width:min(1100px,100%);max-width:1100px;margin:0 auto;padding-top:clamp(26px,4vh,44px)}.dashboard-heading{width:100%;margin:0;text-align:left}.dashboard-heading h1{max-width:100%;margin:0;color:#fff;font-size:clamp(34px,4.35vw,56px);font-weight:650;letter-spacing:-.045em;line-height:1.12;text-align:left;text-wrap:balance;text-shadow:0 4px 30px rgba(0,0,0,.22)}.dashboard-weather{margin:18px 0 0;color:rgba(231,239,251,.7);font-size:clamp(12px,1.35vw,15px);font-weight:550;letter-spacing:.015em;text-align:left}.dashboard-weather[hidden]{display:none}.dashboard-local-update{margin:9px 0 0;color:rgba(231,239,251,.57);font-size:12px;font-weight:500;line-height:1.45;text-align:left}.dashboard-local-update[hidden]{display:none}.dashboard-local-update a{color:inherit;text-decoration:none;transition:color .2s ease}.dashboard-local-update a:hover{color:rgba(255,255,255,.92);text-decoration:underline;text-underline-offset:3px}' +
     '.dashboard-widgets{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:clamp(26px,3.5vh,38px)}.dashboard-card{position:relative;isolation:isolate;min-width:0;padding:23px 25px 22px;border:1px solid rgba(235,244,255,.2);border-radius:26px;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.045) 48%,rgba(255,255,255,.085));backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);box-shadow:0 20px 58px rgba(0,0,0,.2),inset 1px 1px 1px rgba(255,255,255,.24),inset 0 -1px 3px rgba(0,0,0,.16)}.dashboard-card:before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.13),transparent 32%,transparent 72%,rgba(255,255,255,.055));z-index:-1}.dashboard-card-header{display:flex;align-items:center;justify-content:space-between;gap:18px}.dashboard-card-heading{min-width:0}.dashboard-card-kicker{display:block;margin-bottom:5px;color:rgba(226,237,253,.54);font-size:10px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}.dashboard-card-title{margin:0;color:#f7f9ff;font-size:21px;font-weight:700;letter-spacing:-.025em}.dashboard-card-status{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.055);color:rgba(237,243,255,.7);font-size:11px;font-weight:650}.dashboard-grade-empty{margin-top:20px;padding:19px;border:1px solid rgba(255,255,255,.12);border-radius:19px;background:rgba(5,13,27,.16)}.dashboard-grade-message{margin:0;color:rgba(240,245,255,.84);font-size:13px;line-height:1.55}.dashboard-grade-format-label{display:block;margin-top:17px;color:rgba(218,230,249,.53);font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}.dashboard-grade-format{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:9px}.dashboard-grade-format span{padding:8px 11px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:rgba(255,255,255,.055);color:rgba(247,249,255,.9);font-size:12px;font-weight:650}.dashboard-grade-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:17px}.dashboard-grade-open{min-height:38px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.23);border-radius:12px;background:rgba(255,255,255,.1);color:#f8faff;font-size:12px;font-weight:700;text-decoration:none;transition:background .2s ease,border-color .2s ease}.dashboard-grade-open:hover{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.16)}.dashboard-grade-info{color:rgba(216,229,249,.62);font-size:11px;line-height:1.45}.dashboard-grade-details{margin-top:15px;border-top:1px solid rgba(255,255,255,.1);padding-top:13px}.dashboard-grade-details summary{width:max-content;max-width:100%;color:rgba(230,239,253,.72);font-size:11px;font-weight:650;cursor:pointer}.dashboard-grade-details p{max-width:760px;margin:10px 0 0;color:rgba(225,235,250,.64);font-size:11px;line-height:1.6}.dashboard-grade-details a{color:#dce8ff;text-underline-offset:3px}' +
@@ -502,6 +585,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<span class="dashboard-account-username">@' + username + '</span>' +
     '<div class="dashboard-account-divider" aria-hidden="true"></div>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log out</span></button></form>' +
+    '<form class="dashboard-logout-form" method="post" action="/auth/logout-all"><button class="dashboard-logout" type="submit"><span>Sign out all web sessions</span></button></form>' +
     '</div></div></header><main class="dashboard-main">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(stocktonGreeting()) + ', ' + greetingName + '</h1><p class="dashboard-weather" id="dashboard-weather" hidden></p><p class="dashboard-local-update" id="dashboard-local-update" hidden></p></div>' +
@@ -619,6 +703,19 @@ export function createWebServer({
       return null;
     }
     return session;
+  }
+
+  function consumeActivityPoll(session, now = Date.now()) {
+    const recent = (Array.isArray(session.pollRequests) ? session.pollRequests : [])
+      .filter((timestamp) => Number.isFinite(timestamp) &&
+        now - timestamp >= 0 && now - timestamp < ACTIVITY_POLL_WINDOW_MS);
+    if (recent.length >= ACTIVITY_POLL_LIMIT) {
+      session.pollRequests = recent;
+      return false;
+    }
+    recent.push(now);
+    session.pollRequests = recent;
+    return true;
   }
 
   function issueActivityMediaToken(session, trackId) {
@@ -939,6 +1036,8 @@ export function createWebServer({
     try {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
+    response.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+    response.setHeader('X-Download-Options', 'noopen');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     response.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -948,9 +1047,15 @@ export function createWebServer({
     response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    const requestTarget = String(request.url || '/');
+    if (Buffer.byteLength(requestTarget, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
+      response.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      response.end('URI too long');
+      return;
+    }
     let requestUrl;
     try {
-      requestUrl = new URL(request.url || '/', 'http://localhost');
+      requestUrl = new URL(requestTarget, 'http://localhost');
     } catch {
       response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Bad request');
@@ -1033,12 +1138,13 @@ export function createWebServer({
           automationReason: 'APPROVED_JUPITER_INTEGRATION_REQUIRED',
         });
       } catch (error) {
-        const code = error.message === 'REQUEST_BODY_TOO_LARGE'
+        const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
+        const code = tooLarge
           ? 'REQUEST_BODY_TOO_LARGE'
           : error.message === 'JUPITER_CREDENTIALS_INVALID'
             ? 'INVALID_CREDENTIALS'
             : 'INVALID_REQUEST';
-        sendJson(response, 400, { ok: false, error: code });
+        sendJson(response, tooLarge ? 413 : 400, { ok: false, error: code });
       }
       return;
     }
@@ -1097,7 +1203,11 @@ export function createWebServer({
           store.saveUser({ discordId: user.discordId, grades, gradesUpdatedAt });
           sendJson(response, 200, { ok: true, grades, updatedAt: gradesUpdatedAt });
         } catch (error) {
-          sendJson(response, 400, { ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_REQUEST' });
+          const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
+          sendJson(response, tooLarge ? 413 : 400, {
+            ok: false,
+            error: tooLarge ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_REQUEST',
+          });
         }
         return;
       }
@@ -1232,7 +1342,11 @@ export function createWebServer({
       try {
         body = await readActivityJsonBody(request);
       } catch (error) {
-        sendJson(response, 400, { ok: false, error: String(error?.message || 'INVALID_JSON') });
+        const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
+        sendJson(response, tooLarge ? 413 : 400, {
+          ok: false,
+          error: tooLarge ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
         return;
       }
 
@@ -1314,6 +1428,10 @@ export function createWebServer({
       const session = activitySession(request);
       if (!session) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED_ACTIVITY_SESSION' });
+        return;
+      }
+      if (!consumeActivityPoll(session)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '10' });
         return;
       }
       const snapshot = readActivityPlayback(activityStateFile);
@@ -1754,6 +1872,29 @@ export function createWebServer({
       }
       const cookies = parseCookies(request.headers.cookie);
       store.deleteSession(cookies[SESSION_COOKIE]);
+      response.writeHead(303, {
+        Location: '/',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': clearCookie(SESSION_COOKIE),
+      });
+      response.end();
+      return;
+    }
+
+    if (pathname === '/auth/logout-all') {
+      if (request.method !== 'POST') {
+        response.writeHead(405, { Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Method not allowed');
+        return;
+      }
+      if (!sameOriginLogoutRequest(request)) {
+        logger.warn?.('[web] Rejected a cross-origin all-session revocation request.');
+        response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Forbidden');
+        return;
+      }
+      const user = currentUser(request);
+      if (user) store.revokeSessions?.(user.discordId);
       response.writeHead(303, {
         Location: '/',
         'Cache-Control': 'no-store',

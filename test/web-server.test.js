@@ -53,6 +53,8 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(page.headers.get('x-robots-tag'), /noindex/);
+  assert.equal(page.headers.get('x-download-options'), 'noopen');
   assert.equal(page.headers.get('x-permitted-cross-domain-policies'), 'none');
   assert.equal(page.headers.get('x-dns-prefetch-control'), 'off');
   assert.equal(page.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
@@ -542,4 +544,131 @@ test('accepts a first-time Discord member by immutable user ID after a username 
     { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' });
   assert.equal(callback.status, 302);
   assert.equal(store.getUser('23456789012345678').username, 'renamed-user');
+});
+
+
+test('lets a signed-in member revoke every web session without affecting another account', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-revoke-all-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const userId = '90123456789012345';
+  const otherId = '81234567890123456';
+  store.saveUser({ discordId: userId, username: 'member', globalName: 'Member' });
+  store.saveUser({ discordId: otherId, username: 'other-member', globalName: 'Other Member' });
+  store.createSession('current-web-session', userId);
+  store.createSession('second-web-session', userId);
+  store.createSession('unrelated-web-session', otherId);
+
+  const server = createWebServer({ env: {}, store, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const home = await fetch(baseUrl + '/', {
+    headers: { Cookie: '__Host-hso_session=current-web-session' },
+  });
+  const markup = await home.text();
+  assert.match(markup, /action="\/auth\/logout-all"/);
+  assert.match(markup, /Sign out all web sessions/);
+
+  const response = await fetch(baseUrl + '/auth/logout-all', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=current-web-session',
+      Origin: baseUrl,
+      'X-Forwarded-Proto': 'http',
+    },
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), '/');
+  assert.match(response.headers.get('set-cookie'), /__Host-hso_session=.*Max-Age=0/);
+  assert.equal(store.getUserForSession('current-web-session'), null);
+  assert.equal(store.getUserForSession('second-web-session'), null);
+  assert.equal(store.getUserForSession('unrelated-web-session')?.discordId, otherId);
+});
+
+test('rejects oversized Activity JSON bodies before parsing them', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-body-limit-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: {}, store, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/api/activity/token', {
+    method: 'POST',
+    headers: {
+      Origin: baseUrl,
+      'X-Forwarded-Proto': 'http',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code: 'x'.repeat(9000) }),
+  });
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { ok: false, error: 'REQUEST_BODY_TOO_LARGE' });
+});
+
+test('rate-limits rapid Activity polling while allowing the normal one-second refresh rate', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-activity-limit-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const userId = '92345678901234567';
+  const env = {
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+  };
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'discord-access-token', expires_in: 3600 }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({ id: userId, username: 'activity-member' }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ user: { id: userId } }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({
+    env,
+    store,
+    fetchImpl,
+    stateFile: path.join(directory, 'state.json'),
+    logger: { warn() {}, info() {} },
+  });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const authentication = await fetch(baseUrl + '/api/activity/token', {
+    method: 'POST',
+    headers: {
+      Origin: baseUrl,
+      'X-Forwarded-Proto': 'http',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code: 'single-use-test-code' }),
+  });
+  assert.equal(authentication.status, 200);
+  const { session_token: sessionToken } = await authentication.json();
+  assert.ok(sessionToken);
+
+  for (let index = 0; index < 15; index += 1) {
+    const poll = await fetch(baseUrl + '/api/activity/now-playing', {
+      headers: { Authorization: 'Bearer ' + sessionToken },
+    });
+    assert.equal(poll.status, 200);
+  }
+  const limited = await fetch(baseUrl + '/api/activity/now-playing', {
+    headers: { Authorization: 'Bearer ' + sessionToken },
+  });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '10');
 });

@@ -119,3 +119,33 @@ test('post-quantum database ciphertext detects tampering and wrong KEM keys', (c
     /Could not read the private web account store/,
   );
 });
+
+
+test('limits each Discord account to eight active web sessions and revokes them together', (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-session-cap-'));
+  const filePath = path.join(directory, 'webapp.json');
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+  const store = new WebStore(filePath);
+  store.saveUser({ discordId: MEMBER_ID, username: 'member' });
+  const now = Date.now();
+  const tokens = [];
+  for (let index = 0; index < 9; index += 1) {
+    const token = 'bounded-session-' + index;
+    tokens.push(token);
+    store.createSession(token, MEMBER_ID, now + index);
+  }
+
+  assert.equal(store.getUserForSession(tokens[0]), null, 'the least-recent session is evicted first');
+  for (const token of tokens.slice(1)) {
+    assert.equal(store.getUserForSession(token)?.discordId, MEMBER_ID);
+  }
+
+  const otherId = '89012345678901234';
+  store.saveUser({ discordId: otherId, username: 'other-member' });
+  store.createSession('other-account-token', otherId, now);
+  assert.equal(store.revokeSessions(MEMBER_ID), 8);
+  for (const token of tokens) assert.equal(store.getUserForSession(token), null);
+  assert.equal(store.getUserForSession('other-account-token')?.discordId, otherId);
+  store.destroy();
+});

@@ -24,9 +24,10 @@ Keep both values private, stable across deployments, and outside the repository 
 
 - Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts. Prefer `WEB_ALLOWED_DISCORD_USER_IDS`; the legacy username allowlist is used only when the immutable ID list is empty.
 - Browser sessions use cryptographically random tokens; only SHA-256 token digests are persisted.
+- Each Discord account can hold at most eight active web sessions; creating a ninth evicts the least-recently-used session. The account menu's **Sign out all web sessions** action revokes every web session for that Discord ID.
 - Session cookies are HttpOnly, Secure, host-only, and SameSite=Lax (required for the Discord OAuth top-level callback). Short-lived OAuth state cookies remain SameSite=Lax so the provider callback can complete.
 - Logout is POST-only and validates the request Origin or same-origin Fetch Metadata.
-- Authenticated state-changing JSON APIs require a same-origin Origin check, JSON content type, and bounded request body.
+- Authenticated state-changing JSON APIs require a same-origin Origin check, JSON content type, and bounded request body. Declared oversized bodies are rejected before buffering; JSON must be valid UTF-8 and a JSON object. Request targets are capped at 8 KiB.
 - Grade and Jupiter endpoints scope data to the Discord ID resolved from the active server-side session. A caller cannot choose another account ID.
 
 ## Jupiter credential handling
@@ -49,6 +50,7 @@ Keep both values private, stable across deployments, and outside the repository 
 - Content Security Policy restricts scripts, workers, connections, images, fonts, frames, forms, and object embeds.
 - Responses set HSTS, frame denial (except the separately configured Discord Activity policy), nosniff, no-referrer, restrictive Permissions Policy, COOP (`same-origin-allow-popups`), CORP (relaxed only for the Discord-embedded Activity), and other hardening headers.
 - API mutations have per-member/IP rate limits. Authentication attempts are separately throttled.
+- Discord Activity playback polling is limited to 15 requests per 10 seconds per Activity session, above the Activity's normal one-request-per-second polling rate.
 - Same-origin checks compare against the actual Host header and do not trust client-supplied `X-Forwarded-Host` values.
 - Discord Activity artwork URLs use short-lived, track-scoped media tickets rather than exposing the full Activity session bearer token.
 - Activity artwork requests validate every HTTPS redirect hop and reject non-public IP literals, private hostnames, nonstandard ports, and unexpected media content types. DNS resolution is still delegated to the host resolver.
@@ -58,7 +60,7 @@ Keep both values private, stable across deployments, and outside the repository 
 ## Operational notes
 
 - If `WEB_POST_QUANTUM_ENCRYPTION_SEED` is not configured, the web account database remains on the legacy AES/plaintext compatibility path. Configure the independent seed in Kravn to enable ML-KEM-768 protection. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
-- The current rate-limit maps and Discord Activity sessions are process-local. If HSoCrack is ever scaled to multiple web instances, move rate-limit state and session-ticket validation to a shared atomic store before relying on it across instances.
+- The current rate-limit maps and Discord Activity sessions are process-local. Web session records are persisted in the encrypted account store, while Activity request windows are per-process. If HSoCrack is ever scaled to multiple web instances, move rate-limit state and Activity session-ticket validation to a shared atomic store before relying on it across instances.
 - Activity media tickets remain bearer capabilities for up to two minutes and are scoped to one currently playing track; keep HTTPS enabled.
 - Keep Kravn, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
 - CI runs `npm audit --omit=dev --audit-level=high` against the installed dependency tree. The repository does not currently commit a dependency lockfile, so review dependency changes carefully.
