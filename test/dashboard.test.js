@@ -67,7 +67,15 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /@dashboard-member/);
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
-  assert.match(dashboard, /backdrop-filter:blur\(30px\) saturate\(175%\)/);
+  assert.match(dashboard, /width:min\(1100px,100%\)/);
+  assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
+  assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
+  assert.match(dashboard, /transform-origin:top right/);
+  assert.match(dashboard, /id="liquid-refraction"/);
+  assert.match(dashboard, /feTurbulence/);
+  assert.match(dashboard, /feDisplacementMap/);
+  assert.match(dashboard, /dashboard-account-divider/);
+  assert.match(dashboard, /<svg viewBox="0 0 24 24"/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
   assert.match(dashboard, /aria-expanded="false"/);
   assert.match(dashboard, /id="dashboard-account-details"/);
@@ -99,7 +107,7 @@ test('serves the Heatwave and account-menu browser module', async (context) => {
   assert.match(script, /initializeDashboardControls/);
   assert.match(script, /aria-expanded/);
   assert.match(script, /Escape/);
-  assert.match(script, /requestAnimationFrame\\(renderGlare\\)/);
+  assert.match(script, /requestAnimationFrame\(renderGlare\)/);
   assert.match(script, /targetX - surface.currentX/);
   assert.match(script, /is-rippling/);
   assert.match(script, /liquid-displacement/);
