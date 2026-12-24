@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: GPL-3.0-only; Now Playing layout adapted directly from TeamBitChord/BitChord-PC. -->
+<!-- SPDX-License-Identifier: GPL-3.0-only; player structure and styling derive from TeamBitChord/BitChord-PC. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -14,45 +14,56 @@
   <script type="module" src="/assets/activity/activity.js"></script>
 </head>
 <body data-client-id="1582977609359294616">
-  <div class="mesh-backdrop" id="mesh-backdrop" aria-hidden="true"></div>
-  <main class="full-screen-player" id="full-screen-player" data-full-screen aria-label="Now Playing">
-    <div class="player-layout" id="player-layout">
-      <section class="player-column" aria-label="Currently playing">
-        <div class="artwork-slot">
-          <div class="artwork-frame" id="artwork-frame" data-playing="true">
-            <img class="artwork-glow" id="artwork-glow" alt="" aria-hidden="true">
-            <img class="static-artwork" id="static-artwork" alt="Album artwork">
-            <video class="motion-artwork" id="motion-artwork" muted loop playsinline preload="metadata" aria-hidden="true"></video>
-          </div>
-        </div>
-        <div class="track-information" id="track-information">
-          <h1 class="track-title" id="track-title">Waiting for playback</h1>
-          <div class="track-subtitle">
-            <span id="track-artist"></span>
-            <span class="track-separator" id="track-separator" aria-hidden="true">·</span>
-            <span id="track-album"></span>
-          </div>
-        </div>
-        <div class="scrubber" id="scrubber" aria-label="Playback progress">
-          <div class="scrubber-hit-area">
-            <div class="scrubber-track">
-              <div class="scrubber-fill" id="timeline-fill"></div>
+  <main class="full-screen-player" id="full-screen-player" data-full-screen role="dialog" aria-modal="true" aria-label="Now Playing">
+    <div class="mesh-backdrop" id="mesh-backdrop" aria-hidden="true"></div>
+    <div class="player-layout" id="player-layout" data-lyrics>
+      <section class="player-column" aria-label="Player">
+        <div class="artwork-slot" id="artwork-slot">
+          <div class="artwork-fly">
+            <div class="artwork-frame" id="artwork-frame" data-playing="true">
+              <img class="artwork-glow" id="artwork-glow" alt="" aria-hidden="true">
+              <img class="artwork-base" id="base-artwork" alt="" aria-hidden="true">
+              <img class="static-artwork" id="static-artwork" alt="" aria-hidden="true">
+              <video class="motion-artwork" id="motion-artwork" muted loop playsinline preload="metadata" aria-hidden="true"></video>
             </div>
           </div>
-          <div class="scrubber-times">
-            <time id="elapsed-time">0:00</time>
-            <time id="remaining-time">-0:00</time>
+        </div>
+
+        <div class="player-controls" data-fs-controls>
+          <div class="metadata-row">
+            <div class="track-information" id="track-information">
+              <div class="track-title" id="track-title" role="heading" aria-level="1">Waiting for playback</div>
+              <div class="track-subtitle">
+                <span id="track-artist"></span>
+                <span class="track-separator" id="track-separator" aria-hidden="true">·</span>
+                <span id="track-album"></span>
+              </div>
+              <div class="track-stats" id="track-stats"></div>
+            </div>
+          </div>
+
+          <div class="scrubber" id="scrubber" aria-label="Playback progress">
+            <div class="scrubber-hit-area">
+              <div class="scrubber-track">
+                <div class="scrubber-fill" id="timeline-fill"></div>
+              </div>
+            </div>
+            <div class="scrubber-times">
+              <time id="elapsed-time">0:00</time>
+              <time id="remaining-time">-0:00</time>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="lyrics-column" aria-label="Synchronized lyrics">
+      <section class="lyrics-column" data-fs-column aria-label="Lyrics">
         <div class="lyrics-host" id="lyrics-host">
           <div class="lyrics-placeholder" id="lyrics-placeholder">Lyrics will appear here</div>
           <am-lyrics id="activity-lyrics" data-full></am-lyrics>
         </div>
       </section>
     </div>
+
     <div class="empty-state" id="empty-state" role="status" aria-live="polite" hidden>
       <div class="empty-state-content">
         <strong id="empty-title">Connecting to Discord</strong>
