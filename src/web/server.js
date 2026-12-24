@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
+import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import {
   buildDashboardGreeting,
   describeStocktonWeather,
@@ -52,18 +53,13 @@ function clearCookie(name) {
   return cookie(name, '', 0);
 }
 
-function sameOriginLogoutRequest(request) {
+function sameOriginRequest(request) {
   const fetchSite = String(request.headers['sec-fetch-site'] || '').trim().toLowerCase();
   const originHeader = String(request.headers.origin || '').trim();
   if (!originHeader) return fetchSite === 'same-origin';
 
   try {
     const suppliedOrigin = new URL(originHeader);
-    const configuredOrigin = new URL(DEFAULT_DISCORD_REDIRECT_URI).origin;
-    if (suppliedOrigin.origin === configuredOrigin) return true;
-
-    // Hosting proxies may expose the public domain through forwarded headers,
-    // while the OAuth callback URL can remain configured to a different domain.
     const forwardedHost = String(request.headers['x-forwarded-host'] || '')
       .split(',', 1)[0].trim();
     const requestHost = forwardedHost || String(request.headers.host || '').trim();
@@ -71,13 +67,16 @@ function sameOriginLogoutRequest(request) {
       .split(',', 1)[0].trim().toLowerCase();
     const requestProtocol = forwardedProtocol === 'http' || forwardedProtocol === 'https'
       ? forwardedProtocol
-      : 'https';
-    const currentOrigin = requestHost ? requestProtocol + '://' + requestHost : '';
-    return Boolean(currentOrigin && suppliedOrigin.origin === currentOrigin) ||
-      fetchSite === 'same-origin';
+      : request.socket?.encrypted ? 'https' : 'http';
+    if (!requestHost || !['http', 'https'].includes(requestProtocol)) return false;
+    return suppliedOrigin.origin === requestProtocol + '://' + requestHost;
   } catch {
-    return fetchSite === 'same-origin';
+    return false;
   }
+}
+
+function sameOriginLogoutRequest(request) {
+  return sameOriginRequest(request);
 }
 
 function escapeHtml(value) {
@@ -437,9 +436,13 @@ export function createWebServer({
   stateFile = null,
 } = {}) {
   const config = authConfiguration(env);
+  const credentialEncryptionKey = String(env.WEB_CREDENTIAL_ENCRYPTION_KEY || '').trim();
+  const credentialVault = credentialEncryptionKey ? new CredentialVault(credentialEncryptionKey) : null;
+  const jupiterAutomation = new JupiterAutomationService({ store, vault: credentialVault });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
+  const apiRateLimits = new Map();
   const activityStateFile = path.resolve(String(stateFile || env.STATE_FILE || './data/state.json'));
   let lastActivityPlaybackSignature = '';
   logger.info?.('[activity] Shared playback state configured.');
@@ -569,6 +572,27 @@ export function createWebServer({
       ? { count: 1, until: now + AUTH_WINDOW_MS }
       : { count: previous.count + 1, until: previous.until };
     failedAttempts.set(ip, entry);
+    if (failedAttempts.size > 5000) {
+      for (const [key, value] of failedAttempts) {
+        if (value.until <= now) failedAttempts.delete(key);
+        if (failedAttempts.size <= 4000) break;
+      }
+    }
+  }
+
+  function consumeRateLimit(key, limit, windowMs, now = Date.now()) {
+    const previous = apiRateLimits.get(key);
+    const entry = !previous || previous.until <= now
+      ? { count: 1, until: now + windowMs }
+      : { count: previous.count + 1, until: previous.until };
+    apiRateLimits.set(key, entry);
+    if (apiRateLimits.size > 5000) {
+      for (const [candidate, value] of apiRateLimits) {
+        if (value.until <= now) apiRateLimits.delete(candidate);
+        if (apiRateLimits.size <= 4000) break;
+      }
+    }
+    return entry.count <= limit;
   }
 
   function currentUser(request) {
@@ -747,9 +771,14 @@ export function createWebServer({
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'no-referrer');
-    response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    response.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; style-src 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    response.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    response.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    response.setHeader('X-DNS-Prefetch-Control', 'off');
+    response.setHeader('Origin-Agent-Cluster', '?1');
+    response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     let requestUrl;
     try {
       requestUrl = new URL(request.url || '/', 'http://localhost');
@@ -771,6 +800,80 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/jupiter/connection') {
+      const user = currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      const rateKey = 'jupiter:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const status = jupiterAutomation.status(user.discordId);
+        sendJson(response, 200, {
+          ok: true,
+          ...status,
+          vaultConfigured: Boolean(credentialVault),
+        });
+        return;
+      }
+      if (request.method !== 'PUT' && request.method !== 'DELETE') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT, DELETE' });
+        return;
+      }
+      if (!sameOriginRequest(request)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!consumeRateLimit(rateKey, request.method === 'PUT' ? 5 : 10, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      if (request.method === 'DELETE') {
+        store.saveUser({
+          discordId: user.discordId,
+          jupiterCredentials: null,
+          jupiterConnectedAt: null,
+        });
+        sendJson(response, 200, { ok: true, connected: false, deleted: true });
+        return;
+      }
+      if (!credentialVault) {
+        sendJson(response, 503, { ok: false, error: 'CREDENTIAL_VAULT_NOT_CONFIGURED' });
+        return;
+      }
+      if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      try {
+        const body = await readActivityJsonBody(request, 4096);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        const encrypted = credentialVault.encrypt(user.discordId, { username, password });
+        const connectedAt = new Date().toISOString();
+        store.saveUser({
+          discordId: user.discordId,
+          jupiterCredentials: encrypted,
+          jupiterConnectedAt: connectedAt,
+        });
+        sendJson(response, 200, {
+          ok: true,
+          connected: true,
+          connectedAt,
+          automationEnabled: false,
+          automationReason: 'APPROVED_JUPITER_INTEGRATION_REQUIRED',
+        });
+      } catch (error) {
+        const code = error.message === 'REQUEST_BODY_TOO_LARGE'
+          ? 'REQUEST_BODY_TOO_LARGE'
+          : error.message === 'JUPITER_CREDENTIALS_INVALID'
+            ? 'INVALID_CREDENTIALS'
+            : 'INVALID_REQUEST';
+        sendJson(response, 400, { ok: false, error: code });
+      }
+      return;
+    }
+
     if (pathname === '/api/dashboard/grades') {
       const user = currentUser(request);
       if (!user) {
@@ -786,6 +889,19 @@ export function createWebServer({
         return;
       }
       if (request.method === 'PUT') {
+        const rateKey = 'grades:' + user.discordId + ':' + String(request.socket.remoteAddress || 'unknown');
+        if (!sameOriginRequest(request)) {
+          sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+          return;
+        }
+        if (!consumeRateLimit(rateKey, 30, 60_000)) {
+          sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+          return;
+        }
+        if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+          return;
+        }
         try {
           const body = await readActivityJsonBody(request, 12_000);
           if (!Array.isArray(body.grades) || body.grades.length !== 4) {
@@ -1398,7 +1514,7 @@ export function createWebServer({
           Location: '/',
           'Cache-Control': 'no-store',
           'Set-Cookie': [
-            cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
+            cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)).replace('SameSite=Lax', 'SameSite=Strict'),
             ...clearOAuthCookies(),
           ],
         });
@@ -1412,7 +1528,12 @@ export function createWebServer({
     }
 
     if (pathname === '/auth/logout' && (request.method === 'GET' || request.method === 'POST')) {
-      if (request.method === 'POST' && !sameOriginLogoutRequest(request)) {
+      if (request.method === 'GET') {
+        response.writeHead(405, { Allow: 'POST', 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end('Method not allowed');
+        return;
+      }
+      if (!sameOriginLogoutRequest(request)) {
         logger.warn?.('[web] Rejected a cross-origin logout request.');
         response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end('Forbidden');
