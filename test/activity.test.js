@@ -202,6 +202,11 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
 
+  const discordRoot = await fetch(baseUrl + '/?frame_id=frame-test&instance_id=instance-test&platform=desktop');
+  assert.equal(discordRoot.status, 200);
+  assert.match(await discordRoot.text(), /id="player-layout"/);
+  assert.match(discordRoot.headers.get('content-security-policy'), /frame-ancestors https:\/\/discord\.com/);
+
   const notices = await fetch(baseUrl + '/activity/notices');
   assert.equal(notices.status, 200);
   assert.match(await notices.text(), /GPL-3\.0-only/);
