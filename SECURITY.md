@@ -59,7 +59,7 @@ Keep both values private, stable across deployments, and outside the repository 
 
 ## Operational notes
 
-- If `WEB_POST_QUANTUM_ENCRYPTION_SEED` is not configured, the web account database remains on the legacy AES/plaintext compatibility path. Configure the independent seed in Kravn to enable ML-KEM-768 protection. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
+- Production startup now fails closed unless `WEB_POST_QUANTUM_ENCRYPTION_SEED` is configured; this prevents a production deployment from silently using plaintext or legacy-only account-store protection. Local development and explicitly injected test stores may still use the compatibility path. Configure the independent seed in Kravn before deploying. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
 - The current rate-limit maps and Discord Activity sessions are process-local. Web session records are persisted in the encrypted account store, while Activity request windows are per-process. If HSoCrack is ever scaled to multiple web instances, move rate-limit state and Activity session-ticket validation to a shared atomic store before relying on it across instances.
 - Activity media tickets remain bearer capabilities for up to two minutes and are scoped to one currently playing track; keep HTTPS enabled.
 - Keep Kravn, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
