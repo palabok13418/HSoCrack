@@ -55,7 +55,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(page.headers.get('x-permitted-cross-domain-policies'), 'none');
   assert.equal(page.headers.get('x-dns-prefetch-control'), 'off');
-  assert.equal(page.headers.get('cross-origin-opener-policy'), 'same-origin');
+  assert.equal(page.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
   assert.equal(page.headers.get('cross-origin-resource-policy'), 'same-origin');
   assert.match(page.headers.get('content-security-policy'), /object-src 'none'/);
 
