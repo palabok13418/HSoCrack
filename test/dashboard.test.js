@@ -92,6 +92,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Screenshots are read in your browser and are not sent to HSoCrack/);
   assert.match(dashboard, /Only the corrected grade text is sent to the HSoCrack server/);
   assert.match(dashboard, /href="https:\/\/login\.jupitered\.com\/"[^>]*>Open Jupiter Ed<\/a>/);
+  assert.match(dashboard, /id="jupiter-school"[^>]*value="Edison High School"/);
+  assert.match(dashboard, /id="jupiter-city"[^>]*value="Stockton"/);
+  assert.match(dashboard, /id="jupiter-state"[^>]*value="us_ca"/);
   assert.doesNotMatch(dashboard, /Weather data by Open-Meteo|dashboard-weather-credit|open-meteo\.com/);
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /background-attachment:fixed/);
