@@ -80,7 +80,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 disconnectButton.addEventListener('click', async () => {
-  if (!window.confirm('Disconnect Jupiter Ed and permanently delete the saved encrypted login?')) return;
+  if (!window.confirm('Disconnect Jupiter Ed and delete the saved encrypted login from your HSoCrack account?')) return;
   disconnectButton.disabled = true;
   try {
     const response = await fetch('/api/jupiter/connection', {
