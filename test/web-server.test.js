@@ -52,6 +52,12 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
   assert.match(page.headers.get('content-security-policy'), /img-src 'self'/);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(page.headers.get('x-permitted-cross-domain-policies'), 'none');
+  assert.equal(page.headers.get('x-dns-prefetch-control'), 'off');
+  assert.equal(page.headers.get('cross-origin-opener-policy'), 'same-origin');
+  assert.equal(page.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.match(page.headers.get('content-security-policy'), /object-src 'none'/);
 
   const missing = await fetch(baseUrl + '/not-a-route');
   assert.equal(missing.status, 404);
@@ -367,7 +373,7 @@ test('denies first-time Discord accounts outside the private allowlist', async (
 });
 
 
-test('allows a direct GET to /auth/logout and clears the active session', async (context) => {
+test('requires same-origin POST to /auth/logout and clears the active session', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-logout-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const user = {
@@ -386,8 +392,20 @@ test('allows a direct GET to /auth/logout and clears the active session', async 
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const response = await fetch(baseUrl + '/auth/logout', {
+  const getResponse = await fetch(baseUrl + '/auth/logout', {
     headers: { Cookie: '__Host-hso_session=' + rawSession },
+    redirect: 'manual',
+  });
+  assert.equal(getResponse.status, 405);
+  assert.notEqual(store.getUserForSession(rawSession), null);
+
+  const response = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Cookie: '__Host-hso_session=' + rawSession,
+      Origin: baseUrl,
+      'X-Forwarded-Proto': 'http',
+    },
     redirect: 'manual',
   });
   assert.equal(response.status, 303);
