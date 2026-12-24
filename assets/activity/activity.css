@@ -8,6 +8,7 @@
   color: #f5f5f7;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body {
   width: 100%; min-width: 320px; height: 100%; min-height: 100%;
   margin: 0; overflow: hidden; overscroll-behavior: none;
@@ -144,7 +145,8 @@ body { background: #121212; }
     grid-template-rows: minmax(0, 1fr) auto;
     align-items: stretch; gap: 16px; padding: 64px 24px 72px;
   }
-  .player-column { width: var(--art); margin: auto; align-self: center; }
+  .player-column { width: var(--art); margin: auto; align-self: center; order: 2; }
+  .lyrics-column { order: 1; }
   .lyrics-column { height: min(38vh, 320px); min-height: 180px; padding: 0; }
   #activity-lyrics { --lyplus-font-size-base: 24px; --am-lyrics-line-spacing: 16px; --lyrics-scroll-padding-top: 30%; }
 }
