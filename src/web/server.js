@@ -7,6 +7,7 @@ import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
+import { PostQuantumVault } from './post-quantum-vault.js';
 import {
   buildDashboardGreeting,
   describeStocktonWeather,
@@ -22,6 +23,7 @@ const SESSION_IDLE_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 const ACTIVITY_MEDIA_TOKEN_TTL_MS = 2 * 60 * 1000;
 const WEB_STORE_FORMAT = 'hsocrack-encrypted-web-store-v1';
+const WEB_STORE_PQ_FORMAT = 'hsocrack-post-quantum-web-store-v2';
 const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
@@ -127,6 +129,17 @@ function approvedGreetingNames(env) {
   return names;
 }
 
+function allowedDiscordUserIds(env) {
+  const values = String(env.WEB_ALLOWED_DISCORD_USER_IDS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (values.some((value) => !/^\d{15,25}$/.test(value))) {
+    throw new Error('WEB_ALLOWED_DISCORD_USER_IDS must contain only valid Discord snowflake IDs.');
+  }
+  return new Set(values);
+}
+
 function authConfiguration(env) {
   const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
@@ -147,10 +160,12 @@ function authConfiguration(env) {
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
   const usernames = allowedUsernames(env);
+  const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
   return {
-    clientId, clientSecret, redirectUri, guildId, botToken, usernames, greetingNames,
-    ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && usernames.size),
+    clientId, clientSecret, redirectUri, guildId, botToken, usernames, userIds, greetingNames,
+    ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken &&
+      (userIds.size || usernames.size)),
   };
 }
 
@@ -162,33 +177,44 @@ function deriveWebStoreKey(masterKey) {
 }
 
 export class WebStore {
-  constructor(filePath = './data/webapp.json', { encryptionKey = '' } = {}) {
+  constructor(filePath = './data/webapp.json', {
+    encryptionKey = '',
+    postQuantumSeed = '',
+  } = {}) {
     this.filePath = path.resolve(filePath);
     this.encryptionKey = encryptionKey ? deriveWebStoreKey(encryptionKey) : null;
+    this.postQuantumVault = postQuantumSeed ? new PostQuantumVault(postQuantumSeed) : null;
     this.state = { version: 1, users: {}, sessions: {} };
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
     try { fs.chmodSync(path.dirname(this.filePath), 0o700); } catch { /* Host filesystem may not support POSIX modes. */ }
-    let migratePlaintext = false;
+    let migrateStore = false;
     try {
       const stored = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
       let parsed = stored;
-      if (stored?.format === WEB_STORE_FORMAT) {
+      if (stored?.format === WEB_STORE_PQ_FORMAT) {
+        if (!this.postQuantumVault) {
+          throw new Error('WEB_POST_QUANTUM_ENCRYPTION_SEED is required to open the post-quantum encrypted web account store.');
+        }
+        parsed = JSON.parse(this.postQuantumVault.open(stored).toString('utf8'));
+      } else if (stored?.format === WEB_STORE_FORMAT) {
         if (!this.encryptionKey) {
-          throw new Error('WEB_CREDENTIAL_ENCRYPTION_KEY is required to open the encrypted web account store.');
+          throw new Error('WEB_CREDENTIAL_ENCRYPTION_KEY is required to open the legacy AES-encrypted web account store.');
         }
         const iv = Buffer.from(String(stored.iv || ''), 'base64');
         const tag = Buffer.from(String(stored.tag || ''), 'base64');
         const ciphertext = Buffer.from(String(stored.ciphertext || ''), 'base64');
         if (iv.length !== 12 || tag.length !== 16 || !ciphertext.length) {
-          throw new Error('The encrypted web account store has an invalid envelope.');
+          throw new Error('The legacy encrypted web account store has an invalid envelope.');
         }
         const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey, iv);
         decipher.setAAD(WEB_STORE_AAD);
         decipher.setAuthTag(tag);
         parsed = JSON.parse(Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8'));
-      } else if (this.encryptionKey) {
-        migratePlaintext = true;
+        migrateStore = Boolean(this.postQuantumVault);
+      } else {
+        migrateStore = Boolean(this.postQuantumVault || this.encryptionKey);
       }
+
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1 ||
           !parsed.users || typeof parsed.users !== 'object' || Array.isArray(parsed.users) ||
           !parsed.sessions || typeof parsed.sessions !== 'object' || Array.isArray(parsed.sessions)) {
@@ -198,17 +224,21 @@ export class WebStore {
       try { fs.chmodSync(this.filePath, 0o600); } catch { /* Host filesystem may not support POSIX modes. */ }
     } catch (error) {
       if (error.code !== 'ENOENT') {
+        this.destroy();
         throw new Error('Could not read the private web account store: ' + error.message, { cause: error });
       }
     }
-    if (migratePlaintext) this.save();
+    if (migrateStore) this.save();
     this.removeExpiredSessions();
   }
 
   save() {
     const plaintext = Buffer.from(JSON.stringify(this.state, null, 2), 'utf8');
     let serialized = plaintext.toString('utf8');
-    if (this.encryptionKey) {
+
+    if (this.postQuantumVault) {
+      serialized = JSON.stringify(this.postQuantumVault.seal(plaintext));
+    } else if (this.encryptionKey) {
       const iv = randomBytes(12);
       const cipher = createCipheriv('aes-256-gcm', this.encryptionKey, iv);
       cipher.setAAD(WEB_STORE_AAD);
@@ -240,6 +270,7 @@ export class WebStore {
 
   destroy() {
     this.encryptionKey?.fill(0);
+    this.postQuantumVault?.destroy();
   }
 
   removeExpiredSessions(now = Date.now()) {
@@ -305,7 +336,6 @@ export class WebStore {
     }
   }
 }
-
 function authorizationUrl(config, state, verifier) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const url = new URL('https://discord.com/oauth2/authorize');
@@ -524,12 +554,22 @@ export function createWebServer({
 } = {}) {
   const config = authConfiguration(env);
   const credentialEncryptionKey = String(env.WEB_CREDENTIAL_ENCRYPTION_KEY || '').trim();
+  const postQuantumSeed = String(env.WEB_POST_QUANTUM_ENCRYPTION_SEED || '').trim();
   const credentialVault = credentialEncryptionKey ? new CredentialVault(credentialEncryptionKey) : null;
   const store = suppliedStore || new WebStore(env.WEB_APP_DATA_FILE || './data/webapp.json', {
     encryptionKey: credentialEncryptionKey,
+    postQuantumSeed,
   });
+  if (!suppliedStore && !postQuantumSeed) {
+    logger.warn?.('[web] WEB_POST_QUANTUM_ENCRYPTION_SEED is not configured; the account database is using legacy AES or plaintext storage until post-quantum encryption is enabled.');
+  } else if (!suppliedStore && store.postQuantumVault) {
+    logger.info?.('[web] Member account storage uses ML-KEM-768 hybrid encryption via ' + store.postQuantumVault.backend + '.');
+  }
   if (!credentialEncryptionKey) {
-    logger.warn?.('[web] WEB_CREDENTIAL_ENCRYPTION_KEY is not configured; member data is not encrypted at rest and Jupiter credential storage is disabled.');
+    logger.warn?.('[web] WEB_CREDENTIAL_ENCRYPTION_KEY is not configured; Jupiter credential storage is disabled.');
+  }
+  if (!config.userIds.size && config.usernames.size) {
+    logger.warn?.('[web] The enrollment allowlist still uses mutable Discord usernames. Configure WEB_ALLOWED_DISCORD_USER_IDS to use immutable account IDs.');
   }
   const jupiterAutomation = new JupiterAutomationService({ store, vault: credentialVault });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
@@ -1626,8 +1666,10 @@ export function createWebServer({
         }
 
         const existing = store.getUser(discordUser.id);
-        const usernameAllowed = config.usernames.has(normalizeUsername(discordUser.username));
-        if (!existing && !usernameAllowed) {
+        const identityAllowed = config.userIds.size
+          ? config.userIds.has(String(discordUser.id))
+          : config.usernames.has(normalizeUsername(discordUser.username));
+        if (!existing && !identityAllowed) {
           recordFailedAttempt(ip);
           logger.warn('[web] Denied a Discord account that is not on the initial member allowlist.');
           sendHtml(response, 403, page(null, config.ready, 'This Discord account is not approved for the HSoCrack member space.'), clearHeaders);
