@@ -1692,7 +1692,7 @@ export function createWebServer({
         response.writeHead(200, {
           'Content-Type': 'text/javascript; charset=utf-8',
           'Content-Length': stats.size,
-          'Cache-Control': 'public, max-age=3600',
+          'Cache-Control': 'no-store',
         });
         if (request.method === 'HEAD') response.end();
         else fs.createReadStream(greetingAiScriptFile).pipe(response);
