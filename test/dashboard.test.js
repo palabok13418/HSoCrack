@@ -113,7 +113,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
-  assert.match(dashboard, /icons\/settings-linear\.svg/);
+  assert.match(dashboard, /src="icons\/settings-linear\.svg/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
   assert.match(dashboard, /aria-haspopup="dialog"/);
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
