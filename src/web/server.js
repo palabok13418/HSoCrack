@@ -565,7 +565,13 @@ export function createWebServer({
       return;
     }
 
-    if ((pathname === '/activity' || pathname === '/activity/') && (request.method === 'GET' || request.method === 'HEAD')) {
+    const activityFrameParamsPresent = requestUrl.searchParams.has('frame_id') &&
+      requestUrl.searchParams.has('instance_id') &&
+      ['desktop', 'mobile'].includes(String(requestUrl.searchParams.get('platform') || '').toLowerCase());
+    const isDiscordActivityFrame = pathname === '/' && activityFrameParamsPresent;
+
+    if (((pathname === '/activity' || pathname === '/activity/') || isDiscordActivityFrame) &&
+        (request.method === 'GET' || request.method === 'HEAD')) {
       const activityPageFile = path.resolve(process.cwd(), 'assets', 'activity', 'index.html');
       let markup = '<!doctype html><title>Activity unavailable</title><p>The HSoCrack Activity files are not installed.</p>';
       let status = 200;
