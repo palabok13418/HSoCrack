@@ -44,7 +44,7 @@ function closeAccountOverlay() {
     dashboardShell.inert = false;
     dashboardShell.removeAttribute('aria-hidden');
   }
-  trigger?.focus();
+  avatarTrigger?.focus();
 }
 
 trigger?.addEventListener('click', openAccountOverlay);
