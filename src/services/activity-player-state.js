@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only; read-only state adapter for the HSoCrack Discord Activity.
 import fs from 'node:fs';
 import path from 'node:path';
 
