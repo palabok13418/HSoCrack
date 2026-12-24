@@ -1053,6 +1053,15 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      const activityIp = String(request.socket.remoteAddress || 'unknown');
+      if (!consumeRateLimit('activity-auth:' + activityIp, 15, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
       let body;
       try {
         body = await readActivityJsonBody(request);
