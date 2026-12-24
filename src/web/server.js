@@ -593,7 +593,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
     '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><h3 id="jupiter-connection-title">Jupiter Ed private browser</h3><p>Save your login details with account-bound encryption, then run a private one-use browser check. Each check gets an isolated session that is closed and deleted afterward. CAPTCHA or verification challenges are not bypassed.</p><p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p><div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-edit" type="button" hidden>Update login details</button><button class="grades-button jupiter-disconnect" id="jupiter-disconnect" type="button" hidden>Disconnect and delete login</button></div><form class="jupiter-connection-form" id="jupiter-connection-form"><label>Jupiter username or student ID<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label><label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label><label>School name<input id="jupiter-school" name="school" type="text" maxlength="128" value="Edison High School" autocomplete="organization" required></label><label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label><label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required><span>Defaults to Edison High School in Stockton, California. Edit these details if your Jupiter school profile uses different information.</span></label><button class="grades-button primary" id="jupiter-save" type="submit">Save encrypted login</button></form></section>' +
     '</section></div>' +
-    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-private-browser-20261224"></script></body></html>';
+    '</main></div><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"></script><script type="module" src="/assets/web/greeting.js?v=smollm2-local-20261224-onnxruntime-fix"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-private-browser-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -1585,7 +1585,7 @@ export function createWebServer({
       response.writeHead(200, {
         'Content-Type': 'image/svg+xml; charset=utf-8',
         'Content-Length': Buffer.byteLength(favicon),
-        'Cache-Control': 'public, max-age=3600',
+        'Cache-Control': 'no-store',
       });
       response.end(request.method === 'HEAD' ? undefined : favicon);
       return;
@@ -1672,7 +1672,7 @@ export function createWebServer({
         response.writeHead(200, {
           'Content-Type': 'text/javascript; charset=utf-8',
           'Content-Length': stats.size,
-          'Cache-Control': 'public, max-age=300',
+          'Cache-Control': 'no-store',
         });
         if (request.method === 'HEAD') response.end();
         else fs.createReadStream(greetingScriptFile).pipe(response);

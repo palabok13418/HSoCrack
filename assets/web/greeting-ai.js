@@ -2,6 +2,8 @@ const MODEL_ID = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 const MODEL_DTYPE = 'q4f16';
 const TRANSFORMERS_VERSION = '4.3.2';
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@' + TRANSFORMERS_VERSION;
+const ONNX_RUNTIME_WEB_VERSION = '1.31.0-dev.20260914-8d85527a0';
+const ONNX_RUNTIME_WASM_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@' + ONNX_RUNTIME_WEB_VERSION + '/dist/';
 let pipelinePromise = null;
 let adapterPromise = null;
 
@@ -87,6 +89,9 @@ async function getGreetingPipeline() {
       const { pipeline, env } = await import(TRANSFORMERS_URL);
       env.useBrowserCache = true;
       env.allowRemoteModels = true;
+      // Transformers.js 4.3.2 bundles this exact ONNX Runtime Web build.
+      // Its default WASM URL points at a missing file in the Transformers package.
+      env.backends.onnx.wasm.wasmPaths = ONNX_RUNTIME_WASM_URL;
 
       return pipeline('text-generation', MODEL_ID, {
         dtype: MODEL_DTYPE,

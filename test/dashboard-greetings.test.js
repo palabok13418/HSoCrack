@@ -205,10 +205,13 @@ test('serves authenticated weather-aware greetings and caches Stockton weather a
 
   const localModelScript = await fetch(baseUrl + '/assets/web/greeting-ai.js');
   assert.equal(localModelScript.status, 200);
+  assert.equal(localModelScript.headers.get('cache-control'), 'no-store');
   const localModelContent = await localModelScript.text();
   assert.match(localModelContent, /SmolLM2-135M-Instruct/);
   assert.match(localModelContent, /q4f16/);
   assert.match(localModelContent, /device: 'webgpu'/);
-  assert.doesNotMatch(localModelContent, /wasmPaths\s*=/, 'leave ONNX Runtime WASM asset resolution on its own CDN defaults');
+  assert.match(localModelContent, /onnxruntime-web@' \+ ONNX_RUNTIME_WEB_VERSION \+ '\/dist\//);
+  assert.match(localModelContent, /wasmPaths = ONNX_RUNTIME_WASM_URL/);
+  assert.match(localModelContent, /onnxruntime-1310-dev-20261224/);
   assert.match(localModelContent, /sanitizeGreetingContinuation/);
 });

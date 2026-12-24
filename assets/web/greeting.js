@@ -1,4 +1,4 @@
-import { generateLocalGreeting } from './greeting-ai.js';
+import { generateLocalGreeting } from './greeting-ai.js?v=onnxruntime-1310-dev-20261224';
 
 const heading = document.getElementById('dashboard-greeting');
 const weatherLine = document.getElementById('dashboard-weather');
