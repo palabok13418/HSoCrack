@@ -628,7 +628,7 @@ export function createWebServer({
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
-      const approvedName = config.greetingNames.get(normalizeUsername(user.username)) || 'Member';
+      const approvedName = config.greetingNames.get(normalizeUsername(user.username)) || user.globalName || user.username || 'Member';
       const weather = await getStocktonWeather();
       const message = buildDashboardGreeting(new Date(), weather, approvedName);
       sendJson(response, 200, {
