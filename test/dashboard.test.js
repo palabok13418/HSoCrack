@@ -75,6 +75,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /height:100dvh/);
   assert.match(dashboard, /\.dashboard-heading h1\{[^}]*text-align:left/);
   assert.match(dashboard, /\.dashboard-weather\{[^}]*text-align:left/);
+  assert.match(dashboard, /id="dashboard-local-update" hidden/);
+  assert.match(dashboard, /\.dashboard-local-update\{margin:9px 0 0/);
+  assert.ok(dashboard.includes("greeting.js?v=stockton-random-updates-20261224"));
   assert.doesNotMatch(dashboard, /Weather data by Open-Meteo|dashboard-weather-credit|open-meteo\.com/);
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /position:absolute;left:0;right:0;top:auto;bottom:0/);
