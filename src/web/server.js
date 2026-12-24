@@ -31,7 +31,7 @@ const WEB_STORE_PQ_FORMAT = 'hsocrack-post-quantum-web-store-v2';
 const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
-const DEFAULT_DISCORD_REDIRECT_URI = 'https://7df9da61.bots.kravn.org/';
+const DEFAULT_DISCORD_REDIRECT_URI = 'https://7df9da61.bots.kravn.org';
 
 function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');

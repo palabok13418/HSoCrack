@@ -185,7 +185,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://7df9da61.bots.kravn.org/',
+    'https://7df9da61.bots.kravn.org',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
@@ -196,7 +196,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -241,7 +241,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
   assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
-  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://7df9da61.bots.kravn.org/');
+  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://7df9da61.bots.kravn.org');
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
   const state = authorization.searchParams.get('state');
@@ -276,7 +276,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
 test('accepts the site root as an alternate Discord OAuth callback', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-root-callback-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
-  const redirectUri = 'https://7df9da61.bots.kravn.org/';
+  const redirectUri = 'https://7df9da61.bots.kravn.org';
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
@@ -343,7 +343,7 @@ test('denies first-time Discord accounts outside the private allowlist', async (
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -500,7 +500,7 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -529,7 +529,7 @@ test('accepts a first-time Discord member by immutable user ID after a username 
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org/',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',

@@ -22,7 +22,7 @@ Keep both values private, stable across deployments, and outside the repository 
 
 ## Account and session protections
 
-- Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts. The configured root redirect is `https://7df9da61.bots.kravn.org/`; register it exactly in Discord Developer Portal and set the same value in Kravn's `WEB_DISCORD_REDIRECT_URI`. Prefer `WEB_ALLOWED_DISCORD_USER_IDS`; the legacy username allowlist is used only when the immutable ID list is empty.
+- Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts. The configured root redirect is `https://7df9da61.bots.kravn.org` (no trailing slash); register it exactly in Discord Developer Portal and set the same value in Kravn's `WEB_DISCORD_REDIRECT_URI`. Prefer `WEB_ALLOWED_DISCORD_USER_IDS`; the legacy username allowlist is used only when the immutable ID list is empty.
 - Browser sessions use cryptographically random tokens; only SHA-256 token digests are persisted.
 - Each Discord account can hold at most eight active web sessions; creating a ninth evicts the least-recently-used session. The account menu's **Sign out all web sessions** action revokes every web session for that Discord ID.
 - Session cookies are HttpOnly, Secure, host-only, and SameSite=Lax (required for the Discord OAuth top-level callback). Short-lived OAuth state cookies remain SameSite=Lax so the provider callback can complete.
