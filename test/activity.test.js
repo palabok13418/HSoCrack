@@ -256,7 +256,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
 
   const auth = await fetch(baseUrl + '/api/activity/token', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', Origin: baseUrl },
     body: JSON.stringify({ code: 'activity-code' }),
   });
   assert.equal(auth.status, 200);
