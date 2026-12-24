@@ -255,11 +255,11 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(snapshot.lyrics.provider, 'BiniLyrics');
   assert.equal(snapshot.lyrics.tokens.length, 3);
   assert.equal(snapshot.artworkState, 'ready');
-  assert.equal(snapshot.staticArtworkUrl, '/api/activity/media/static?trackId=playing-track');
+  assert.match(snapshot.staticArtworkUrl, /^\/api\/activity\/media\/static\?trackId=playing-track&session=/);
 
-  const media = await fetch(baseUrl + snapshot.staticArtworkUrl, {
-    headers: { Authorization: 'Bearer ' + credentials.session_token },
-  });
+  // Native img/video requests cannot add Authorization; the short-lived
+  // Activity session is carried only by the same-origin media URL.
+  const media = await fetch(baseUrl + snapshot.staticArtworkUrl);
   assert.equal(media.status, 200);
   assert.equal(media.headers.get('content-type'), 'image/jpeg');
   assert.equal(await media.text(), 'cover-bytes');
