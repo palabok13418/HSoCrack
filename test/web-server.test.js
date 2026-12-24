@@ -21,6 +21,13 @@ async function listen(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('refuses production startup without post-quantum account-store encryption', () => {
+  assert.throws(
+    () => createWebServer({ env: { NODE_ENV: 'production' } }),
+    /WEB_POST_QUANTUM_ENCRYPTION_SEED is required in production/,
+  );
+});
+
 test('serves the web health endpoint and member space page', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
