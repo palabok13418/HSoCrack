@@ -722,7 +722,8 @@ export function createWebServer({
         response.writeHead(200, {
           'Content-Type': asset.type,
           'Content-Length': stats.size,
-          'Cache-Control': pathname.endsWith('.js') || pathname.endsWith('.css') ? 'public, max-age=300' : 'public, max-age=3600',
+          // Keep Discord's embedded webview from retaining a previous player skin after deployment.
+          'Cache-Control': 'no-store',
         });
         if (request.method === 'HEAD') response.end();
         else fs.createReadStream(activityAssetFile).pipe(response);
