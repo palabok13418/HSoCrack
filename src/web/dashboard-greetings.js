@@ -44,13 +44,6 @@ const WEATHER_LINES = Object.freeze({
     'Stockton is seeing a mostly cloudy sky right now.',
     'The sky over Stockton is muted with cloud cover today.',
   ],
-  fog: [
-    'Stockton has low visibility from fog right now, so take it easy on the roads.',
-    'Fog is hanging around Stockton; allow a little extra time if you head out.',
-    'Stockton is seeing foggy conditions at the moment.',
-    'A layer of fog is affecting visibility around Stockton right now.',
-    'The air around Stockton is foggy, so keep visibility in mind outside.',
-  ],
   rain: [
     'Rain or showers are moving through Stockton, so an umbrella may help.',
     'Stockton is seeing wet weather right now — take care if you head outside.',
@@ -110,7 +103,7 @@ export function stocktonTimePeriod(date = new Date()) {
 export function stocktonWeatherCategory(weatherCode) {
   const code = Number(weatherCode);
   if (code === 0) return 'clear';
-  if (code === 45 || code === 48) return 'fog';
+  if (code === 45 || code === 48) return 'cloudy';
   if (code >= 1 && code <= 3) return 'cloudy';
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
