@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createWebServer, WebStore } from '../src/web/server.js';
 import {
   CredentialVault,
   JupiterAutomationService,
@@ -90,4 +91,78 @@ test('Jupiter automation remains disabled until an approved adapter is supplied'
   });
   assert.deepEqual(await service.check(USER_A), { ok: false, status: 'integration_required' });
   vault.destroy();
+});
+
+test('Jupiter credential API encrypts per member, rejects cross-origin writes, and deletes on disconnect', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-jupiter-api-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const tokenA = 'jupiter-member-a-session';
+  const tokenB = 'jupiter-member-b-session';
+  store.saveUser({ discordId: USER_A, username: 'member-a' });
+  store.saveUser({ discordId: USER_B, username: 'member-b' });
+  store.createSession(tokenA, USER_A);
+  store.createSession(tokenB, USER_B);
+  const server = createWebServer({
+    env: { WEB_CREDENTIAL_ENCRYPTION_KEY: KEY },
+    store,
+    logger: { info() {}, warn() {} },
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const headersA = {
+    Cookie: '__Host-hso_session=' + tokenA,
+    Origin: baseUrl,
+    'content-type': 'application/json',
+  };
+  const headersB = { Cookie: '__Host-hso_session=' + tokenB };
+  const unauthorized = await fetch(baseUrl + '/api/jupiter/connection');
+  assert.equal(unauthorized.status, 401);
+
+  const initial = await fetch(baseUrl + '/api/jupiter/connection', { headers: headersA });
+  assert.equal(initial.status, 200);
+  assert.equal((await initial.json()).connected, false);
+
+  const crossOrigin = await fetch(baseUrl + '/api/jupiter/connection', {
+    method: 'PUT',
+    headers: { ...headersA, Origin: 'https://attacker.example' },
+    body: JSON.stringify({ username: 'student', password: 'private-password' }),
+  });
+  assert.equal(crossOrigin.status, 403);
+
+  const saved = await fetch(baseUrl + '/api/jupiter/connection', {
+    method: 'PUT',
+    headers: headersA,
+    body: JSON.stringify({ username: 'student@example.test', password: 'private-password' }),
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).connected, true);
+  const persisted = JSON.stringify(store.getUser(USER_A));
+  assert.equal(persisted.includes('private-password'), false);
+  assert.equal(persisted.includes('student@example.test'), false);
+
+  const memberA = await fetch(baseUrl + '/api/jupiter/connection', { headers: headersA });
+  const memberAStatus = await memberA.json();
+  assert.equal(memberAStatus.connected, true);
+  assert.equal(memberAStatus.automationEnabled, false);
+  assert.equal(JSON.stringify(memberAStatus).includes('password'), false);
+  assert.equal(JSON.stringify(memberAStatus).includes('student@example.test'), false);
+
+  const memberB = await fetch(baseUrl + '/api/jupiter/connection', { headers: headersB });
+  assert.equal((await memberB.json()).connected, false);
+
+  const deleted = await fetch(baseUrl + '/api/jupiter/connection', {
+    method: 'DELETE',
+    headers: { Cookie: '__Host-hso_session=' + tokenA, Origin: baseUrl },
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).deleted, true);
+  assert.equal(store.getUser(USER_A).jupiterCredentials, null);
 });
