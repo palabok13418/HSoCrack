@@ -321,9 +321,8 @@ function initializeHeatwave(canvas) {
   }
 
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    width = Math.max(1, rect.width || window.innerWidth);
-    height = Math.max(1, rect.height || window.innerHeight);
+    width = Math.max(1, window.innerWidth || canvas.getBoundingClientRect().width);
+    height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);
     const base = Math.min(window.devicePixelRatio || 1, 2);
     const longest = Math.max(width, height) * base;
     const ratio = longest > MAX_RENDER_DIM ? (base * MAX_RENDER_DIM) / longest : base;
@@ -364,7 +363,7 @@ function initializeHeatwave(canvas) {
     gl.uniform1f(locateUniform('uTime'), elapsed);
     gl.uniform3fv(locateUniform('uColors'), colorData);
     gl.uniform1f(locateUniform('uColorCount'), MAX_COLORS);
-    gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.08);
+    gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0);
     gl.uniform1f(locateUniform('uScale'), 1);
     gl.uniform1f(locateUniform('uAngle'), (currentSettings.tilt * Math.PI) / 180);
     gl.uniform1f(locateUniform('uSpacing'), currentSettings.spacing);
