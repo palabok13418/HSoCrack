@@ -25,6 +25,7 @@ const FONT_CDN_ORIGIN = 'https://font-cdn-hoster-mus-api.vercel.app';
 const FONT_CDN_API = FONT_CDN_ORIGIN + '/api/fonts';
 const SITE_FONT_FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const availableSiteFonts = new Map();
+const loadedSiteFonts = new Set();
 const ALLOWED_THEMES = new Set([
   'liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua',
   'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal',
@@ -248,10 +249,11 @@ async function selectSiteFont(siteFont) {
   const font = availableSiteFonts.get(siteFont);
   if (!font) return;
   try {
-    if (!document.fonts.check('16px "' + siteFont.replace(/["\\]/g, '') + '"')) {
+    if (!loadedSiteFonts.has(siteFont)) {
       const face = new FontFace(siteFont, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
         { style: 'normal', weight: '400', display: 'swap' });
       document.fonts.add(await face.load());
+      loadedSiteFonts.add(siteFont);
     }
     updateAppearance({ siteFont }, { animate: true });
   } catch {
