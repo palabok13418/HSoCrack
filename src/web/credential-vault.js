@@ -96,13 +96,23 @@ export async function withEphemeralBrowserProfile({
   const profileDir = await fs.mkdtemp(path.join(root, 'hsocrack-jupiter-'));
   await fs.chmod(profileDir, 0o700);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('JUPITER_JOB_TIMEOUT')), timeoutMs);
-  timer.unref?.();
+  let timer;
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('JUPITER_JOB_TIMEOUT');
+      controller.abort(error);
+      reject(error);
+    }, timeoutMs);
+  });
 
   try {
-    return await run({ profileDir, signal: controller.signal });
+    return await Promise.race([
+      Promise.resolve().then(() => run({ profileDir, signal: controller.signal })),
+      timeout,
+    ]);
   } finally {
     clearTimeout(timer);
+    if (!controller.signal.aborted) controller.abort(new Error('JUPITER_JOB_FINISHED'));
     await fs.rm(profileDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 }
