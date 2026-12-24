@@ -99,6 +99,10 @@ test('serves the Heatwave and account-menu browser module', async (context) => {
   assert.match(script, /initializeDashboardControls/);
   assert.match(script, /aria-expanded/);
   assert.match(script, /Escape/);
+  assert.match(script, /requestAnimationFrame\\(renderGlare\\)/);
+  assert.match(script, /targetX - surface.currentX/);
+  assert.match(script, /is-rippling/);
+  assert.match(script, /liquid-displacement/);
 
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
