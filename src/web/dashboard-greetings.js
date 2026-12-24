@@ -150,10 +150,10 @@ export function buildDashboardGreeting(date = new Date(), weather = null, name =
 
 function decodeXmlText(value) {
   return String(value || '')
-    .replace(/^\\s*<!\\[CDATA\\[/i, '')
-    .replace(/\\]\\]>\\s*$/i, '')
+    .replace(/^\s*<!\[CDATA\[/i, '')
+    .replace(/\]\]>\s*$/i, '')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
+    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
       const key = String(code).toLowerCase();
       if (key === 'amp') return '&';
       if (key === 'lt') return '<';
@@ -165,14 +165,13 @@ function decodeXmlText(value) {
       if (key.startsWith('#')) return String.fromCodePoint(Number.parseInt(key.slice(1), 10) || 32);
       return ' ';
     })
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function xmlTag(item, tagNames) {
   for (const tag of tagNames) {
-    const escaped = tag.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
-    const match = item.match(new RegExp('<' + escaped + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + escaped + '\\s*>', 'i'));
+    const match = item.match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '\\s*>', 'i'));
     if (match) return decodeXmlText(match[1]);
   }
   return '';
@@ -191,11 +190,11 @@ function safeLocalFeedUrl(value, kind) {
   }
 }
 
-const LOCAL_STORY_PATTERN = /\\b(stockton|san joaquin|delta college|university of the pacific|stockton unified|stocktonia)\\b/i;
-const SENSITIVE_STORY_PATTERN = /\\b(shoot(?:ing|ings)?|homicide|murder(?:ed)?|killed|killings|death|deadly|fatal|died|assault|rape|sexual abuse|stabbing|gunfire|mass casualty)\\b/i;
+const LOCAL_STORY_PATTERN = /\b(stockton|san joaquin|delta college|university of the pacific|stockton unified|stocktonia)\b/i;
+const SENSITIVE_STORY_PATTERN = /\b(shoot(?:ing|ings)?|homicide|murder(?:ed)?|killed|killings|death|deadly|fatal|died|assault|rape|sexual abuse|stabbing|gunfire|mass casualty)\b/i;
 
 export function parseStocktonFeed(xml, kind = 'news', now = new Date()) {
-  const items = [...String(xml || '').matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1\\s*>/gi)];
+  const items = [...String(xml || '').matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)];
   const nowMs = new Date(now).getTime();
   const parsed = [];
 
@@ -205,7 +204,7 @@ export function parseStocktonFeed(xml, kind = 'news', now = new Date()) {
     if (!title) continue;
     const description = xmlTag(entry, ['description', 'content:encoded', 'summary', 'content']);
     const rawLink = xmlTag(entry, ['link', 'guid']) ||
-      (entry.match(/<link\\b[^>]*href=["']([^"']+)["']/i)?.[1] || '');
+      (entry.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1] || '');
     const url = safeLocalFeedUrl(rawLink, kind);
     if (!url) continue;
 
