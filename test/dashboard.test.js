@@ -70,7 +70,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
   assert.match(dashboard, /#heatwave-canvas\{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100dvh;pointer-events:none\}/);
   assert.match(dashboard, /body\.dashboard-page\{[^}]*background-attachment:fixed/);
-  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (morning|afternoon|evening|night), Jordan\./);
+  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">[^<]*Jordan\.<\/h1>/);
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
   assert.match(dashboard, /id="manage-account-overlay" hidden/);

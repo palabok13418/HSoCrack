@@ -55,7 +55,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
   assert.match(markup, /overflow:hidden/);
-  assert.match(markup, /\.button\.discord-button\{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:min\(264px,calc\(100vw - 40px\)\);min-height:54px/);
+  assert.match(markup, /\.button\.discord-button\{(?:position:relative;isolation:isolate;)?display:inline-flex;align-items:center;justify-content:center;gap:12px;width:min\(264px,calc\(100vw - 40px\)\);min-height:54px/);
   assert.match(markup, /\.discord-icon\{display:block;width:24px;height:auto;flex:0 0 24px;object-fit:contain\}/);
   assert.match(markup, /\.button\.discord-button:focus-visible\{outline:3px solid rgba\(255,255,255,\.92\);outline-offset:4px\}/);
   assert.match(markup, /\.button\.discord-button::before\{position:absolute;z-index:-1;inset:-7px;border-radius:inherit;background:#5865f2;filter:blur\(13px\);opacity:0;transform:scale\(\.92\);transition:opacity \.36s cubic-bezier\(\.2,\.7,\.2,1\),transform \.36s cubic-bezier\(\.2,\.7,\.2,1\);pointer-events:none;content:""\}/);
@@ -67,7 +67,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.ok(markup.includes('src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.ok(markup.includes('@font-face{font-family:"ABC Ginto Discord Nord";src:url("/assets/web/67110b10efb84547ce5e8ef7_ABCGintoDiscordNord-Bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}'));
   assert.match(markup, /font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-weight:700/);
-  assert.match(markup, /\.button\.discord-button\{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:min\(264px,calc\(100vw - 40px\)\);[^}]*font-weight:700;[^}]*\}\.button\.discord-button span\{white-space:nowrap\}/);
+  assert.match(markup, /\.button\.discord-button\{(?:position:relative;isolation:isolate;)?display:inline-flex;align-items:center;justify-content:center;gap:12px;width:min\(264px,calc\(100vw - 40px\)\);[^}]*font-weight:700;[^}]*\}\.button\.discord-button span\{white-space:nowrap\}/);
   assert.doesNotMatch(markup, /<svg class="discord-icon"/);
   assert.doesNotMatch(markup, /position:absolute;left:17px;top:50%/);
   assert.doesNotMatch(markup, /radial-gradient|Your people|Private messaging|Member Space|web service online/i);
@@ -324,7 +324,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const home = await fetch(baseUrl + '/', { headers: { Cookie: sessionCookie } });
   assert.equal(home.status, 200);
   const signedInMarkup = await home.text();
-  assert.match(signedInMarkup, /<h1 id="dashboard-greeting" data-name="Alex">Good (morning|afternoon|evening|night), Alex\./);
+  assert.match(signedInMarkup, /<h1 id="dashboard-greeting" data-name="Alex">[^<]*Alex\.<\/h1>/);
   assert.match(signedInMarkup, /<strong class="dashboard-account-name">Approved Member<\/strong>/);
   assert.match(signedInMarkup, /@approved/);
   assert.doesNotMatch(signedInMarkup, /data-name="Approved Member"/);

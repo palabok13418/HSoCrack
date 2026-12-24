@@ -23,7 +23,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "Calm blue skies make this morning feel open",
       "Morning sunlight gives familiar places a gentle glow",
       "The clear morning feels crisp and refreshing",
-      "Soft golden light makes the early hours inviting",
+      "A gentle morning light makes the early hours inviting",
       "An open morning sky brings a cheerful feeling"
     ],
     "cloudy": [
@@ -52,7 +52,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
     ],
     "snow": [
       "Fresh morning snow gives the neighborhood a peaceful look",
-      "Soft snowfall makes the early hours feel still",
+      "Soft morning snowfall makes the early hours feel still",
       "A snowy morning brings a crisp quiet beauty",
       "Morning snow leaves rooftops looking wonderfully peaceful",
       "Fresh flakes brighten the calm morning air",
@@ -158,7 +158,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "An overcast evening invites a slower pace",
       "Clouds soften the colors of the evening sky",
       "Evening cloud cover keeps the atmosphere comfortably mellow",
-      "A cloudy dusk creates a calm backdrop",
+      "A cloudy evening sky creates a calm backdrop",
       "Dim evening light gives everything a softer look",
       "Passing clouds make the evening feel unhurried"
     ],
@@ -182,7 +182,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "Snowflakes drift through the peaceful evening air",
       "Fresh snow makes the evening feel especially serene",
       "Frosted rooftops create a lovely evening scene",
-      "Soft snowfall brings a quiet end to the day",
+      "Soft evening snowfall brings a quiet end to today",
       "Cold evening air makes the snow sparkle gently",
       "The snowy evening feels calm and welcoming"
     ],
@@ -195,7 +195,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "Windy skies make a quiet evening feel cozy",
       "A passing storm gives the evening a moody backdrop",
       "Heavy evening rain softens the sounds outside",
-      "Stormy dusk calls for a comfortable indoor pause",
+      "Stormy evening skies call for a comfortable indoor pause",
       "Rain and thunder make the evening feel still"
     ]
   },
@@ -204,10 +204,10 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "A clear night sky makes the stars feel closer",
       "Bright stars give the late night a peaceful glow",
       "Moonlight makes the quiet night feel gentle",
-      "Clear skies leave the stars shining overhead",
+      "Clear night skies leave the stars shining overhead",
       "A calm night sky creates a peaceful backdrop",
       "Cool nighttime air feels crisp and refreshing",
-      "Moonlit skies make the late hours feel softer",
+      "Moonlit skies make the night feel softer",
       "The stars bring a little wonder to tonight",
       "A quiet clear night invites a restful pause",
       "Nighttime calm settles beneath the open sky"
@@ -215,7 +215,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
     "cloudy": [
       "A cloudy night keeps the world feeling peaceful",
       "Soft nighttime clouds give the sky a muted look",
-      "Overcast skies make the late hours feel calm",
+      "Overcast night skies make the late hours feel calm",
       "Clouds soften the quiet atmosphere of the night",
       "A clouded night brings a gentle restful mood",
       "Muted night skies create a peaceful backdrop",
@@ -228,7 +228,7 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "Soft nighttime rain makes the late hours feel peaceful",
       "Steady rain brings a soothing nighttime rhythm",
       "Rain outside gives the late night a cozy feel",
-      "Quiet showers settle softly over the sleeping streets",
+      "Quiet night showers settle over the sleeping streets",
       "Nighttime drizzle makes the world feel calm",
       "A rainy night invites a slower restful pause",
       "Cool rain adds a gentle hush to tonight",
@@ -239,10 +239,10 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
     "snow": [
       "A quiet snowfall softens the nighttime streets",
       "Moonlight gives the snowy night a gentle glow",
-      "Fresh snow makes the late hours feel peaceful",
+      "Fresh night snow makes the late hours feel peaceful",
       "Snowflakes drift quietly through the night air",
       "A frosty night creates a calm winter scene",
-      "Winter skies look peaceful beneath falling snow",
+      "Winter night skies look peaceful beneath falling snow",
       "Snow-covered rooftops make tonight feel especially still",
       "Soft snowfall gives the night a quiet charm",
       "Cold nighttime air makes fresh snow sparkle",
@@ -253,10 +253,10 @@ const WEATHER_GREETING_VARIANTS = freezeGreetingTable({
       "Thunder rolls softly through the quiet night",
       "Heavy night clouds bring a dramatic atmosphere",
       "Rain and thunder give tonight a restless rhythm",
-      "Stormy skies make the late hours feel hushed",
+      "Stormy night skies make the late hours feel hushed",
       "A passing storm makes the night feel quieter",
       "Strong nighttime winds call for extra comfort",
-      "Dark storm clouds settle over the sleeping town",
+      "Dark storm clouds settle over the quiet night",
       "Steady rain makes the night feel cozy indoors",
       "Lightning briefly brightens the distant nighttime sky"
     ]
@@ -267,24 +267,24 @@ const UNKNOWN_WEATHER_VARIANTS = Object.freeze(Object.fromEntries(
   "morning": [
     "Morning light brings a calm start to the day",
     "A gentle start makes the morning feel promising",
-    "The early hours offer a chance to reset",
+    "The early morning hours offer a chance to reset",
     "A little calm gives the morning room to breathe",
-    "The day begins with space for something good",
+    "The morning begins with space for something good",
     "A fresh morning leaves room for new possibilities",
     "The quiet morning invites an easygoing start",
-    "There is time to find a comfortable rhythm",
+    "There is time to find a comfortable morning rhythm",
     "A peaceful morning makes a lovely beginning",
-    "The first hours bring a chance to slow down"
+    "Morning hours bring a chance to slow down"
   ],
   "afternoon": [
     "The afternoon offers room for a fresh start",
     "A calm afternoon makes space for good things",
-    "There is still time to enjoy the day",
+    "There is still time to enjoy the afternoon",
     "The afternoon can unfold at a comfortable pace",
-    "A little breathing room makes the day feel lighter",
-    "The hours ahead hold room for something good",
+    "Afternoon breathing room makes the day feel lighter",
+    "The afternoon ahead holds room for something good",
     "A relaxed afternoon brings a welcome pause",
-    "The day still has space for pleasant moments",
+    "The afternoon still has space for pleasant moments",
     "A steady afternoon makes everything feel manageable",
     "The afternoon invites a moment to reset"
   ],
@@ -292,23 +292,23 @@ const UNKNOWN_WEATHER_VARIANTS = Object.freeze(Object.fromEntries(
     "A peaceful evening brings a welcome change of pace",
     "The evening leaves room for a quieter moment",
     "A little calm makes the evening feel lighter",
-    "The day settles into a gentler rhythm",
+    "The evening settles into a gentler rhythm",
     "An easy evening creates space to recharge",
     "The evening brings time to slow down",
     "A quiet moment can make the evening brighter",
-    "The hours ahead invite a comfortable pause",
+    "The evening ahead invites a comfortable pause",
     "A softer evening makes room for rest",
-    "The day winds down at its own pace"
+    "The evening winds down at its own pace"
   ],
   "late": [
     "The quiet night invites a little time to unwind",
     "A peaceful night makes room for rest",
-    "The late hours can move at an easy pace",
+    "The late night hours move at an easy pace",
     "A calm night brings a welcome pause",
     "Nighttime offers space to let the day settle",
     "The world grows quieter as the night unfolds",
     "A gentle night makes slowing down feel natural",
-    "The late hours invite a restful moment",
+    "The late night invites a restful moment",
     "A little quiet goes a long way tonight",
     "The night settles into a softer rhythm"
   ]
