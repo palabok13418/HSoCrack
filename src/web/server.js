@@ -140,7 +140,8 @@ export class WebStore {
   constructor(filePath = './data/webapp.json') {
     this.filePath = path.resolve(filePath);
     this.state = { version: 1, users: {}, sessions: {} };
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
+    try { fs.chmodSync(path.dirname(this.filePath), 0o700); } catch { /* Host filesystem may not support POSIX modes. */ }
     try {
       const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
       if (!parsed || typeof parsed !== 'object' || parsed.version !== 1 ||
