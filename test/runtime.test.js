@@ -11,7 +11,7 @@ test('declares a Node.js-only entry point and Kravn-supported Node versions', ()
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.main, 'scripts/start.js');
   assert.equal(pkg.scripts.start, 'node scripts/start.js');
-  assert.match(pkg.engines.node, /22\.20/);
+  assert.match(pkg.engines.node, /22\.23\.4/);
   assert.match(pkg.engines.node, /24\.12/);
   assert.ok(fs.existsSync(path.join(root, pkg.main)));
 });
