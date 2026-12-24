@@ -42,6 +42,8 @@ let animationFrame = 0;
 let displayedStaticUrl = '';
 let displayedMotionUrl = '';
 let lyricsSheet = null;
+let lyricsFadeScroller = null;
+let lyricsFadeHandler = null;
 
 function formatTime(milliseconds) {
   const seconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
@@ -120,6 +122,19 @@ async function prepareLyricsElement() {
   const root = els.lyrics.shadowRoot;
   if (root && !root.adoptedStyleSheets.includes(lyricsSheet)) {
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, lyricsSheet];
+  }
+  const scroller = root?.querySelector('.lyrics-container');
+  if (scroller && scroller !== lyricsFadeScroller) {
+    if (lyricsFadeScroller && lyricsFadeHandler) {
+      lyricsFadeScroller.removeEventListener('scroll', lyricsFadeHandler);
+    }
+    lyricsFadeScroller = scroller;
+    lyricsFadeHandler = () => {
+      const pixels = Math.min(Math.round(scroller.scrollTop), 80);
+      els.lyrics.parentElement.style.setProperty('--lyrics-top-fade', pixels + 'px');
+    };
+    scroller.addEventListener('scroll', lyricsFadeHandler, { passive: true });
+    lyricsFadeHandler();
   }
   els.lyrics.highlightColor = '#ffffff';
   els.lyrics.interpolate = true;
