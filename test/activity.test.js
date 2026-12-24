@@ -229,13 +229,18 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(credentials.access_token, 'discord-user-access');
   assert.ok(credentials.session_token);
 
-  // Give the two provider lookups a turn to finish before fetching the snapshot.
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  const playing = await fetch(baseUrl + '/api/activity/now-playing', {
-    headers: { Authorization: 'Bearer ' + credentials.session_token },
-  });
-  assert.equal(playing.status, 200);
-  const snapshot = await playing.json();
+  // Provider lookups are intentionally asynchronous; poll as the Activity client does.
+  let snapshot = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const playing = await fetch(baseUrl + '/api/activity/now-playing', {
+      headers: { Authorization: 'Bearer ' + credentials.session_token },
+    });
+    assert.equal(playing.status, 200);
+    snapshot = await playing.json();
+    if (snapshot.lyricsStatus !== 'loading' && snapshot.artworkState !== 'loading') break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.ok(snapshot, 'Activity playback snapshot should be returned');
   assert.equal(snapshot.playing, true);
   assert.equal(snapshot.track.title, 'Stay With Me');
   assert.equal(snapshot.lyricsStatus, 'available');
