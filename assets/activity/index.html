@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080a10">
+  <title>HSoCrack — Now Playing</title>
+  <link rel="stylesheet" href="/assets/activity/activity.css">
+  <script type="module" src="/assets/activity/activity.js"></script>
+</head>
+<body data-client-id="1582977609359294616">
+  <main class="activity-shell" aria-live="polite">
+    <div class="ambient-art" aria-hidden="true">
+      <img id="ambient-artwork" alt="">
+    </div>
+    <div class="ambient-shade" aria-hidden="true"></div>
+
+    <header class="activity-header">
+      <div class="brand-mark" aria-hidden="true">HS</div>
+      <div class="brand-copy">
+        <span class="brand-name">HSoCrack</span>
+        <span class="brand-subtitle">NOW PLAYING</span>
+      </div>
+      <div class="live-indicator" id="live-indicator">
+        <span class="live-dot"></span>
+        <span id="connection-label">CONNECTING</span>
+      </div>
+    </header>
+
+    <section class="player-layout" id="player-layout" aria-label="Currently playing">
+      <section class="track-column">
+        <div class="artwork-frame" id="artwork-frame">
+          <img class="static-artwork" id="static-artwork" alt="Album artwork">
+          <video class="motion-artwork" id="motion-artwork" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+          <div class="artwork-shimmer" id="artwork-shimmer" aria-hidden="true"></div>
+          <div class="artwork-source" id="artwork-source">STATIC ARTWORK</div>
+        </div>
+
+        <div class="track-information">
+          <div class="track-eyebrow" id="track-eyebrow">CURRENTLY PLAYING</div>
+          <h1 id="track-title">Waiting for HSoCrack</h1>
+          <p id="track-artist">Launch the Activity while the bot is playing in your server.</p>
+          <p class="track-album" id="track-album"></p>
+        </div>
+
+        <div class="timeline" aria-label="Playback progress">
+          <div class="timeline-track">
+            <div class="timeline-fill" id="timeline-fill"></div>
+          </div>
+          <div class="timeline-times">
+            <time id="elapsed-time">0:00</time>
+            <time id="remaining-time">-0:00</time>
+          </div>
+        </div>
+      </section>
+
+      <section class="lyrics-column" aria-label="Synchronized lyrics">
+        <div class="lyrics-heading">
+          <span class="lyrics-kicker">LIVE LYRICS</span>
+          <span class="lyrics-provider" id="lyrics-provider"></span>
+        </div>
+        <div class="lyrics-viewport" id="lyrics-viewport">
+          <div class="lyrics-placeholder" id="lyrics-placeholder">
+            <span class="lyrics-orb" aria-hidden="true"></span>
+            <p>Lyrics will appear here</p>
+            <span>Syllable-synced lyrics are prioritized.</span>
+          </div>
+          <div class="lyrics-lines" id="lyrics-lines"></div>
+        </div>
+        <div class="lyrics-credit" id="lyrics-credit"></div>
+      </section>
+    </section>
+
+    <section class="empty-state" id="empty-state" hidden>
+      <div class="empty-artwork" aria-hidden="true">
+        <div class="empty-note">♪</div>
+      </div>
+      <p class="empty-eyebrow">HSOCRACK IS READY</p>
+      <h1>Nothing playing right now</h1>
+      <p>When the bot starts a track, its artwork, progress and live lyrics will appear here automatically.</p>
+    </section>
+
+    <footer class="activity-footer">
+      <span>SYNCED WITH THE HSOCRACK BOT</span>
+      <span id="sync-state">Waiting for playback</span>
+    </footer>
+  </main>
+</body>
+</html>
