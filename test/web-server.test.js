@@ -41,6 +41,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
   assert.match(markup, /Log In with Discord/);
+  assert.match(markup, /<link rel="icon" type="image\\/svg\\+xml" href="\\/favicon\\.svg\\?v=hso-app-icon">/);
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
@@ -56,6 +57,46 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.equal(missing.status, 404);
 });
 
+
+test('serves a rounded HSoCrack Discord application icon as the site favicon', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-favicon-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target === 'https://discord.com/api/v10/applications/@me') {
+      assert.equal(options.headers.Authorization, 'Bot private-test-token');
+      return new Response(JSON.stringify({ id: '1582977609359294616', icon: 'hso-app-icon-hash' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (target === 'https://cdn.discordapp.com/app-icons/1582977609359294616/hso-app-icon-hash.png?size=128') {
+      return new Response(iconBytes, { status: 200, headers: { 'Content-Type': 'image/png' } });
+    }
+    throw new Error('Unexpected favicon request: ' + target);
+  };
+  const server = createWebServer({ env: { DISCORD_TOKEN: 'private-test-token' }, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/favicon.svg');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^image\\/svg\\+xml/);
+  const favicon = await response.text();
+  assert.match(favicon, /viewBox="0 0 128 128"/);
+  assert.match(favicon, /<rect width="128" height="128" rx="29"/);
+  assert.match(favicon, /clip-path="url\\(#hso-app-icon-mask\\)"/);
+  assert.ok(favicon.includes('data:image/png;base64,' + iconBytes.toString('base64')));
+  assert.match(response.headers.get('cache-control'), /max-age=3600/);
+
+  const head = await fetch(baseUrl + '/favicon.svg', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(favicon)));
+});
 
 test('serves the repository SVG login background as an image', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-background-'));
