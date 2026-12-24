@@ -22,7 +22,7 @@ export function sanitizeGreetingContinuation(value, name = '') {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length < 4 || words.length > 18) return '';
   if (/[<>{}\[\]|\\]/.test(text)) return '';
-  if (/\b(?:good\s+(?:morning|afternoon|evening|night)|weather|forecast|temperature|stockton|news|headline|breaking|current events|degrees fahrenheit)\b/i.test(text)) {
+  if (/\b(?:good\s+(?:morning|afternoon|evening|night)|stockton|news|headline|breaking|local update|community event|current events)\b/i.test(text) || /\b\d{1,3}\s*°?\s*(?:F|fahrenheit)\b/i.test(text)) {
     return '';
   }
   const normalizedName = String(name || '').trim().toLocaleLowerCase();
@@ -31,23 +31,39 @@ export function sanitizeGreetingContinuation(value, name = '') {
   return /[.!?]$/.test(text) ? text : text + '.';
 }
 
-function localGreetingPrompt(salutation, name) {
+function localGreetingPrompt(salutation, name, weather) {
+  const condition = String(weather?.condition || '').trim().slice(0, 40);
+  const temperature = Number.isFinite(Number(weather?.temperatureF))
+    ? Math.round(Number(weather.temperatureF)) + '°F'
+    : '';
+  const feelsLike = Number.isFinite(Number(weather?.apparentTemperatureF))
+    ? Math.round(Number(weather.apparentTemperatureF)) + '°F'
+    : '';
+  const facts = [
+    condition ? 'condition: ' + condition : '',
+    temperature ? 'temperature: ' + temperature : '',
+    feelsLike ? 'feels like: ' + feelsLike : '',
+  ].filter(Boolean).join('; ');
+
   return [
     {
       role: 'system',
       content: [
         'You write short, natural greeting continuations for a personal dashboard.',
-        'Write exactly one friendly, relaxed English sentence of 4 to 14 words.',
+        'Write exactly one friendly, relaxed English sentence of 5 to 15 words.',
         'It must naturally continue the greeting already shown.',
+        'Use the supplied weather facts only if they fit naturally.',
+        'You may make a gentle reference to the supplied conditions, but do not repeat numeric temperatures or the city name.',
+        'Never invent or change weather conditions. Do not mention news, headlines, events, or unrelated facts.',
         'Do not repeat the greeting, the person’s name, or the time of day.',
-        'Do not mention weather, temperature, location, news, headlines, events, or factual updates.',
         'Do not use emojis, markdown, quotation marks, or an introduction.',
         'Return only the one sentence.',
       ].join(' '),
     },
     {
       role: 'user',
-      content: 'The greeting already displayed is: "' + salutation + '" Addressed to ' + name + '. Write a fresh, warm continuation.',
+      content: 'The greeting already displayed is: "' + salutation + '". Current local weather facts: ' +
+        (facts || 'not available') + '. Write a warm continuation addressed to ' + name + '.',
     },
   ];
 }
@@ -93,7 +109,7 @@ function getGeneratedText(result) {
   return typeof generated === 'string' ? generated : '';
 }
 
-export async function generateLocalGreeting(name, salutation) {
+export async function generateLocalGreeting(name, salutation, weather = null) {
   const cleanName = String(name || 'Member').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 48) || 'Member';
   const baseGreeting = String(salutation || '').trim();
   if (!baseGreeting) return null;
@@ -101,7 +117,7 @@ export async function generateLocalGreeting(name, salutation) {
   const generator = await getGreetingPipeline();
   if (!generator) return null;
 
-  const result = await generator(localGreetingPrompt(baseGreeting, cleanName), {
+  const result = await generator(localGreetingPrompt(baseGreeting, cleanName, weather), {
     max_new_tokens: 28,
     do_sample: true,
     temperature: 0.85,

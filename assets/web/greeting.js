@@ -6,11 +6,11 @@ const localUpdateLine = document.getElementById('dashboard-local-update');
 let pending = false;
 let localGreetingPending = false;
 
-async function enhanceGreeting(salutation) {
+async function enhanceGreeting(salutation, weather) {
   if (localGreetingPending || !heading || !salutation) return;
   localGreetingPending = true;
   try {
-    const generated = await generateLocalGreeting(heading.dataset.name || 'Member', salutation);
+    const generated = await generateLocalGreeting(heading.dataset.name || 'Member', salutation, weather);
     if (generated && heading.textContent === salutation) {
       heading.textContent = generated;
     }
@@ -35,7 +35,7 @@ async function refreshGreeting() {
     const data = await response.json();
     if (typeof data.message === 'string' && data.message) {
       heading.textContent = data.message;
-      void enhanceGreeting(data.message);
+      void enhanceGreeting(data.message, data.weather);
     }
     if (data.localUpdate && typeof data.localUpdate.text === 'string' && typeof data.localUpdate.url === 'string') {
       const target = new URL(data.localUpdate.url);

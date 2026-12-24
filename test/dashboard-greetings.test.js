@@ -12,6 +12,7 @@ import {
   stocktonWeatherCategory,
 } from '../src/web/dashboard-greetings.js';
 import { createWebServer, WebStore } from '../src/web/server.js';
+import { sanitizeGreetingContinuation } from '../assets/web/greeting-ai.js';
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -37,6 +38,26 @@ test('builds a clean time-of-day salutation without mixing in weather or headlin
   assert.doesNotMatch(
     buildDashboardGreeting(new Date('2026-12-23T20:00:00.000Z'), 'Ryker Florendo'),
     /Stockton|weather|news|°F/i,
+  );
+});
+
+
+test('accepts a short weather-aware continuation and rejects duplicated status-feed content', () => {
+  assert.equal(
+    sanitizeGreetingContinuation('Hope the overcast skies make today a little more peaceful.', 'Ryker Florendo'),
+    'Hope the overcast skies make today a little more peaceful.',
+  );
+  assert.equal(
+    sanitizeGreetingContinuation('Stockton has overcast skies and 40°F today.', 'Ryker Florendo'),
+    '',
+  );
+  assert.equal(
+    sanitizeGreetingContinuation('Around Stockton: local community news and upcoming events.', 'Ryker Florendo'),
+    '',
+  );
+  assert.equal(
+    sanitizeGreetingContinuation('Good morning, Ryker Florendo. Hope your day feels calm and easy.', 'Ryker Florendo'),
+    '',
   );
 });
 
