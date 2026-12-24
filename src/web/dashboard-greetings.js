@@ -66,19 +66,6 @@ function randomIndex(length, random) {
   return Math.min(length - 1, Math.max(0, Math.floor(value * length)));
 }
 
-export function buildDashboardGreeting(date = new Date(), weather = null, name = 'Member', random = Math.random) {
-  const period = stocktonTimePeriod(date);
-  const safeName = String(name || 'Member').trim().slice(0, 48) || 'Member';
-  const hasWeather = weather && Number.isFinite(Number(weather.weatherCode));
-  const category = hasWeather ? stocktonWeatherCategory(weather.weatherCode) : null;
-  const candidates = hasWeather
-    ? DASHBOARD_GREETING_MESSAGES.filter((entry) => entry.period === period && entry.weather === category)
-    : TIME_PERIODS[period].map((opener) => ({ template: opener }));
-
-  const selected = candidates[randomIndex(candidates.length, random)] || candidates[0];
-  return selected.template.replace('{name}', safeName);
-}
-
 function decodeXmlText(value) {
   return String(value || '')
     .replace(/^\s*<!\[CDATA\[/i, '')
