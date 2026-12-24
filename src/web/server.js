@@ -610,7 +610,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</div>' +
     '<div class="account-security-grid">' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/lock-password-linear.svg" alt="">Password</h4><p class="account-detail-note">Password sign-in is not available yet. Discord remains your active sign-in method.</p><span class="account-feature-status">Not available yet</span></div>' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/key-linear.svg" alt="">Passkeys</h4><p class="account-detail-note">Add up to five passkeys to use your device's built-in security or a hardware key.</p><span class="account-feature-status">0 of 5 · Not available yet</span></div>' +
+    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/key-linear.svg" alt="">Passkeys</h4><p class="account-detail-note">Add up to five passkeys to use your device&#39;s built-in security or a hardware key.</p><span class="account-feature-status">0 of 5 · Not available yet</span></div>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="/icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Authenticator app verification is planned as an additional sign-in security option.</p><span class="account-feature-status">Not set up</span></div>' +
     '</div></section>' +
     '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
