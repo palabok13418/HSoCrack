@@ -141,7 +141,7 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(moduleSource, /Escape/);
   const iconResponse = await fetch(baseUrl + '/icons/settings-linear.svg');
   assert.equal(iconResponse.status, 200);
-  assert.match(iconResponse.headers.get('content-type'), /image\\/svg\\+xml/);
+  assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
 });
 
