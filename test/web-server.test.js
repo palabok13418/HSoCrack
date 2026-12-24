@@ -55,7 +55,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /height:100dvh/);
   assert.match(markup, /overflow:hidden/);
   assert.match(markup, /width:27px;height:21px;min-width:27px;flex:0 0 27px;object-fit:contain/);
-  assert.match(markup, /src="\\/assets\\/web\\/5abc27131b4da101245e010771dff1cdbefd7f38\\.svg"/);
+  assert.ok(markup.includes('src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.match(markup, /font-family:"gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif/);
   assert.doesNotMatch(markup, /<svg class="discord-icon"/);
   assert.match(markup, /position:absolute;left:17px;top:50%/);
@@ -198,7 +198,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   const pageMarkup = await home.text();
   assert.match(pageMarkup, /class="button discord-button"/);
   assert.match(pageMarkup, /Log In with Discord/);
-  assert.match(pageMarkup, /<img class="discord-icon" src="\\/assets\\/web\\/5abc27131b4da101245e010771dff1cdbefd7f38\\.svg"/);
+  assert.ok(pageMarkup.includes('<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.match(pageMarkup, /#5865f2/);
 
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
