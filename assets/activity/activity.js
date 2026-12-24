@@ -20,6 +20,7 @@ const els = {
   emptyDetail: document.getElementById('empty-detail'),
   artFrame: document.getElementById('artwork-frame'),
   glow: document.getElementById('artwork-glow'),
+  baseArt: document.getElementById('base-artwork'),
   staticArt: document.getElementById('static-artwork'),
   motionArt: document.getElementById('motion-artwork'),
   title: document.getElementById('track-title'),
@@ -200,6 +201,7 @@ function clearArtwork() {
   els.motionArt.removeAttribute('src');
   els.motionArt.load();
   els.motionArt.removeAttribute('data-ready');
+  els.baseArt.removeAttribute('src');
   els.staticArt.removeAttribute('src');
   els.staticArt.removeAttribute('data-loaded');
   els.glow.removeAttribute('src');
@@ -221,6 +223,7 @@ function setArtwork(data) {
       els.staticArt.removeAttribute('data-loaded');
       els.glow.removeAttribute('data-loaded');
     };
+    els.baseArt.src = staticUrl;
     els.staticArt.src = staticUrl;
     els.glow.src = staticUrl;
   }
@@ -293,6 +296,7 @@ async function renderSnapshot(data) {
   els.separator.hidden = !track.album || !track.artist;
   const playing = data.status === 'playing' && !data.paused;
   els.artFrame.dataset.playing = playing ? 'true' : 'false';
+  els.player.toggleAttribute('data-paused', !playing);
   if (data.artworkState === 'ready') {
     setArtwork(data);
     const currentArtwork = data.staticArtworkUrl || data.motionArtworkUrl || '';
