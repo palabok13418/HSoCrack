@@ -579,7 +579,7 @@ function page(user) {
 }
 
 
-/* Account Center appearance customization */
+const ACCOUNT_CUSTOMIZATION_STYLES = String.raw`/* Account Center appearance customization */
 body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-image:var(--hso-background-image,none);background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease,background-image .42s ease}
 body.dashboard-page *{font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important}
 #heatwave-canvas{transition:opacity .45s ease,filter .45s ease}
@@ -670,8 +670,7 @@ body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:hso-neon-pulse 3.
 @keyframes hso-chrome-shimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.16)}}
 @keyframes hso-neon-pulse{0%,100%{box-shadow:0 0 12px rgba(0,242,255,.24)}50%{box-shadow:0 0 24px rgba(0,242,255,.5),0 0 32px rgba(255,0,190,.2)}}
 @media(max-width:720px){.customization-theme-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.customization-controls{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){body.dashboard-page,#heatwave-canvas,.customization-theme-choice{transition:none!important}body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger,body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon,body[data-hso-theme="y2k"] .account-tab[aria-selected="true"],body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:none!important}}
-
+@media(prefers-reduced-motion:reduce){body.dashboard-page,#heatwave-canvas,.customization-theme-choice{transition:none!important}body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-card,body.hso-theme-changing .account-modal,body.hso-theme-changing .account-detail-card,body.hso-theme-changing .account-tab,body.hso-theme-changing .dashboard-account-trigger,body[data-hso-theme="frutiger-aero"] .dashboard-app-icon,body[data-hso-theme="aqua"] .dashboard-app-icon,body[data-hso-theme="y2k"] .account-tab[aria-selected="true"],body[data-hso-theme="cyberpunk"] .dashboard-app-icon{animation:none!important}}`;
 
 function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');

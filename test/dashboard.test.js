@@ -91,6 +91,20 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(accountCenter, /id="jupiter-save"[^>]*>Save Jupiter connection/);
   assert.match(dashboard, /Account Details/);
   assert.match(dashboard, /Connections/);
+  assert.match(dashboard, /Customization/);
+  assert.match(dashboard, /id="account-tab-customization" data-account-tab="customization"/);
+  assert.match(dashboard, /id="account-panel-customization" data-account-panel="customization"/);
+  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
+    assert.ok(dashboard.includes('data-hso-theme-choice="' + theme + '"'), theme);
+  }
+  assert.match(dashboard, /id="hso-background-color" type="color"/);
+  assert.match(dashboard, /id="hso-background-image" type="file"/);
+  assert.match(dashboard, /id="hso-site-font"/);
+  assert.match(dashboard, /id="hso-appearance-reset"/);
+  assert.match(dashboard, /Rahkeen\/MaterialGlass/);
+  assert.match(dashboard, /data-hso-theme="liquid-glass"/);
+  assert.match(dashboard, /--hso-background-color/);
+  assert.match(dashboard, /hso-theme-arrive/);
   assert.match(dashboard, /dashboard-member@example\.com/);
   assert.match(dashboard, /Email address associated with this account\./);
   assert.doesNotMatch(dashboard, /Verified by Discord|No verified email shared/);
@@ -167,7 +181,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-overlay-20261224"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-customization-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
@@ -182,6 +196,13 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.equal(moduleResponse.status, 200);
   const moduleSource = await moduleResponse.text();
   assert.match(moduleSource, /manage-account-overlay/);
+  assert.match(moduleSource, /APPEARANCE_STORAGE_KEY/);
+  assert.match(moduleSource, /hso-theme-changing/);
+  assert.match(moduleSource, /compressBackgroundImage/);
+  assert.match(moduleSource, /createImageBitmap/);
+  assert.match(moduleSource, /localStorage\.setItem/);
+  assert.match(moduleSource, /data-hso-theme/);
+  assert.match(moduleSource, /data-hso-theme-choice/);
   assert.match(moduleSource, /account-overlay-open/);
   assert.match(moduleSource, /document\.documentElement\.classList\.add/);
   assert.match(moduleSource, /document\.documentElement\.classList\.remove/);
