@@ -128,23 +128,133 @@ export function describeStocktonWeather(weatherCode) {
   return labels.get(code) || 'Current conditions';
 }
 
-function dailyVariant(date, hour) {
-  const parts = stocktonParts(date);
-  const day = Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86_400_000);
-  return Math.abs(day + hour) % 5;
+function randomIndex(length, random) {
+  if (!length) return -1;
+  const value = Number(random());
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(length - 1, Math.max(0, Math.floor(value * length)));
 }
 
-export function buildDashboardGreeting(date = new Date(), weather = null, name = 'Member') {
+export function buildDashboardGreeting(date = new Date(), weather = null, name = 'Member', random = Math.random) {
   const period = stocktonTimePeriod(date);
   const safeName = String(name || 'Member').trim().slice(0, 48) || 'Member';
-  const parts = stocktonParts(date);
-  const hour = Number(parts.hour || 0);
-  if (weather && Number.isFinite(Number(weather.weatherCode))) {
-    const category = stocktonWeatherCategory(weather.weatherCode);
-    const variant = dailyVariant(date, hour);
-    const opener = TIME_PERIODS[period][variant].replace('{name}', safeName);
-    return opener + ' ' + WEATHER_LINES[category][variant];
+  const hasWeather = weather && Number.isFinite(Number(weather.weatherCode));
+  const category = hasWeather ? stocktonWeatherCategory(weather.weatherCode) : null;
+  const candidates = hasWeather
+    ? DASHBOARD_GREETING_MESSAGES.filter((entry) => entry.period === period && entry.weather === category)
+    : TIME_PERIODS[period].map((opener) => ({ template: opener }));
+
+  const selected = candidates[randomIndex(candidates.length, random)] || candidates[0];
+  return selected.template.replace('{name}', safeName);
+}
+
+function decodeXmlText(value) {
+  return String(value || '')
+    .replace(/^\\s*<!\\[CDATA\\[/i, '')
+    .replace(/\\]\\]>\\s*$/i, '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
+      const key = String(code).toLowerCase();
+      if (key === 'amp') return '&';
+      if (key === 'lt') return '<';
+      if (key === 'gt') return '>';
+      if (key === 'quot') return '"';
+      if (key === 'apos') return "'";
+      if (key === 'nbsp') return ' ';
+      if (key.startsWith('#x')) return String.fromCodePoint(Number.parseInt(key.slice(2), 16) || 32);
+      if (key.startsWith('#')) return String.fromCodePoint(Number.parseInt(key.slice(1), 10) || 32);
+      return ' ';
+    })
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+
+function xmlTag(item, tagNames) {
+  for (const tag of tagNames) {
+    const escaped = tag.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+    const match = item.match(new RegExp('<' + escaped + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + escaped + '\\s*>', 'i'));
+    if (match) return decodeXmlText(match[1]);
   }
-  const fallback = TIME_PERIODS[period][dailyVariant(date, hour)];
-  return fallback.replace('{name}', safeName);
+  return '';
+}
+
+function safeLocalFeedUrl(value, kind) {
+  try {
+    const url = new URL(value);
+    const permitted = kind === 'event'
+      ? ['estockton.com', 'www.estockton.com']
+      : ['stocktonia.org', 'www.stocktonia.org'];
+    if (url.protocol !== 'https:' || !permitted.includes(url.hostname.toLowerCase())) return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
+const LOCAL_STORY_PATTERN = /\\b(stockton|san joaquin|delta college|university of the pacific|stockton unified|stocktonia)\\b/i;
+const SENSITIVE_STORY_PATTERN = /\\b(shoot(?:ing|ings)?|homicide|murder(?:ed)?|killed|killings|death|deadly|fatal|died|assault|rape|sexual abuse|stabbing|gunfire|mass casualty)\\b/i;
+
+export function parseStocktonFeed(xml, kind = 'news', now = new Date()) {
+  const items = [...String(xml || '').matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1\\s*>/gi)];
+  const nowMs = new Date(now).getTime();
+  const parsed = [];
+
+  for (const match of items) {
+    const entry = match[2];
+    const title = xmlTag(entry, ['title']);
+    if (!title) continue;
+    const description = xmlTag(entry, ['description', 'content:encoded', 'summary', 'content']);
+    const rawLink = xmlTag(entry, ['link', 'guid']) ||
+      (entry.match(/<link\\b[^>]*href=["']([^"']+)["']/i)?.[1] || '');
+    const url = safeLocalFeedUrl(rawLink, kind);
+    if (!url) continue;
+
+    let publishedAt = null;
+    const dateText = xmlTag(entry, ['pubDate', 'published', 'updated', 'dc:date']);
+    if (dateText) {
+      const parsedDate = Date.parse(dateText);
+      if (Number.isFinite(parsedDate)) publishedAt = new Date(parsedDate).toISOString();
+    }
+
+    if (kind === 'news') {
+      if (!publishedAt || nowMs - new Date(publishedAt).getTime() > 72 * 60 * 60 * 1000 ||
+          new Date(publishedAt).getTime() > nowMs + 5 * 60 * 1000) continue;
+      const storyText = title + ' ' + description;
+      if (!LOCAL_STORY_PATTERN.test(storyText) || SENSITIVE_STORY_PATTERN.test(storyText)) continue;
+    }
+
+    parsed.push(Object.freeze({
+      title: title.slice(0, 115),
+      description: description.slice(0, 220),
+      url,
+      publishedAt,
+      kind,
+    }));
+    if (parsed.length >= 12) break;
+  }
+
+  return parsed;
+}
+
+export function selectStocktonLocalUpdate(updates = {}, random = Math.random) {
+  const events = Array.isArray(updates.events) ? updates.events : [];
+  const news = Array.isArray(updates.news) ? updates.news : [];
+  let pool = [];
+  if (events.length && news.length) {
+    // Keep both community events and local reporting represented without
+    // letting whichever feed has more entries dominate the selection.
+    pool = random() < 0.5 ? events : news;
+  } else {
+    pool = events.length ? events : news;
+  }
+  if (!pool.length) return null;
+
+  const selected = pool[randomIndex(pool.length, random)];
+  if (!selected || !selected.title || !selected.url) return null;
+  return Object.freeze({
+    kind: selected.kind || (events.includes(selected) ? 'event' : 'news'),
+    title: selected.title,
+    url: selected.url,
+    text: (selected.kind === 'event' ? 'Coming up in Stockton: ' : 'Around Stockton: ') + selected.title,
+  });
 }
