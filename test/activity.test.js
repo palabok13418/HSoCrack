@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { buildActivityPlayback } from '../src/services/activity-player-state.js';
+import { buildActivityPlayback, readActivityPlayback } from '../src/services/activity-player-state.js';
 import { ActivityArtworkService } from '../src/services/activity-artwork.js';
 import { createWebServer, WebStore } from '../src/web/server.js';
 
@@ -32,6 +32,7 @@ test('maps bot playback state to a current Activity snapshot and respects paused
   };
   const playing = buildActivityPlayback(state, 100_000);
   assert.equal(playing.playing, true);
+  assert.equal(playing.sourceStatus, 'playing');
   assert.equal(playing.status, 'playing');
   assert.equal(playing.positionMs, 20_000);
   assert.equal(playing.durationMs, 190_000);
@@ -48,7 +49,17 @@ test('maps bot playback state to a current Activity snapshot and respects paused
   assert.equal(paused.status, 'paused');
   assert.equal(paused.positionMs, 37_500);
 
-  assert.equal(buildActivityPlayback({ current: null }, 100_000).playing, false);
+  const idle = buildActivityPlayback({ current: null }, 100_000);
+  assert.equal(idle.playing, false);
+  assert.equal(idle.sourceStatus, 'idle');
+});
+
+test('distinguishes a missing Activity state file from an idle player', (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-activity-state-'));
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const missing = readActivityPlayback(path.join(directory, 'missing-state.json'), 100_000);
+  assert.equal(missing.playing, false);
+  assert.equal(missing.sourceStatus, 'state_file_missing');
 });
 
 test('looks up Apple high-resolution static and motion artwork before other providers', async () => {
@@ -155,7 +166,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
 
   const server = createWebServer({
     env: {
-      STATE_FILE: stateFile,
+      STATE_FILE: path.join(directory, 'wrong-state-path.json'),
       DISCORD_OAUTH_CLIENT_SECRET: 'test-client-secret',
       DISCORD_GUILD_ID: 'guild-123',
       DISCORD_TOKEN: 'test-bot-token',
@@ -176,6 +187,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
         };
       },
     },
+    stateFile,
     activityArtworkService: {
       async lookup() {
         return {
@@ -196,7 +208,9 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('x-frame-options'), null);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors https:\/\/discord\.com/);
-  assert.match(await page.text(), /Now Playing/);
+  const activityMarkup = await page.text();
+  assert.match(activityMarkup, /Now Playing/);
+  assert.match(activityMarkup, /data-full-screen/);
 
   const head = await fetch(baseUrl + '/activity', { method: 'HEAD' });
   assert.equal(head.status, 200);
@@ -214,10 +228,16 @@ test('serves the Activity inside Discord and authenticates guild members before 
   const appJs = await fetch(baseUrl + '/assets/activity/activity.js');
   assert.equal(appJs.status, 200);
   assert.match(appJs.headers.get('content-type'), /^text\/javascript/);
-  assert.match(await appJs.text(), /new DiscordSDK/);
+  const activityScript = await appJs.text();
+  assert.match(activityScript, /new DiscordSDK/);
+  assert.match(activityScript, /frame_id, instance_id/);
+  assert.match(activityScript, /HSoCrack playback not detected/);
   const activityCss = await fetch(baseUrl + '/assets/activity/activity.css');
   assert.equal(activityCss.status, 200);
-  assert.ok((await activityCss.text()).includes('--art: min(32vw, calc(100dvh - 330px), 720px)'));
+  const activityStyles = await activityCss.text();
+  assert.ok(activityStyles.includes('--art: min(32vw, calc(100dvh - 330px), 720px)'));
+  assert.ok(activityStyles.includes('"DM Sans"'));
+  assert.ok(activityStyles.includes('BitChord SF Pro Display'));
   const meshJs = await fetch(baseUrl + '/assets/activity/mesh-backdrop.js');
   assert.equal(meshJs.status, 200);
   assert.match(await meshJs.text(), /const FRAGMENT =/);
@@ -250,6 +270,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
   }
   assert.ok(snapshot, 'Activity playback snapshot should be returned');
   assert.equal(snapshot.playing, true);
+  assert.equal(snapshot.sourceStatus, 'playing');
   assert.equal(snapshot.track.title, 'Stay With Me');
   assert.equal(snapshot.lyricsStatus, 'available');
   assert.equal(snapshot.lyrics.provider, 'BiniLyrics');
