@@ -567,35 +567,53 @@ export function createWebServer({
 
     if ((pathname === '/activity' || pathname === '/activity/') && (request.method === 'GET' || request.method === 'HEAD')) {
       const activityPageFile = path.resolve(process.cwd(), 'assets', 'activity', 'index.html');
+      let markup = '<!doctype html><title>Activity unavailable</title><p>The HSoCrack Activity files are not installed.</p>';
+      let status = 200;
       try {
-        const markup = fs.readFileSync(activityPageFile, 'utf8');
-        response.removeHeader('X-Frame-Options');
-        sendHtml(response, 200, markup, {
-          'Content-Security-Policy': ACTIVITY_CONTENT_SECURITY_POLICY,
-          'Cache-Control': 'no-store',
-          'Permissions-Policy': 'autoplay=(self)',
-        });
+        markup = fs.readFileSync(activityPageFile, 'utf8');
       } catch (error) {
+        status = 503;
         logger.warn('[activity] Could not read Activity page: ' + String(error?.message || error).slice(0, 120));
-        sendHtml(response, 503, '<!doctype html><title>Activity unavailable</title><p>The HSoCrack Activity files are not installed.</p>');
       }
-      if (request.method === 'HEAD') response.end();
+      response.removeHeader('X-Frame-Options');
+      response.writeHead(status, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': ACTIVITY_CONTENT_SECURITY_POLICY,
+        'Cache-Control': 'no-store',
+        'Permissions-Policy': 'autoplay=(self)',
+      });
+      response.end(request.method === 'HEAD' ? undefined : markup);
       return;
     }
 
-    const activityAssetTypes = new Map([
-      ['/assets/activity/activity.js', 'text/javascript; charset=utf-8'],
-      ['/assets/activity/activity.css', 'text/css; charset=utf-8'],
+    if (pathname === '/activity/notices' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const markup = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>HSoCrack Activity — Open-source notices</title><style>:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#090b12;color:#f4f5fa}body{max-width:760px;margin:0 auto;padding:36px 24px;line-height:1.65}a{color:#d9c1e7}h1{font-size:28px;letter-spacing:-.04em}h2{margin-top:30px;font-size:17px}p,li{color:#c8cbd6}.notice{padding:20px;border:1px solid #ffffff24;border-radius:18px;background:#ffffff0a}.back{display:inline-block;margin-bottom:28px}</style></head><body><a class="back" href="/activity">← Back to Now Playing</a><h1>Open-source notices</h1><div class="notice"><p><strong>HSoCrack Discord Activity</strong> adapts the Now Playing presentation from <a href="https://github.com/TeamBitChord/BitChord-PC">TeamBitChord/BitChord-PC</a> and the animated-cover provider approach from <a href="https://github.com/kushagrasinghx/BitChord">kushagrasinghx/BitChord</a>.</p><p>Those upstream projects are distributed under the GNU General Public License, version 3.0. The derivative Activity component is licensed under GPL-3.0-only. The Activity removes unrelated playback, queue, favorite, device, and desktop controls.</p><p><a href="/assets/activity/NOTICE.md">Read the complete source notice</a> · <a href="/assets/activity/LICENSE-GPL-3.0.txt">Read GNU GPL version 3.0</a></p><p>This Activity is provided without warranty, as permitted by the license. HSoCrack is not affiliated with or endorsed by BitChord, Apple, Tidal, Spotify, or Discord.</p></div><h2>Upstream source projects</h2><ul><li><a href="https://github.com/TeamBitChord/BitChord-PC">BitChord-PC</a> — Now Playing interface source.</li><li><a href="https://github.com/kushagrasinghx/BitChord">BitChord Android</a> — animated-cover provider ordering and matching approach.</li></ul></body></html>';
+      response.removeHeader('X-Frame-Options');
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': ACTIVITY_CONTENT_SECURITY_POLICY,
+        'Cache-Control': 'no-store',
+      });
+      response.end(request.method === 'HEAD' ? undefined : markup);
+      return;
+    }
+
+    const activityAssets = new Map([
+      ['/assets/activity/activity.js', { file: 'activity.js', type: 'text/javascript; charset=utf-8' }],
+      ['/assets/activity/activity.css', { file: 'activity.css', type: 'text/css; charset=utf-8' }],
+      ['/assets/activity/NOTICE.md', { file: 'NOTICE.md', type: 'text/markdown; charset=utf-8' }],
+      ['/assets/activity/LICENSE-GPL-3.0.txt', { file: 'LICENSE-GPL-3.0.txt', type: 'text/plain; charset=utf-8' }],
     ]);
-    if (activityAssetTypes.has(pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
-      const activityAssetFile = path.resolve(process.cwd(), 'assets', 'activity', path.basename(pathname));
+    if (activityAssets.has(pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const asset = activityAssets.get(pathname);
+      const activityAssetFile = path.resolve(process.cwd(), 'assets', 'activity', asset.file);
       try {
         const stats = fs.statSync(activityAssetFile);
         if (!stats.isFile()) throw new Error('Activity asset is not a file.');
         response.writeHead(200, {
-          'Content-Type': activityAssetTypes.get(pathname),
+          'Content-Type': asset.type,
           'Content-Length': stats.size,
-          'Cache-Control': 'public, max-age=300',
+          'Cache-Control': pathname.endsWith('.js') || pathname.endsWith('.css') ? 'public, max-age=300' : 'public, max-age=3600',
         });
         if (request.method === 'HEAD') response.end();
         else fs.createReadStream(activityAssetFile).pipe(response);
