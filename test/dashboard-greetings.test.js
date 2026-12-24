@@ -36,18 +36,18 @@ test('uses Stockton local time and all five weather categories', () => {
   assert.equal(describeStocktonWeather(61), 'Light rain');
 });
 
-test('provides exactly 200 unique time-and-weather greetings, each five to ten words', () => {
+test('provides exactly 200 unique time-and-weather greetings with the name at the end', () => {
   assert.equal(DASHBOARD_GREETING_VARIANT_COUNT, 200);
   const timeCases = [
-    ['2026-12-23T16:00:00.000Z', 'Good morning'],
-    ['2026-12-23T20:00:00.000Z', 'Good afternoon'],
-    ['2026-12-24T02:00:00.000Z', 'Good evening'],
-    ['2026-12-24T08:00:00.000Z', 'Good night'],
+    ['2026-12-23T16:00:00.000Z', 'morning'],
+    ['2026-12-23T20:00:00.000Z', 'afternoon'],
+    ['2026-12-24T02:00:00.000Z', 'evening'],
+    ['2026-12-24T08:00:00.000Z', 'night'],
   ];
-  const weatherCases = [[0], [3], [61], [73], [95]];
+  const weatherCases = [0, 3, 61, 73, 95];
   const greetings = new Set();
-  for (const [timestamp, salutation] of timeCases) {
-    for (const [weatherCode] of weatherCases) {
+  for (const [timestamp, periodWord] of timeCases) {
+    for (const weatherCode of weatherCases) {
       for (let variant = 0; variant < 10; variant += 1) {
         const greeting = buildDashboardGreeting(
           new Date(timestamp),
@@ -57,7 +57,9 @@ test('provides exactly 200 unique time-and-weather greetings, each five to ten w
         );
         const words = greeting.trim().split(/\s+/);
         assert.ok(words.length >= 5 && words.length <= 10, greeting);
-        assert.ok(greeting.startsWith(salutation + ', Ryker.'), greeting);
+        assert.ok(greeting.endsWith('Ryker.'), greeting);
+        assert.ok(!/^Good (morning|afternoon|evening|night),/i.test(greeting), greeting);
+        assert.ok(greeting.toLowerCase().includes(periodWord), greeting);
         assert.ok(!/Stockton|news|headline|event|degrees|°F/i.test(greeting), greeting);
         greetings.add(greeting);
       }
@@ -66,17 +68,19 @@ test('provides exactly 200 unique time-and-weather greetings, each five to ten w
   assert.equal(greetings.size, 200);
 });
 
-test('uses a neutral five-to-ten-word fallback when live weather is unavailable', () => {
-  for (const timestamp of [
-    '2026-12-23T16:00:00.000Z',
-    '2026-12-23T20:00:00.000Z',
-    '2026-12-24T02:00:00.000Z',
-    '2026-12-24T08:00:00.000Z',
+test('uses a neutral time-aware five-to-ten-word fallback when live weather is unavailable', () => {
+  for (const [timestamp, periodWord] of [
+    ['2026-12-23T16:00:00.000Z', 'morning'],
+    ['2026-12-23T20:00:00.000Z', 'afternoon'],
+    ['2026-12-24T02:00:00.000Z', 'evening'],
+    ['2026-12-24T08:00:00.000Z', 'night'],
   ]) {
     const greeting = buildDashboardGreeting(new Date(timestamp), 'Jordan Member', null, () => 0.5);
     const count = greeting.trim().split(/\s+/).length;
     assert.ok(count >= 5 && count <= 10, greeting);
-    assert.match(greeting, /^Good (morning|afternoon|evening|night), Jordan\./);
+    assert.ok(greeting.endsWith('Jordan.'), greeting);
+    assert.ok(greeting.toLowerCase().includes(periodWord), greeting);
+    assert.doesNotMatch(greeting, /^Good (morning|afternoon|evening|night),/i);
     assert.doesNotMatch(greeting, /sunshine|rain|snow|storm|cloud/i);
   }
 });
@@ -127,7 +131,8 @@ test('serves one weather-aware greeting and no Stockton news or local model', as
   const payload = await first.json();
   assert.equal(payload.weather.temperatureF, 72.4);
   assert.equal(payload.weather.condition, 'Clear');
-  assert.match(payload.message, /^Good (morning|afternoon|evening|night), Ryker\./);
+  assert.ok(payload.message.endsWith('Ryker.'), payload.message);
+  assert.doesNotMatch(payload.message, /^Good (morning|afternoon|evening|night),/i);
   assert.doesNotMatch(payload.message, /Stockton|news|headline|event|°F/i);
   assert.equal(Object.prototype.hasOwnProperty.call(payload, 'localUpdate'), false);
   assert.deepEqual(calls, { weather: 1 });
