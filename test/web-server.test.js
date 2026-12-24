@@ -106,7 +106,7 @@ test('serves a rounded HSoCrack Discord application icon as the site favicon', a
   assert.match(favicon, /<rect width="128" height="128" rx="29"/);
   assert.ok(favicon.includes('clip-path="url(#hso-app-icon-mask)"'));
   assert.ok(favicon.includes('data:image/png;base64,' + iconBytes.toString('base64')));
-  assert.match(response.headers.get('cache-control'), /max-age=3600/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
 
   const head = await fetch(baseUrl + '/favicon.svg', { method: 'HEAD' });
   assert.equal(head.status, 200);
