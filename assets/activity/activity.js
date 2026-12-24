@@ -34,13 +34,10 @@ let displayedMotionUrl = '';
 let displayedStaticUrl = '';
 let lyricLineKey = '';
 let lyricDom = [];
-let lyricTokens = [];
 let lyricLines = [];
 let pollTimer = 0;
 let animationFrame = 0;
-let hlsInstance = null;
 let lastLyricsFrame = 0;
-let sdkReady = false;
 
 function setConnection(state, label) {
   els.live.dataset.state = state;
@@ -223,7 +220,6 @@ function renderSnapshot(data) {
   if (activeTrackId !== trackId) {
     activeTrackId = trackId;
     lyricLineKey = '';
-    lyricTokens = [];
     lyricLines = [];
     lyricDom = [];
     lyricLineKey = '';
@@ -248,7 +244,6 @@ function renderSnapshot(data) {
     if (els.lyricsProvider.textContent !== providerKey) setText(els.lyricsProvider, providerKey);
     const incomingKey = trackId + ':' + providerKey;
     if (incomingKey !== activeTrackId + ':' + (els.lyricsLines.dataset.provider || '')) {
-      lyricTokens = data.lyrics.tokens;
       lyricLines = groupLyrics(lyricTokens);
       els.lyricsLines.dataset.provider = providerKey;
       buildLyricsMarkup();
@@ -288,7 +283,6 @@ async function requestJson(url, options = {}) {
 }
 async function authenticate() {
   await sdk.ready();
-  sdkReady = true;
   const authorization = await sdk.commands.authorize({
     client_id: clientId,
     response_type: 'code',
