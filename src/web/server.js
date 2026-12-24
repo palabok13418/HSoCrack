@@ -743,7 +743,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#0e1729"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>HSoCrack</title>' +
+    '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>HSoCrack</title>' +
     styles + '</head><body class="dashboard-page" data-hso-theme="liquid-glass">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
