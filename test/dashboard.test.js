@@ -62,7 +62,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
   assert.match(dashboard, /id="heatwave-canvas"/);
-  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (Morning|Afternoon|Evening), Jordan<\/h1>/);
+  assert.match(dashboard, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
+  assert.match(dashboard, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
+  assert.match(dashboard, /#heatwave-canvas\{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100dvh;pointer-events:none\}/);
+  assert.match(dashboard, /body\.dashboard-page\{[^}]*background-attachment:fixed/);
+  assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (morning|afternoon|evening|night), Jordan\.<\/h1>/);
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
   assert.match(dashboard, /\.dashboard-account-name\{display:block;width:100%;max-width:none;[^}]*text-align:left/);
@@ -70,7 +74,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
   assert.match(dashboard, /width:90\.4762%;max-width:none/);
-  assert.match(dashboard, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:100vh;height:100dvh;min-height:100dvh;margin:0 auto;padding:16px 0 20px/);
+  assert.match(dashboard, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:auto;min-height:100vh;min-height:100dvh;margin:0 auto;padding:16px 0 20px/);
   assert.ok(dashboard.includes('@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}'));
   assert.match(dashboard, /height:100dvh/);
   assert.match(dashboard, /\.dashboard-heading h1\{[^}]*text-align:left/);
