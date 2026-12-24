@@ -52,6 +52,10 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
+  assert.match(markup, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
+  assert.match(markup, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
+  assert.match(markup, /body\.dashboard-page\{position:relative;width:100%;min-height:100vh;min-height:100dvh;height:auto;overflow-x:clip;overflow-y:visible/);
+  assert.match(markup, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:auto;min-height:100vh;min-height:100dvh/);
   assert.match(markup, /overflow:hidden/);
   assert.match(markup, /width:24px;height:24px;min-width:24px;flex:0 0 24px;overflow:visible/);
   assert.match(markup, /viewBox="0 0 25 24"/);
