@@ -78,7 +78,7 @@ test('grade API rejects incomplete and malformed grade sets', async (context) =>
     server.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
-  const headers = { Cookie: '__Host-hso_session=' + token, 'content-type': 'application/json' };
+  const headers = { Cookie: '__Host-hso_session=' + token, Origin: baseUrl, 'content-type': 'application/json' };
   const incomplete = await fetch(baseUrl + '/api/dashboard/grades', {
     method: 'PUT', headers, body: JSON.stringify({ grades: [{ letter: 'A', percentage: '95', className: 'English' }] }),
   });
