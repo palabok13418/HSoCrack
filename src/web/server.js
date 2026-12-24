@@ -387,12 +387,15 @@ export function createWebServer({
   logger = console,
   lyricMixerService = null,
   activityArtworkService = null,
+  stateFile = null,
 } = {}) {
   const config = authConfiguration(env);
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const failedAttempts = new Map();
-  const activityStateFile = path.resolve(String(env.STATE_FILE || './data/state.json'));
+  const activityStateFile = path.resolve(String(stateFile || env.STATE_FILE || './data/state.json'));
+  let lastActivityPlaybackSignature = '';
+  logger.info?.('[activity] Shared playback state configured.');
   const activityLyrics = new Map();
   const activityArtwork = new Map();
   const activitySessions = new Map();
@@ -401,6 +404,25 @@ export function createWebServer({
     fetchImpl,
     musApiBaseUrl: env.MUS_API_BASE_URL || env.MUS_API_BASE || env.musaudio_api_base,
   });
+
+  function logActivityPlayback(snapshot) {
+    const signature = snapshot.playing && snapshot.track
+      ? 'playing:' + String(snapshot.track.id)
+      : 'idle:' + String(snapshot.sourceStatus || 'unknown');
+    if (signature === lastActivityPlaybackSignature) return;
+    lastActivityPlaybackSignature = signature;
+    if (snapshot.playing && snapshot.track) {
+      logger.info?.('[activity] Detected HSoCrack playback: ' +
+        String(snapshot.track.title || 'Unknown track').slice(0, 100) + ' — ' +
+        String(snapshot.track.artist || 'Unknown artist').slice(0, 100) + '.');
+    } else if (snapshot.sourceStatus === 'idle') {
+      logger.info?.('[activity] HSoCrack state is readable; no track is currently playing.');
+    } else {
+      logger.warn?.('[activity] Playback state unavailable (' +
+        String(snapshot.sourceStatus || 'unknown') +
+        '). The Activity and bot must use the same STATE_FILE.');
+    }
+  }
 
   function activitySession(request, mediaQueryToken = '') {
     // Native image/video elements cannot attach Authorization headers. Only the
@@ -812,6 +834,7 @@ export function createWebServer({
         return;
       }
       const snapshot = readActivityPlayback(activityStateFile);
+      logActivityPlayback(snapshot);
       if (!snapshot.playing || !snapshot.track) {
         sendJson(response, 200, snapshot);
         return;
