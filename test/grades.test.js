@@ -113,7 +113,10 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   const markup = await page.text();
   assert.match(markup, /id="grades-screenshots" type="file"[^>]*multiple/);
   assert.match(markup, /tesseract\.js@5/);
-  assert.match(markup, /id="grades-save"/);
+  assert.match(markup, /id="grades-save"\/);
+  assert.match(markup, /id="jupiter-connection-form"\/);
+  assert.match(markup, /Save encrypted login/);
+  assert.match(markup, /approved Jupiter integration/);
   assert.match(page.headers.get('content-security-policy'), /https:\/\/cdn\.jsdelivr\.net/);
 
   const scriptResponse = await fetch(baseUrl + '/assets/web/grades.js');
@@ -123,4 +126,11 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   assert.match(script, /parseOcrText/);
   assert.match(script, /Upload another screenshot/);
   assert.match(script, /method: 'PUT'/);
+
+  const jupiterResponse = await fetch(baseUrl + '/assets/web/jupiter.js');
+  assert.equal(jupiterResponse.status, 200);
+  const jupiterScript = await jupiterResponse.text();
+  assert.match(jupiterScript, /method: 'DELETE'/);
+  assert.match(jupiterScript, /passwordInput.value = ''/);
+  assert.match(jupiterScript, /credentials: 'same-origin'/);
 });
