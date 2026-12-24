@@ -65,6 +65,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /<h1 id="dashboard-greeting" data-name="Jordan">Good (Morning|Afternoon|Evening), Jordan<\/h1>/);
   assert.match(dashboard, /<strong class="dashboard-account-name">Dashboard Member<\/strong>/);
   assert.match(dashboard, /@dashboard-member/);
+  assert.match(dashboard, /\.dashboard-account-name\{display:block;width:100%;max-width:none;[^}]*text-align:right/);
+  assert.match(dashboard, /\.dashboard-account-username\{display:block;width:100%;[^}]*text-align:right/);
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
   assert.match(dashboard, /width:90\.4762%;max-width:none/);
