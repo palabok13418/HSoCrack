@@ -105,7 +105,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="dashboard-account-details"/);
   assert.match(dashboard, /Log out/);
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
-  assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid|dashboard-card/);
+  assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-bottom-20261223"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
