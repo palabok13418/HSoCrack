@@ -271,7 +271,7 @@ function page(user) {
 
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#101014"><title>Discord Sign In</title>' +
+    '<meta name="theme-color" content="#101014"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>Discord Sign In</title>' +
     '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
     '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{height:100vh;height:100dvh;min-height:0;display:grid;place-items:center;padding:0;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
@@ -338,7 +338,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member') {
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#0e1729"><title>Dashboard — HSoCrack</title>' +
+    '<meta name="theme-color" content="#0e1729"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>Dashboard — HSoCrack</title>' +
     styles + '</head><body class="dashboard-page">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
@@ -534,6 +534,7 @@ export function createWebServer({
   }
 
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
+  let faviconCache = { markup: '', fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
 
   async function getStocktonWeather() {
@@ -615,13 +616,54 @@ export function createWebServer({
     return botAvatarCache.pending;
   }
 
+  async function getFaviconMarkup() {
+    const cacheLifetimeMs = 60 * 60 * 1000;
+    if (faviconCache.fetchedAt && Date.now() - faviconCache.fetchedAt < cacheLifetimeMs) {
+      return faviconCache.markup;
+    }
+    if (faviconCache.pending) return faviconCache.pending;
+
+    faviconCache.pending = (async () => {
+      const iconUrl = await getBotAvatarUrl();
+      if (!iconUrl) throw new Error('The HSoCrack Discord application has no configured icon.');
+      const upstream = await fetchImpl(iconUrl, {
+        headers: { Accept: 'image/png,image/gif,image/jpeg,image/webp' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) throw new Error('Discord application icon returned HTTP ' + upstream.status + '.');
+      const imageType = String(upstream.headers.get('content-type') || '')
+        .split(';', 1)[0].trim().toLowerCase();
+      if (!['image/png', 'image/gif', 'image/jpeg', 'image/webp'].includes(imageType)) {
+        throw new Error('Discord application icon returned an unsupported image type.');
+      }
+      const imageBytes = Buffer.from(await upstream.arrayBuffer());
+      if (!imageBytes.length || imageBytes.length > 2 * 1024 * 1024) {
+        throw new Error('Discord application icon is empty or too large.');
+      }
+      const embeddedImage = 'data:' + imageType + ';base64,' + imageBytes.toString('base64');
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">' +
+        '<defs><clipPath id="hso-app-icon-mask"><rect width="128" height="128" rx="29"/></clipPath></defs>' +
+        '<rect width="128" height="128" rx="29" fill="#141824"/>' +
+        '<image href="' + embeddedImage + '" x="0" y="0" width="128" height="128" preserveAspectRatio="xMidYMid slice" clip-path="url(#hso-app-icon-mask)"/>' +
+        '</svg>';
+    })().then((markup) => {
+      faviconCache = { markup, fetchedAt: Date.now(), pending: null };
+      return markup;
+    }).catch((error) => {
+      logger.warn('[web] Could not build the rounded HSoCrack favicon: ' + String(error?.message || error).slice(0, 150));
+      faviconCache = { markup: '', fetchedAt: Date.now(), pending: null };
+      return '';
+    });
+    return faviconCache.pending;
+  }
+
   return createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('Strict-Transport-Security', 'max-age=31536000');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com https://discord.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: https://cdn.discordapp.com https://discord.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     let requestUrl;
     try {
       requestUrl = new URL(request.url || '/', 'http://localhost');
@@ -932,6 +974,28 @@ export function createWebServer({
         if (!response.headersSent) sendJson(response, 502, { ok: false, error: 'ARTWORK_PROXY_FAILED' });
         else response.destroy();
       }
+      return;
+    }
+
+    if (pathname === '/favicon.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const favicon = await getFaviconMarkup();
+      if (!favicon) {
+        response.writeHead(503, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end();
+        return;
+      }
+      response.writeHead(200, {
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Content-Length': Buffer.byteLength(favicon),
+        'Cache-Control': 'public, max-age=3600',
+      });
+      response.end(request.method === 'HEAD' ? undefined : favicon);
+      return;
+    }
+
+    if (pathname === '/favicon.svg' && request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Method not allowed');
       return;
     }
 
