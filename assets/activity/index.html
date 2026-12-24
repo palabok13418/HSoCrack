@@ -7,12 +7,15 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#121212">
   <title>HSoCrack — Now Playing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap">
   <link rel="stylesheet" href="/assets/activity/activity.css">
   <script type="module" src="/assets/activity/activity.js"></script>
 </head>
 <body data-client-id="1582977609359294616">
   <div class="mesh-backdrop" id="mesh-backdrop" aria-hidden="true"></div>
-  <main class="full-screen-player" id="full-screen-player" aria-label="Now Playing">
+  <main class="full-screen-player" id="full-screen-player" data-full-screen aria-label="Now Playing">
     <div class="player-layout" id="player-layout">
       <section class="player-column" aria-label="Currently playing">
         <div class="artwork-slot">
@@ -50,7 +53,12 @@
         </div>
       </section>
     </div>
-    <div class="empty-state" id="empty-state" hidden>Nothing playing right now</div>
+    <div class="empty-state" id="empty-state" role="status" aria-live="polite" hidden>
+      <div class="empty-state-content">
+        <strong id="empty-title">Connecting to Discord</strong>
+        <span id="empty-detail"></span>
+      </div>
+    </div>
   </main>
 </body>
 </html>
