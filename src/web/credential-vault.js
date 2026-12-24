@@ -18,7 +18,7 @@ function decodeKey(value) {
 
 function accountAad(discordId) {
   const id = String(discordId || '');
-  if (!/^\\d{15,25}$/.test(id)) throw new Error('A valid Discord account ID is required.');
+  if (!/^\d{15,25}$/.test(id)) throw new Error('A valid Discord account ID is required.');
   return Buffer.from('hsocrack:jupiter-credentials:v1:' + id, 'utf8');
 }
 
