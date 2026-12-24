@@ -117,6 +117,7 @@ test('serves the local screenshot-grade editor and OCR browser module', async (c
   assert.match(markup, /id="jupiter-connection-form"/);
   assert.match(markup, /Jupiter Ed/);
   assert.match(markup, /id="manage-account-overlay" hidden/);
+  assert.match(markup, /https:\/\/login\.jupitered\.com\/media\/icon_jupiter_32\.png/);
   assert.match(markup, /id="account-panel-connections"/);
   assert.match(markup, /id="jupiter-check"/);
   assert.match(markup, /id="jupiter-school"/);

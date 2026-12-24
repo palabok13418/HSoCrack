@@ -1,4 +1,7 @@
-const trigger = document.getElementById('dashboard-account-trigger');
+const trigger = document.getElementById('manage-account-trigger');
+const avatarAccount = document.getElementById('dashboard-account');
+const avatarTrigger = document.getElementById('dashboard-account-trigger');
+const avatarMenu = document.getElementById('dashboard-account-details');
 const overlay = document.getElementById('manage-account-overlay');
 const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
@@ -45,6 +48,23 @@ function closeAccountOverlay() {
 
 trigger?.addEventListener('click', openAccountOverlay);
 closeButton?.addEventListener('click', closeAccountOverlay);
+
+function setAvatarMenuOpen(open) {
+  if (!avatarAccount || !avatarTrigger || !avatarMenu) return;
+  avatarAccount.classList.toggle('is-open', open);
+  avatarAccount.dataset.open = String(open);
+  avatarTrigger.setAttribute('aria-expanded', String(open));
+  avatarMenu.setAttribute('aria-hidden', String(!open));
+}
+
+avatarTrigger?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setAvatarMenuOpen(avatarAccount?.dataset.open !== 'true');
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (avatarAccount && !avatarAccount.contains(event.target)) setAvatarMenuOpen(false);
+});
 overlay?.addEventListener('click', (event) => {
   if (event.target?.matches?.('[data-account-close]')) closeAccountOverlay();
 });
@@ -63,13 +83,18 @@ for (const tab of tabs) {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (!overlay || overlay.hidden) return;
   if (event.key === 'Escape') {
-    event.preventDefault();
-    closeAccountOverlay();
+    if (overlay && !overlay.hidden) {
+      event.preventDefault();
+      closeAccountOverlay();
+    } else if (avatarAccount?.dataset.open === 'true') {
+      event.preventDefault();
+      setAvatarMenuOpen(false);
+      avatarTrigger?.focus();
+    }
     return;
   }
-  if (event.key !== 'Tab') return;
+  if (!overlay || overlay.hidden || event.key !== 'Tab') return;
   const focusable = [...overlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')]
     .filter((element) => !element.closest('[hidden]'));
   if (!focusable.length) return;
@@ -94,4 +119,5 @@ window.addEventListener('hso:jupiter-connection', (event) => {
 window.addEventListener('pagehide', () => {
   document.body.classList.remove('account-overlay-open');
   if (dashboardShell) dashboardShell.inert = false;
+  setAvatarMenuOpen(false);
 }, { once: true });

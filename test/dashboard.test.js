@@ -113,10 +113,17 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
+  assert.match(dashboard, /id="dashboard-account-card"/);
+  assert.match(dashboard, /id="manage-account-trigger"/);
   assert.match(dashboard, /src="icons\/settings-linear\.svg/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
+  assert.match(dashboard, /aria-controls="dashboard-account-details"/);
   assert.match(dashboard, /aria-haspopup="dialog"/);
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
+  const topbarMarkup = dashboard.slice(dashboard.indexOf('<header class="dashboard-topbar"'), dashboard.indexOf('</header>'));
+  assert.match(topbarMarkup, /dashboard-account-trigger/);
+  assert.doesNotMatch(topbarMarkup, /manage-account-trigger|settings-linear\.svg/);
+  assert.match(dashboard, /id="dashboard-account-card-title">Account<\/h2>/);
   assert.match(dashboard, /id="account-panel-details"/);
   assert.match(dashboard, /id="account-panel-connections"/);
   assert.match(dashboard, /Log out/);
@@ -126,6 +133,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
   assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-overlay-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
 
 test('serves the Manage account module and icons-d2 SVG assets', async (context) => {
