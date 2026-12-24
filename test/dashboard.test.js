@@ -75,8 +75,17 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   const overlayStart = dashboard.indexOf('id="manage-account-overlay"');
   const overlayEnd = dashboard.indexOf('<script src=', overlayStart);
   const accountCenter = dashboard.slice(overlayStart, overlayEnd);
-  assert.doesNotMatch(accountCenter, /HSOCRACK · PERSONAL SPACE|Your profile, sign-in security, and connected services\\.|YOUR SETTINGS|Your account data stays private to your account\\.|Sign out all sessions|Log out/);
-  assert.doesNotMatch(accountCenter, /jupiter-edit|Update login details|Defaults to Edison High School in Stockton, California/);
+  for (const removedText of [
+    'HSOCRACK · PERSONAL SPACE',
+    'Your profile, sign-in security, and connected services.',
+    'YOUR SETTINGS',
+    'Your account data stays private to your account.',
+    'Sign out all sessions',
+    'Log out',
+    'jupiter-edit',
+    'Update login details',
+    'Defaults to Edison High School in Stockton, California',
+  ]) assert.equal(accountCenter.includes(removedText), false, removedText);
   assert.match(accountCenter, /id="jupiter-save"[^>]*>Save Jupiter connection/);
   assert.match(dashboard, /Account Details/);
   assert.match(dashboard, /Connections/);
@@ -145,7 +154,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="account-panel-details"/);
   assert.match(dashboard, /id="account-panel-connections"/);
   assert.match(dashboard, /Account Center/);
-  assert.match(dashboard, /account-modal-nav-label/);
+  assert.doesNotMatch(dashboard, /account-modal-nav-label|YOUR SETTINGS/);
   assert.ok(dashboard.includes('grid-template-columns:minmax(0,1fr) minmax(0,4fr)'));
   assert.ok(dashboard.includes('backdrop-filter:blur(8px) saturate(128%) brightness(.82)'));
   assert.ok(dashboard.includes('transition-delay:.17s'));
