@@ -4,7 +4,6 @@ const avatarTrigger = document.getElementById('dashboard-account-trigger');
 const avatarMenu = document.getElementById('dashboard-account-details');
 const overlay = document.getElementById('manage-account-overlay');
 const modal = overlay?.querySelector('.account-modal');
-const backdrop = overlay?.querySelector('.account-overlay-backdrop');
 const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
 const panels = [...document.querySelectorAll('[data-account-panel]')];
@@ -36,6 +35,7 @@ function restoreDashboardAfterOverlay() {
   overlay.hidden = true;
   overlay.setAttribute('aria-hidden', 'true');
   overlay.classList.remove('is-open', 'is-closing');
+  document.documentElement.classList.remove('account-overlay-open');
   document.documentElement.classList.remove('account-overlay-open');
   document.body.classList.remove('account-overlay-open');
   if (dashboardShell) {
