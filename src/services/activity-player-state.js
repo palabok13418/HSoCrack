@@ -51,8 +51,9 @@ function trackArtwork(track) {
   return '';
 }
 
-export function noActivityPlayback(now = Date.now()) {
+export function noActivityPlayback(now = Date.now(), sourceStatus = 'idle') {
   return {
+    sourceStatus,
     ok: true,
     playing: false,
     status: 'idle',
@@ -66,13 +67,13 @@ export function noActivityPlayback(now = Date.now()) {
 
 export function buildActivityPlayback(state, now = Date.now()) {
   const current = state?.current;
-  if (!current || typeof current !== 'object') return noActivityPlayback(now);
+  if (!current || typeof current !== 'object') return noActivityPlayback(now, 'idle');
 
   const title = firstText(current.title, current.name, current.trackName);
   const artist = artistText(current);
   const id = firstText(current.id, current.videoId, current.trackId, current.uri) ||
     [title, artist].filter(Boolean).join('|');
-  if (!id || (!title && !artist)) return noActivityPlayback(now);
+  if (!id || (!title && !artist)) return noActivityPlayback(now, 'track_metadata_unavailable');
 
   const durationMs = durationMilliseconds(current);
   const pausedAt = Number(state.currentPausedAt) || 0;
@@ -87,6 +88,7 @@ export function buildActivityPlayback(state, now = Date.now()) {
   if (durationMs > 0) positionMs = Math.min(positionMs, durationMs);
 
   return {
+    sourceStatus: 'playing',
     ok: true,
     playing: true,
     status: pausedAt > 0 ? 'paused' : startedAt > 0 ? 'playing' : 'loading',
@@ -111,10 +113,11 @@ export function readActivityPlayback(stateFile, now = Date.now()) {
   const resolved = path.resolve(String(stateFile || './data/state.json'));
   try {
     const stats = fs.statSync(resolved);
-    if (!stats.isFile() || stats.size > 5 * 1024 * 1024) return noActivityPlayback(now);
+    if (!stats.isFile()) return noActivityPlayback(now, 'state_file_unavailable');
+    if (stats.size > 5 * 1024 * 1024) return noActivityPlayback(now, 'state_file_too_large');
     const parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'));
     return buildActivityPlayback(parsed, now);
-  } catch {
-    return noActivityPlayback(now);
+  } catch (error) {
+    return noActivityPlayback(now, error?.code === 'ENOENT' ? 'state_file_missing' : 'state_file_unreadable');
   }
 }
