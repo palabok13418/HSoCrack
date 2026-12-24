@@ -36,6 +36,7 @@ function restoreDashboardAfterOverlay() {
   overlay.hidden = true;
   overlay.setAttribute('aria-hidden', 'true');
   overlay.classList.remove('is-open', 'is-closing');
+  document.documentElement.classList.remove('account-overlay-open');
   document.body.classList.remove('account-overlay-open');
   if (dashboardShell) {
     dashboardShell.inert = false;
@@ -58,6 +59,7 @@ function openAccountOverlay() {
   overlay.hidden = false;
   overlay.setAttribute('aria-hidden', 'false');
   overlay.classList.remove('is-closing', 'is-open');
+  document.documentElement.classList.add('account-overlay-open');
   document.body.classList.add('account-overlay-open');
   trigger.setAttribute('aria-expanded', 'true');
   if (dashboardShell) {

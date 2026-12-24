@@ -166,6 +166,8 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   const moduleSource = await moduleResponse.text();
   assert.match(moduleSource, /manage-account-overlay/);
   assert.match(moduleSource, /account-overlay-open/);
+  assert.match(moduleSource, /document\.documentElement\.classList\.add/);
+  assert.match(moduleSource, /document\.documentElement\.classList\.remove/);
   assert.match(moduleSource, /is-closing/);
   assert.match(moduleSource, /requestAnimationFrame/);
   assert.match(moduleSource, /520/);
