@@ -21,6 +21,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     discordId: '78901234567890123',
     username: 'dashboard-member',
     globalName: 'Dashboard Member',
+    email: 'dashboard-member@example.com',
+    emailVerified: true,
     avatarUrl: 'https://cdn.discordapp.com/avatars/78901234567890123/member-icon.png?size=128',
   };
   const sessionToken = 'dashboard-test-session-token';
@@ -103,7 +105,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
-  assert.ok(dashboard.includes("heatwave.js?v=dashboard-bottom-20261223"));
+  assert.ok(dashboard.includes("heatwave.js?v=dashboard-20261224-account-overlay"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
@@ -111,7 +113,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden"));
   assert.match(dashboard, /feTurbulence/);
   assert.match(dashboard, /feDisplacementMap/);
-  assert.match(dashboard, /<svg viewBox="0 0 24 24"/);
+  assert.match(dashboard, /icons\/settings-linear\.svg/);
   assert.match(dashboard, /id="dashboard-account-trigger"/);
   assert.match(dashboard, /aria-haspopup="dialog"/);
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
@@ -143,7 +145,7 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(await iconResponse.text(), /<svg/);
 });
 
-test('serves the Heatwave and account-menu browser module', async (context) => {
+test('serves the Heatwave background and greeting module', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-heatwave-asset-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const server = createWebServer({ env: {}, store });
@@ -161,12 +163,9 @@ test('serves the Heatwave and account-menu browser module', async (context) => {
   assert.match(script, /#243440/);
   assert.match(script, /#F2B866/);
   assert.match(script, /initializeDashboardControls/);
-  assert.match(script, /aria-expanded/);
-  assert.match(script, /Escape/);
-  assert.match(script, /requestAnimationFrame\(renderGlare\)/);
-  assert.match(script, /targetX - surface.currentX/);
-  assert.match(script, /is-rippling/);
-  assert.match(script, /liquid-displacement/);
+  assert.match(script, /stocktonGreeting/);
+  assert.match(script, /setInterval/);
+  assert.doesNotMatch(script, /dashboard-account-details|is-rippling/);
   assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));
   assert.ok(script.includes("height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);"));
   assert.ok(script.includes("window.addEventListener('resize', resize, { passive: true });"));
