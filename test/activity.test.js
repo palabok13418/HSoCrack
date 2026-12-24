@@ -217,7 +217,7 @@ test('serves the Activity inside Discord and authenticates guild members before 
   assert.match(await appJs.text(), /new DiscordSDK/);
   const activityCss = await fetch(baseUrl + '/assets/activity/activity.css');
   assert.equal(activityCss.status, 200);
-  assert.match(await activityCss.text(), /--art: min\\(32vw, calc\\(100dvh - 330px\\), 720px\\)/);
+  assert.ok((await activityCss.text()).includes('--art: min(32vw, calc(100dvh - 330px), 720px)'));
   const meshJs = await fetch(baseUrl + '/assets/activity/mesh-backdrop.js');
   assert.equal(meshJs.status, 200);
   assert.match(await meshJs.text(), /const FRAGMENT =/);
