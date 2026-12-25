@@ -118,3 +118,24 @@ test('Kravn uses the authenticated Cloudflare origin for Discord OAuth PKCE', as
   assert.equal(authorization.origin, 'https://discord.com');
   assert.equal(authorization.searchParams.get('redirect_uri'), publicOrigin);
 });
+
+
+test('Cloudflare Worker pins scheme-relative request paths to the Kravn host', async (context) => {
+  const originalFetch = globalThis.fetch;
+  let capturedRequest;
+  globalThis.fetch = async (request) => {
+    capturedRequest = request;
+    return new Response('ok', { status: 200 });
+  };
+  context.after(() => { globalThis.fetch = originalFetch; });
+
+  const path = '//attacker.example/path';
+  const response = await cloudflareWorker.fetch(new Request(publicOrigin + path), {
+    HSOCRACK_PROXY_SECRET: secret,
+    BACKEND_ORIGIN: backendOrigin,
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(new URL(capturedRequest.url).origin, backendOrigin);
+  assert.equal(new URL(capturedRequest.url).pathname, path);
+});

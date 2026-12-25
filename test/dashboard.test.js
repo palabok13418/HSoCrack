@@ -153,7 +153,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(geometryRules, /data-hso-theme="y2k"[^]*?border-radius:12px!important/);
   assert.match(geometryRules, /legacy account-detail-card highlight had a hard-coded 18px radius/);
   for (const theme of ['fluent', 'cyberpunk', 'retro-terminal', 'aqua', 'y2k']) {
-    assert.match(geometryRules, new RegExp('data-hso-theme="' + theme + '" \\.account-detail-card::before'));
+    assert.match(geometryRules, new RegExp('data-hso-theme="' + theme + '"\\] \\.account-detail-card::before'));
   }
   assert.match(geometryRules, /account-detail-card::after[^]*?border-radius:inherit!important/);
   assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:50%!important/);
