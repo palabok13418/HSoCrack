@@ -122,7 +122,7 @@ The login page keeps its original layout and styling; only the Discord login but
 
 ### Grades and private Jupiter checks
 
-The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use Lightpanda headless browser context; browser automation is not launched when the music bot starts. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available. Lightpanda is an optional runtime dependency; if the host cannot install it, manual and screenshot entry continue to work.
+The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use Lightpanda headless browser context; browser automation is not launched when the music bot starts. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available. Lightpanda is an opt-in runtime dependency and is not installed by the default Kravn setup. Run `npm run install:jupiter-browser` only when automated Jupiter checks are needed; manual and screenshot entry continue to work without it.
 
 ### Account sign-in and profiles
 
@@ -157,8 +157,8 @@ The current listener serves the member-space page and `/healthz`. First-time Dis
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).
-- Local voice recognition is optional. It requires the `sherpa-onnx-node` native package and the small Vosk ONNX model; these are not installed by the base Kravn setup.
-- The `assets/automix/model_beat_this_final0_q8.onnx` model and optional `onnxruntime-node` native runtime for CPU beat/downbeat detection. If the native runtime is unavailable on a host, AutoMix reports that state and ordinary playback continues.
+- Local voice recognition is optional. It requires the `sherpa-onnx-node` native package and the small Vosk ONNX model; neither is installed by the base Kravn setup. Run `npm run install:voice-runtime` and `npm run model:download` only when enabling voice commands.
+- The `assets/automix/model_beat_this_final0_q8.onnx` model and opt-in `onnxruntime-node` native runtime for CPU beat/downbeat detection. Run `npm run install:automix-runtime` before setting `AUTOMIX_ENABLED=true`; without it, AutoMix reports that the runtime is unavailable and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
 1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, or `HSoCrack-Kravn.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Kravn, upload that private file through the Files tab or configure its values in the panel.
@@ -199,7 +199,7 @@ At startup, HSoCrack verifies the local `ffmpeg-static` executable and retries t
 
 HSoCrack is a Node.js-only project. On Kravn, select **Node.js 24**, deploy the public GitHub repository from the `main` branch, and let Kravn install the `package.json` dependencies. The package main entry is `scripts/start.js`, and the configured start command is `npm start`. Do not upload `node_modules`.
 
-Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. Normal music playback, BitChord parties, slash commands, and synced `/lyrics` do not depend on either feature. Turn the optional ONNX/voice features on only after checking the panel's resource monitor.
+Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. The Lightpanda/Puppeteer browser runtime and the AutoMix ONNX runtime are also excluded from the default dependency install. Normal music playback, BitChord parties, slash commands, synced `/lyrics`, and manual/screenshot grade entry remain available. Install optional runtimes only when their features are needed and after checking the panel's resource monitor.
 
 See [the Kravn deployment guide](deploy/KRAVN.md) for the exact startup settings and environment variables.
 
