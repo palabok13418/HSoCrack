@@ -1240,4 +1240,21 @@ body.dashboard-page[data-hso-theme="liquid-glass"] summary:focus-visible{
   }
 }
 
+
+/* Dual-engine Liquid Glass port: keep the upstream YB WebGL canvas visible
+   between each glass surface's material and its live DOM content. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{isolation:isolate}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar > canvas,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal > canvas{
+  border-radius:inherit;
+  pointer-events:none!important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar{
+  background:linear-gradient(145deg,rgba(238,246,255,.18),rgba(160,188,226,.075) 44%,rgba(14,26,45,.36));
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
+  background:linear-gradient(145deg,rgba(238,246,255,.18),rgba(160,188,226,.08) 44%,rgba(14,26,45,.43));
+}
+
 `;

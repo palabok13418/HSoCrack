@@ -64,14 +64,21 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   });
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
-  assert.match(dashboard, /liquid-glass-ui\.js\?v=liquid-glass-optics-20261225/);
-  const liquidGlassEngineResponse = await fetch(baseUrl + '/assets/web/liquid-glass.js');
-  assert.equal(liquidGlassEngineResponse.status, 200);
-  assert.match(liquidGlassEngineResponse.headers.get('content-type') || '', /javascript/);
-  assert.match(await liquidGlassEngineResponse.text(), /export function createGlass/);
-  const liquidGlassUiResponse = await fetch(baseUrl + '/assets/web/liquid-glass-ui.js');
-  assert.equal(liquidGlassUiResponse.status, 200);
-  assert.match(await liquidGlassUiResponse.text(), /mode: 'backdrop'/);
+  assert.match(dashboard, /liquid-glass-ui\.js\?v=liquid-glass-dual-engine-20261225/);
+  assert.match(dashboard, /data-hso-theme="liquid-glass"/);
+  const liquidGlassAssets = [
+    ['/assets/web/liquid-glass.js', /export function createGlass/],
+    ['/assets/web/liquid-glass-components.js', /customElements/],
+    ['/assets/web/liquid-glass-webgl-renderer.js', /createGlassRenderer/],
+    ['/assets/web/liquid-glass-webgl.js', /LiquidGlass/],
+    ['/assets/web/liquid-glass-ui.js', /LiquidGlass/],
+  ];
+  for (const [assetPath, contentPattern] of liquidGlassAssets) {
+    const assetResponse = await fetch(baseUrl + assetPath);
+    assert.equal(assetResponse.status, 200, assetPath);
+    assert.match(assetResponse.headers.get('content-type') || '', /javascript/);
+    assert.match(await assetResponse.text(), contentPattern, assetPath);
+  }
 
   assert.match(dashboard, /<title>HSoCrack<\/title>/);
   assert.match(dashboard, /id="heatwave-canvas"/);

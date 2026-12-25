@@ -892,7 +892,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/liquid-glass-ui.js?v=liquid-glass-optics-20261225"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/liquid-glass-ui.js?v=liquid-glass-dual-engine-20261225"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -2045,7 +2045,7 @@ export function createWebServer({
       const accountScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'account.js');
       try {
         const stats = fs.statSync(accountScriptFile);
-        if (!stats.isFile() || stats.size > 64 * 1024) throw new Error('Invalid account script.');
+        if (!stats.isFile() || stats.size > 1024 * 1024) throw new Error('Invalid account script.');
         response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': stats.size, 'Cache-Control': 'no-cache' });
         if (request.method === 'HEAD') response.end();
         else fs.createReadStream(accountScriptFile).pipe(response);
@@ -2057,7 +2057,10 @@ export function createWebServer({
     }
 
     const liquidGlassAssets = new Map([
-      ['/assets/web/liquid-glass.js', { file: 'liquid-glass.js', label: 'Liquid Glass optics engine' }],
+      ['/assets/web/liquid-glass.js', { file: 'liquid-glass.js', label: 'gentpan Liquid Glass SVG engine' }],
+      ['/assets/web/liquid-glass-components.js', { file: 'liquid-glass-components.js', label: 'gentpan Liquid Glass components' }],
+      ['/assets/web/liquid-glass-webgl-renderer.js', { file: 'liquid-glass-webgl-renderer.js', label: 'gentpan Liquid Glass WebGL media renderer' }],
+      ['/assets/web/liquid-glass-webgl.js', { file: 'liquid-glass-webgl.js', label: 'ybouane LiquidGlass WebGL engine' }],
       ['/assets/web/liquid-glass-ui.js', { file: 'liquid-glass-ui.js', label: 'Liquid Glass dashboard integration' }],
     ]);
     if (liquidGlassAssets.has(pathname)) {

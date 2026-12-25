@@ -1,48 +1,64 @@
-# HSoCrack Liquid Glass — implementation and research notes
+# HSoCrack Liquid Glass — dual upstream engine port
 
-## Reference implementations studied
+Liquid Glass is HSoCrack's default dashboard appearance. The default is set in both server-rendered dashboard markup and `assets/web/account.js` (`DEFAULT_APPEARANCE.theme = 'liquid-glass'`). It is powered by two actual upstream engine ports, not a CSS imitation or a design-only adaptation.
 
-### 1. gentpan/liquidglass
+## Port 1 — gentpan/liquidglass
 
-Repository: https://github.com/gentpan/liquidglass
+Upstream: https://github.com/gentpan/liquidglass  
+Upstream tree: `d5db099ef00828496aa2733e4f35542c05a0b1f8`  
+Optics source blob: `cfc3bcf518ef8985bfd9e673ec15cf7dee7e9b66`
 
-The implementation uses a runtime-generated displacement map and an SVG filter graph. The map encodes horizontal/vertical displacement in the red and green channels, a rim-light signal in blue, and shape coverage in alpha. The optical profile is calculated from rounded-rectangle distance, bezel depth, curvature, and index of refraction. The engine caches maps, decodes image data before attaching it to the SVG filter, and adjusts displacement scaling for Blink, WebKit, and Gecko.
+Ported files:
+- `assets/web/liquid-glass.js` — upstream SVG displacement-map optics engine (`createGlass`, `createSpring`, `renderLensMap`, `DEFAULTS`, browser-engine detection and map caching).
+- `assets/web/liquid-glass-components.js` — upstream Web Component library and registrations (`lg-switch`, `lg-slider`, `lg-segmented`, `lg-button`, `lg-panel`, `lg-navbar`, `lg-menubar`, `lg-menu`, `lg-toast`, `lg-dock`, `lg-lens`).
+- `assets/web/liquid-glass-webgl-renderer.js` — upstream WebGL lens renderer for canvas/video surfaces.
+- `assets/web/LICENSE-liquidglass.txt` — upstream MIT license text.
 
-HSoCrack vendors the repository's dependency-free \`lib/liquid-glass.js\` engine under its MIT license. HSoCrack uses its \`mode: 'backdrop'\` path for the dashboard toolbar, account popover, and Account Center. In Blink (Chrome/Edge) the library applies the SVG filter through \`backdrop-filter: url(#...)\`, giving genuine backdrop refraction. WebKit and Gecko use the library's documented frosted \`backdrop-filter\` fallback. This browser split is intentional; the implementation does not claim identical refraction where the engine does not provide it.
+The core implementation is vendored from upstream without an HSoCrack rewrite. Its arbitrary-page-backdrop mode uses SVG `backdrop-filter: url(...)` for Blink/Chromium. The upstream library supplies a CSS blur fallback on WebKit and Gecko for that specific mode. Its content-filter mode and dedicated video/canvas renderer cover other use cases.
 
-Relevant source: \`lib/liquid-glass.js\`, \`skill/liquid-glass-web/references/optics.md\`, \`patterns.md\` §D, and \`browser-quirks.md\`.
+## Port 2 — ybouane/liquidglass
 
-### 2. ybouane/liquidglass
+Upstream: https://github.com/ybouane/liquidglass  
+Upstream tree: `59af227103795f06421a96e2c7d3dceb081decd2`  
+Package: `@ybouane/liquidglass@1.0.3` (upstream package metadata and README declare MIT).
 
-Repository: https://github.com/ybouane/liquidglass
+Ported TypeScript sources:
+- `assets/web/liquid-glass-ybouane/src/index.ts`
+- `assets/web/liquid-glass-ybouane/src/LiquidGlass.ts`
+- `assets/web/liquid-glass-ybouane/src/GlassRenderer.ts`
+- `assets/web/liquid-glass-ybouane/src/HtmlCapture.ts`
+- `assets/web/liquid-glass-ybouane/src/defaults.ts`
+- `assets/web/liquid-glass-ybouane/src/shaders.ts`
 
-This project takes a WebGL route: it captures DOM content into cached canvases, crops local regions behind each glass panel, performs separable Gaussian blur passes, then applies a fragment shader with biconvex refraction, chromatic aberration, Fresnel reflection, specular lighting, a rim stroke, and drop shadow. Its shader defaults and shape model were used as a second optical reference.
+The browser bundle is built locally to `assets/web/liquid-glass-webgl.js` by `scripts/build-liquid-glass.mjs` during `postinstall`. It bundles the upstream shader renderer and `html-to-image` dependency with esbuild; no runtime CDN import is needed. The source is retained in the repository so the browser bundle can be rebuilt from the vendored code.
 
-HSoCrack borrows the restrained optical vocabulary—an index of refraction around 1.5, low chromatic separation, controlled edge highlights, a curved bezel, and a small amount of frost—but does not run its full capture-and-WebGL frame loop. The dashboard contains dynamic ReactBits canvases and animated UI; continuously rasterising the DOM would add significant work and resource cost for three small surfaces. The vendored SVG engine instead computes each lens map once per shape and only changes displacement scale during the short open/close spring.
+The engine captures DOM siblings into cached canvases, composites them with a WebGL shader, and renders refractive panels with chromatic aberration, Fresnel, specular and rim lighting, bevel, tint and shadow controls. It tracks dirty content and avoids repeating full capture work on idle frames. Its glass elements must be direct children of their capture root.
 
-Relevant source: \`src/HtmlCapture.ts\`, \`src/GlassRenderer.ts\`, \`src/shaders.ts\`, and \`src/defaults.ts\`.
+### HSoCrack integration
 
-## HSoCrack material system
+- **Dashboard top bar:** YB WebGL engine; root is `.dashboard-shell`, and `#dashboard-topbar` is its direct child.
+- **Account Center:** YB WebGL engine; root is `#manage-account-overlay`, and `.account-modal` is its direct child. The WebGL instance is created only while the overlay is open and destroyed when it closes.
+- **Account popover:** gentpan's SVG `createGlass` backdrop lens, with the upstream fallback mode for browsers that do not support SVG-backed backdrop filters.
+- **Components and media:** gentpan's component module is loaded locally and registers the complete upstream `lg-*` component set. Its canvas/video helper is exposed through `window.HSoLiquidGlassEngines.createGlassRenderer`.
 
-| UI surface | Material | Reason |
-|---|---|---|
-| Dashboard toolbar | Regular refractive glass | Floating navigation over the dynamic page background |
-| Discord account popover | Denser regular glass | Small text and account actions need stronger tint |
-| Account Center modal | Large refractive glass sheet | A single floating functional surface |
-| Account detail cards, forms, grades, settings | Solid content/control surfaces | Information stays legible; glass is not spread across every card |
+Only the `liquid-glass` appearance enables these engines. Selecting another dashboard theme tears them down and leaves the selected theme's styles untouched. The stored default remains Liquid Glass.
 
-The first library's map defaults are tuned per shape: the toolbar uses a broad glass rod profile, while the popover and modal use curved rounded lenses. The second library's shader design informed the small amount of chromatic edge separation and the stronger highlight at the rim. A pointer-following highlight is decorative; the spring increases refraction only while the popover or modal is being presented.
+### Small HSoCrack compatibility patches to the YB port
+
+The upstream source is preserved with two narrowly scoped dashboard integration changes:
+1. The source no longer sets `user-select: none` on its entire capture root, which would otherwise prevent text selection across the dashboard.
+2. Its glass-subtree mutation observer also watches visibility and state attributes (`class`, `style`, `hidden`, `aria-hidden`, `aria-selected`, `aria-expanded`) so tab changes and visibility states are re-captured rather than leaving stale pixels.
+
+An additional adapter observer invalidates only the affected sibling capture when content outside the glass surface changes. This keeps YB's cached scene accurate without changing its rendering pipeline.
 
 ## Browser and accessibility behavior
 
-- Blink (Chrome/Edge): genuine SVG-filter backdrop refraction from the vendored engine.
-- WebKit and Gecko: the source engine's deliberate CSS blur/saturation fallback for arbitrary page backdrops.
-- No CDN, npm dependency, WebGL render loop, or page-wide DOM capture is added.
-- \`prefers-reduced-transparency\`: opaque surfaces, no backdrop refraction.
-- \`prefers-reduced-motion\`: the source spring settles immediately and CSS transitions are removed.
-- \`prefers-contrast: more\`: stronger edges and focus outlines.
-- Glass is confined to three floating surfaces. Dashboard cards and the content layer remain solid.
+- YB's WebGL renderer requires WebGL 1.0 and canvas capture support. If WebGL is unavailable, the dashboard falls back to the gentpan backdrop lens and its browser-appropriate CSS fallback.
+- Gentpan's arbitrary-backdrop SVG filter mode is refractive in Chromium. Safari/WebKit and Firefox/Gecko use the explicit frosted CSS fallback for that mode. This browser distinction is an upstream capability limitation.
+- `prefers-reduced-transparency: reduce` tears down both engines and uses opaque dashboard surfaces.
+- `prefers-reduced-motion: reduce` disables spring motion for the account popover; YB surfaces are not configured for dragging.
+- Increased-contrast styles strengthen edge and focus treatment.
 
-## Upstream license
+## Upstream attribution
 
-The refraction engine is copied from gentpan/liquidglass and is distributed under its MIT license. The full license is included at \`assets/web/LICENSE-liquidglass.txt\`. The ybouane repository was studied as a design/optics reference; its WebGL implementation is not vendored.
+The upstream repositories, source files and license information are listed in `THIRD_PARTY_NOTICES.md`. Gentpan's repository includes its MIT license file. The YB repository's package metadata and README declare MIT; the inspected repository tree did not contain a separate `LICENSE` file, so the included notice records that declared license basis rather than claiming to copy a missing file.

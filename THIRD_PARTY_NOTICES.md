@@ -118,3 +118,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+## gentpan/liquidglass
+
+The HSoCrack browser dashboard vendors the upstream MIT-licensed Liquid Glass optics engine, Web Components and WebGL media renderer from https://github.com/gentpan/liquidglass.
+
+Upstream tree: `d5db099ef00828496aa2733e4f35542c05a0b1f8`
+
+Ported source files: `lib/liquid-glass.js`, `lib/components.js`, and `lib/glass-webgl.js`. The upstream `LICENSE` is included as `assets/web/LICENSE-liquidglass.txt`.
+
+## ybouane/liquidglass
+
+The HSoCrack browser dashboard ports the TypeScript/WebGL LiquidGlass engine from https://github.com/ybouane/liquidglass, package `@ybouane/liquidglass@1.0.3`.
+
+Upstream tree: `59af227103795f06421a96e2c7d3dceb081decd2`
+
+Ported source files: `src/index.ts`, `src/LiquidGlass.ts`, `src/GlassRenderer.ts`, `src/HtmlCapture.ts`, `src/defaults.ts`, and `src/shaders.ts`. The upstream package metadata and README declare the package MIT-licensed. The inspected repository tree did not include a separate LICENSE file; the included `assets/web/LICENSE-liquidglass-ybouane.txt` records that declared license and attribution. The build uses `html-to-image` and esbuild at fixed versions.
