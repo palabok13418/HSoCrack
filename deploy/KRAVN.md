@@ -14,6 +14,8 @@ HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not
 
 Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
 
+To keep the 1 GB disk limit usable, the default install excludes feature-only browser and ONNX runtimes. They remain available as explicit opt-ins: `npm run install:jupiter-browser` installs Lightpanda + Puppeteer for automated Jupiter checks; `npm run install:automix-runtime` installs ONNX Runtime for AutoMix; and `npm run install:voice-runtime` installs the voice recognizer binding. Do not install these unless you plan to use the corresponding feature. After an install has completed, `npm run storage:clean-cache` clears npm's downloaded-package cache; it does not remove HSoCrack data or configuration.
+
 ## Required environment
 
 Upload the private environment file in the same root folder as `package.json` for the remaining settings, or use the private environment settings in the panel. HSoCrack automatically recognizes `.env`, `env`, and `HSoCrack-Kravn.env`. To choose another filename, set `DOTENV_CONFIG_PATH` to that path. Never commit the real bot token, GitHub read token, or private addon URL to GitHub.
@@ -54,7 +56,7 @@ Music playback, the Discord slash commands, BitChord party hosting/relay, and th
 
 AutoMix uses local ONNX beat analysis and FFmpeg transition processing. Voice control uses a local Vosk ONNX model and the Node.js `sherpa-onnx-node` native binding. Both can add memory and CPU load. Enable them only after watching Kravn's resource monitor while the bot is actively playing music.
 
-To enable voice control later, install/download the Vosk model from the console with `npm run model:download`, then set `VOICE_COMMANDS_ENABLED=true`. To enable AutoMix, set `AUTOMIX_ENABLED=true`. Restart the bot after changing environment variables.
+To enable voice control later, first run `npm run install:voice-runtime`, then download the Vosk model with `npm run model:download` and set `VOICE_COMMANDS_ENABLED=true`. To enable AutoMix, first run `npm run install:automix-runtime`, then set `AUTOMIX_ENABLED=true`. For automated Jupiter checks, run `npm run install:jupiter-browser`; screenshot import and manual grade entry do not need it. Restart the bot after changing environment variables.
 
 ## Deploy and verify
 
