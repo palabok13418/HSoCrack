@@ -10,14 +10,18 @@ The supplied deployment log is from **Workers Builds**: it executes `npx wrangle
 
 Before deployment, the Worker copies the repository's public `assets/` tree into `cloudflare/public/assets/` using `npm run build:assets`. The generated directory is a deployment artifact and is not committed. The build first bundles the supplied React background effects using dependencies installed only in this Cloudflare project, then stages the website's `assets/` tree and the ten required SVG icons. The Worker serves `/assets/*` and `/icons/*` directly from Cloudflare and falls back to Kravn for any asset not present yet.
 
-For the optimized build, set the Worker build settings to:
+Configure the connected Worker in **Cloudflare Dashboard → Workers & Pages → HSoCrack → Settings → Build** with these exact values:
 
-- Root directory: `cloudflare`
-- Build command: `npm run build:assets`
-- Deploy command: `npx wrangler deploy`
-- Optional path includes: `cloudflare/**` (to skip Worker builds for bot-only changes outside this folder)
+- **Git repository:** `palabok13418/HSoCrack`
+- **Branch:** `main`
+- **Root directory:** `cloudflare` (important: do not leave this blank or set it to `/`)
+- **Build command:** `npm run build:assets`
+- **Deploy command:** `npx wrangler deploy`
+- **Build watch paths / path includes**, when available: `cloudflare/**`, `assets/**`, and `src/web/backgrounds/**`
 
-Workers Builds installs dependencies from the selected root automatically. The `cloudflare` root installs only the pinned Wrangler package, rather than the bot's Discord, FFmpeg, browser, and ONNX stack. If you leave the root directory at the repository root, the root Wrangler config still provides an entrypoint and avoids the static-directory error, but it installs the full project dependency set. The static asset directory is `public/`; the dynamic Kravn web app remains the temporary fallback while OAuth, sessions, account APIs, and persistent data are migrated. The root bot package no longer installs React, React DOM, VGPU, or esbuild; keep future dashboard build dependencies in this Cloudflare project rather than adding them back to Kravn.
+The root directory is the key correction: Workers Builds runs dependency installation, the build command, and the deploy command from that project directory. With `cloudflare` selected, it installs the Cloudflare package dependencies (Wrangler, React, esbuild, VGPU, and the icon package), not the root bot package (Discord.js, FFmpeg, and the music stack). The build command creates `cloudflare/public/` before Wrangler deploys the assets defined in `cloudflare/wrangler.jsonc`. Do not use the repository-root `wrangler.jsonc` for this Worker.
+
+**Do not use the previous settings** (blank root directory, blank build command, `npx wrangler deploy` as the only step). Those settings caused the provided log: Cloudflare installed the bot's root package and Wrangler then failed because `cloudflare/public` had not been generated. The root bot package no longer installs React, React DOM, VGPU, or esbuild; keep future dashboard build dependencies in this Cloudflare project rather than adding them back to Kravn.
 
 ## Configure the shared secret
 
