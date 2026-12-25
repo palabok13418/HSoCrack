@@ -143,6 +143,8 @@ test('Kravn uses the exact authenticated Cloudflare callback for OAuth authoriza
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
   assert.equal(authorization.origin, 'https://discord.com');
+  assert.equal(authorization.searchParams.get('client_id'), '1582977609359294616');
+  assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(authorization.searchParams.get('redirect_uri'), publicRedirectUri);
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 
