@@ -1,0 +1,67 @@
+DISCORD_GUILD_ID=1576934294784450661
+
+ADDON_MANIFEST_URL=https://serein-alt.gaury.dev/addon/ephemera/c_LTI12z4Ug8guxRD_jsVEwZvgtkq9yzbwGhM8CSm0mdg/manifest.json
+
+ADDON_FALLBACK_1_MANIFEST_URL=
+
+ADDON_FALLBACK_2_MANIFEST_URL=
+
+
+DISCORD_VOICE_CHANNEL_ID=1576949153383063573
+
+
+BITCHORD_PARTY_SERVER=https://api.bitchord.kushagrasingh.in
+
+BITCHORD_PARTY_ANNOUNCEMENT_CHANNEL_ID=1583972980982030448
+
+BOT_MANUAL_CHANNEL_ID=1584767775778545734
+
+# OPTIONAL catalogue providers
+JAMENDO_CLIENT_ID=
+
+# Only set true if you have permission to redistribute the selected tracks in Discord voice.
+AUDIUS_RESTREAM_AUTHORIZED=false
+
+# Kravn starter profile — leave disabled on the 384 MB plan until resource use is tested.
+AUTOMIX_ENABLED=true
+
+AUTOMIX_MODEL_PATH=./assets/automix/model_beat_this_final0_q8.onnx
+
+VOICE_COMMANDS_ENABLED=true
+
+VOSK_MODEL_PATH=./models/vosk-model-small-en-us-0.15-onnx-int8
+
+# Audio and queue settings — blank FFMPEG_PATH uses the bundled ffmpeg-static binary.
+FFMPEG_PATH=
+ADDON_QUALITY=auto
+MAX_QUEUE_LENGTH=100
+
+# Automatically stop/reset when the bot is alone in its fixed voice channel (5–10 minutes).
+EMPTY_VOICE_TIMEOUT_MINUTES=10
+IDLE_SAVE_TIMEZONE=America/Los_Angeles
+
+# Spoken reply and persistence settings
+TTS_ENABLED=true
+STATE_FILE=./data/state.json
+LOG_LEVEL=info
+
+DISCORD_OAUTH_CLIENT_SECRET=eHh80CHsRcdxJ9C8Yt0Ry_sVIBGIslL7
+WEB_DISCORD_REDIRECT_URI=https://7df9da61.bots.kravn.org
+
+WEB_ALLOWED_DISCORD_USERNAMES=palabok13418,santino09434,kenny95e,mood1030
+
+WEB_OWNER_DISCORD_USERNAME=palabok13418
+WEB_OWNER_EMAIL_OVERRIDE=palabokmagtiis@outlook.com
+WEB_APP_DATA_FILE=./data/webapp.json
+
+
+GITHUB_RELEASE_TOKEN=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
+
+
+WEB_APPROVED_GREETING_NAMES={"palabok13418":"Ryker Florendo","santino09434":"Sunny Loranzo","mood1030":"Zion Atangan","kenny95e":"Kenny Castellanos"}
+
+WEB_CREDENTIAL_ENCRYPTION_KEY=efe2df447752154cc203c85accd505272da01bcdaaa4731c51c27e284f7c42c3
+
+WEB_POST_QUANTUM_ENCRYPTION_SEED=16e61c224e121978f196682d9ca7770d43e67fc266f9d983c85cf04954fabb45391066eb8cf0324107a80bf624febc3c9f64355083300f4cbbcbb3449993314c
+
+WEB_CLOUDFLARE_PROXY_SECRET=eb32b73b376309a34a7c7def122b28d26eeb6a970a91760c36522def5bd6c80a
