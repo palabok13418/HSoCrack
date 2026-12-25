@@ -5,7 +5,7 @@ HSoCrack uses the following optional software for its private Jupiter browser fe
 - Lightpanda Browser (`@lightpanda/browser`), version 2.0.5 — the Node.js package is Apache License 2.0; the platform browser binary is GNU Affero General Public License v3.0 (AGPL-3.0). Source and licenses: https://github.com/lightpanda-io/node-packages
 - Puppeteer Core (`puppeteer-core`), version 26.3.0 — Apache License 2.0. Source and license: https://github.com/puppeteer/puppeteer
 
-These packages are opt-in runtime dependencies and are not installed by the default low-disk Kravn setup. Install them with `npm run install:jupiter-browser` only when automated Jupiter checks are needed. Normal bot and dashboard startup do not launch a browser.
+Render's Docker image includes these runtime packages so the Jupiter feature is ready to use. Local/non-Docker installs can add them with `npm run install:jupiter-browser`. The browser launches only after a signed-in member explicitly requests a Jupiter check; normal bot and dashboard startup do not launch a browser.
 
 
 ## icons-d2 SVG icons

@@ -8,7 +8,7 @@ import { startWebServer } from '../src/web/server.js';
 
 const root = process.cwd();
 
-// Start the website immediately so Kravn's HTTP health check does not wait
+// Start the website immediately so Render's HTTP health check does not wait
 // for the first FFmpeg download or Discord startup sequence.
 const webServer = await startWebServer({ stateFile: config.stateFile });
 const env = { ...process.env };
@@ -63,7 +63,7 @@ child.on('error', (error) => {
 });
 
 child.on('exit', (code, signal) => {
-  // Do not leave Kravn's health check green if the Discord bot has stopped.
+  // Do not leave Render's health check green if the Discord bot has stopped.
   webServer.close();
   if (signal) {
     console.error(`[runtime] Bot process exited after ${signal}.`);

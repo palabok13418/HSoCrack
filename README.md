@@ -63,7 +63,7 @@ Say the command after the wake phrase, for example:
 - “Hey Bit, save.”
 - “Hey Bit, status.”
 
-If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is disabled by default for low-memory hosts. On Kravn's small plan, keep `VOICE_COMMANDS_ENABLED=false`. On a host with enough memory, first install `sherpa-onnx-node@2.0.4`, then set `VOICE_COMMANDS_ENABLED=true` and download the small ONNX model with:
+If the wake phrase and command are spoken in two separate utterances, the command is accepted for nine seconds after the wake phrase. Voice commands use the same playback permissions as slash commands. Voice recognition is disabled by default for low-memory hosts. On Render's small plan, keep `VOICE_COMMANDS_ENABLED=false`. On a host with enough memory, first install `sherpa-onnx-node@2.0.4`, then set `VOICE_COMMANDS_ENABLED=true` and download the small ONNX model with:
 
 ```bash
 npm run model:download
@@ -92,7 +92,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-The member web server still runs beside the bot on Kravn during the staged migration. Cloudflare now builds and serves the public `/assets/*` website files and `/icons/*` SVGs from Workers Static Assets, while missing assets and dynamic routes temporarily fall back to Kravn. Kravn continues to expose `/healthz` and the read-only Now Playing Activity at `/activity`. OAuth, member APIs, and the encrypted member database have not yet moved to Cloudflare; do not remove their Kravn settings or data until the D1 migration is complete.
+The member web server and Discord bot now run together in one Render Docker Web Service. Cloudflare serves public `/assets/*` and `/icons/*` files from Workers Static Assets, while dynamic routes, OAuth, member APIs, and encrypted account data are forwarded to Render. Render's `/healthz` endpoint is used for service health checks. Keep the Render persistent disk attached and preserve the existing encryption keys.
 
 ### Dashboard greeting
 
@@ -100,7 +100,7 @@ The dashboard uses a fixed library of exactly **200 handcrafted greetings**: ten
 
 ### Discord Activity — Now Playing
 
-The read-only Activity is served at the host root when Discord loads its iframe (detected by Discord's `frame_id`, `instance_id`, and `platform` query parameters), and can also be previewed directly at **https://7df9da61.bots.kravn.orgactivity**. Regular browser visits to `/` continue to show the existing member login/dashboard. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
+The read-only Activity is served at the host root when Discord loads its iframe (detected by Discord's `frame_id`, `instance_id`, and `platform` query parameters), and can also be previewed directly at **https://your Render service's HTTPS External URLactivity**. Regular browser visits to `/` continue to show the existing member login/dashboard. It reads the active track from the bot's persisted `STATE_FILE`, shows the current track and progress, and displays syllable-synchronized TTML lyrics using the same provider chain as `/lyrics`. It does not expose playback, queue, favorite, or device controls.
 
 Artwork lookup follows BitChord's provider order: Mus-API's Apple Music artwork resolver supplies the high-resolution static cover and Apple motion artwork first; Tidal video covers and the community canvas index are fallback animated sources. Static artwork already attached to the bot track is a last-resort still image. `MUS_API_BASE_URL` is optional; it defaults to `https://mus-api.palabokmagtiis.workers.dev`.
 
@@ -108,7 +108,7 @@ The Activity uses the existing `DISCORD_CLIENT_ID` (default `1582977609359294616
 
 **Discord Developer Portal setup (required before launch):**
 
-1. Under **Activities → URL Mappings**, add `/` → `7df9da61.bots.kravn.org`. Discord launches the Activity at the mapped root; the server detects the Activity iframe query parameters so the public member web app at the ordinary root is unchanged. This also maps same-origin API/media routes through Discord's proxy.
+1. Under **Activities → URL Mappings**, add `/` → `your Render service's HTTPS External URL`. Discord launches the Activity at the mapped root; the server detects the Activity iframe query parameters so the public member web app at the ordinary root is unchanged. This also maps same-origin API/media routes through Discord's proxy.
 2. Add `/sdk` → `esm.sh`. The Activity loads the Embedded App SDK from `/sdk/@discord/embedded-app-sdk@2.5.0?bundle`.
 3. Under **Activities → Settings**, enable **Activities**. Discord automatically creates the default **Launch** Entry Point command.
 4. Under **OAuth2 → Redirects**, add the placeholder `https://127.0.0.1`. The Embedded App SDK handles returning the user to the Activity after authorization.
@@ -122,7 +122,7 @@ The login page keeps its original layout and styling; only the Discord login but
 
 ### Grades and private Jupiter checks
 
-The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use Lightpanda headless browser context; browser automation is not launched when the music bot starts. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available. Lightpanda is an opt-in runtime dependency and is not installed by the default Kravn setup. Run `npm run install:jupiter-browser` only when automated Jupiter checks are needed; manual and screenshot entry continue to work without it.
+The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use Lightpanda headless browser context on Render; browser automation is not launched when the music bot starts. The Render Docker image includes Lightpanda and Puppeteer, while local/non-Docker installs can add them with `npm run install:jupiter-browser`. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available.
 
 ### Account sign-in and profiles
 
@@ -132,10 +132,10 @@ The Discord OAuth2 authorization settings for the app are:
 - **Response type:** `code` (authorization code grant)
 - **Scopes:** `identify email`
 - **Cloudflare callback URI to register:** `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash)
-- **Direct Kravn fallback URI to keep registered:** `https://7df9da61.bots.kravn.org` (no trailing slash)
+- **Direct Render fallback URI:** use the HTTPS External URL assigned to your Render service; the app reads `RENDER_EXTERNAL_URL` automatically.
 - The app creates the authorization URL dynamically and adds a one-time `state` value and PKCE S256 challenge.
 
-The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register both callback URLs in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects: `https://hsocrack.palabokmagtiis.workers.dev/` (Cloudflare, with trailing slash) and `https://7df9da61.bots.kravn.org` (direct Kravn fallback, without trailing slash). Keep Kravn's `WEB_DISCORD_REDIRECT_URI` set to `https://7df9da61.bots.kravn.org`. Requests arriving through the authenticated Cloudflare Worker use the exact Cloudflare callback for both authorization and token exchange. The server also accepts callbacks at `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app generates its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
+The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register the exact Cloudflare callback `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash) in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects. Also register the Render service's actual External URL only if members should be able to sign in directly without Cloudflare. Requests arriving through the authenticated Cloudflare Worker always use the exact Cloudflare callback for both authorization and token exchange. The server also accepts callbacks at `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app generates its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
 
 - First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
@@ -153,18 +153,18 @@ The current listener serves the member-space page and `/healthz`. First-time Dis
 
 ## Requirements and setup
 
-- Node.js 22.23.4+ or Node.js 24.12+. Kravn's Node.js 24 image is the recommended choice.
+- Node.js 22.24.0+, 24.24.0+, or 26.15.1+. The Render Docker image uses the patched Node.js 24 release line.
 - A Discord bot application and bot token.
 - A fixed Discord server ID and voice-channel ID.
 - FFmpeg (BtbN static build on Linux; `ffmpeg-static` on Windows/macOS).
-- Local voice recognition is optional. It requires the `sherpa-onnx-node` native package and the small Vosk ONNX model; neither is installed by the base Kravn setup. Run `npm run install:voice-runtime` and `npm run model:download` only when enabling voice commands.
+- Local voice recognition is optional. It requires the `sherpa-onnx-node` native package and the small Vosk ONNX model; neither is installed in the Render image by default. Run `npm run install:voice-runtime` and `npm run model:download` only when enabling voice commands.
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and opt-in `onnxruntime-node` native runtime for CPU beat/downbeat detection. Run `npm run install:automix-runtime` before setting `AUTOMIX_ENABLED=true`; without it, AutoMix reports that the runtime is unavailable and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
-1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, or `HSoCrack-Kravn.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Kravn, upload that private file through the Files tab or configure its values in the panel.
-2. On Kravn, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
+1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, `HSoCrack-Render.env`, or the legacy `HSoCrack-Render.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Render, set the values in the private Environment settings; do not commit a populated file.
+2. On Render, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
 3. Set `DISCORD_VOICE_CHANNEL_ID` to the bot's permanent voice channel.
-4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Kravn's panel or private `.env` file; never paste them into chat or commit them.
+4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Render's Environment settings or a local private `.env` file; never paste them into chat or commit them.
 5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`. Apple Music playlists are read directly from the public `music.apple.com` playlist page; no developer token or Apple Music account credentials are required. The Apple playlist must be public/shareable and its page must expose the track list.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
@@ -173,9 +173,9 @@ The bot registers these slash commands automatically to the one configured serve
 
 ## Addon troubleshooting
 
-- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from Kravn, and that its DNS, TLS certificate, and service are healthy.
-- **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from Kravn. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
-- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in Kravn.
+- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from Render, and that its DNS, TLS certificate, and service are healthy.
+- **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from Render. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
+- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in Render.
 - **`bitchordAuth` / Android attestation required:** This is not a public addon-protocol source for a headless bot. HSoCrack intentionally does not spoof or forge Android hardware-backed attestation. Remove that addon from the configured fallback list unless its provider offers an official server-side authentication method intended for bots.
 
 Use only sources that explicitly permit server-side/headless clients. Search continues to the next configured source when a previous source is unreachable, denied, or unsupported.
@@ -188,21 +188,17 @@ When another BitChord member starts or changes the party's current song, HSoCrac
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
-## Kravn private FFmpeg asset access
+## Render FFmpeg runtime
 
-The Linux DASH-capable FFmpeg executable is stored as a release asset in this private repository. The startup installer downloads it through GitHub's authenticated release-assets API and checks its pinned SHA-256. Set `GITHUB_RELEASE_TOKEN` in Kravn's private environment to the same fine-grained personal access token used by Kravn to clone the repository. It needs only **Contents: Read** for `HSoCrack`. The installer also checks `GIT_TOKEN` as a fallback if the host exposes that variable to the app process. Never print or commit this token.
+The Render Docker image installs system FFmpeg at /usr/bin/ffmpeg and verifies DASH demuxing plus PCM output during the image build. The running bot uses this system executable, avoiding a second large FFmpeg download. GITHUB_RELEASE_TOKEN is only needed for the standalone non-Docker fallback.
 
-## Kravn hosting
+## Render hosting
 
-At startup, HSoCrack verifies the local `ffmpeg-static` executable and retries that package's installer if the binary is missing. The verified absolute path is passed to the bot, avoiding reliance on a host-level `ffmpeg` command or an invalid `FFMPEG_BIN` override. If the download cannot complete, the console reports the installer failure; set `FFMPEG_PATH` only when you have a separate FFmpeg executable installed.
+HSoCrack deploys to Render as a Docker-based Web Service using the root Dockerfile and render.yaml. The single service hosts both the web listener and one Discord bot process; do not create a second bot worker or scale the service to multiple instances. Render's health check uses /healthz.
 
+Render's Docker image contains the Lightpanda/Puppeteer browser runtime for member-triggered Jupiter checks and uses system FFmpeg. AutoMix and voice-recognition ONNX runtimes remain excluded and disabled by default. Render's /var/data persistent disk stores state.json and the encrypted webapp.json; do not remove the disk or rotate its encryption keys without a verified migration.
 
-HSoCrack is a Node.js-only project. On Kravn, select **Node.js 24**, deploy the public GitHub repository from the `main` branch, and let Kravn install the `package.json` dependencies. The package main entry is `scripts/start.js`, and the configured start command is `npm start`. Do not upload `node_modules`.
-
-Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. The React, React DOM, VGPU, and esbuild website-build dependencies now install only in the Cloudflare project; Cloudflare builds the supplied background bundle and static assets. The Lightpanda/Puppeteer browser runtime and AutoMix ONNX runtime are also excluded from the default dependency install. After Kravn installs the updated root `package.json`, run `npm run storage:trim` once to prune removed packages and clear npm's package cache. This does not delete bot state or configuration. OAuth, member APIs, and encrypted account storage are still temporarily on Kravn until the next migration stage.
-
-See [the Kravn deployment guide](deploy/KRAVN.md) for the exact startup settings and environment variables.
-
+See [the Render deployment guide](deploy/RENDER.md) for service settings, persistent storage, Cloudflare proxy configuration, and required private environment variables.
 ## Tests and hosting
 
 Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, optional speech recognition, and the external BitChord party server require runtime credentials or network access and are not verified by source-level tests. Keep personal addon URLs, `.env`, Discord tokens, and party membership tokens private.
