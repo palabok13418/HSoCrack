@@ -47,7 +47,7 @@ test('Deplexo selects the root Dockerfile and writes both stores to its persiste
   assert.match(guide, /read-only/i);
   assert.ok(guide.includes('/data'));
   assert.match(guide, /Generated \(Node\)/);
-  assert.match(guide, /WEB_DISCORD_REDIRECT_URI=https:\/\/hsocrack\\.de\\.deplexo\\.com/);
+  assert.ok(guide.includes('WEB_DISCORD_REDIRECT_URI=https://hsocrack.de.deplexo.com'));
   assert.match(guide, /use only this Discord OAuth2 redirect URI/i);
-  assert.match(guide, /one-time.*state.*PKCE/i);
+  assert.match(guide, /one-time[\s\S]*state[\s\S]*PKCE/i);
 });
