@@ -437,6 +437,25 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button.primary{
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--hso-theme-elevated)!important
  }
 }
+
+@media(prefers-color-scheme:light) and (prefers-reduced-transparency:reduce){
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
+    background:#f1f5fa;border-color:rgba(28,49,76,.28);
+    box-shadow:0 12px 32px rgba(17,34,57,.12);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger{background:#e4ebf4}
+}
+@media(prefers-color-scheme:light) and (prefers-contrast:more){
+  body.dashboard-page[data-hso-theme="liquid-glass"]{
+    --hso-theme-muted:#334a67;
+    --hso-theme-border:rgba(23,38,60,.42);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{border-width:2px}
+}
 @media(prefers-contrast:more){
  body.dashboard-page[data-hso-theme]{--hso-theme-border:rgba(255,255,255,.48)}
  body.dashboard-page[data-hso-theme="neumorphism"]{--hso-theme-border:#718198}
@@ -1194,6 +1213,15 @@ body.dashboard-page[data-hso-theme="liquid-glass"] summary:focus-visible{outline
   }
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-header{
     border-bottom-color:rgba(28,49,76,.12);background:rgba(247,250,255,.58);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
+    background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,255,255,.56) 42%,rgba(228,236,247,.72)),rgba(247,250,255,.9);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal:before{
+    background:radial-gradient(680px circle at var(--mouse-x,12%) var(--mouse-y,0%),rgba(255,255,255,.78),transparent 56%),linear-gradient(116deg,rgba(255,255,255,.4),transparent 35%,transparent 73%,rgba(255,255,255,.12));
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{
+    border-right-color:rgba(28,49,76,.12);
   }
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger{
     border-color:rgba(28,49,76,.24);background:rgba(255,255,255,.28);

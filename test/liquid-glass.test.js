@@ -26,6 +26,9 @@ test('Liquid Glass keeps glass on the functional layer and content cards solid',
   assert.ok(liquid.includes('prefers-reduced-transparency:reduce'));
   assert.ok(liquid.includes('prefers-reduced-motion:reduce'));
   assert.ok(liquid.includes('prefers-contrast:more'));
+  assert.ok(liquid.includes('prefers-color-scheme:light) and (prefers-reduced-transparency:reduce'));
+  assert.ok(liquid.includes('prefers-color-scheme:light) and (prefers-contrast:more'));
+  assert.ok(liquid.includes('background:linear-gradient(145deg,rgba(255,255,255,.82)'));
 });
 
 test('Liquid Glass pointer response and brief lensing honor accessibility preferences', () => {
