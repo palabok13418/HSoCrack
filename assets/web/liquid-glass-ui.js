@@ -41,6 +41,7 @@ const GLASS_SURFACES = [
   },
   {
     id: 'manage-account-modal',
+    selector: '.account-modal',
     refraction: 15,
     bezel: 0.46,
     curvature: 4,
@@ -162,7 +163,7 @@ function syncGlass() {
   const open = currentOpenState();
   try {
     for (const config of GLASS_SURFACES) {
-      const element = document.getElementById(config.id);
+      const element = config.selector ? document.querySelector(config.selector) : document.getElementById(config.id);
       if (!element) continue;
       const surface = mountSurface(config, element);
       surfaces.push(surface);

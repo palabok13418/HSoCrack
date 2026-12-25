@@ -18,7 +18,7 @@ test('vendored optical engine retains the upstream refraction model', () => {
   assert.match(source, /function bendScale/);
   assert.match(source, /engine === 'webkit'/);
   assert.match(source, /engine === 'gecko'/);
-  assert.match(source, /decode\\(\\)/);
+  assert.match(source, /decode\(\)/);
   assert.match(source, /MAP_CACHE_SIZE/);
 });
 
@@ -32,11 +32,12 @@ test('dashboard integration uses backdrop optics only on floating functional sur
   assert.match(integration, /dashboard-topbar/);
   assert.match(integration, /dashboard-account-details/);
   assert.match(integration, /manage-account-modal/);
+  assert.match(integration, /selector: '\\.account-modal'/);
   assert.match(integration, /frosted-fallback/);
-  assert.match(styles, /body\\.dashboard-page\\[data-hso-theme="liquid-glass"\\] \\.dashboard-topbar/);
+  assert.match(styles, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-topbar/);
   assert.match(styles, /prefers-reduced-transparency:reduce/);
   assert.match(styles, /prefers-contrast:more/);
-  assert.match(server, /liquid-glass-ui\\.js\\?v=liquid-glass-optics-20261225/);
+  assert.match(server, /liquid-glass-ui\.js\?v=liquid-glass-optics-20261225/);
   assert.match(server, /liquid-glass\\.js/);
 });
 
