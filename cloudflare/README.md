@@ -1,0 +1,61 @@
+# HSoCrack Cloudflare edge deployment
+
+This directory is a lightweight Cloudflare Worker front door for the existing HSoCrack Node.js web app on Kravn.
+
+The member dashboard is rendered dynamically by `src/web/server.js`; OAuth, sessions, encrypted member storage, and APIs remain on Kravn. This Worker proxies requests to that origin. It does not attempt to run the Discord bot, FFmpeg, ONNX, or the Node HTTP server inside the Cloudflare runtime.
+
+## Cloudflare build settings
+
+The supplied deployment log is from **Workers Builds**: it executes `npx wrangler deploy`. It is not a Pages static-site build. Configure the Worker build as follows:
+
+- Root directory: `cloudflare`
+- Install command: `bun install`
+- Build command: leave blank
+- Deploy command: `npx wrangler deploy`
+
+The dedicated root keeps Cloudflare from installing the bot's Discord, FFmpeg, browser, and ONNX packages. Wrangler reads `wrangler.jsonc` and deploys `worker.js`; no static output directory is needed.
+
+## Configure the shared secret
+
+Generate a secret with at least 32 random bytes:
+
+```bash
+openssl rand -hex 32
+```
+
+Set the exact same value in both places:
+
+1. In the Cloudflare Worker project, add a secret named `HSOCRACK_PROXY_SECRET`. From this directory, this command also works:
+
+   ```bash
+   npx wrangler secret put HSOCRACK_PROXY_SECRET
+   ```
+
+2. In Kravn's private environment, set:
+
+   ```dotenv
+   WEB_CLOUDFLARE_PROXY_SECRET=the_same_secret_value
+   ```
+
+Do not put the secret in `wrangler.jsonc`, `vars`, or GitHub. The Worker refuses to proxy requests until its secret is configured. The Kravn app trusts the forwarded visitor IP and public origin only when this secret matches.
+
+## Discord OAuth callback
+
+Add the Cloudflare public hostname's root URL to Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. For example, if the public hostname is `hsocrack.pages.dev`, register:
+
+```text
+https://hsocrack.pages.dev
+```
+
+Use the exact hostname Cloudflare assigned (or the custom domain connected to this Worker); do not include a path or trailing slash. Keep the existing Kravn redirect registered as well for direct-origin fallback. The Worker passes its validated public origin to Kravn, so the authorize request and token exchange use the same callback URL.
+
+## Verify
+
+After deploying and configuring the secret:
+
+- `GET /healthz` should return `{"ok":true,"service":"hsocrack-web"}`.
+- Opening the public hostname should show the existing HSoCrack login page.
+- Complete a Discord sign-in and verify that the browser remains on the Cloudflare hostname after the callback.
+- Test dashboard APIs and logout. Same-origin mutations are allowed; cross-origin mutations are rejected at the edge.
+
+The Worker streams request and response bodies and does not cache authenticated HTML or API responses. Static asset caching continues to follow the cache headers sent by the Kravn app.
