@@ -8,7 +8,7 @@ The member dashboard's dynamic routes, OAuth, sessions, encrypted member storage
 
 The supplied deployment log is from **Workers Builds**: it executes `npx wrangler deploy`. It is not a Pages static-site build. Wrangler failed because the repository had neither a Worker entrypoint nor a static-assets directory configured. Both are now explicit: the root `wrangler.jsonc` points at `cloudflare/worker.js`, and `cloudflare/wrangler.jsonc` is the optimized isolated-project config.
 
-Before deployment, the Worker copies the repository's public `assets/` tree into `cloudflare/public/assets/` using `npm run build:assets`. The generated directory is a deployment artifact and is not committed. The Worker serves those assets directly from Cloudflare and falls back to Kravn for any asset not present yet.
+Before deployment, the Worker copies the repository's public `assets/` tree into `cloudflare/public/assets/` using `npm run build:assets`. The generated directory is a deployment artifact and is not committed. The build first bundles the supplied React background effects using dependencies installed only in this Cloudflare project, then stages the website's `assets/` tree and the ten required SVG icons. The Worker serves `/assets/*` and `/icons/*` directly from Cloudflare and falls back to Kravn for any asset not present yet.
 
 For the optimized build, set the Worker build settings to:
 
@@ -17,7 +17,7 @@ For the optimized build, set the Worker build settings to:
 - Deploy command: `npx wrangler deploy`
 - Optional path includes: `cloudflare/**` (to skip Worker builds for bot-only changes outside this folder)
 
-Workers Builds installs dependencies from the selected root automatically. The `cloudflare` root installs only the pinned Wrangler package, rather than the bot's Discord, FFmpeg, browser, and ONNX stack. If you leave the root directory at the repository root, the root Wrangler config still provides an entrypoint and avoids the static-directory error, but it installs the full project dependency set. The static asset directory is `public/`; the dynamic Kravn web app remains the temporary fallback while the full website and persistent data layer are migrated.
+Workers Builds installs dependencies from the selected root automatically. The `cloudflare` root installs only the pinned Wrangler package, rather than the bot's Discord, FFmpeg, browser, and ONNX stack. If you leave the root directory at the repository root, the root Wrangler config still provides an entrypoint and avoids the static-directory error, but it installs the full project dependency set. The static asset directory is `public/`; the dynamic Kravn web app remains the temporary fallback while OAuth, sessions, account APIs, and persistent data are migrated. The root bot package has not yet had its web dependencies removed, so do not treat this first stage as the final Kravn storage reduction.
 
 ## Configure the shared secret
 
