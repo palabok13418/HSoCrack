@@ -70,14 +70,17 @@ test('Aero Shards prepares every WGSL shader for the vgpu ShaderSource v2 API', 
     ['layerBlur', 'LAYER_BLUR_SHADER'],
     ['composite', 'COMPOSITE_SHADER'],
   ];
+  assert.equal((aero.match(/prepareShader\(/g) || []).length, shaders.length);
   for (const [name, shader] of shaders) {
     assert.ok(aero.includes(`${name}: prepareShader(${shader})`), shader + ' is prepared');
-    assert.ok(aero.includes(`shader: shaderSources.${name}`), shader + ' draw uses its prepared artifact');
     assert.ok(!aero.includes(`shader: ${shader}`), shader + ' is never passed to draw() as raw WGSL');
   }
+  for (const [name, shader] of shaders.filter(([name]) => !['prefilter', 'downsample'].includes(name))) {
+    assert.ok(aero.includes(`shader: shaderSources.${name}`), shader + ' draw uses its prepared artifact');
+  }
   assert.ok(
-    !aero.includes('shader: index === 0 ? PREFILTER_SHADER : DOWNSAMPLE_SHADER'),
-    'conditional draw passes must use prepared artifacts'
+    aero.includes('shader: index === 0 ? shaderSources.prefilter : shaderSources.downsample'),
+    'bloom prefilter and downsample draws use their prepared artifacts'
   );
 });
 
