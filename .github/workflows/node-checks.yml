@@ -27,6 +27,16 @@ jobs:
       - run: npm test
       - run: npm run check
 
+  render-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Build the Render Docker image
+        run: docker build --pull --tag hsocrack-render-ci .
+
   cloudflare:
     runs-on: ubuntu-latest
     defaults:

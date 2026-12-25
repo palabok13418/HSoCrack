@@ -167,7 +167,6 @@ export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime }
         browser = await runtime.puppeteer.connect({ browserWSEndpoint: server.wsEndpoint });
       }
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
-      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
       context = await browser.createBrowserContext();
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
       page = await context.newPage();
