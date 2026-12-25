@@ -183,12 +183,12 @@ body.dashboard-page[data-hso-theme="aqua"]{
  --hso-theme-control-text:#fff
 }
 body.dashboard-page[data-hso-theme="aqua"] .dashboard-topbar{
- border-radius:16px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.11) 0 1px,transparent 1px 3px),linear-gradient(180deg,#bfeaff 0%,#5da8dc 18%,#267ab9 50%,#15558d 52%,#2e83bd 76%,#124a7f 100%);
+ border-radius:18px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.11) 0 1px,transparent 1px 3px),linear-gradient(180deg,#bfeaff 0%,#5da8dc 18%,#267ab9 50%,#15558d 52%,#2e83bd 76%,#124a7f 100%);
  box-shadow:0 12px 30px rgba(0,28,66,.36),inset 0 1px 1px #fff,inset 0 -2px 4px rgba(0,28,62,.52)
 }
 body.dashboard-page[data-hso-theme="aqua"] .dashboard-card,body.dashboard-page[data-hso-theme="aqua"] .account-modal,
 body.dashboard-page[data-hso-theme="aqua"] .account-detail-card{
- border-radius:19px;background:linear-gradient(180deg,rgba(173,220,248,.22),rgba(29,80,122,.94) 28%,rgba(8,43,78,.98));
+ border-radius:18px;background:linear-gradient(180deg,rgba(173,220,248,.22),rgba(29,80,122,.94) 28%,rgba(8,43,78,.98));
  box-shadow:0 14px 34px rgba(0,24,59,.38),inset 0 1px 1px rgba(255,255,255,.52),inset 0 -2px 4px rgba(0,20,54,.48)
 }
 body.dashboard-page[data-hso-theme="aqua"] .account-modal-header{
@@ -234,24 +234,24 @@ body.dashboard-page[data-hso-theme="fluent"]{
  --hso-theme-surface:color-mix(in srgb,var(--hso-background-color,#0e1729) 78%,#8094ad 22%);
  --hso-theme-elevated:#1c2a3e;--hso-theme-border:rgba(218,232,250,.16);
  --hso-theme-accent:#80b9ff;--hso-theme-accent-strong:#d5e9ff;--hso-theme-on-accent:#092e59;
- --hso-theme-shadow:0 8px 24px rgba(0,0,0,.2);--hso-theme-radius:12px;--hso-theme-control-radius:8px;
+ --hso-theme-shadow:0 8px 24px rgba(0,0,0,.2);--hso-theme-radius:8px;--hso-theme-control-radius:4px;
  --hso-theme-control-bg:#142238;--hso-theme-control-text:#f1f5fb
 }
 body.dashboard-page[data-hso-theme="fluent"] .dashboard-topbar{
- border-radius:12px;background:var(--hso-theme-surface);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.18)
+ border-radius:8px;background:var(--hso-theme-surface);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 3px 12px rgba(0,0,0,.18)
 }
 body.dashboard-page[data-hso-theme="fluent"] .dashboard-card,body.dashboard-page[data-hso-theme="fluent"] .account-modal,
-body.dashboard-page[data-hso-theme="fluent"] .account-detail-card{border-radius:10px;background:#1c2a3e;box-shadow:0 3px 12px rgba(0,0,0,.17)}
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card{border-radius:8px;background:#1c2a3e;box-shadow:0 3px 12px rgba(0,0,0,.17)}
 body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details{
- border-radius:10px;border-color:rgba(220,235,255,.26);background:rgba(23,37,57,.78);
+ border-radius:8px;border-color:rgba(220,235,255,.26);background:rgba(23,37,57,.78);
  backdrop-filter:blur(30px) saturate(145%);-webkit-backdrop-filter:blur(30px) saturate(145%)
 }
-body.dashboard-page[data-hso-theme="fluent"] .account-tab{border-radius:8px}
+body.dashboard-page[data-hso-theme="fluent"] .account-tab{border-radius:4px}
 body.dashboard-page[data-hso-theme="fluent"] .account-tab[aria-selected="true"]{
  border-color:rgba(128,185,255,.25);border-left:3px solid #80b9ff;background:rgba(128,185,255,.14);color:#f1f5fb;box-shadow:none
 }
 body.dashboard-page[data-hso-theme="fluent"] .grades-button,
-body.dashboard-page[data-hso-theme="fluent"] .customization-reset{border-radius:6px}
+body.dashboard-page[data-hso-theme="fluent"] .customization-reset{border-radius:4px}
 
 /* 08 / Neumorphism — one shared base plane, raised cards, and recessed controls. */
 body.dashboard-page[data-hso-theme="neumorphism"]{
@@ -339,7 +339,7 @@ body.dashboard-page[data-hso-theme="cyberpunk"]{
  --hso-theme-elevated:linear-gradient(135deg,#0c192c,#121b31 55%,#25132d);--hso-theme-border:rgba(0,239,255,.38);
  --hso-theme-accent:#00eaff;--hso-theme-accent-strong:#a8faff;--hso-theme-on-accent:#061c2a;
  --hso-theme-shadow:0 0 0 1px rgba(0,230,255,.08),0 14px 34px rgba(0,0,0,.44),0 0 22px rgba(0,219,255,.1);
- --hso-theme-radius:9px;--hso-theme-control-radius:6px;--hso-theme-control-bg:rgba(4,12,26,.8);--hso-theme-control-text:#eaffff
+ --hso-theme-radius:0px;--hso-theme-control-radius:0px;--hso-theme-control-bg:rgba(4,12,26,.8);--hso-theme-control-text:#eaffff
 }
 body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-topbar,
 body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-card,
@@ -369,7 +369,7 @@ body.dashboard-page[data-hso-theme="retro-terminal"]{
  --hso-theme-text:#c5ffd9;--hso-theme-muted:#87cda1;--hso-theme-surface:#061b14;--hso-theme-elevated:#08251a;
  --hso-theme-border:rgba(115,255,170,.44);--hso-theme-accent:#66ff9f;--hso-theme-accent-strong:#c7ffdc;
  --hso-theme-on-accent:#042014;--hso-theme-shadow:0 0 18px rgba(0,255,130,.08);
- --hso-theme-radius:4px;--hso-theme-control-radius:3px;--hso-theme-control-bg:#04170f;--hso-theme-control-text:#c5ffd9
+ --hso-theme-radius:0px;--hso-theme-control-radius:0px;--hso-theme-control-bg:#04170f;--hso-theme-control-text:#c5ffd9
 }
 body.dashboard-page[data-hso-theme="retro-terminal"] *{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace!important}
 body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-topbar,
@@ -378,7 +378,7 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .account-modal,
 body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-details,
 body.dashboard-page[data-hso-theme="retro-terminal"] .account-detail-card,
 body.dashboard-page[data-hso-theme="retro-terminal"] .jupiter-connection{
- border:1px solid rgba(115,255,170,.44);border-radius:4px;background:#061b14;box-shadow:0 0 18px rgba(0,255,130,.07);
+ border:1px solid rgba(115,255,170,.44);border-radius:0;background:#061b14;box-shadow:0 0 18px rgba(0,255,130,.07);
  backdrop-filter:none;-webkit-backdrop-filter:none
 }
 body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-heading h1,
@@ -393,7 +393,7 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-card-kicker{
 body.dashboard-page[data-hso-theme="retro-terminal"] .account-tab,
 body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button,
 body.dashboard-page[data-hso-theme="retro-terminal"] .customization-reset{
- border-radius:3px;text-transform:uppercase;letter-spacing:.035em
+ border-radius:0;text-transform:uppercase;letter-spacing:.035em
 }
 body.dashboard-page[data-hso-theme="retro-terminal"] .account-tab[aria-selected="true"],
 body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button.primary{
@@ -774,5 +774,133 @@ body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview:before
 body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview:after{
  border-radius:4px;
 }
+
+
+/* Complete geometry pass: consistent component roles, no stray legacy radii.
+   Fluent, Cyberpunk, and Retro Terminal stay angular; Aqua and Y2K keep their
+   rounded period-specific character with a single deliberate radius hierarchy. */
+
+/* Windows 11 Fluent: 8px surfaces, 4px controls, and square adjoining edges. */
+body.dashboard-page[data-hso-theme="fluent"]{--hso-theme-radius:8px;--hso-theme-control-radius:4px}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card,
+body.dashboard-page[data-hso-theme="fluent"] .account-modal,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card,
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-choice,
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview{border-radius:8px!important}
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-header{border-radius:8px 8px 0 0!important}
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-nav,
+body.dashboard-page[data-hso-theme="fluent"] .account-tab:before{border-radius:0!important}
+body.dashboard-page[data-hso-theme="fluent"] .account-tab,
+body.dashboard-page[data-hso-theme="fluent"] .grades-button,
+body.dashboard-page[data-hso-theme="fluent"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="fluent"] .account-footer-button,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="fluent"] .customization-reset,
+body.dashboard-page[data-hso-theme="fluent"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-close,
+body.dashboard-page[data-hso-theme="fluent"] .customization-control,
+body.dashboard-page[data-hso-theme="fluent"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="fluent"] .grade-edit-row input,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="fluent"] .account-feature-status{border-radius:4px!important}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-app-icon,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card:before,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card:after,
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card:before,
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card:after{border-radius:8px!important}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar-fallback,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-trigger img,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar img{border-radius:50%!important}
+
+/* Cyberpunk and Retro Terminal: strict rectangles, including nested controls and swatches. */
+body.dashboard-page[data-hso-theme="cyberpunk"] *,
+body.dashboard-page[data-hso-theme="cyberpunk"] *::before,
+body.dashboard-page[data-hso-theme="cyberpunk"] *::after,
+body.dashboard-page[data-hso-theme="retro-terminal"] *,
+body.dashboard-page[data-hso-theme="retro-terminal"] *::before,
+body.dashboard-page[data-hso-theme="retro-terminal"] *::after{border-radius:0!important}
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar-fallback,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-trigger img,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar img,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar-fallback,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-trigger img,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar img{border-radius:50%!important}
+
+/* Aqua: 18px window surfaces, capsule actions, and 8px recessed text fields. */
+body.dashboard-page[data-hso-theme="aqua"]{--hso-theme-radius:18px;--hso-theme-control-radius:999px}
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-card,
+body.dashboard-page[data-hso-theme="aqua"] .account-modal,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="aqua"] .account-detail-card{border-radius:18px!important}
+body.dashboard-page[data-hso-theme="aqua"] .account-modal-header{border-radius:18px 18px 0 0!important}
+body.dashboard-page[data-hso-theme="aqua"] .account-modal-nav,
+body.dashboard-page[data-hso-theme="aqua"] .account-tab:before{border-radius:0!important}
+body.dashboard-page[data-hso-theme="aqua"] .account-tab,
+body.dashboard-page[data-hso-theme="aqua"] .grades-button,
+body.dashboard-page[data-hso-theme="aqua"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="aqua"] .account-footer-button,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="aqua"] .customization-reset,
+body.dashboard-page[data-hso-theme="aqua"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="aqua"] .account-modal-close,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="aqua"] .account-feature-status{border-radius:999px!important}
+body.dashboard-page[data-hso-theme="aqua"] .customization-control,
+body.dashboard-page[data-hso-theme="aqua"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="aqua"] .grade-edit-row input{border-radius:8px!important}
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-app-icon,
+body.dashboard-page[data-hso-theme="aqua"] .jupiter-connection-heading .jupiter-brand-icon{border-radius:12px!important}
+body.dashboard-page[data-hso-theme="aqua"] .customization-theme-choice{border-radius:16px!important}
+body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview{border-radius:12px!important}
+body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview:before,
+body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview:after{border-radius:6px!important}
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar-fallback,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-trigger img,
+body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar img{border-radius:50%!important}
+
+/* Y2K: 20px chrome/plastic panels, capsule actions, and 12px inset fields. */
+body.dashboard-page[data-hso-theme="y2k"]{--hso-theme-radius:20px;--hso-theme-control-radius:999px}
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-card,
+body.dashboard-page[data-hso-theme="y2k"] .account-modal,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="y2k"] .account-detail-card{border-radius:20px!important}
+body.dashboard-page[data-hso-theme="y2k"] .account-modal-header{border-radius:20px 20px 0 0!important}
+body.dashboard-page[data-hso-theme="y2k"] .account-modal-nav,
+body.dashboard-page[data-hso-theme="y2k"] .account-tab:before{border-radius:0!important}
+body.dashboard-page[data-hso-theme="y2k"] .account-tab,
+body.dashboard-page[data-hso-theme="y2k"] .grades-button,
+body.dashboard-page[data-hso-theme="y2k"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="y2k"] .account-footer-button,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="y2k"] .customization-reset,
+body.dashboard-page[data-hso-theme="y2k"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="y2k"] .account-modal-close,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="y2k"] .account-feature-status{border-radius:999px!important}
+body.dashboard-page[data-hso-theme="y2k"] .customization-control,
+body.dashboard-page[data-hso-theme="y2k"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="y2k"] .grade-edit-row input,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-app-icon{border-radius:12px!important}
+body.dashboard-page[data-hso-theme="y2k"] .customization-theme-choice{border-radius:16px!important}
+body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview{border-radius:12px!important}
+body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview:before,
+body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview:after{border-radius:6px!important}
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar-fallback,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-trigger img,
+body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar img{border-radius:50%!important}
 
 `;

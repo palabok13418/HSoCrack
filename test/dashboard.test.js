@@ -126,6 +126,26 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="retro-terminal"\] \*,[\s\S]*?border-radius:0!important/);
   assert.match(dashboard, /Cyberpunk: square-edged panels and controls/);
   assert.match(dashboard, /Retro Terminal: CRT-era rectangular geometry/);
+  const geometryStart = dashboard.indexOf('/* Complete geometry pass: consistent component roles');
+  assert.notEqual(geometryStart, -1);
+  const geometryRules = dashboard.slice(geometryStart);
+  for (const theme of ['fluent', 'cyberpunk', 'retro-terminal', 'aqua', 'y2k']) {
+    assert.ok(geometryRules.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' complete geometry contract');
+  }
+  assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:8px!important/);
+  assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:4px!important/);
+  assert.match(geometryRules, /data-hso-theme="cyberpunk" \*::before/);
+  assert.match(geometryRules, /data-hso-theme="retro-terminal" \*::before/);
+  assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:18px!important/);
+  assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:999px!important/);
+  assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:8px!important/);
+  assert.match(geometryRules, /data-hso-theme="y2k"[^]*?border-radius:20px!important/);
+  assert.match(geometryRules, /data-hso-theme="y2k"[^]*?border-radius:12px!important/);
+  assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:50%!important/);
+  assert.match(geometryRules, /data-hso-theme="cyberpunk"[^]*?border-radius:50%!important/);
+  assert.match(geometryRules, /data-hso-theme="retro-terminal"[^]*?border-radius:50%!important/);
+  assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:50%!important/);
+  assert.match(geometryRules, /data-hso-theme="y2k"[^]*?border-radius:50%!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*background:transparent!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*box-shadow:none!important/);
   assert.match(dashboard, /@media\(max-width:320px\)/);
