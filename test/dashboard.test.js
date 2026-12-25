@@ -113,6 +113,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-appearance-reset"/);
   assert.match(dashboard, /Rahkeen\/MaterialGlass/);
   assert.match(dashboard, /web port of the MaterialGlass design system/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*background:transparent!important/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*box-shadow:none!important/);
   assert.match(dashboard, /@media\(max-width:320px\)/);
   assert.match(dashboard, /env\(safe-area-inset-left\)/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);

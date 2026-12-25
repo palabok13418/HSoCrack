@@ -449,4 +449,12 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button.primary{
  }
  body.dashboard-page[data-hso-theme] button:active,body.dashboard-page[data-hso-theme] .account-tab:active{transform:none!important}
 }
+
+/* Jupiter Ed is inline connection content, not a themed surface card. */
+body.dashboard-page[data-hso-theme] .jupiter-connection{
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+
 `;
