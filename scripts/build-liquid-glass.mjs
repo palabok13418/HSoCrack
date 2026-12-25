@@ -1,15 +1,17 @@
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outfile = path.join(root, 'assets', 'web', 'liquid-glass-webgl.js');
+const require = createRequire(import.meta.url);
 
 let esbuild;
 try {
-  esbuild = await import('esbuild');
+  esbuild = require('esbuild');
 } catch (error) {
-  if (error?.code !== 'ERR_MODULE_NOT_FOUND' || !existsSync(outfile)) throw error;
+  if (error?.code !== 'MODULE_NOT_FOUND' || !existsSync(outfile)) throw error;
   console.log('[liquid-glass] Keeping the committed browser bundle; build tooling is not installed in this production environment.');
 }
 
