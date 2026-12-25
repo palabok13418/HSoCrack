@@ -45,7 +45,11 @@ export default {
       if (!incomingOrigin && fetchSite !== 'same-origin') return textResponse('Forbidden', 403);
     }
 
-    const targetUrl = new URL(publicUrl.pathname + publicUrl.search, backendUrl.origin);
+    // Set path/query on the already-validated backend URL; never parse a request
+    // path as a new absolute or scheme-relative URL, which could change the host.
+    const targetUrl = new URL(backendUrl.origin);
+    targetUrl.pathname = publicUrl.pathname;
+    targetUrl.search = publicUrl.search;
     const headers = new Headers(request.headers);
 
     // Discard client-supplied values for the private proxy and visitor-IP headers.
