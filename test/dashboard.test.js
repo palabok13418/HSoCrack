@@ -97,6 +97,13 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
     assert.ok(dashboard.includes('data-hso-theme-choice="' + theme + '"'), theme);
   }
+  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
+    assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' design system');
+  }
+  assert.match(dashboard, /Glass navigation over solid content/);
+  assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
+  assert.match(dashboard, /Classic Mac blue gel controls and pinstripes/);
+  assert.match(dashboard, /Monospace, phosphor green, hard edges/);
   assert.match(dashboard, /id="hso-background-color" type="color"/);
   assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);
