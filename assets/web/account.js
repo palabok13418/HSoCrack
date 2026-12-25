@@ -39,57 +39,6 @@ let themeAnimationTimer = null;
 
 let closeTimer = null;
 
-let lensingTimer = null;
-let lensingSurface = null;
-
-function pulseLiquidGlass(surface) {
-  if (!surface || document.body?.dataset.hsoTheme !== 'liquid-glass') return;
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  const reducedTransparency = window.matchMedia?.('(prefers-reduced-transparency: reduce)')?.matches;
-  const displacement = document.getElementById('liquid-displacement');
-  if (reducedMotion || reducedTransparency || !displacement) return;
-  if (lensingTimer !== null) window.clearTimeout(lensingTimer);
-  lensingSurface?.classList.remove('is-rippling');
-  lensingSurface = surface;
-  surface.classList.add('is-rippling');
-  displacement.setAttribute('scale', '6');
-  window.requestAnimationFrame(() => {
-    displacement.setAttribute('scale', '2');
-    lensingTimer = window.setTimeout(() => {
-      displacement.setAttribute('scale', '0');
-      lensingSurface?.classList.remove('is-rippling');
-      lensingSurface = null;
-      lensingTimer = null;
-    }, 170);
-  });
-}
-
-function installLiquidGlassPointerLighting() {
-  const surfaces = [
-    document.getElementById('dashboard-topbar'),
-    avatarTrigger,
-    avatarMenu,
-    modal,
-  ].filter(Boolean);
-  for (const surface of surfaces) {
-    surface.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'touch' || document.body?.dataset.hsoTheme !== 'liquid-glass') return;
-      const bounds = surface.getBoundingClientRect();
-      if (!bounds.width || !bounds.height) return;
-      const x = Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100));
-      const y = Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100));
-      surface.style.setProperty('--mouse-x', x.toFixed(1) + '%');
-      surface.style.setProperty('--mouse-y', y.toFixed(1) + '%');
-    }, { passive: true });
-    surface.addEventListener('pointerleave', () => {
-      surface.style.setProperty('--mouse-x', '50%');
-      surface.style.setProperty('--mouse-y', '40%');
-    }, { passive: true });
-  }
-}
-installLiquidGlassPointerLighting();
-
-
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
     const selected = tab.dataset.accountTab === name;
@@ -106,7 +55,6 @@ function setAvatarMenuOpen(open) {
   avatarAccount.dataset.open = String(open);
   avatarTrigger.setAttribute('aria-expanded', String(open));
   avatarMenu.setAttribute('aria-hidden', String(!open));
-  if (open) pulseLiquidGlass(avatarAccount);
 }
 
 function restoreDashboardAfterOverlay() {
@@ -151,7 +99,6 @@ function openAccountOverlay() {
   frame(() => frame(() => {
     if (!overlay.hidden && !overlay.classList.contains('is-closing')) {
       overlay.classList.add('is-open');
-      pulseLiquidGlass(modal);
     }
   }));
   closeButton?.focus();
@@ -164,8 +111,7 @@ function closeAccountOverlay() {
   trigger?.setAttribute('aria-expanded', 'false');
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  const liquidGlass = document.body?.dataset.hsoTheme === 'liquid-glass';
-  closeTimer = window.setTimeout(restoreDashboardAfterOverlay, reducedMotion ? 0 : (liquidGlass ? 420 : 520));
+  closeTimer = window.setTimeout(restoreDashboardAfterOverlay, reducedMotion ? 0 : 520);
 }
 
 trigger?.addEventListener('click', openAccountOverlay);
@@ -383,10 +329,6 @@ window.addEventListener('hso:jupiter-connection', (event) => {
 
 window.addEventListener('pagehide', () => {
   if (closeTimer !== null) window.clearTimeout(closeTimer);
-  if (lensingTimer !== null) window.clearTimeout(lensingTimer);
-  lensingSurface?.classList.remove('is-rippling');
-  lensingSurface = null;
-  document.getElementById('liquid-displacement')?.setAttribute('scale', '0');
   document.body.classList.remove('account-overlay-open');
   if (dashboardShell) {
     dashboardShell.inert = false;

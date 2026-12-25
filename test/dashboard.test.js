@@ -255,7 +255,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-liquid-glass-20261225"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
