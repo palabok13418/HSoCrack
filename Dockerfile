@@ -4,6 +4,9 @@ ENV NODE_ENV=production
 ENV PORT=10000
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+# Deplexo's writable persistent volume is mounted at /data.
+ENV STATE_FILE=/data/state.json
+ENV WEB_APP_DATA_FILE=/data/webapp.json
 WORKDIR /app
 
 # Install system FFmpeg and full headless Chromium.
@@ -25,7 +28,7 @@ COPY . .
 RUN node scripts/patch-text2wav.js \
     && node --input-type=module -e "const p = await import('puppeteer-core'); if (typeof (p.default || p).launch !== 'function') throw new Error('Puppeteer Core runtime unavailable');" \
     && npm run check \
-    && mkdir -p /var/data
+    && mkdir -p /data /var/data
 
 EXPOSE 10000
 CMD ["npm", "start"]

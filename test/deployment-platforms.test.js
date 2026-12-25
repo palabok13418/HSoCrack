@@ -29,8 +29,22 @@ test('Belmo guide documents API service, rolling-deploy singleton risk and durab
 test('all deployment guides share the root Docker deployment model', () => {
   const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
   assert.match(dockerfile, /EXPOSE 10000/);
-  for (const file of ['RENDER.md', 'DEPLOYVERA.md', 'BELMO.md']) {
+  for (const file of ['RENDER.md', 'DEPLOYVERA.md', 'BELMO.md', 'DEPLEXO.md']) {
     const guide = fs.readFileSync(path.join(root, 'deploy', file), 'utf8');
     assert.match(guide, /Dockerfile/);
   }
+});
+
+test('Deplexo selects the root Dockerfile and writes both stores to its persistent volume', () => {
+  const platform = fs.readFileSync(path.join(root, 'deplexo.yaml'), 'utf8');
+  const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  const guide = fs.readFileSync(path.join(root, 'deploy', 'DEPLEXO.md'), 'utf8');
+  assert.match(platform, /framework: dockerfile/);
+  assert.match(platform, /dockerfile: Dockerfile/);
+  assert.match(platform, /port: 10000/);
+  assert.match(dockerfile, /ENV STATE_FILE=\/data\/state\.json/);
+  assert.match(dockerfile, /ENV WEB_APP_DATA_FILE=\/data\/webapp\.json/);
+  assert.match(guide, /read-only/i);
+  assert.match(guide, //data/);
+  assert.match(guide, /Generated \(Node\)/);
 });
