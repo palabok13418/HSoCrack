@@ -769,7 +769,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=backgrounds-20261225"><title>HSoCrack</title>' +
+    '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=backgrounds-iridescence-20261224"><title>HSoCrack</title>' +
     styles + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
@@ -856,7 +856,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</div>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
     '<div class="customization-controls">' +
-    '<label class="customization-field customization-background-field">Background effect<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option></select></label>' +
+    '<label class="customization-field customization-background-field">Background effect<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option><option value="iridescence">Iridescence</option></select></label>' +
     '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
     '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select></label>' +
     '</div>' +
@@ -865,7 +865,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-customization-font-cdn-20261224"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-iridescence-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
