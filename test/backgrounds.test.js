@@ -37,10 +37,17 @@ test('background manager exposes the five supplied effects and keeps Heatwave as
   assert.match(css, /pointer-events:\s*none/);
 });
 
-test('the browser background bundle and stylesheet are generated for dashboard delivery', () => {
-  for (const file of ['backgrounds.bundle.js', 'backgrounds.bundle.css']) {
-    const asset = path.join(root, 'assets', 'web', file);
-    assert.ok(fs.existsSync(asset), file + ' exists after the pretest build');
-    assert.ok(fs.statSync(asset).size > 0, file + ' is non-empty');
-  }
+test('Cloudflare owns the background build and stages the generated bundles for edge delivery', () => {
+  const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
+  const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
+  const workerConfig = fs.readFileSync(path.join(root, 'cloudflare', 'wrangler.jsonc'), 'utf8');
+  assert.match(buildScript, /src[\\/]web[\\/]backgrounds[\\/]manager\\.jsx/);
+  assert.match(buildScript, /backgrounds\\.bundle\\.js/);
+  assert.match(buildScript, /publicDirectory/);
+  assert.equal(cloudflarePackage.scripts['build:assets'], 'node build-assets.mjs');
+  assert.ok(cloudflarePackage.devDependencies.esbuild);
+  assert.ok(cloudflarePackage.devDependencies.react);
+  assert.ok(cloudflarePackage.devDependencies['react-dom']);
+  assert.ok(cloudflarePackage.devDependencies.vgpu);
+  assert.match(workerConfig, /"binding": "ASSETS"/);
 });
