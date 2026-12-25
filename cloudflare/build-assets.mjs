@@ -1,15 +1,36 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const projectDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(projectDirectory, '..');
 const sourceDirectory = path.join(repositoryRoot, 'assets');
 const publicDirectory = path.join(projectDirectory, 'public');
 const targetDirectory = path.join(publicDirectory, 'assets');
+const iconSourceDirectory = path.join(projectDirectory, 'node_modules', '@icons-d2', 'svg', 'svg');
+const iconTargetDirectory = path.join(publicDirectory, 'icons');
+
+await build({
+  absWorkingDir: repositoryRoot,
+  entryPoints: [path.join(repositoryRoot, 'src', 'web', 'backgrounds', 'manager.jsx')],
+  outfile: path.join(sourceDirectory, 'web', 'backgrounds.bundle.js'),
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['es2022'],
+  jsx: 'automatic',
+  legalComments: 'eof',
+  treeShaking: true,
+  nodePaths: [path.join(projectDirectory, 'node_modules')],
+  logLevel: 'info',
+});
 
 await fs.rm(targetDirectory, { recursive: true, force: true });
+await fs.rm(iconTargetDirectory, { recursive: true, force: true });
 await fs.mkdir(publicDirectory, { recursive: true });
+await fs.mkdir(iconTargetDirectory, { recursive: true });
 await fs.cp(sourceDirectory, targetDirectory, {
   recursive: true,
   force: true,
@@ -22,4 +43,20 @@ await fs.cp(sourceDirectory, targetDirectory, {
   },
 });
 
-console.info('[cloudflare] Copied public website assets into cloudflare/public/assets.');
+const icons = [
+  'settings-linear.svg',
+  'user-circle-linear.svg',
+  'link-linear.svg',
+  'close-circle-linear.svg',
+  'letter-linear.svg',
+  'check-circle-linear.svg',
+  'lock-password-linear.svg',
+  'key-linear.svg',
+  'shield-check-linear.svg',
+  'logout-2-linear.svg',
+];
+for (const icon of icons) {
+  await fs.copyFile(path.join(iconSourceDirectory, icon), path.join(iconTargetDirectory, icon));
+}
+
+console.info('[cloudflare] Built supplied backgrounds and staged website assets and icons.');
