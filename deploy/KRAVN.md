@@ -14,7 +14,7 @@ HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not
 
 Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
 
-To keep the 1 GB disk limit usable, the default install excludes feature-only browser and ONNX runtimes. They remain available as explicit opt-ins: `npm run install:jupiter-browser` installs Lightpanda + Puppeteer for automated Jupiter checks; `npm run install:automix-runtime` installs ONNX Runtime for AutoMix; and `npm run install:voice-runtime` installs the voice recognizer binding. Do not install these unless you plan to use the corresponding feature. After an install has completed, `npm run storage:clean-cache` clears npm's downloaded-package cache; it does not remove HSoCrack data or configuration.
+To keep the 1 GB disk limit usable, the default install excludes feature-only browser and ONNX runtimes. They remain available as explicit opt-ins: `npm run install:jupiter-browser` installs Lightpanda + Puppeteer for automated Jupiter checks; `npm run install:automix-runtime` installs ONNX Runtime for AutoMix; and `npm run install:voice-runtime` installs the voice recognizer binding. Do not install these unless you plan to use the corresponding feature. After the dependency update, run `npm run storage:trim` once to prune packages no longer in the manifest and clear npm's downloaded-package cache. It retains all declared runtime dependencies and does not remove HSoCrack data or configuration.
 
 ## Required environment
 
