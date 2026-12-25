@@ -46,6 +46,15 @@ jobs:
         run: |
           set -euo pipefail
           build_dir="$RUNNER_TEMP/hso-background-build"
+          mkdir -p "$build_dir"
+          cat > "$build_dir/package.json" <<'JSON'
+          {
+            "private": true,
+            "overrides": {
+              "@modelcontextprotocol/server": "2.6.0"
+            }
+          }
+          JSON
           npm install --prefix "$build_dir" --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1
           mkdir -p "_site/assets/web"
           "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx \\
