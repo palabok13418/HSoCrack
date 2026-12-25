@@ -69,9 +69,19 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-background-root"/);
   assert.match(dashboard, /data-hso-background="heatwave"/);
   assert.match(dashboard, /id="hso-background-effect"/);
-  for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal']) {
+  for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence']) {
     assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
   }
+  const backgroundManager = fs.readFileSync(new URL('../src/web/backgrounds/manager.jsx', import.meta.url), 'utf8');
+  assert.ok(backgroundManager.includes("import Iridescence from './Iridescence.jsx';"));
+  assert.ok(backgroundManager.includes("case 'iridescence':"));
+  assert.ok(backgroundManager.includes('<Iridescence />'));
+  const iridescenceSource = fs.readFileSync(new URL('../src/web/backgrounds/Iridescence.jsx', import.meta.url), 'utf8');
+  assert.ok(iridescenceSource.includes('uniform sampler2D uField;'));
+  assert.ok(iridescenceSource.includes('uniform vec4 uSwirls[6];'));
+  assert.ok(iridescenceSource.includes('prefers-reduced-motion: reduce'));
+  const iridescenceStyles = fs.readFileSync(new URL('../src/web/backgrounds/Iridescence.css', import.meta.url), 'utf8');
+  assert.ok(iridescenceStyles.includes('.iridescence-canvas'));
   assert.match(dashboard, /backgrounds\.bundle\.css/);
   assert.match(dashboard, /backgrounds\.bundle\.js/);
   assert.match(dashboard, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
@@ -200,7 +210,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-20261224-account-overlay"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-20261225"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-iridescence-20261224"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
@@ -245,7 +255,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-customization-font-cdn-20261224"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
