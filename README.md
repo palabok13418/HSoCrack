@@ -131,11 +131,11 @@ The Discord OAuth2 authorization settings for the app are:
 - **Client ID:** `1582977609359294616`
 - **Response type:** `code` (authorization code grant)
 - **Scopes:** `identify email`
-- **Callback URI to register:** `https://7df9da61.bots.kravn.org`
-- **Redirect URI:** The site root, including the trailing slash.
+- **Cloudflare callback URI to register:** `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash)
+- **Direct Kravn fallback URI to keep registered:** `https://7df9da61.bots.kravn.org` (no trailing slash)
 - The app creates the authorization URL dynamically and adds a one-time `state` value and PKCE S256 challenge.
 
-The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register `https://7df9da61.bots.kravn.org` exactly in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects, then save the page. Set Kravn's `WEB_DISCORD_REDIRECT_URI` to that exact URL without a trailing slash. The server defaults to this root callback when the environment variable is omitted and accepts callbacks at both `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app continues to generate its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
+The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register both callback URLs in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects: `https://hsocrack.palabokmagtiis.workers.dev/` (Cloudflare, with trailing slash) and `https://7df9da61.bots.kravn.org` (direct Kravn fallback, without trailing slash). Keep Kravn's `WEB_DISCORD_REDIRECT_URI` set to `https://7df9da61.bots.kravn.org`. Requests arriving through the authenticated Cloudflare Worker use the exact Cloudflare callback for both authorization and token exchange. The server also accepts callbacks at `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app generates its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
 
 - First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
