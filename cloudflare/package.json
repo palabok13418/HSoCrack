@@ -10,6 +10,11 @@
     "build:assets": "node build-assets.mjs"
   },
   "devDependencies": {
+    "@icons-d2/svg": "0.1.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vgpu": "0.7.1",
     "wrangler": "4.177.0"
   }
 }
