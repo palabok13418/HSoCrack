@@ -3,7 +3,6 @@ services:
     name: hsocrack
     runtime: docker
     plan: 1c-2g
-    region: oregon
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
