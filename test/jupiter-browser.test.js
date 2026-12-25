@@ -102,3 +102,75 @@ test('Jupiter check serializes browser use and reports another active check', as
     data.vault.destroy();
   }
 });
+
+test('Render Chromium launches headlessly through Puppeteer and closes after a Jupiter check', async () => {
+  let launchOptions;
+  let browserClosed = false;
+  let studentInputLookups = 0;
+  const inputNode = {
+    focus() {},
+    dispatchEvent() {},
+    set value(next) { this.currentValue = next; },
+  };
+  const page = {
+    setDefaultTimeout() {},
+    setDefaultNavigationTimeout() {},
+    async goto() {},
+    url: () => 'https://login.jupitered.com/login/',
+    async waitForSelector() {},
+    async $(selector) {
+      if (selector === '#text_studid1') {
+        studentInputLookups += 1;
+        return studentInputLookups === 1 ? {} : null;
+      }
+      return {};
+    },
+    async $eval(selector, callback, ...args) {
+      if (selector === '#text_studid1') return 'https://login.jupitered.com/login/';
+      if (selector === '#alert') return '';
+      return callback(inputNode, ...args);
+    },
+    async evaluate() { return ''; },
+    async click() {},
+    async waitForNavigation() {},
+    async $$eval() { return []; },
+    async close() {},
+  };
+  const context = {
+    async newPage() { return page; },
+    async close() {},
+  };
+  const browser = {
+    async createBrowserContext() { return context; },
+    async close() { browserClosed = true; },
+  };
+  const adapter = createJupiterBrowserAdapter({
+    loadBrowserRuntime: async () => ({
+      executablePath: '/usr/bin/chromium',
+      puppeteer: {
+        async launch(options) {
+          launchOptions = options;
+          return browser;
+        },
+      },
+    }),
+  });
+
+  const result = await adapter({
+    credentials: {
+      username: 'student',
+      password: 'private-password',
+      school: 'Sample High School',
+      city: 'Stockton',
+      state: 'us_ca',
+    },
+    signal: new AbortController().signal,
+  });
+
+  assert.deepEqual(result, { status: 'no_courses_found' });
+  assert.equal(launchOptions.executablePath, '/usr/bin/chromium');
+  assert.equal(launchOptions.headless, true);
+  assert.ok(launchOptions.args.includes('--no-sandbox'));
+  assert.ok(launchOptions.args.includes('--disable-dev-shm-usage'));
+  assert.equal(browserClosed, true);
+});
