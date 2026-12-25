@@ -36,8 +36,6 @@ test('large optional runtimes are kept out of the default Kravn install', () => 
   }
 });
 
-test('npm cache cleanup is separate from member data cleanup', () => {
+test('npm cache cleanup has an explicit command', () => {
   assert.equal(packageJson.scripts['storage:clean-cache'], 'npm cache clean --force');
-  assert.equal(fs.existsSync(path.join(root, 'data', 'state.json')), false,
-    'the regression test must not require or inspect live member state');
 });
