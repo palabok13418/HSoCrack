@@ -8,7 +8,8 @@ import cloudflareWorker from '../cloudflare/worker.js';
 import { createWebServer, WebStore } from '../src/web/server.js';
 
 const secret = 'test-cloudflare-proxy-secret-value-32-bytes';
-const publicOrigin = 'https://hsocrack.pages.dev';
+const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
+const publicRedirectUri = publicOrigin + '/';
 const backendOrigin = 'https://7df9da61.bots.kravn.org';
 
 function listen(server) {
@@ -116,7 +117,7 @@ test('Kravn uses the authenticated Cloudflare origin for Discord OAuth PKCE', as
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
   assert.equal(authorization.origin, 'https://discord.com');
-  assert.equal(authorization.searchParams.get('redirect_uri'), publicOrigin);
+  assert.equal(authorization.searchParams.get('redirect_uri'), publicRedirectUri);
 });
 
 
