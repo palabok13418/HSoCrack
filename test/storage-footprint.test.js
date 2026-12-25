@@ -36,6 +36,7 @@ test('large optional runtimes are kept out of the default Kravn install', () => 
   }
 });
 
-test('npm cache cleanup has an explicit command', () => {
+test('safe package and cache cleanup has an explicit command', () => {
   assert.equal(packageJson.scripts['storage:clean-cache'], 'npm cache clean --force');
+  assert.equal(packageJson.scripts['storage:trim'], 'npm prune --omit=dev && npm cache clean --force');
 });
