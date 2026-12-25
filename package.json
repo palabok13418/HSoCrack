@@ -20,7 +20,8 @@
     "install:jupiter-browser": "npm install --no-save --no-package-lock --omit=dev @lightpanda/browser@2.0.5 puppeteer-core@26.3.0",
     "install:automix-runtime": "npm install --no-save --no-package-lock --omit=dev onnxruntime-node@1.31.1",
     "install:voice-runtime": "npm install --no-save --no-package-lock --omit=dev sherpa-onnx-node@2.0.4",
-    "storage:clean-cache": "npm cache clean --force"
+    "storage:clean-cache": "npm cache clean --force",
+    "storage:trim": "npm prune --omit=dev && npm cache clean --force"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.1",
