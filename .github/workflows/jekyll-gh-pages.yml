@@ -57,7 +57,7 @@ jobs:
           JSON
           npm install --prefix "$build_dir" --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1
           mkdir -p "_site/assets/web"
-          "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --node-path="$build_dir/node_modules" --outdir="_site/assets/web" --entry-names=backgrounds.bundle
+          NODE_PATH="$build_dir/node_modules" "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir="_site/assets/web" --entry-names=backgrounds.bundle
       - name: Copy icons-d2 SVGs into the Pages artifact
         shell: bash
         run: |
