@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
+import { createJupiterBrowserAdapter, parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
 import { CredentialVault, JupiterAutomationService } from '../src/web/credential-vault.js';
 
 const KEY = 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
