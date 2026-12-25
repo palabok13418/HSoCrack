@@ -1,0 +1,11 @@
+{
+  "name": "hsocrack",
+  "main": "./cloudflare/worker.js",
+  "compatibility_date": "2026-12-25",
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "BACKEND_ORIGIN": "https://7df9da61.bots.kravn.org"
+  }
+}
