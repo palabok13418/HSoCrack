@@ -16,7 +16,11 @@
     "check": "node --check scripts/build-web.js && node --check scripts/ensure-ffmpeg.js && node --check scripts/patch-text2wav.js && node --check scripts/download-vosk-model.js && node --check src/index.js && node --check src/discord/commands.js && node --check src/discord/bot.js && node --check src/discord/command-handler.js && node --check src/discord/manual.js && node --check src/discord/roles-panel.js && node --check src/services/state-store.js && node --check src/services/lrclib.js && node --check src/services/addon-client.js && node --check src/services/playlist-resolver.js && node --check src/services/audio-player.js && node --check src/services/beat-tracker.js && node --check src/services/music-analysis.js && node --check src/services/lyric-mixer.js && node --check src/services/automix.js && node --check src/services/speech.js && node --check src/services/party-client.js && node --check src/services/voice-channel-status.js && node --check src/services/idle-cleanup.js && node --check src/services/voice-command-parser.js && node --check src/services/activity-player-state.js && node --check src/services/activity-artwork.js && node --check assets/activity/activity.js && node --check assets/activity/mesh-backdrop.js && node --check src/web/dashboard-greetings.js && node --check src/web/credential-vault.js && node --check src/web/jupiter-browser.js && node --check src/web/post-quantum-vault.js && node --check assets/web/greeting.js && node --check assets/web/grades.js && node --check assets/web/account.js && node --check assets/web/jupiter.js && node --check src/web/server.js && node --check assets/web/heatwave.js && node --check scripts/start.js",
     "prestart": "npm run build:web",
     "pretest": "npm run build:web",
-    "build:web": "node scripts/build-web.js"
+    "build:web": "node scripts/build-web.js",
+    "install:jupiter-browser": "npm install --no-save --no-package-lock --omit=dev @lightpanda/browser@2.0.5 puppeteer-core@26.3.0",
+    "install:automix-runtime": "npm install --no-save --no-package-lock --omit=dev onnxruntime-node@1.31.1",
+    "install:voice-runtime": "npm install --no-save --no-package-lock --omit=dev sherpa-onnx-node@2.0.4",
+    "storage:clean-cache": "npm cache clean --force"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.1",
@@ -37,11 +41,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vgpu": "0.7.1"
-  },
-  "optionalDependencies": {
-    "@lightpanda/browser": "2.0.5",
-    "onnxruntime-node": "1.31.1",
-    "puppeteer-core": "26.3.0"
   },
   "main": "scripts/start.js",
   "overrides": {
