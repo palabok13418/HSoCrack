@@ -892,7 +892,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/liquid-glass-ui.js?v=liquid-glass-optics-20261225"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -2052,6 +2052,37 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         response.end(request.method === 'HEAD' ? undefined : 'Account script not found');
+      }
+      return;
+    }
+
+    const liquidGlassAssets = new Map([
+      ['/assets/web/liquid-glass.js', { file: 'liquid-glass.js', label: 'Liquid Glass optics engine' }],
+      ['/assets/web/liquid-glass-ui.js', { file: 'liquid-glass-ui.js', label: 'Liquid Glass dashboard integration' }],
+    ]);
+    if (liquidGlassAssets.has(pathname)) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Method not allowed');
+        return;
+      }
+      const asset = liquidGlassAssets.get(pathname);
+      const assetFile = path.resolve(process.cwd(), 'assets', 'web', asset.file);
+      try {
+        const stats = fs.statSync(assetFile);
+        if (!stats.isFile() || stats.size > 64 * 1024) throw new Error(asset.label + ' is invalid.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(assetFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read ' + asset.label + ': ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : asset.label + ' not found');
       }
       return;
     }
