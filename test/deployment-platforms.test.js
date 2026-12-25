@@ -45,6 +45,6 @@ test('Deplexo selects the root Dockerfile and writes both stores to its persiste
   assert.match(dockerfile, /ENV STATE_FILE=\/data\/state\.json/);
   assert.match(dockerfile, /ENV WEB_APP_DATA_FILE=\/data\/webapp\.json/);
   assert.match(guide, /read-only/i);
-  assert.match(guide, //data/);
+  assert.ok(guide.includes('/data'));
   assert.match(guide, /Generated \(Node\)/);
 });
