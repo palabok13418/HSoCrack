@@ -72,7 +72,24 @@ function validDeviceToken(value) {
   return /^[A-Za-z0-9_-]{40,64}$/.test(String(value || ''));
 }
 
-function getRequestClientIp(request, trustProxy = false) {
+function trustedCloudflareProxy(request, expectedSecret) {
+  const supplied = String(request.headers['x-hsocrack-proxy-secret'] || '');
+  return Boolean(expectedSecret && supplied && equalSecret(supplied, expectedSecret));
+}
+
+function trustedCloudflarePublicOrigin(request, expectedSecret) {
+  if (!trustedCloudflareProxy(request, expectedSecret)) return '';
+  try {
+    const parsed = new URL(String(request.headers['x-hsocrack-public-origin'] || ''));
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+        parsed.pathname !== '/' || parsed.search || parsed.hash) return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+function getRequestClientIp(request, trustProxy = false, cloudflareProxySecret = '') {
   const normalizeIp = (value) => {
     let address = String(value || '').trim().replace(/^["']|["']$/g, '');
     if (address.startsWith('[') && address.includes(']')) address = address.slice(1, address.indexOf(']'));
@@ -80,6 +97,10 @@ function getRequestClientIp(request, trustProxy = false) {
     if (address.toLowerCase().startsWith('::ffff:')) address = address.slice(7);
     return isIP(address) ? address.toLowerCase() : '';
   };
+  if (trustedCloudflareProxy(request, cloudflareProxySecret)) {
+    const edgeIp = normalizeIp(request.headers['x-hsocrack-client-ip']);
+    if (edgeIp) return edgeIp;
+  }
   if (trustProxy) {
     const forwarded = request.headers['x-forwarded-for'];
     const entries = (Array.isArray(forwarded) ? forwarded.join(',') : String(forwarded || ''))
@@ -89,8 +110,8 @@ function getRequestClientIp(request, trustProxy = false) {
   return normalizeIp(request.socket?.remoteAddress) || 'unknown';
 }
 
-function accessBanKeys(request, trustProxy = false) {
-  const ip = getRequestClientIp(request, trustProxy);
+function accessBanKeys(request, trustProxy = false, cloudflareProxySecret = '') {
+  const ip = getRequestClientIp(request, trustProxy, cloudflareProxySecret);
   const cookies = parseCookies(request.headers.cookie);
   const deviceToken = cookies[DEVICE_COOKIE] || '';
   return {
@@ -203,12 +224,13 @@ function authConfiguration(env) {
   const accessRoleId = String(env.WEB_ACCESS_ROLE_ID || DEFAULT_WEB_ACCESS_ROLE_ID).trim();
   if (!/^\d{15,25}$/.test(accessRoleId)) throw new Error('WEB_ACCESS_ROLE_ID must be a valid Discord role ID.');
   const trustProxy = ['1', 'true', 'yes'].includes(String(env.WEB_TRUST_PROXY || '').trim().toLowerCase());
+  const cloudflareProxySecret = String(env.WEB_CLOUDFLARE_PROXY_SECRET || '').trim();
   const usernames = allowedUsernames(env);
   const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
   return {
     clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
-    usernames, userIds, greetingNames,
+    cloudflareProxySecret, usernames, userIds, greetingNames,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
@@ -1322,7 +1344,7 @@ export function createWebServer({
 
     const isDiscordAuthFlow = pathname.startsWith('/auth/') || isRootOAuthCallback;
     if (!isDiscordAuthFlow) {
-      const accessKeys = accessBanKeys(request, config.trustProxy);
+      const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
       const sessionUser = currentUser(request);
       if (!sessionUser && store.isAccessBanned(accessKeys)) {
         sendHtml(response, 403, page(null, config.ready,
@@ -1358,7 +1380,7 @@ export function createWebServer({
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
-      const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
+      const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (request.method === 'GET' || request.method === 'HEAD') {
         const status = jupiterAutomation.status(user.discordId);
         sendJson(response, 200, {
@@ -1442,7 +1464,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
-      const rateKey = 'jupiter-check:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
+      const rateKey = 'jupiter-check:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit(rateKey, 3, 5 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
         return;
@@ -1478,7 +1500,7 @@ export function createWebServer({
         return;
       }
       if (request.method === 'PUT') {
-        const rateKey = 'grades:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy);
+        const rateKey = 'grades:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
         if (!sameOriginRequest(request)) {
           sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
           return;
@@ -1637,7 +1659,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
-      const activityIp = getRequestClientIp(request, config.trustProxy);
+      const activityIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit('activity-auth:' + activityIp, 15, 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
@@ -2155,7 +2177,7 @@ export function createWebServer({
     }
 
     if (pathname === '/auth/discord' && request.method === 'GET') {
-      const ip = getRequestClientIp(request, config.trustProxy);
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!config.ready) {
         sendHtml(response, 503, page(null, false, 'Discord sign-in needs private OAuth and allowlist settings on the server.'));
         return;
@@ -2172,7 +2194,10 @@ export function createWebServer({
       const state = randomBytes(32).toString('hex');
       const verifier = randomBytes(48).toString('base64url');
       response.writeHead(302, {
-        Location: authorizationUrl(config, state, verifier),
+        Location: authorizationUrl({
+          ...config,
+          redirectUri: trustedCloudflarePublicOrigin(request, config.cloudflareProxySecret) || config.redirectUri,
+        }, state, verifier),
         'Cache-Control': 'no-store',
         'Set-Cookie': [
           cookie(STATE_COOKIE, state, 600),
@@ -2185,11 +2210,11 @@ export function createWebServer({
     }
 
     if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
-      const ip = getRequestClientIp(request, config.trustProxy);
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
       const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
-      const accessKeys = accessBanKeys(request, config.trustProxy);
+      const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
       const clearHeaders = {
         'Set-Cookie': [
           ...clearOAuthCookies(),
@@ -2232,7 +2257,7 @@ export function createWebServer({
             client_secret: config.clientSecret,
             grant_type: 'authorization_code',
             code,
-            redirect_uri: config.redirectUri,
+            redirect_uri: trustedCloudflarePublicOrigin(request, config.cloudflareProxySecret) || config.redirectUri,
             code_verifier: verifier,
           }),
         }, fetchImpl);
