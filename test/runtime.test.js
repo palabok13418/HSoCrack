@@ -7,13 +7,28 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
-test('declares a Node.js-only entry point and Kravn-supported Node versions', () => {
+test('declares a Node.js-only entry point and patched Node.js runtime ranges', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.main, 'scripts/start.js');
   assert.equal(pkg.scripts.start, 'node scripts/start.js');
-  assert.match(pkg.engines.node, /22\.23\.4/);
-  assert.match(pkg.engines.node, /24\.12/);
+  assert.match(pkg.engines.node, /22\.24\.0/);
+  assert.match(pkg.engines.node, /24\.24\.0/);
+  assert.match(pkg.engines.node, /26\.15\.1/);
   assert.ok(fs.existsSync(path.join(root, pkg.main)));
+});
+
+test('Render deployment has one Docker web service and persistent state paths', () => {
+  const blueprint = read('render.yaml');
+  const dockerfile = read('Dockerfile');
+  assert.match(blueprint, /type: web/);
+  assert.match(blueprint, /runtime: docker/);
+  assert.match(blueprint, /healthCheckPath: \/healthz/);
+  assert.match(blueprint, /mountPath: \/var\/data/);
+  assert.match(blueprint, /STATE_FILE[\s\S]*\/var\/data\/state\.json/);
+  assert.match(blueprint, /WEB_APP_DATA_FILE[\s\S]*\/var\/data\/webapp\.json/);
+  assert.match(dockerfile, /@lightpanda\/browser@2\.0\.5/);
+  assert.match(dockerfile, /puppeteer-core@26\.3\.0/);
+  assert.match(dockerfile, /FFMPEG_PATH=\/usr\/bin\/ffmpeg/);
 });
 
 test('does not require a Python runtime or Python bridge files', () => {
@@ -22,7 +37,7 @@ test('does not require a Python runtime or Python bridge files', () => {
   assert.equal(fs.existsSync(path.join(root, 'src', 'services', 'ytmusic-client.js')), false);
 });
 
-test('keeps high-memory optional features disabled in the sample Kravn configuration', () => {
+test('keeps high-memory optional features disabled in the Render starter configuration', () => {
   const env = read('.env.example');
   assert.match(env, /^AUTOMIX_ENABLED=false$/m);
   assert.match(env, /^VOICE_COMMANDS_ENABLED=false$/m);

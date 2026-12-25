@@ -2,7 +2,7 @@
 
 This directory is a lightweight Cloudflare Worker front door for the HSoCrack Node.js web app on Render.
 
-The member dashboard's dynamic routes, OAuth, sessions, encrypted member storage, and APIs remain on the Render Node.js service. Public `/assets/*` files are copied into the Worker Static Assets directory and served from Cloudflare; missing assets fall back to Kravn so the transition remains backward-compatible. The Worker does not attempt to run the Discord bot, FFmpeg, ONNX, or the Node HTTP server inside the Cloudflare runtime.
+The member dashboard's dynamic routes, OAuth, sessions, encrypted member storage, and APIs remain on the Render Node.js service. Public `/assets/*` files are copied into the Worker Static Assets directory and served from Cloudflare; missing assets fall back to Render so the transition remains backward-compatible. The Worker does not attempt to run the Discord bot, FFmpeg, ONNX, or the Node HTTP server inside the Cloudflare runtime.
 
 ## Cloudflare build settings
 
@@ -21,7 +21,7 @@ Configure the connected Worker in **Cloudflare Dashboard → Workers & Pages →
 
 The root directory is the key correction: Workers Builds runs dependency installation, the build command, and the deploy command from that project directory. With `cloudflare` selected, it installs the Cloudflare package dependencies (Wrangler, React, esbuild, VGPU, and the icon package), not the root bot package (Discord.js, FFmpeg, and the music stack). The build command creates `cloudflare/public/` before Wrangler deploys the assets defined in `cloudflare/wrangler.jsonc`. Do not use the repository-root `wrangler.jsonc` for this Worker.
 
-**Do not use the previous settings** (blank root directory, blank build command, `npx wrangler deploy` as the only step). Those settings caused the provided log: Cloudflare installed the bot's root package and Wrangler then failed because `cloudflare/public` had not been generated. The root bot package no longer installs React, React DOM, VGPU, or esbuild; keep future dashboard build dependencies in this Cloudflare project rather than adding them back to Kravn.
+**Do not use the previous settings** (blank root directory, blank build command, `npx wrangler deploy` as the only step). Those settings caused the provided log: Cloudflare installed the bot's root package and Wrangler then failed because `cloudflare/public` had not been generated. The root bot package no longer installs React, React DOM, VGPU, or esbuild; keep future dashboard build dependencies in this Cloudflare project rather than adding them back to Render.
 
 ## Configure the Render backend origin
 

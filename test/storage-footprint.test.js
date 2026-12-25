@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
 
-test('large optional runtimes are kept out of the default Kravn install', () => {
+test('feature runtimes stay out of the base npm install and the Render Docker image adds Jupiter browser support', () => {
   const featurePackages = [
     '@lightpanda/browser',
     'puppeteer-core',
@@ -22,6 +23,8 @@ test('large optional runtimes are kept out of the default Kravn install', () => 
 
   assert.match(packageJson.scripts['install:jupiter-browser'], /@lightpanda\/browser@2\.0\.5/);
   assert.match(packageJson.scripts['install:jupiter-browser'], /puppeteer-core@26\.3\.0/);
+  assert.match(dockerfile, /@lightpanda\/browser@2\.0\.5/);
+  assert.match(dockerfile, /puppeteer-core@26\.3\.0/);
   assert.match(packageJson.scripts['install:automix-runtime'], /onnxruntime-node@1\.31\.1/);
   assert.match(packageJson.scripts['install:voice-runtime'], /sherpa-onnx-node@2\.0\.4/);
 

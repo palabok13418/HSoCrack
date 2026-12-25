@@ -24,7 +24,7 @@ openssl rand -hex 32
 openssl rand -hex 64
 ```
 
-Keep both values private, stable across deployments, and outside the repository and data directory. Never paste them into issues or logs. Losing the Jupiter key makes saved Jupiter credentials unrecoverable. Losing the post-quantum seed makes the encrypted member database unrecoverable. Back up both through Kravn's secure secret-management process.
+Keep both values private, stable across deployments, and outside the repository and data directory. Never paste them into issues or logs. Losing the Jupiter key makes saved Jupiter credentials unrecoverable. Losing the post-quantum seed makes the encrypted member database unrecoverable. Back up both through Render's secure secret-management process.
 
 ## Account and session protections
 
@@ -72,7 +72,7 @@ Keep both values private, stable across deployments, and outside the repository 
 - Production startup now fails closed unless `WEB_POST_QUANTUM_ENCRYPTION_SEED` is configured; this prevents a production deployment from silently using plaintext or legacy-only account-store protection. Local development and explicitly injected test stores may still use the compatibility path. Configure the independent seed in Render before deploying. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
 - The current rate-limit maps and Discord Activity sessions are process-local. Web session records are persisted in the encrypted account store, while Activity request windows are per-process. If HSoCrack is ever scaled to multiple web instances, move rate-limit state and Activity session-ticket validation to a shared atomic store before relying on it across instances.
 - Activity media tickets remain bearer capabilities for up to two minutes and are scoped to one currently playing track; keep HTTPS enabled.
-- Keep Kravn, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
+- Keep Render, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
 - CI runs `npm audit --omit=dev --audit-level=high` against the installed dependency tree. The repository does not currently commit a dependency lockfile, so review dependency changes carefully.
 - Do not log request bodies, cookies, authorization headers, OAuth tokens, Jupiter passwords, or encryption keys.
 - If a secret is exposed, rotate it in the hosting control panel and invalidate affected sessions/credentials as appropriate.
