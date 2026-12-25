@@ -11,7 +11,6 @@ const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
 const themeChoices = [...document.querySelectorAll('[data-hso-theme-choice]')];
 const backgroundColorInput = document.getElementById('hso-background-color');
-const fontStatus = document.getElementById('hso-font-status');
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
 const appearanceStatus = document.getElementById('hso-customization-status');
@@ -184,6 +183,7 @@ function readAppearance() {
 
 function setAppearanceStatus(message, state = 'info') {
   if (!appearanceStatus) return;
+  appearanceStatus.hidden = false;
   appearanceStatus.textContent = message;
   appearanceStatus.dataset.state = state;
 }
@@ -284,9 +284,7 @@ async function loadSiteFonts() {
     } else if (appearance.siteFont !== 'system') {
       appearance.siteFont = 'system'; saveAppearance(); applyAppearance();
     }
-    if (fontStatus) fontStatus.textContent = unique.size + ' fonts loaded from your Font CDN.';
   } catch {
-    if (fontStatus) fontStatus.textContent = 'Your Font CDN could not be reached. System font remains available.';
     if (appearance.siteFont !== 'system') { appearance.siteFont = 'system'; applyAppearance(); }
   }
 }

@@ -605,7 +605,7 @@ body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-car
 .customization-control{width:100%;min-width:0;height:43px;padding:0 11px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(7,15,28,.42);color:#f8fbff;font-size:12px;font-weight:500}.customization-control option{background:#172236;color:#fff}
 .customization-file-field{grid-column:1/-1}.customization-file-input{width:100%;min-width:0;color:rgba(238,245,255,.72);font-size:11px}.customization-file-input::file-selector-button{min-height:36px;margin-right:10px;padding:0 12px;border:1px solid rgba(231,242,255,.2);border-radius:10px;background:rgba(255,255,255,.1);color:#f8fbff;font-size:11px;font-weight:650;cursor:pointer}
 .customization-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}.customization-reset{min-height:36px;padding:0 12px;border:1px solid rgba(231,242,255,.2);border-radius:11px;background:rgba(255,255,255,.07);color:#f6f8ff;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s ease,transform .2s ease}.customization-reset:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}
-.customization-status{min-height:17px;margin:11px 0 0;color:rgba(199,227,255,.76);font-size:10px;line-height:1.5}.customization-credit{margin:9px 0 0;color:rgba(226,237,251,.48);font-size:10px;line-height:1.55}.customization-credit a{color:rgba(206,227,255,.85);text-underline-offset:3px}
+.customization-status{min-height:17px;margin:11px 0 0;color:rgba(199,227,255,.76);font-size:10px;line-height:1.5}
 
 /* Material 3 */
 body[data-hso-theme="material-3"] .dashboard-topbar,body[data-hso-theme="material-3"] .dashboard-card,body[data-hso-theme="material-3"] .account-modal,body[data-hso-theme="material-3"] .account-detail-card{border-color:rgba(204,211,236,.16);border-radius:26px;background:#202536;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 8px 22px rgba(0,0,0,.2)}
@@ -829,15 +829,14 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<button class="customization-theme-choice" type="button" data-hso-theme-choice="cyberpunk" aria-pressed="false"><span class="customization-theme-preview preview-cyberpunk"></span><span class="customization-theme-copy"><strong>Cyberpunk</strong><small>Noir panels, neon cyan and magenta</small></span></button>' +
     '<button class="customization-theme-choice" type="button" data-hso-theme-choice="retro-terminal" aria-pressed="false"><span class="customization-theme-preview preview-retro-terminal"></span><span class="customization-theme-copy"><strong>Retro Terminal</strong><small>Monospace, phosphor green, hard edges</small></span></button>' +
     '</div>' +
-    '<p class="customization-credit">Material 3 (Glass) is a web port of the MaterialGlass design system by <a href="https://github.com/Rahkeen/MaterialGlass" target="_blank" rel="noopener noreferrer">Rahkeen/MaterialGlass</a> (MIT), adapted to browser rendering and responsive web surfaces.</p></div>' +
+    '</div>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
     '<div class="customization-controls">' +
     '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
-    '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select><small class="customization-field-note" id="hso-font-status" role="status">Loading fonts from your Font CDN…</small></label>' +
-    '<p class="customization-field-note">Background artwork is managed by HSoCrack. Members cannot upload files.</p>' +
+    '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select></label>' +
     '</div>' +
     '<div class="customization-actions"><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
-    '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite">Background artwork is supplied by HSoCrack. Members can customize its color but cannot upload files.</p></div>' +
+    '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite" hidden></p></div>' +
     '</section>' +
     '</div></div>' +
     '</section></div>' +

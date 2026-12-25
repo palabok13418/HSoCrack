@@ -114,11 +114,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-background-color" type="color"/);
   assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);
-  assert.match(dashboard, /hso-font-status/);
+  assert.doesNotMatch(dashboard, /hso-font-status|customization-credit|fonts loaded from your Font CDN/i);
+  assert.doesNotMatch(dashboard, /Background artwork is (?:managed|supplied) by HSoCrack|Members cannot upload files/i);
   assert.match(dashboard, /font-cdn-hoster-mus-api\.vercel\.app/);
   assert.match(dashboard, /id="hso-appearance-reset"/);
   assert.match(dashboard, /Rahkeen\/MaterialGlass/);
-  assert.match(dashboard, /web port of the MaterialGlass design system/);
+  assert.doesNotMatch(dashboard, /web port of the MaterialGlass design system/);
   assert.match(dashboard, /Windows 11 Fluent: 8px app surfaces, 4px controls, 0px where edges join/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="fluent"\] \.dashboard-card[^}]*border-radius:8px!important/s);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="fluent"\] \.account-tab,[\s\S]*?border-radius:4px!important/);
