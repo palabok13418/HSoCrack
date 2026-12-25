@@ -40,6 +40,7 @@ test('background manager exposes the five supplied effects and keeps Heatwave as
 test('Cloudflare owns the background build and stages the generated bundles for edge delivery', () => {
   const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
   const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
+  const botPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workerConfig = fs.readFileSync(path.join(root, 'cloudflare', 'wrangler.jsonc'), 'utf8');
   assert.match(buildScript, /'src', 'web', 'backgrounds', 'manager\.jsx'/);
   assert.match(buildScript, /backgrounds\.bundle\.js/);
@@ -49,5 +50,10 @@ test('Cloudflare owns the background build and stages the generated bundles for 
   assert.ok(cloudflarePackage.devDependencies.react);
   assert.ok(cloudflarePackage.devDependencies['react-dom']);
   assert.ok(cloudflarePackage.devDependencies.vgpu);
+  for (const dependency of ['esbuild', 'react', 'react-dom', 'vgpu']) {
+    assert.equal(botPackage.dependencies[dependency], undefined, dependency + ' must not be installed on Kravn');
+  }
+  assert.equal(botPackage.scripts.prestart, undefined);
+  assert.equal(botPackage.scripts.pretest, undefined);
   assert.match(workerConfig, /"binding": "ASSETS"/);
 });
