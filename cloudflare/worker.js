@@ -15,6 +15,20 @@ function textResponse(message, status) {
 export default {
   async fetch(request, env) {
     const publicUrl = new URL(request.url);
+
+    // Public website assets are served from Cloudflare's static asset store.
+    // Missing files fall through to the existing Kravn app during migration,
+    // so this change does not break assets that have not been copied yet.
+    if (publicUrl.pathname.startsWith('/assets/')) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return textResponse('Method not allowed', 405);
+      }
+      if (env.ASSETS) {
+        const asset = await env.ASSETS.fetch(request);
+        if (asset.status !== 404) return asset;
+      }
+    }
+
     const proxySecret = String(env.HSOCRACK_PROXY_SECRET || '').trim();
     if (proxySecret.length < 32) {
       return textResponse('The HSoCrack edge proxy secret is missing or too short.', 503);
