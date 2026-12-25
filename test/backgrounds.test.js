@@ -12,6 +12,7 @@ const sourceFiles = [
   'CRTWarp.jsx',
   'GradientWaves.jsx',
   'FaultyTerminal.jsx',
+  'Iridescence.jsx',
 ];
 
 test('all supplied background renderers are present without pointer or click listeners', () => {
@@ -26,7 +27,7 @@ test('all supplied background renderers are present without pointer or click lis
   }
 });
 
-test('background manager exposes the five supplied effects and keeps Heatwave as default', () => {
+test('background manager exposes all six supplied effects and keeps Heatwave as default', () => {
   const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
   for (const background of ['antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal']) {
     assert.ok(manager.includes(background), background + ' is registered');
@@ -35,6 +36,24 @@ test('background manager exposes the five supplied effects and keeps Heatwave as
   assert.match(manager, /hso:background-change/);
   const css = fs.readFileSync(path.join(sourceDirectory, 'backgrounds.css'), 'utf8');
   assert.match(css, /pointer-events:\s*none/);
+});
+
+
+test('all ReactBits backgrounds share Heatwave's Stockton-time color palettes', () => {
+  const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
+  const paletteModule = fs.readFileSync(path.join(root, 'assets', 'web', 'heatwave-palette.js'), 'utf8');
+  assert.match(manager, /heatwave-palette\.js/);
+  assert.match(manager, /getStocktonAppearanceAt\(getStocktonMinuteOfDay\(\)\)/);
+  assert.match(manager, /window\.setInterval\([\s\S]*?15000\)/);
+  assert.match(manager, /<Antigravity[\s\S]*?colors=\{colors\}[\s\S]*?colorMode="flow"/);
+  assert.match(manager, /shardColor=\{colors\[2\]\}[\s\S]*?accentColor=\{colors\[4\]\}/);
+  assert.match(manager, /<CRTWarp[\s\S]*?color=\{colors\[3\]\}[\s\S]*?backgroundColor="transparent"/);
+  assert.match(manager, /horizonColor=\{colors\[1\]\}[\s\S]*?waveColor=\{colors\[3\]\}[\s\S]*?crestColor=\{colors\[4\]\}/);
+  assert.match(manager, /<FaultyTerminal tint=\{colors\[3\]\}/);
+  assert.match(manager, /<Iridescence color=\{colors\[3\]\}/);
+  assert.match(paletteModule, /export const STOCKTON_PALETTES/);
+  assert.match(paletteModule, /export function getStocktonAppearanceAt/);
+  assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
 });
 
 test('Cloudflare owns the background build and stages the generated bundles for edge delivery', () => {

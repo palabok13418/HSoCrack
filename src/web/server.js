@@ -870,7 +870,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-iridescence-20261224"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-iridescence-20261224"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -2124,11 +2124,15 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/assets/web/heatwave.js' && (request.method === 'GET' || request.method === 'HEAD')) {
-      const heatwaveScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'heatwave.js');
+    if ((pathname === '/assets/web/heatwave.js' || pathname === '/assets/web/heatwave-palette.js') &&
+        (request.method === 'GET' || request.method === 'HEAD')) {
+      const isPaletteModule = pathname.endsWith('/heatwave-palette.js');
+      const scriptName = isPaletteModule ? 'heatwave-palette.js' : 'heatwave.js';
+      const scriptLabel = isPaletteModule ? 'Heatwave palette module' : 'Heatwave script';
+      const scriptFile = path.resolve(process.cwd(), 'assets', 'web', scriptName);
       try {
-        const stats = fs.statSync(heatwaveScriptFile);
-        if (!stats.isFile()) throw new Error('Heatwave script is not a file.');
+        const stats = fs.statSync(scriptFile);
+        if (!stats.isFile() || stats.size > 64 * 1024) throw new Error(scriptLabel + ' is invalid.');
         response.writeHead(200, {
           'Content-Type': 'text/javascript; charset=utf-8',
           'Content-Length': stats.size,
@@ -2138,21 +2142,23 @@ export function createWebServer({
           response.end();
           return;
         }
-        const stream = fs.createReadStream(heatwaveScriptFile);
+        const stream = fs.createReadStream(scriptFile);
         stream.on('error', (error) => {
-          logger.warn('[web] Could not read the Heatwave script: ' + String(error?.message || error).slice(0, 160));
+          logger.warn('[web] Could not read ' + scriptLabel + ': ' + String(error?.message || error).slice(0, 160));
           if (!response.headersSent) response.writeHead(404);
           response.end();
         });
         stream.pipe(response);
-      } catch {
+      } catch (error) {
+        logger.warn('[web] Could not read ' + scriptLabel + ': ' + String(error?.message || error).slice(0, 160));
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-        response.end(request.method === 'HEAD' ? undefined : 'Heatwave script not found');
+        response.end(request.method === 'HEAD' ? undefined : scriptLabel + ' not found');
       }
       return;
     }
 
-    if (pathname === '/assets/web/heatwave.js' && request.method !== 'GET' && request.method !== 'HEAD') {
+    if ((pathname === '/assets/web/heatwave.js' || pathname === '/assets/web/heatwave-palette.js') &&
+        request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');
       return;

@@ -209,8 +209,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /margin:0 auto/);
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
-  assert.ok(dashboard.includes("heatwave.js?v=dashboard-20261224-account-overlay"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-iridescence-20261224"));
+  assert.ok(dashboard.includes("heatwave.js?v=dashboard-stockton-palette-20261225"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
@@ -254,7 +254,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
-  assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-20261224-account-overlay"'));
+  assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
   assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
@@ -306,12 +306,19 @@ test('serves the Heatwave background and greeting module', async (context) => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^text\/javascript/);
   const script = await response.text();
-  assert.match(script, /America\/Los_Angeles/);
-  assert.match(script, /#243440/);
-  assert.match(script, /#F2B866/);
+  assert.match(script, /from '\.\/heatwave-palette\.js'/);
   assert.doesNotMatch(script, /initializeDashboardControls|stocktonGreeting/);
   assert.match(script, /setInterval/);
   assert.doesNotMatch(script, /dashboard-account-details|is-rippling/);
+
+  const paletteResponse = await fetch(baseUrl + '/assets/web/heatwave-palette.js');
+  assert.equal(paletteResponse.status, 200);
+  assert.match(paletteResponse.headers.get('content-type'), /^text\/javascript/);
+  const paletteModule = await paletteResponse.text();
+  assert.match(paletteModule, /America\/Los_Angeles/);
+  assert.match(paletteModule, /#243440/);
+  assert.match(paletteModule, /#F2B866/);
+  assert.match(paletteModule, /getStocktonAppearanceAt/);
   assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));
   assert.ok(script.includes("height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);"));
   assert.ok(script.includes("window.addEventListener('resize', resize, { passive: true });"));
@@ -319,6 +326,9 @@ test('serves the Heatwave background and greeting module', async (context) => {
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), response.headers.get('content-length'));
+  const paletteHead = await fetch(baseUrl + '/assets/web/heatwave-palette.js', { method: 'HEAD' });
+  assert.equal(paletteHead.status, 200);
+  assert.equal(paletteHead.headers.get('content-length'), paletteResponse.headers.get('content-length'));
 });
 
 
