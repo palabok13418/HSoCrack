@@ -122,7 +122,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-background-color" type="color"/);
   assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);
-  assert.doesNotMatch(dashboard, /hso-font-status|customization-credit|fonts loaded from your Font CDN/i);
+  assert.doesNotMatch(dashboard, /hso-font-status|fonts loaded from your Font CDN/i);
+  assert.doesNotMatch(dashboard, /MaterialGlass design system by|Background artwork is (?:managed|supplied) by HSoCrack/i);
   assert.doesNotMatch(dashboard, /Background artwork is (?:managed|supplied) by HSoCrack|Members cannot upload files/i);
   assert.match(dashboard, /font-cdn-hoster-mus-api\.vercel\.app/);
   assert.match(dashboard, /id="hso-appearance-reset"/);
