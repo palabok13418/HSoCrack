@@ -5,11 +5,13 @@ import AeroShards from './AeroShards.jsx';
 import CRTWarp from './CRTWarp.jsx';
 import GradientWaves from './GradientWaves.jsx';
 import FaultyTerminal from './FaultyTerminal.jsx';
+import Iridescence from './Iridescence.jsx';
 import './Antigravity.css';
 import './AeroShards.css';
 import './CRTWarp.css';
 import './GradientWaves.css';
 import './FaultyTerminal.css';
+import './Iridescence.css';
 import './backgrounds.css';
 
 const allowedBackgrounds = new Set([
@@ -19,6 +21,7 @@ const allowedBackgrounds = new Set([
   'crt-warp',
   'gradient-waves',
   'faulty-terminal',
+  'iridescence',
 ]);
 
 function BackgroundStage({ selected }) {
@@ -45,6 +48,9 @@ function BackgroundStage({ selected }) {
       break;
     case 'faulty-terminal':
       effect = <FaultyTerminal mouseReact={false} clickEffect="none" />;
+      break;
+    case 'iridescence':
+      effect = <Iridescence />;
       break;
     default:
       return null;
