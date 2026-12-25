@@ -30,7 +30,7 @@ Ported TypeScript sources:
 - `assets/web/liquid-glass-ybouane/src/defaults.ts`
 - `assets/web/liquid-glass-ybouane/src/shaders.ts`
 
-The browser bundle is built locally to `assets/web/liquid-glass-webgl.js` by `scripts/build-liquid-glass.mjs` during `postinstall`. It bundles the upstream shader renderer and `html-to-image` dependency with esbuild; no runtime CDN import is needed. The source is retained in the repository so the browser bundle can be rebuilt from the vendored code.
+The browser bundle is built to `assets/web/liquid-glass-webgl.js` from `scripts/build-liquid-glass.mjs` during development/CI `postinstall`, then committed as a static runtime asset. esbuild and `html-to-image` are development-only dependencies; production installs use that committed browser bundle and do not install build tooling. If the build tooling is absent, `postinstall` preserves the committed bundle. The source is retained in the repository so the browser bundle can be rebuilt from the vendored code.
 
 The engine captures DOM siblings into cached canvases, composites them with a WebGL shader, and renders refractive panels with chromatic aberration, Fresnel, specular and rim lighting, bevel, tint and shadow controls. It tracks dirty content and avoids repeating full capture work on idle frames. Its glass elements must be direct children of their capture root.
 

@@ -34,12 +34,14 @@
     "text2wav": "0.0.14",
     "spotify-url-info": "3.3.3",
     "youtubei.js": "18.3.0",
-    "@icons-d2/svg": "0.1.0",
-    "esbuild": "0.28.0",
-    "html-to-image": "1.11.13"
+    "@icons-d2/svg": "0.1.0"
   },
   "main": "scripts/start.js",
   "overrides": {
     "@modelcontextprotocol/server": "2.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "html-to-image": "1.11.13"
   }
 }
