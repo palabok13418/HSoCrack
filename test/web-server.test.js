@@ -212,12 +212,13 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
 });
 
 
-test('pins Discord OAuth to the requested application and root callback', async (context) => {
+test('uses Render's external URL as the default Discord OAuth callback', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-default-redirect-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
     DISCORD_CLIENT_ID: 'stale-client-id',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    RENDER_EXTERNAL_URL: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -245,7 +246,7 @@ test('pins Discord OAuth to the requested application and root callback', async 
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://7df9da61.bots.kravn.org',
+    'https://hsocrack.onrender.com',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
@@ -256,7 +257,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -301,7 +302,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
   assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
-  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://7df9da61.bots.kravn.org');
+  assert.equal(authorization.searchParams.get('redirect_uri'), 'https://hsocrack.onrender.com');
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
   const state = authorization.searchParams.get('state');
@@ -336,7 +337,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
 test('accepts the site root as an alternate Discord OAuth callback', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-root-callback-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
-  const redirectUri = 'https://7df9da61.bots.kravn.org';
+  const redirectUri = 'https://hsocrack.onrender.com';
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
@@ -404,7 +405,7 @@ test('denies unapproved Discord accounts and persistently bans their IP and brow
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -577,7 +578,7 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -606,7 +607,7 @@ test('accepts a first-time Discord member by immutable user ID after a username 
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',
@@ -637,7 +638,7 @@ test('grants first-time access to a non-original member who holds the required D
   const roleId = '1585749786731225138';
   const env = {
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USER_IDS: '23456789012345678',

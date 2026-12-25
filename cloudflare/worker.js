@@ -1,4 +1,3 @@
-const DEFAULT_BACKEND_ORIGIN = 'https://7df9da61.bots.kravn.org';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function textResponse(message, status) {
@@ -17,8 +16,7 @@ export default {
     const publicUrl = new URL(request.url);
 
     // Public website assets are served from Cloudflare's static asset store.
-    // Missing files fall through to the existing Kravn app during migration,
-    // so this change does not break assets that have not been copied yet.
+    // Missing files fall through to the Render application for compatibility.
     if (publicUrl.pathname.startsWith('/assets/') || publicUrl.pathname.startsWith('/icons/')) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return textResponse('Method not allowed', 405);
@@ -34,17 +32,20 @@ export default {
       return textResponse('The HSoCrack edge proxy secret is missing or too short.', 503);
     }
 
-    const backendOrigin = String(env.BACKEND_ORIGIN || DEFAULT_BACKEND_ORIGIN).trim();
+    const backendOrigin = String(env.BACKEND_ORIGIN || '').trim();
+    if (!backendOrigin) {
+      return textResponse('The HSoCrack Render backend origin is not configured.', 503);
+    }
     let backendUrl;
     try {
       backendUrl = new URL(backendOrigin);
     } catch {
       return textResponse('The HSoCrack backend origin is invalid.', 503);
     }
-    if (backendUrl.protocol !== 'https:' || backendUrl.hostname !== '7df9da61.bots.kravn.org' ||
+    if (backendUrl.protocol !== 'https:' || !backendUrl.hostname ||
         backendUrl.username || backendUrl.password || backendUrl.pathname !== '/' ||
         backendUrl.search || backendUrl.hash) {
-      return textResponse('The HSoCrack backend origin must be the approved Kravn HTTPS origin.', 503);
+      return textResponse('The HSoCrack backend origin must be an HTTPS origin without a path, query, or credentials.', 503);
     }
 
     const method = request.method.toUpperCase();

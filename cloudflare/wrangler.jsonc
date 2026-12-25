@@ -10,8 +10,5 @@
   },
   "observability": {
     "enabled": true
-  },
-  "vars": {
-    "BACKEND_ORIGIN": "https://7df9da61.bots.kravn.org"
   }
 }

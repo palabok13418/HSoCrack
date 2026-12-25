@@ -10,7 +10,7 @@ import { createWebServer, WebStore } from '../src/web/server.js';
 const secret = 'test-cloudflare-proxy-secret-value-32-bytes';
 const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
 const publicRedirectUri = publicOrigin + '/';
-const backendOrigin = 'https://7df9da61.bots.kravn.org';
+const backendOrigin = 'https://hsocrack.onrender.com';
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -53,7 +53,7 @@ test('Cloudflare Worker proxies same-origin mutations with authenticated edge he
   assert.equal(await capturedRequest.text(), '{"check":true}');
 });
 
-test('Cloudflare Worker rejects cross-origin mutations before contacting Kravn', async (context) => {
+test('Cloudflare Worker rejects cross-origin mutations before contacting Render', async (context) => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => {
@@ -78,6 +78,25 @@ test('Cloudflare Worker rejects cross-origin mutations before contacting Kravn',
   assert.equal(called, false);
 });
 
+test('Cloudflare Worker requires an explicit Render origin and rejects unsafe origins', async () => {
+  const missing = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
+    HSOCRACK_PROXY_SECRET: secret,
+  });
+  assert.equal(missing.status, 503);
+
+  for (const BACKEND_ORIGIN of [
+    'http://hsocrack.onrender.com',
+    'https://hsocrack.onrender.com/private-path',
+    'https://user:password@hsocrack.onrender.com',
+  ]) {
+    const response = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
+      HSOCRACK_PROXY_SECRET: secret,
+      BACKEND_ORIGIN,
+    });
+    assert.equal(response.status, 503, BACKEND_ORIGIN);
+  }
+});
+
 test('Cloudflare Worker requires its shared proxy secret', async () => {
   const response = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
     BACKEND_ORIGIN: backendOrigin,
@@ -85,7 +104,7 @@ test('Cloudflare Worker requires its shared proxy secret', async () => {
   assert.equal(response.status, 503);
 });
 
-test('Kravn uses the exact authenticated Cloudflare callback for OAuth authorization and token exchange', async (context) => {
+test('Render uses the exact authenticated Cloudflare callback for OAuth authorization and token exchange', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-edge-oauth-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const userId = '23456789012345678';
@@ -93,7 +112,7 @@ test('Kravn uses the exact authenticated Cloudflare callback for OAuth authoriza
     DISCORD_TOKEN: 'test-discord-token',
     DISCORD_GUILD_ID: '123456789012345678',
     DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
     WEB_CLOUDFLARE_PROXY_SECRET: secret,
     WEB_ALLOWED_DISCORD_USER_IDS: userId,
   };
@@ -172,7 +191,7 @@ test('Kravn uses the exact authenticated Cloudflare callback for OAuth authoriza
 });
 
 
-test('Cloudflare Worker pins scheme-relative request paths to the Kravn host', async (context) => {
+test('Cloudflare Worker pins scheme-relative request paths to the configured Render host', async (context) => {
   const originalFetch = globalThis.fetch;
   let capturedRequest;
   globalThis.fetch = async (request) => {

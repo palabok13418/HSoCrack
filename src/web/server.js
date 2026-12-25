@@ -35,7 +35,7 @@ const WEB_STORE_PQ_FORMAT = 'hsocrack-post-quantum-web-store-v2';
 const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
-const DEFAULT_DISCORD_REDIRECT_URI = 'https://7df9da61.bots.kravn.org';
+const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.onrender.com'; // Local/test fallback; Render supplies RENDER_EXTERNAL_URL.
 const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
 
 function digest(value) {
@@ -210,19 +210,18 @@ function allowedDiscordUserIds(env) {
 function authConfiguration(env) {
   const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
-  const redirectUri = String(env.WEB_DISCORD_REDIRECT_URI || DEFAULT_DISCORD_REDIRECT_URI).trim();
+  const redirectUri = String(env.WEB_DISCORD_REDIRECT_URI || env.RENDER_EXTERNAL_URL || DEFAULT_DISCORD_REDIRECT_URI).trim();
   let parsedRedirect;
   try {
     parsedRedirect = new URL(redirectUri);
   } catch {
-    throw new Error('WEB_DISCORD_REDIRECT_URI must be a valid HTTPS URL on the HSoCrack Kravn hostname.');
+    throw new Error('WEB_DISCORD_REDIRECT_URI or RENDER_EXTERNAL_URL must be a valid HTTPS URL.');
   }
-  if (parsedRedirect.protocol !== 'https:' ||
-      parsedRedirect.hostname !== '7df9da61.bots.kravn.org' ||
+  if (parsedRedirect.protocol !== 'https:' || !parsedRedirect.hostname ||
       parsedRedirect.username || parsedRedirect.password ||
       parsedRedirect.search || parsedRedirect.hash ||
       !['/', '/auth/discord/callback'].includes(parsedRedirect.pathname)) {
-    throw new Error('WEB_DISCORD_REDIRECT_URI must use the approved HSoCrack HTTPS hostname and callback path.');
+    throw new Error('WEB_DISCORD_REDIRECT_URI or RENDER_EXTERNAL_URL must use HTTPS and a supported callback path.');
   }
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
