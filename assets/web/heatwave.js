@@ -257,6 +257,7 @@ function initializeHeatwave(canvas) {
 
   const vao = gl.createVertexArray();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const isSelectedBackground = () => document.body?.dataset.hsoBackground === 'heatwave';
   const initial = getStocktonAppearanceAt(getStocktonMinuteOfDay());
   let currentColors = initial.colors.map(hexToRgb);
   let currentSettings = { ...initial.settings };
@@ -336,7 +337,7 @@ function initializeHeatwave(canvas) {
   }
 
   function render(now) {
-    if (!alive || gl.isContextLost()) return;
+    if (!alive || gl.isContextLost() || !isSelectedBackground()) return;
     syncTransition(now);
     const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0;
     lastFrame = now;
@@ -394,13 +395,22 @@ function initializeHeatwave(canvas) {
 
   function frame(now) {
     raf = 0;
-    if (!alive || !visible || document.hidden || gl.isContextLost()) return;
+    if (!alive || !visible || document.hidden || gl.isContextLost() || !isSelectedBackground()) return;
     render(now);
   }
 
   function wake() {
-    if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && alive && visible && !document.hidden && isSelectedBackground()) raf = requestAnimationFrame(frame);
   }
+
+  const onBackgroundChange = () => {
+    lastFrame = 0;
+    if (isSelectedBackground()) wake();
+    else {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  };
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   if (observer) observer.observe(canvas);
@@ -423,8 +433,10 @@ function initializeHeatwave(canvas) {
   };
 
   document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('hso:background-change', onBackgroundChange);
   canvas.addEventListener('webglcontextlost', onContextLost);
   const paletteTimer = window.setInterval(() => {
+    if (!isSelectedBackground()) return;
     const before = targetAppearance.name;
     updateTimePalette();
     if (targetAppearance.name !== before) wake();
@@ -441,6 +453,7 @@ function initializeHeatwave(canvas) {
     observer?.disconnect();
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('hso:background-change', onBackgroundChange);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     if (!gl.isContextLost()) {
       gl.deleteVertexArray(vao);

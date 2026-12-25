@@ -11,6 +11,7 @@ const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
 const themeChoices = [...document.querySelectorAll('[data-hso-theme-choice]')];
 const backgroundColorInput = document.getElementById('hso-background-color');
+const backgroundEffectSelect = document.getElementById('hso-background-effect');
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
 const appearanceStatus = document.getElementById('hso-customization-status');
@@ -18,6 +19,7 @@ const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
 const DEFAULT_APPEARANCE = Object.freeze({
   theme: 'liquid-glass',
   backgroundColor: '#0e1729',
+  backgroundEffect: 'heatwave',
   siteFont: 'system',
 });
 const FONT_CDN_ORIGIN = 'https://font-cdn-hoster-mus-api.vercel.app';
@@ -28,6 +30,9 @@ const loadedSiteFonts = new Set();
 const ALLOWED_THEMES = new Set([
   'liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua',
   'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal',
+]);
+const ALLOWED_BACKGROUNDS = new Set([
+  'heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal',
 ]);
 let appearance = { ...DEFAULT_APPEARANCE };
 let themeAnimationTimer = null;
@@ -174,6 +179,7 @@ function readAppearance() {
     if (typeof stored.backgroundColor === 'string' && /^#[0-9a-f]{6}$/i.test(stored.backgroundColor)) {
       next.backgroundColor = stored.backgroundColor;
     }
+    if (ALLOWED_BACKGROUNDS.has(stored.backgroundEffect)) next.backgroundEffect = stored.backgroundEffect;
     if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
     return next;
   } catch {
@@ -202,6 +208,10 @@ function saveAppearance() {
 function applyAppearance({ animate = false } = {}) {
   if (!document.body) return;
   document.body.dataset.hsoTheme = appearance.theme;
+  document.body.dataset.hsoBackground = appearance.backgroundEffect;
+  document.dispatchEvent(new CustomEvent('hso:background-change', {
+    detail: { background: appearance.backgroundEffect },
+  }));
   document.body.style.setProperty('--hso-background-color', appearance.backgroundColor);
   const selectedFont = availableSiteFonts.get(appearance.siteFont);
   document.documentElement.style.setProperty('--hso-site-font',
@@ -211,6 +221,7 @@ function applyAppearance({ animate = false } = {}) {
     choice.setAttribute('aria-pressed', String(choice.dataset.hsoThemeChoice === appearance.theme));
   }
   if (backgroundColorInput) backgroundColorInput.value = appearance.backgroundColor;
+  if (backgroundEffectSelect) backgroundEffectSelect.value = appearance.backgroundEffect;
   if (siteFontSelect && (appearance.siteFont === 'system' || availableSiteFonts.has(appearance.siteFont))) siteFontSelect.value = appearance.siteFont;
   if (animate) {
     document.body.classList.remove('hso-theme-changing');
@@ -242,6 +253,11 @@ for (const choice of themeChoices) {
 backgroundColorInput?.addEventListener('input', () => {
   const color = backgroundColorInput.value;
   if (/^#[0-9a-f]{6}$/i.test(color)) updateAppearance({ backgroundColor: color });
+});
+
+backgroundEffectSelect?.addEventListener('change', () => {
+  const backgroundEffect = backgroundEffectSelect.value;
+  if (ALLOWED_BACKGROUNDS.has(backgroundEffect)) updateAppearance({ backgroundEffect });
 });
 
 async function selectSiteFont(siteFont) {

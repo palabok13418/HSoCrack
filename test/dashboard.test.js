@@ -66,6 +66,14 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   const dashboard = await signedIn.text();
   assert.match(dashboard, /<title>HSoCrack<\/title>/);
   assert.match(dashboard, /id="heatwave-canvas"/);
+  assert.match(dashboard, /id="hso-background-root"/);
+  assert.match(dashboard, /data-hso-background="heatwave"/);
+  assert.match(dashboard, /id="hso-background-effect"/);
+  for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal']) {
+    assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
+  }
+  assert.match(dashboard, /backgrounds\.bundle\.css/);
+  assert.match(dashboard, /backgrounds\.bundle\.js/);
   assert.match(dashboard, /overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none/);
   assert.match(dashboard, /html::-webkit-scrollbar,body\.dashboard-page::-webkit-scrollbar/);
   assert.match(dashboard, /#heatwave-canvas\{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100dvh;pointer-events:none\}/);
@@ -191,6 +199,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-20261224-account-overlay"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-20261225"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
