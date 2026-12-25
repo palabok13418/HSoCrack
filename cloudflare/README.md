@@ -57,6 +57,14 @@ https://hsocrack.palabokmagtiis.workers.dev/
 
 Register that exact URL, **including the trailing slash**, in Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. Do not substitute a `pages.dev` hostname or omit the slash.
 
+The Cloudflare sign-in flow uses the following authorization URL as its base, exactly as supplied:
+
+```text
+https://discord.com/oauth2/authorize?client_id=1582977609359294616&response_type=code&redirect_uri=https%3A%2F%2Fhsocrack.palabokmagtiis.workers.dev%2F&scope=identify+email
+```
+
+The login button intentionally opens the app's `/auth/discord` route, which adds one-time `state` and PKCE parameters to this same request. Those parameters protect the OAuth callback and authorization-code exchange; do not replace the route with an unprotected static link.
+
 Kravn's `WEB_DISCORD_REDIRECT_URI` remains the existing direct-origin fallback:
 
 ```dotenv
