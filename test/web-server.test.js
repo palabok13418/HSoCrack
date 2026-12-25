@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +21,29 @@ async function listen(server) {
     server.listen(0, '127.0.0.1', resolve);
   });
   return 'http://127.0.0.1:' + server.address().port;
+}
+
+function requestWithHost(baseUrl, requestPath, host, headers = {}) {
+  const target = new URL(baseUrl);
+  return new Promise((resolve, reject) => {
+    const request = http.request({
+      hostname: target.hostname,
+      port: target.port,
+      path: requestPath,
+      method: 'GET',
+      headers: { Host: host, ...headers },
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({
+        status: response.statusCode,
+        headers: response.headers,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    request.once('error', reject);
+    request.end();
+  });
 }
 
 test('refuses production startup without post-quantum account-store encryption', () => {
@@ -249,6 +273,84 @@ test("uses Render's external URL as the default Discord OAuth callback", async (
     'https://hsocrack.onrender.com',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
+});
+
+test('pins Deplexo-hosted OAuth to the Deplexo callback even when a stale Kravn URL is configured', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deplexo-oauth-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const expectedRedirect = 'https://hsocrack.de.deplexo.com';
+  const env = {
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
+    WEB_APP_DATA_FILE: path.join(directory, 'webapp.json'),
+  };
+  let exchangedRedirect = '';
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      exchangedRedirect = form.get('redirect_uri');
+      assert.equal(exchangedRedirect, expectedRedirect);
+      assert.equal(form.get('client_secret'), 'oauth-client-secret');
+      assert.ok(form.get('code_verifier'));
+      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '23456789012345678',
+        username: 'approved',
+        global_name: 'Approved Member',
+        email: 'approved@example.test',
+        verified: true,
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ pending: false }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({
+    env,
+    store,
+    fetchImpl,
+    logger: { info() {}, warn() {}, error() {} },
+  });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const start = await requestWithHost(baseUrl, '/auth/discord', 'hsocrack.de.deplexo.com');
+  assert.equal(start.status, 302);
+  const authorization = new URL(start.headers.location);
+  assert.equal(authorization.searchParams.get('client_id'), '1582977609359294616');
+  assert.equal(authorization.searchParams.get('response_type'), 'code');
+  assert.equal(authorization.searchParams.get('redirect_uri'), expectedRedirect);
+  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+
+  const state = authorization.searchParams.get('state');
+  assert.ok(state);
+  const cookies = (start.headers['set-cookie'] || [])
+    .map((value) => value.split(';', 1)[0])
+    .join('; ');
+  assert.match(cookies, /__Host-hso_oauth_state=/);
+  assert.match(cookies, /__Host-hso_oauth_verifier=/);
+
+  const callback = await requestWithHost(
+    baseUrl,
+    '/?code=mock-code&state=' + encodeURIComponent(state),
+    'hsocrack.de.deplexo.com',
+    { Cookie: cookies },
+  );
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.location, '/');
+  assert.equal(exchangedRedirect, expectedRedirect);
+  assert.ok(store.getUser('23456789012345678'));
 });
 
 test('links an approved Discord account with one-time state and PKCE', async (context) => {

@@ -72,7 +72,7 @@ WEB_DISCORD_REDIRECT_URI=https://hsocrack.de.deplexo.com
 
 Start the member sign-in flow directly on the Deplexo hostname at `https://hsocrack.de.deplexo.com/auth/discord`. Do not start this deployment's login through the Cloudflare Worker hostname; requests authenticated as coming through that Worker deliberately use its separate Workers.dev callback. Keep the Cloudflare callback for the separate Cloudflare-fronted deployment only; it is not an alternate callback for Deplexo sign-in.
 
-HSoCrack will continue generating the authorization request dynamically. It uses the same client ID, `response_type=code`, `scope=identify email`, and the redirect URI above, while adding a fresh one-time `state` value and PKCE challenge. Do not replace the app's `/auth/discord` login route with a hardcoded static authorization URL, because that would bypass the app-generated state and PKCE values.
+HSoCrack will continue generating the authorization request dynamically. It uses the same client ID, `response_type=code`, `scope=identify email`, and the redirect URI above, while adding a fresh one-time `state` value and PKCE challenge. Do not replace the app's `/auth/discord` login route with a hardcoded static authorization URL, because that would bypass the app-generated state and PKCE values. The application also pins both the authorization request and token exchange to this Deplexo callback whenever the incoming request host is exactly `hsocrack.de.deplexo.com`, even if a leftover provider URL remains in another redirect setting. The runtime log records the selected callback as `[web] Discord OAuth redirect selected: ...` so the active instance can be verified without exposing credentials.
 
 ## Resources and single-instance operation
 

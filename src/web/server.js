@@ -37,6 +37,7 @@ const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.onrender.com'; // Local/test fallback; Render supplies RENDER_EXTERNAL_URL.
 const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
+const DEFAULT_DEPLEXO_PUBLIC_ORIGIN = 'https://hsocrack.de.deplexo.com';
 
 function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');
@@ -92,6 +93,28 @@ function trustedCloudflarePublicOrigin(request, expectedSecret) {
   } catch {
     return '';
   }
+}
+
+function deplexoPublicOriginForRequest(request) {
+  try {
+    const suppliedHost = new URL('https://' + String(request.headers.host || '').trim());
+    if (suppliedHost.hostname.toLowerCase() === 'hsocrack.de.deplexo.com' &&
+        (!suppliedHost.port || suppliedHost.port === '443') &&
+        !suppliedHost.username && !suppliedHost.password) {
+      return DEFAULT_DEPLEXO_PUBLIC_ORIGIN;
+    }
+  } catch {
+    // Nonstandard or missing Host headers use the explicitly configured fallback.
+  }
+  return '';
+}
+
+function discordOAuthRedirectUri(request, config) {
+  // Pin each public deployment hostname to its registered Discord callback.
+  // This prevents a stale provider environment variable from leaking across hosts.
+  return trustedCloudflarePublicOrigin(request, config.cloudflareProxySecret) ||
+    deplexoPublicOriginForRequest(request) ||
+    config.redirectUri;
 }
 
 function getRequestClientIp(request, trustProxy = false, cloudflareProxySecret = '') {
@@ -2203,10 +2226,12 @@ export function createWebServer({
       const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
       const state = randomBytes(32).toString('hex');
       const verifier = randomBytes(48).toString('base64url');
+      const redirectUri = discordOAuthRedirectUri(request, config);
+      logger.info?.('[web] Discord OAuth redirect selected: ' + redirectUri + '.');
       response.writeHead(302, {
         Location: authorizationUrl({
           ...config,
-          redirectUri: trustedCloudflarePublicOrigin(request, config.cloudflareProxySecret) || config.redirectUri,
+          redirectUri,
         }, state, verifier),
         'Cache-Control': 'no-store',
         'Set-Cookie': [
@@ -2267,7 +2292,7 @@ export function createWebServer({
             client_secret: config.clientSecret,
             grant_type: 'authorization_code',
             code,
-            redirect_uri: trustedCloudflarePublicOrigin(request, config.cloudflareProxySecret) || config.redirectUri,
+            redirect_uri: discordOAuthRedirectUri(request, config),
             code_verifier: verifier,
           }),
         }, fetchImpl);
