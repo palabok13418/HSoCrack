@@ -32,7 +32,7 @@ test('dashboard integration uses backdrop optics only on floating functional sur
   assert.match(integration, /dashboard-topbar/);
   assert.match(integration, /dashboard-account-details/);
   assert.match(integration, /manage-account-modal/);
-  assert.match(integration, /selector: '\\.account-modal'/);
+  assert.ok(integration.includes("selector: '.account-modal'"));
   assert.match(integration, /frosted-fallback/);
   assert.match(styles, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-topbar/);
   assert.match(styles, /prefers-reduced-transparency:reduce/);

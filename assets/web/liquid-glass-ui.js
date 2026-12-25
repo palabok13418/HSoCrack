@@ -123,6 +123,7 @@ function mountSurface(config, element) {
 
   const removePointerLighting = pointerLighting(element);
   return {
+    key: config.id,
     element,
     glass,
     setOpen(open) {
@@ -180,7 +181,7 @@ function syncGlass() {
 }
 
 function updateOpenSurface(id, open) {
-  surfaces.find((surface) => surface.element.id === id)?.setOpen(open);
+  surfaces.find((surface) => surface.key === id)?.setOpen(open);
 }
 
 function start() {
