@@ -41,7 +41,7 @@ test('Cloudflare owns the background build and stages the generated bundles for 
   const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
   const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
   const workerConfig = fs.readFileSync(path.join(root, 'cloudflare', 'wrangler.jsonc'), 'utf8');
-  assert.match(buildScript, /src[\\/]web[\\/]backgrounds[\\/]manager\\.jsx/);
+  assert.match(buildScript, /'src', 'web', 'backgrounds', 'manager\\.jsx'/);
   assert.match(buildScript, /backgrounds\\.bundle\\.js/);
   assert.match(buildScript, /publicDirectory/);
   assert.equal(cloudflarePackage.scripts['build:assets'], 'node build-assets.mjs');
