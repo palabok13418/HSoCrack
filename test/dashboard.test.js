@@ -119,6 +119,13 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-appearance-reset"/);
   assert.match(dashboard, /Rahkeen\/MaterialGlass/);
   assert.match(dashboard, /web port of the MaterialGlass design system/);
+  assert.match(dashboard, /Windows 11 Fluent: 8px app surfaces, 4px controls, 0px where edges join/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="fluent"\] \.dashboard-card[^}]*border-radius:8px!important/s);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="fluent"\] \.account-tab,[\s\S]*?border-radius:4px!important/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="cyberpunk"\] \*,[\s\S]*?border-radius:0!important/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="retro-terminal"\] \*,[\s\S]*?border-radius:0!important/);
+  assert.match(dashboard, /Cyberpunk: square-edged panels and controls/);
+  assert.match(dashboard, /Retro Terminal: CRT-era rectangular geometry/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*background:transparent!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.jupiter-connection\{[^}]*box-shadow:none!important/);
   assert.match(dashboard, /@media\(max-width:320px\)/);

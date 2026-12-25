@@ -628,4 +628,151 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-heading 
  body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab{transition:none!important;transform:none!important}
 }
 
+
+/* Geometry consistency pass.
+   Fluent follows Windows' progressive 8/4/0 geometry; the two terminal/neon
+   systems use strict square geometry throughout. */
+
+/* Windows 11 Fluent: 8px app surfaces, 4px controls, 0px where edges join.
+   No pill buttons, oversized corners, or competing corner-radius scales. */
+body.dashboard-page[data-hso-theme="fluent"]{
+ --hso-theme-radius:8px;
+ --hso-theme-control-radius:4px;
+}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card,
+body.dashboard-page[data-hso-theme="fluent"] .account-modal,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card{
+ border-radius:8px!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-header{
+ border-radius:7px 7px 0 0;
+}
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-nav{
+ border-radius:0;
+}
+body.dashboard-page[data-hso-theme="fluent"] .account-tab,
+body.dashboard-page[data-hso-theme="fluent"] .grades-button,
+body.dashboard-page[data-hso-theme="fluent"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="fluent"] .account-footer-button,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="fluent"] .customization-reset,
+body.dashboard-page[data-hso-theme="fluent"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="fluent"] .account-modal-close,
+body.dashboard-page[data-hso-theme="fluent"] .customization-control,
+body.dashboard-page[data-hso-theme="fluent"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="fluent"] .grade-edit-row input,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="fluent"] .account-feature-status{
+ border-radius:4px!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-app-icon{
+ border-radius:8px!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar-fallback{
+ border-radius:50%!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .account-tab:before{
+ border-radius:0;
+}
+body.dashboard-page[data-hso-theme="fluent"] .account-tab[aria-selected="true"]{
+ border-left:3px solid #80b9ff;
+ border-radius:4px!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .dashboard-card:before,
+body.dashboard-page[data-hso-theme="fluent"] .account-detail-card:before{
+ border-radius:7px;
+}
+
+/* Cyberpunk: square-edged panels and controls, with the neon grid doing the work. */
+body.dashboard-page[data-hso-theme="cyberpunk"]{
+ --hso-theme-radius:0px;
+ --hso-theme-control-radius:0px;
+}
+body.dashboard-page[data-hso-theme="cyberpunk"] *,
+body.dashboard-page[data-hso-theme="cyberpunk"] *:before,
+body.dashboard-page[data-hso-theme="cyberpunk"] *:after{
+ border-radius:0!important;
+}
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar-fallback{
+ border-radius:50%!important;
+}
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-card,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-modal,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-detail-card,
+body.dashboard-page[data-hso-theme="cyberpunk"] .customization-theme-choice,
+body.dashboard-page[data-hso-theme="cyberpunk"] .customization-theme-preview{
+ border-radius:0!important;
+}
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-tab,
+body.dashboard-page[data-hso-theme="cyberpunk"] .grades-button,
+body.dashboard-page[data-hso-theme="cyberpunk"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-footer-button,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="cyberpunk"] .customization-reset,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-modal-close,
+body.dashboard-page[data-hso-theme="cyberpunk"] .customization-control,
+body.dashboard-page[data-hso-theme="cyberpunk"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="cyberpunk"] .grade-edit-row input,
+body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="cyberpunk"] .account-feature-status{
+ border-radius:0!important;
+}
+
+/* Retro Terminal: CRT-era rectangular geometry, zero rounded corners and zero pills. */
+body.dashboard-page[data-hso-theme="retro-terminal"]{
+ --hso-theme-radius:0px;
+ --hso-theme-control-radius:0px;
+}
+body.dashboard-page[data-hso-theme="retro-terminal"] *,
+body.dashboard-page[data-hso-theme="retro-terminal"] *:before,
+body.dashboard-page[data-hso-theme="retro-terminal"] *:after{
+ border-radius:0!important;
+}
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar-fallback{
+ border-radius:50%!important;
+}
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-card,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-modal,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-detail-card,
+body.dashboard-page[data-hso-theme="retro-terminal"] .customization-theme-choice,
+body.dashboard-page[data-hso-theme="retro-terminal"] .customization-theme-preview,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-tab,
+body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button,
+body.dashboard-page[data-hso-theme="retro-terminal"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-footer-button,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="retro-terminal"] .customization-reset,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-modal-close,
+body.dashboard-page[data-hso-theme="retro-terminal"] .customization-control,
+body.dashboard-page[data-hso-theme="retro-terminal"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="retro-terminal"] .grade-edit-row input,
+body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="retro-terminal"] .account-feature-status{
+ border-radius:0!important;
+}
+
+/* Theme selection tiles must follow the selected system's shape vocabulary too. */
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-choice,
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview{
+ border-radius:8px!important;
+}
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview:before,
+body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview:after{
+ border-radius:4px;
+}
+
 `;
