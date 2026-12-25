@@ -92,7 +92,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-A lightweight Node.js member web server starts from the main Kravn process before FFmpeg setup or Discord login. It binds to `0.0.0.0` and uses the port supplied by `process.env.PORT` (port `3000` is only the local-development fallback). The `/healthz` endpoint returns a JSON health response for hosting checks. The same server also hosts the read-only HSoCrack Discord Now Playing Activity at `/activity`.
+The member web server still runs beside the bot on Kravn during the staged migration. Cloudflare now builds and serves the public `/assets/*` website files and `/icons/*` SVGs from Workers Static Assets, while missing assets and dynamic routes temporarily fall back to Kravn. Kravn continues to expose `/healthz` and the read-only Now Playing Activity at `/activity`. OAuth, member APIs, and the encrypted member database have not yet moved to Cloudflare; do not remove their Kravn settings or data until the D1 migration is complete.
 
 ### Dashboard greeting
 
@@ -199,7 +199,7 @@ At startup, HSoCrack verifies the local `ffmpeg-static` executable and retries t
 
 HSoCrack is a Node.js-only project. On Kravn, select **Node.js 24**, deploy the public GitHub repository from the `main` branch, and let Kravn install the `package.json` dependencies. The package main entry is `scripts/start.js`, and the configured start command is `npm start`. Do not upload `node_modules`.
 
-Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. The Lightpanda/Puppeteer browser runtime and the AutoMix ONNX runtime are also excluded from the default dependency install. Normal music playback, BitChord parties, slash commands, synced `/lyrics`, and manual/screenshot grade entry remain available. Install optional runtimes only when their features are needed and after checking the panel's resource monitor.
+Kravn's free plan provides 384 MB RAM, 1 GB disk, and 30% of one CPU core. For that reason, `AUTOMIX_ENABLED=false` and `VOICE_COMMANDS_ENABLED=false` are the starter defaults. The React, React DOM, VGPU, and esbuild website-build dependencies now install only in the Cloudflare project; Cloudflare builds the supplied background bundle and static assets. The Lightpanda/Puppeteer browser runtime and AutoMix ONNX runtime are also excluded from the default dependency install. After Kravn installs the updated root `package.json`, run `npm run storage:trim` once to prune removed packages and clear npm's package cache. This does not delete bot state or configuration. OAuth, member APIs, and encrypted account storage are still temporarily on Kravn until the next migration stage.
 
 See [the Kravn deployment guide](deploy/KRAVN.md) for the exact startup settings and environment variables.
 
