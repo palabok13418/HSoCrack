@@ -92,7 +92,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-The member web server and Discord bot now run together in one Render Docker Web Service. Cloudflare serves public `/assets/*` and `/icons/*` files from Workers Static Assets, while dynamic routes, OAuth, member APIs, and encrypted account data are forwarded to Render. Render's `/healthz` endpoint is used for service health checks. Keep the Render persistent disk attached and preserve the existing encryption keys.
+The member web server and Discord bot run together in one Docker application on the active backend host. Cloudflare serves public `/assets/*` and `/icons/*` files from Workers Static Assets, while dynamic routes, OAuth, member APIs, and encrypted account data are forwarded to the active backend. Keep durable storage attached and preserve the existing encryption keys.
 
 ### Dashboard greeting
 
@@ -122,7 +122,7 @@ The login page keeps its original layout and styling; only the Discord login but
 
 ### Grades and private Jupiter checks
 
-The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use headless Chromium browser context on Render through Puppeteer; browser automation is not launched when the music bot starts. The Render Docker image includes Chromium and Puppeteer. Local/non-Docker installs can retain the Lightpanda fallback with `npm run install:jupiter-browser`. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available.
+The Grades container supports local screenshot OCR, manual editing, and an on-demand Jupiter Ed check. A member can save their student ID/username, password, school name, city, and region code in an account-bound encrypted credential envelope. Selecting **Check grades now** starts a fresh, one-use headless Chromium browser context through Puppeteer; browser automation is not launched when the music bot starts. The shared Docker image includes Chromium and Puppeteer. Local/non-Docker installs can retain the Lightpanda fallback with `npm run install:jupiter-browser`. The checker attempts to read four course percentages and updates only that member's saved grades when all four are readable. CAPTCHA, MFA, and other verification prompts stop the run rather than being bypassed. When Jupiter does not provide letter grades, the app estimates them from a conventional percentage scale and flags them for review. Screenshot OCR and manual entry remain available.
 
 ### Account sign-in and profiles
 
@@ -132,10 +132,10 @@ The Discord OAuth2 authorization settings for the app are:
 - **Response type:** `code` (authorization code grant)
 - **Scopes:** `identify email`
 - **Cloudflare callback URI to register:** `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash)
-- **Direct Render fallback URI:** use the HTTPS External URL assigned to your Render service; the app reads `RENDER_EXTERNAL_URL` automatically.
+- **Direct-host fallback URI:** set `WEB_DISCORD_REDIRECT_URI` to the exact HTTPS origin assigned by the active provider. Render can use `RENDER_EXTERNAL_URL` automatically.
 - The app creates the authorization URL dynamically and adds a one-time `state` value and PKCE S256 challenge.
 
-The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register the exact Cloudflare callback `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash) in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects. Also register the Render service's actual External URL only if members should be able to sign in directly without Cloudflare. Requests arriving through the authenticated Cloudflare Worker always use the exact Cloudflare callback for both authorization and token exchange. The server also accepts callbacks at `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app generates its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
+The web app generates and validates a unique OAuth2 `state` value for every attempt and uses PKCE S256. Register the exact Cloudflare callback `https://hsocrack.palabokmagtiis.workers.dev/` (including the trailing slash) in Discord Developer Portal > Applications > HSoCrack > OAuth2 > Redirects. Also register the active provider's actual HTTPS service URL only if members should be able to sign in directly without Cloudflare. Requests arriving through the authenticated Cloudflare Worker always use the exact Cloudflare callback for both authorization and token exchange. The server also accepts callbacks at `/` and `/auth/discord/callback`; the selected `redirect_uri` must match a URL registered in Discord. The app generates its own one-time state and PKCE parameters; do not replace the dynamic `/auth/discord` flow with a static authorization URL.
 
 - First-time account linking uses Discord OAuth2 with the `identify` and `email` scopes. The app imports the Discord username, avatar, and email after the member authorizes access. Discord's `identify` scope provides the stable Discord user ID and basic profile; `email` adds the email field to the current-user response.
 - Initial enrollment is restricted to the four Discord usernames approved by the server owner. After a successful first login, the app stores the account's immutable Discord user ID and uses that ID—not the changeable username—as the lasting identity.
@@ -161,10 +161,10 @@ The current listener serves the member-space page and `/healthz`. First-time Dis
 - The `assets/automix/model_beat_this_final0_q8.onnx` model and opt-in `onnxruntime-node` native runtime for CPU beat/downbeat detection. Run `npm run install:automix-runtime` before setting `AUTOMIX_ENABLED=true`; without it, AutoMix reports that the runtime is unavailable and ordinary playback continues.
 - HSoCrack is built to run with the Node.js runtime; no second language runtime or helper process is needed.
 
-1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, `HSoCrack-Render.env`, or the legacy `HSoCrack-Kravn.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Render, set the values in the private Environment settings; do not commit a populated file.
+1. Copy `.env.example` to a private environment file and place it in the same root folder as `package.json`. HSoCrack reads `.env`, `env`, `HSoCrack-Render.env`, or the legacy `HSoCrack-Kravn.env`; you can also set `DOTENV_CONFIG_PATH` to a different filename. On Render, DeployVera and Belmo, set values in each provider's private Environment settings; do not commit a populated file.
 2. On Render, keep `DISCORD_TOKEN` and `DISCORD_GUILD_ID` in the website's private environment settings; do not duplicate them in `.env`. The bot reads those exact environment variable names. On other hosts, provide both as private environment variables.
 3. Set `DISCORD_VOICE_CHANNEL_ID` to the bot's permanent voice channel.
-4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in Render's Environment settings or a local private `.env` file; never paste them into chat or commit them.
+4. Set the private addon URL in `ADDON_MANIFEST_URL`; optional fallback URLs can be set in `ADDON_FALLBACK_1_MANIFEST_URL` and `ADDON_FALLBACK_2_MANIFEST_URL`. Each field accepts either the addon root URL or its full `/manifest.json` URL. HSoCrack normalises root URLs to `/manifest.json` and preserves query-string access credentials for `/search` and `/stream`. Keep these private URLs in the active provider's Environment settings or a local private `.env` file; never paste them into chat or commit them.
 5. Add `JAMENDO_CLIENT_ID` to enable Jamendo. Leave Audius relay disabled unless you have the required redistribution rights; only then set `AUDIUS_RESTREAM_AUTHORIZED=true`. Apple Music playlists are read directly from the public `music.apple.com` playlist page; no developer token or Apple Music account credentials are required. The Apple playlist must be public/shareable and its page must expose the track list.
 6. Install dependencies with `npm install`.
 7. Start with `npm start`.
@@ -173,9 +173,9 @@ The bot registers these slash commands automatically to the one configured serve
 
 ## Addon troubleshooting
 
-- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from Render, and that its DNS, TLS certificate, and service are healthy.
+- **Connection failed / fetch failed:** HSoCrack retries transient network failures twice. If the source remains unreachable, check that the addon host resolves and is reachable from the active backend host, and that its DNS, TLS certificate, and service are healthy.
 - **HTTP 403 / access denied:** HSoCrack requests the protocol's `/manifest.json` route even when you paste an addon root URL, and carries private query-string credentials through to `/search` and `/stream`. If the manifest still returns 403, the addon host or its access gateway is refusing the request; check that the private URL is current and that the host permits requests from Render. A 403 HTML page is reported as an access error rather than an invalid-JSON error.
-- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in Render.
+- **Ephemera HTTP 404:** Serein says personal Ephemera URLs expire after seven days or when your Discord authorisation expires, whichever comes first. Sign in again at [Serein Ephemera](https://serein.gaury.dev/ephemera), generate a fresh personal URL, and replace `ADDON_MANIFEST_URL` in the active provider's private environment.
 - **`bitchordAuth` / Android attestation required:** This is not a public addon-protocol source for a headless bot. HSoCrack intentionally does not spoof or forge Android hardware-backed attestation. Remove that addon from the configured fallback list unless its provider offers an official server-side authentication method intended for bots.
 
 Use only sources that explicitly permit server-side/headless clients. Search continues to the next configured source when a previous source is unreachable, denied, or unsupported.
@@ -188,17 +188,13 @@ When another BitChord member starts or changes the party's current song, HSoCrac
 
 The bot can end a party by removing its host membership and kicking current listeners. The public API does not provide a targeted ownership-transfer operation, so HSoCrack does not expose one.
 
-## Render FFmpeg runtime
+## Shared Docker runtime
 
-The Render Docker image installs system FFmpeg at /usr/bin/ffmpeg and verifies DASH demuxing plus PCM output during the image build. The running bot uses this system executable, avoiding a second large FFmpeg download. GITHUB_RELEASE_TOKEN is only needed for the standalone non-Docker fallback.
+The repository-root Dockerfile is shared by Render, DeployVera and Belmo. It installs system FFmpeg with DASH support and full headless Chromium with Puppeteer. AutoMix and voice-recognition ONNX runtimes remain excluded and disabled by default. The app reads the provider-injected `PORT` and binds to `0.0.0.0`.
 
-## Render hosting
+The platforms differ in persistent storage and deployment lifecycle; they are not interchangeable defaults. Render uses the persistent `/var/data` disk in `render.yaml`. DeployVera requires a verified persistent mount or a future database-backed migration before moving the JSON state files. Belmo requires durable state storage and a singleton bot deployment strategy before production use because its API's zero-downtime rollout can overlap old and new bot processes.
 
-HSoCrack deploys to Render as a Docker-based Web Service using the root Dockerfile and render.yaml. The single service hosts both the web listener and one Discord bot process; do not create a second bot worker or scale the service to multiple instances. Render's health check uses /healthz.
-
-Render's Docker image contains full headless Chromium with Puppeteer for member-triggered Jupiter checks and uses system FFmpeg. AutoMix and voice-recognition ONNX runtimes remain excluded and disabled by default. Render's /var/data persistent disk stores state.json and the encrypted webapp.json; do not remove the disk or rotate its encryption keys without a verified migration.
-
-See [the Render deployment guide](deploy/RENDER.md) for service settings, persistent storage, Cloudflare proxy configuration, and required private environment variables.
+Deployment guides: [Render](deploy/RENDER.md), [DeployVera](deploy/DEPLOYVERA.md), and [Belmo](deploy/BELMO.md). Only one provider should run an active instance with the production Discord token at a time.
 ## Tests and hosting
 
 Run `npm test` and `npm run check`. Live Discord login, addon search/stream availability, voice output, optional speech recognition, and the external BitChord party server require runtime credentials or network access and are not verified by source-level tests. Keep personal addon URLs, `.env`, Discord tokens, and party membership tokens private.
