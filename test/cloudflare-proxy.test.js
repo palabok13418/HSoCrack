@@ -85,18 +85,43 @@ test('Cloudflare Worker requires its shared proxy secret', async () => {
   assert.equal(response.status, 503);
 });
 
-test('Kravn uses the authenticated Cloudflare origin for Discord OAuth PKCE', async (context) => {
+test('Kravn uses the exact authenticated Cloudflare callback for OAuth authorization and token exchange', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-edge-oauth-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
+  const userId = '23456789012345678';
+  const env = {
+    DISCORD_TOKEN: 'test-discord-token',
+    DISCORD_GUILD_ID: '123456789012345678',
+    DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
+    WEB_CLOUDFLARE_PROXY_SECRET: secret,
+    WEB_ALLOWED_DISCORD_USER_IDS: userId,
+  };
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get('redirect_uri'), publicRedirectUri);
+      assert.equal(form.get('client_secret'), env.DISCORD_OAUTH_CLIENT_SECRET);
+      return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: userId,
+        username: 'approved-member',
+        global_name: 'Approved Member',
+        bot: false,
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
   const server = createWebServer({
-    env: {
-      DISCORD_TOKEN: 'test-discord-token',
-      DISCORD_GUILD_ID: '123456789012345678',
-      DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-client-secret',
-      WEB_DISCORD_REDIRECT_URI: 'https://7df9da61.bots.kravn.org',
-      WEB_CLOUDFLARE_PROXY_SECRET: secret,
-    },
+    env,
     store,
+    fetchImpl,
     logger: { info() {}, warn() {}, error() {} },
   });
   const baseUrl = await listen(server);
@@ -105,19 +130,43 @@ test('Kravn uses the authenticated Cloudflare origin for Discord OAuth PKCE', as
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
+  const proxyHeaders = {
+    'x-hsocrack-proxy-secret': secret,
+    'x-hsocrack-public-origin': publicOrigin,
+    'x-hsocrack-client-ip': '203.0.113.42',
+    'x-forwarded-proto': 'https',
+  };
   const response = await fetch(baseUrl + '/auth/discord', {
     redirect: 'manual',
-    headers: {
-      'x-hsocrack-proxy-secret': secret,
-      'x-hsocrack-public-origin': publicOrigin,
-      'x-hsocrack-client-ip': '203.0.113.42',
-      'x-forwarded-proto': 'https',
-    },
+    headers: proxyHeaders,
   });
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
   assert.equal(authorization.origin, 'https://discord.com');
   assert.equal(authorization.searchParams.get('redirect_uri'), publicRedirectUri);
+  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+
+  const cookies = response.headers.getSetCookie().map((value) => value.split(';', 1)[0]).join('; ');
+  const state = authorization.searchParams.get('state');
+  assert.ok(state);
+  const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(state), {
+    redirect: 'manual',
+    headers: { ...proxyHeaders, Cookie: cookies },
+  });
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get('location'), '/');
+  assert.ok(store.getUser(userId));
+
+  const wrongOriginResponse = await fetch(baseUrl + '/auth/discord', {
+    redirect: 'manual',
+    headers: {
+      ...proxyHeaders,
+      'x-hsocrack-public-origin': 'https://attacker.example',
+    },
+  });
+  assert.equal(wrongOriginResponse.status, 302);
+  const wrongOriginAuthorization = new URL(wrongOriginResponse.headers.get('location'));
+  assert.equal(wrongOriginAuthorization.searchParams.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
 });
 
 
