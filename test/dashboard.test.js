@@ -104,6 +104,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.match(dashboard, /Classic Mac blue gel controls and pinstripes/);
   assert.match(dashboard, /Monospace, phosphor green, hard edges/);
+  assert.doesNotMatch(dashboard, /body\\.dashboard-page\\[data-hso-theme="neumorphism"\\]\\{background-color:/);
   assert.match(dashboard, /id="hso-background-color" type="color"/);
   assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);

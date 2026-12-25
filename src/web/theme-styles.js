@@ -260,7 +260,6 @@ body.dashboard-page[data-hso-theme="neumorphism"]{
  --hso-theme-on-accent:#fff;--hso-theme-shadow:9px 9px 20px rgba(136,150,170,.36),-9px -9px 20px rgba(255,255,255,.86);
  --hso-theme-radius:22px;--hso-theme-control-radius:13px;--hso-theme-control-bg:#e6ebf2;--hso-theme-control-text:#344255
 }
-body.dashboard-page[data-hso-theme="neumorphism"]{background-color:color-mix(in srgb,var(--hso-background-color,#0e1729) 16%,#e6ebf2 84%)!important}
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-topbar,
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-card,
 body.dashboard-page[data-hso-theme="neumorphism"] .account-modal,
