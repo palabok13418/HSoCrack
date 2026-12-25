@@ -55,7 +55,7 @@ jobs:
             -y -ac 2 -ar 48000 -f s16le /dev/null
           du -h "dist/$BINARY"
           sha256sum "dist/$BINARY" > "dist/$BINARY.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-${{ matrix.arch }}
           path: dist/
