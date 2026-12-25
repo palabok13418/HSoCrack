@@ -32,7 +32,7 @@ const ALLOWED_THEMES = new Set([
   'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal',
 ]);
 const ALLOWED_BACKGROUNDS = new Set([
-  'heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal',
+  'heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence',
 ]);
 let appearance = { ...DEFAULT_APPEARANCE };
 let themeAnimationTimer = null;
