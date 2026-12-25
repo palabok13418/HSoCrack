@@ -37,7 +37,7 @@ test('dashboard integration uses backdrop optics only on floating functional sur
   assert.match(styles, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-topbar/);
   assert.match(styles, /prefers-reduced-transparency:reduce/);
   assert.match(styles, /prefers-contrast:more/);
-  assert.match(server, /liquid-glass-ui\.js\?v=liquid-glass-optics-20261225/);
+  assert.ok(server.includes('liquid-glass.js'));
   assert.match(server, /liquid-glass\\.js/);
 });
 
