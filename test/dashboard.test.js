@@ -144,8 +144,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   }
   assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:8px!important/);
   assert.match(geometryRules, /data-hso-theme="fluent"[^]*?border-radius:4px!important/);
-  assert.match(geometryRules, /data-hso-theme="cyberpunk" \*::before/);
-  assert.match(geometryRules, /data-hso-theme="retro-terminal" \*::before/);
+  assert.match(geometryRules, /data-hso-theme="cyberpunk"\] \*::before/);
+  assert.match(geometryRules, /data-hso-theme="retro-terminal"\] \*::before/);
   assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:18px!important/);
   assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:999px!important/);
   assert.match(geometryRules, /data-hso-theme="aqua"[^]*?border-radius:8px!important/);
