@@ -69,11 +69,12 @@ jobs:
           npm pack @icons-d2/svg@0.1.0 --silent --pack-destination "$RUNNER_TEMP"
           tarball="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'icons-d2-svg-*.tgz' -print -quit)"
           test -n "$tarball"
-          mkdir -p "$RUNNER_TEMP/icons-d2" "_site/icons"
+          mkdir -p "$RUNNER_TEMP/icons-d2"
+          sudo mkdir -p "_site/icons"
           tar -xzf "$tarball" -C "$RUNNER_TEMP/icons-d2" --strip-components=1
           for icon in settings-linear.svg user-circle-linear.svg link-linear.svg close-circle-linear.svg letter-linear.svg check-circle-linear.svg lock-password-linear.svg key-linear.svg shield-check-linear.svg logout-2-linear.svg; do
             test -f "$RUNNER_TEMP/icons-d2/svg/$icon"
-            install -m 0644 "$RUNNER_TEMP/icons-d2/svg/$icon" "_site/icons/$icon"
+            sudo install -m 0644 "$RUNNER_TEMP/icons-d2/svg/$icon" "_site/icons/$icon"
           done
 
       - name: Upload artifact
