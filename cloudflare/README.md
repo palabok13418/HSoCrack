@@ -17,7 +17,7 @@ For the optimized build, set the Worker build settings to:
 - Deploy command: `npx wrangler deploy`
 - Optional path includes: `cloudflare/**` (to skip Worker builds for bot-only changes outside this folder)
 
-Workers Builds installs dependencies from the selected root automatically. The `cloudflare` root installs only the pinned Wrangler package, rather than the bot's Discord, FFmpeg, browser, and ONNX stack. If you leave the root directory at the repository root, the root Wrangler config still provides an entrypoint and avoids the static-directory error, but it installs the full project dependency set. The static asset directory is `public/`; the dynamic Kravn web app remains the temporary fallback while OAuth, sessions, account APIs, and persistent data are migrated. The root bot package has not yet had its web dependencies removed, so do not treat this first stage as the final Kravn storage reduction.
+Workers Builds installs dependencies from the selected root automatically. The `cloudflare` root installs only the pinned Wrangler package, rather than the bot's Discord, FFmpeg, browser, and ONNX stack. If you leave the root directory at the repository root, the root Wrangler config still provides an entrypoint and avoids the static-directory error, but it installs the full project dependency set. The static asset directory is `public/`; the dynamic Kravn web app remains the temporary fallback while OAuth, sessions, account APIs, and persistent data are migrated. The root bot package no longer installs React, React DOM, VGPU, or esbuild; keep future dashboard build dependencies in this Cloudflare project rather than adding them back to Kravn.
 
 ## Configure the shared secret
 
