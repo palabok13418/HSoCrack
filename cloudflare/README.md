@@ -49,14 +49,21 @@ Do not put the secret in `wrangler.jsonc`, `vars`, or GitHub. The Worker refuses
 
 ## Discord OAuth callback
 
-Add the Cloudflare public hostname's root URL to Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. For example, if the public hostname is `hsocrack.pages.dev`, register:
+The public Cloudflare Worker URL supplied for HSoCrack is exactly:
 
 ```text
-https://hsocrack.pages.dev
+https://hsocrack.palabokmagtiis.workers.dev/
 ```
 
-Use the exact hostname Cloudflare assigned (or the custom domain connected to this Worker); do not include a path or trailing slash. Keep the existing Kravn redirect registered as well for direct-origin fallback. The Worker passes its validated public origin to Kravn, so the authorize request and token exchange use the same callback URL.
+Register that exact URL, **including the trailing slash**, in Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. Do not substitute a `pages.dev` hostname or omit the slash.
 
+Kravn's `WEB_DISCORD_REDIRECT_URI` remains the existing direct-origin fallback:
+
+```dotenv
+WEB_DISCORD_REDIRECT_URI=https://7df9da61.bots.kravn.org
+```
+
+When requests arrive through the authenticated Cloudflare Worker, Kravn uses the validated `https://hsocrack.palabokmagtiis.workers.dev/` callback for both the Discord authorization request and the OAuth token exchange. The Worker-origin check is pinned to this supplied Workers.dev hostname and refuses other forwarded origins. Keep the existing Kravn root URL registered too while direct-origin fallback is retained.
 ## Verify
 
 After deploying and configuring the secret:
