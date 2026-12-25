@@ -212,7 +212,7 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
 });
 
 
-test('uses Render's external URL as the default Discord OAuth callback', async (context) => {
+test("uses Render's external URL as the default Discord OAuth callback", async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-default-redirect-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {

@@ -75,7 +75,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   const backgroundManager = fs.readFileSync(new URL('../src/web/backgrounds/manager.jsx', import.meta.url), 'utf8');
   assert.ok(backgroundManager.includes("import Iridescence from './Iridescence.jsx';"));
   assert.ok(backgroundManager.includes("case 'iridescence':"));
-  assert.ok(backgroundManager.includes('<Iridescence />'));
+  assert.match(backgroundManager, /<Iridescence color=\{colors\[3\]\} mouseReact=\{false\} clickSwirl=\{false\} \/>/);
   const iridescenceSource = fs.readFileSync(new URL('../src/web/backgrounds/Iridescence.jsx', import.meta.url), 'utf8');
   assert.ok(iridescenceSource.includes('uniform sampler2D uField;'));
   assert.ok(iridescenceSource.includes('uniform vec4 uSwirls[6];'));

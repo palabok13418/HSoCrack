@@ -38,7 +38,7 @@ test('background manager exposes all six supplied effects and keeps Heatwave as 
 });
 
 
-test('all ReactBits backgrounds share Heatwave's Stockton-time color palettes', () => {
+test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", () => {
   const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
   const paletteModule = fs.readFileSync(path.join(root, 'assets', 'web', 'heatwave-palette.js'), 'utf8');
   assert.match(manager, /heatwave-palette\.js/);
