@@ -103,6 +103,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Glass navigation over solid content/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.match(dashboard, /Classic Mac blue gel controls and pinstripes/);
+  assert.match(dashboard, /Frutiger Aero refinement — Web 2\.0 gloss, reflective gel/);
+  assert.match(dashboard, /radial-gradient\(circle at 91% 14%/);
+  assert.match(dashboard, /linear-gradient\(180deg,#fff 0%,#e5ffcb 13%,#c8f47e/);
+  assert.match(dashboard, /Recessed aqua wells for text entry/);
+  assert.match(dashboard, /preview-frutiger-aero:before/);
+  assert.match(dashboard, /prefers-reduced-transparency:reduce/);
   assert.match(dashboard, /Monospace, phosphor green, hard edges/);
   assert.doesNotMatch(dashboard, /body\.dashboard-page\[data-hso-theme="neumorphism"\]\{background-color:/);
   assert.match(dashboard, /id="hso-background-color" type="color"/);

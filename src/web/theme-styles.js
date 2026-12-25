@@ -457,4 +457,175 @@ body.dashboard-page[data-hso-theme] .jupiter-connection{
  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 
+/* Frutiger Aero refinement — Web 2.0 gloss, reflective gel, aquatic depth,
+   humanist rhythm, and a bright blue/green tertiary palette. */
+body.dashboard-page[data-hso-theme="frutiger-aero"]{
+ --hso-theme-text:#f2fcff;--hso-theme-muted:#c8edf5;
+ --hso-theme-surface:linear-gradient(145deg,rgba(150,235,255,.3),rgba(24,139,197,.28) 46%,rgba(5,62,112,.78));
+ --hso-theme-elevated:linear-gradient(145deg,rgba(81,193,228,.26),rgba(8,87,145,.78) 55%,rgba(4,48,91,.92));
+ --hso-theme-border:rgba(211,249,255,.68);--hso-theme-accent:#b7f5ff;
+ --hso-theme-accent-strong:#efffff;--hso-theme-on-accent:#06436b;
+ --hso-theme-shadow:0 18px 42px rgba(0,57,106,.32),inset 0 1px 0 rgba(255,255,255,.72),inset 0 -2px 5px rgba(0,65,110,.18);
+ --hso-theme-radius:26px;--hso-theme-control-radius:999px;
+ --hso-theme-control-bg:linear-gradient(180deg,rgba(220,251,255,.22),rgba(29,130,183,.42) 42%,rgba(4,55,101,.72));
+ --hso-theme-control-text:#f5fdff;--hso-theme-glass:blur(22px) saturate(185%);
+ --hso-theme-highlight:linear-gradient(112deg,rgba(255,255,255,.62),transparent 28%,rgba(173,245,255,.12) 65%,rgba(255,255,255,.18));
+}
+/* Reflective acrylic title bar with a bright Vista-era glass edge. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-topbar{
+ border:1px solid rgba(221,250,255,.72);border-radius:24px;
+ background:radial-gradient(ellipse at 18% -42%,rgba(255,255,255,.68),transparent 58%),linear-gradient(180deg,rgba(220,252,255,.46),rgba(103,213,243,.32) 38%,rgba(16,113,174,.56) 55%,rgba(6,59,111,.76));
+ box-shadow:0 18px 42px rgba(0,55,111,.32),inset 0 2px 1px rgba(255,255,255,.88),inset 0 -2px 5px rgba(0,57,106,.3);
+ backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-topbar:before{
+ inset:1px;border-radius:23px;opacity:1;mix-blend-mode:screen;
+ background:radial-gradient(ellipse at 12% 0%,rgba(255,255,255,.66),transparent 44%),radial-gradient(circle at 84% 22%,rgba(222,255,255,.24) 0 9px,transparent 10px),radial-gradient(circle at 88% 35%,rgba(222,255,255,.16) 0 4px,transparent 5px),linear-gradient(112deg,rgba(255,255,255,.22),transparent 34%,rgba(151,240,255,.1) 76%,rgba(255,255,255,.22));
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-brand{color:#f5feff;text-shadow:0 1px 2px rgba(0,44,82,.38),0 0 16px rgba(187,246,255,.28)}
+/* Layered water-light reflections in the content planes; no page-background image. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card{
+ border:1px solid rgba(211,249,255,.62);
+ background:radial-gradient(circle at 91% 14%,rgba(224,255,255,.2) 0 2px,transparent 3px),radial-gradient(circle at 85% 22%,rgba(211,253,255,.12) 0 7px,transparent 8px),radial-gradient(ellipse at 10% 0%,rgba(167,239,255,.27),transparent 48%),linear-gradient(145deg,rgba(112,218,244,.32),rgba(22,127,184,.42) 43%,rgba(4,56,103,.88));
+ box-shadow:0 22px 52px rgba(0,54,105,.34),inset 0 2px 1px rgba(255,255,255,.8),inset 0 -3px 8px rgba(0,47,91,.28);
+ backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card:before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card:before{
+ inset:1px;border-radius:25px;opacity:.92;mix-blend-mode:screen;
+ background:linear-gradient(118deg,rgba(255,255,255,.34),transparent 31%,transparent 70%,rgba(255,255,255,.12)),radial-gradient(ellipse at 22% 0%,rgba(255,255,255,.28),transparent 38%);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card:hover{
+ border-color:rgba(235,255,255,.84);box-shadow:0 26px 58px rgba(0,61,116,.4),inset 0 2px 1px rgba(255,255,255,.88),inset 0 -3px 8px rgba(0,47,91,.24);transform:translateY(-2px);
+}
+/* Humanist typography rhythm while respecting the selected user font. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-heading h1,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-title,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-section-heading{
+ letter-spacing:-.035em;font-weight:650;text-shadow:0 2px 14px rgba(0,49,91,.34);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card-kicker,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-group-heading h4{
+ color:#d5ffab;font-weight:750;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,56,77,.32);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card-title{color:#f6feff;font-weight:720;letter-spacing:-.025em;text-shadow:0 1px 8px rgba(0,45,83,.26)}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-title{color:#f3fdff;text-shadow:0 1px 5px rgba(0,45,83,.24)}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-title img{filter:drop-shadow(0 1px 3px rgba(0,45,83,.35)) brightness(1.12)}
+/* Reflective gel tabs, with a distinct glossy selected state. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab{
+ min-height:43px;border:1px solid rgba(208,248,255,.38);border-radius:999px;
+ background:linear-gradient(180deg,rgba(207,249,255,.2),rgba(24,119,174,.22) 48%,rgba(3,62,112,.34));color:#dff8ff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 3px rgba(0,54,100,.18),0 2px 5px rgba(0,45,84,.12);text-shadow:0 1px 3px rgba(0,44,80,.35);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab:hover{
+ border-color:rgba(239,255,255,.82);background:linear-gradient(180deg,rgba(231,255,255,.42),rgba(69,177,218,.36) 52%,rgba(5,86,144,.56));color:#fff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 5px 13px rgba(0,57,104,.2);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab[aria-selected="true"]{
+ border-color:#f3ffff;background:linear-gradient(180deg,#fff 0%,#d2f8ff 18%,#8de4f6 49%,#30a9d7 52%,#0878b8 100%);
+ color:#06436b;font-weight:750;text-shadow:0 1px 0 rgba(255,255,255,.75);
+ box-shadow:0 5px 15px rgba(0,55,105,.28),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(0,57,107,.3);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab[aria-selected="true"]:before{background:linear-gradient(180deg,#edffff,#83eaff 48%,#0876b8);box-shadow:0 0 12px rgba(164,245,255,.7)}
+/* Gel controls: bright specular rim, colored body, darker lower lip. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-logout,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-reset,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close{
+ border:1px solid rgba(220,251,255,.66);border-radius:999px;
+ background:linear-gradient(180deg,rgba(236,255,255,.4),rgba(115,211,239,.3) 42%,rgba(8,103,163,.68) 53%,rgba(4,64,119,.86));
+ color:#f5fdff;box-shadow:0 4px 11px rgba(0,48,91,.24),inset 0 2px 1px rgba(255,255,255,.86),inset 0 -2px 4px rgba(0,42,84,.36);text-shadow:0 1px 3px rgba(0,43,81,.45);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button.primary,
+body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save,
+body.dashboard-page[data-hso-theme="frutiger-aero"] #grades-save{
+ border-color:#f4ffff;background:linear-gradient(180deg,#fff 0%,#e5ffcb 13%,#c8f47e 47%,#78c934 52%,#388e2b 100%);
+ color:#174d31;box-shadow:0 5px 15px rgba(0,55,72,.3),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(28,92,31,.3);text-shadow:0 1px 0 rgba(255,255,255,.55);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-upload-label:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-reset:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-settings-trigger:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover{
+ border-color:#fff;background:linear-gradient(180deg,#fff,rgba(198,247,255,.94) 40%,#45b7e1 52%,#0871af);color:#fff;transform:translateY(-1px);
+ box-shadow:0 7px 18px rgba(0,54,102,.32),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(0,48,91,.28);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button.primary:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] #grades-save:hover{background:linear-gradient(180deg,#fff,#edffd8 14%,#d5fa92 48%,#8bd747 52%,#4ba736);color:#174d31}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button:active,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button:active,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab:active{transform:translateY(1px) scale(.985);box-shadow:inset 0 2px 4px rgba(0,48,91,.28),0 1px 3px rgba(0,45,84,.16)}
+/* Recessed aqua wells for text entry, with a bright inner rim at focus. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-control,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grade-edit-row input{
+ border:1px solid rgba(199,244,255,.48);border-radius:14px;background:linear-gradient(180deg,rgba(1,49,88,.76),rgba(5,91,137,.56));color:#f4fdff;
+ box-shadow:inset 0 2px 5px rgba(0,35,73,.4),inset 0 1px 0 rgba(229,254,255,.22),0 1px 0 rgba(255,255,255,.16);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-control:focus,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-form input:focus,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grade-edit-row input:focus{
+ border-color:#eaffff;box-shadow:0 0 0 3px rgba(147,235,255,.25),inset 0 2px 5px rgba(0,35,73,.3),inset 0 1px 0 rgba(255,255,255,.3);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-control option{background:#07558c;color:#f4fdff}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-field,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-form label{color:#e3f8ff;font-weight:650}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-feature-status,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card-status{
+ border:1px solid rgba(212,249,255,.48);border-radius:999px;background:linear-gradient(180deg,rgba(224,255,255,.2),rgba(13,101,151,.34));
+ color:#eaffff;box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 2px 7px rgba(0,48,91,.12);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-status{color:#d7ff9e;text-shadow:0 1px 5px rgba(0,47,72,.3)}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-divider{height:2px;background:linear-gradient(90deg,transparent,rgba(218,252,255,.7) 16%,rgba(139,230,247,.4) 84%,transparent);box-shadow:0 1px 2px rgba(0,43,81,.2)}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-trigger{
+ border:1px solid rgba(236,255,255,.86);background:linear-gradient(145deg,#f3ffff 0%,#9beeff 38%,#169bd0 62%,#07528f 100%);
+ box-shadow:0 6px 18px rgba(0,57,105,.36),inset 0 2px 1px rgba(255,255,255,.94),inset 0 -3px 5px rgba(0,42,85,.32);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-details{
+ border:1px solid rgba(214,251,255,.68);background:linear-gradient(145deg,rgba(191,245,255,.42),rgba(25,138,189,.48) 45%,rgba(4,59,107,.92));
+ box-shadow:0 24px 56px rgba(0,45,94,.38),inset 0 2px 1px rgba(255,255,255,.78),inset 0 -3px 6px rgba(0,46,89,.3);
+ backdrop-filter:blur(24px) saturate(185%);-webkit-backdrop-filter:blur(24px) saturate(185%);
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-heading .jupiter-brand-icon{
+ border:1px solid rgba(219,251,255,.6);border-radius:10px;background:linear-gradient(145deg,#f4ffff,#80dff4 52%,#1684ba);
+ box-shadow:0 4px 10px rgba(0,55,97,.28),inset 0 1px 0 #fff;
+}
+/* A more recognizable miniature gel interface in the theme selector. */
+.preview-frutiger-aero{
+ background:radial-gradient(circle at 73% 21%,rgba(255,255,255,.98) 0 3%,rgba(255,255,255,.4) 4%,transparent 7%),radial-gradient(circle at 86% 48%,rgba(221,255,255,.7) 0 5%,transparent 6%),radial-gradient(ellipse at 22% 8%,#eaffff 0,#8beaff 18%,transparent 38%),linear-gradient(155deg,#83e7f8 0%,#27b6dd 42%,#0874b5 68%,#064576 100%);
+}
+.preview-frutiger-aero:before{
+ left:7px;right:7px;top:7px;height:9px;border:1px solid rgba(255,255,255,.8);border-radius:7px;
+ background:linear-gradient(180deg,#fff 0%,#d9fbff 35%,#78d9f1 55%,#219dce 100%);box-shadow:0 2px 4px rgba(0,47,84,.25),inset 0 1px 0 #fff;
+}
+.preview-frutiger-aero:after{
+ left:7px;right:23px;bottom:7px;height:20px;border:1px solid rgba(232,255,255,.72);border-radius:7px 15px 7px 15px;
+ background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(167,241,255,.56) 48%,rgba(30,151,204,.58));
+ box-shadow:0 2px 5px rgba(0,49,85,.3),31px 0 0 -5px rgba(196,255,220,.52),inset 0 1px 0 #fff;
+}
+/* Honor operating-system transparency and motion preferences. */
+@media(prefers-reduced-transparency:reduce){
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-topbar,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-details{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:linear-gradient(145deg,#2c9bc5,#07558c 62%,#063b70)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab{transition:none!important;transform:none!important}
+}
+
 `;
