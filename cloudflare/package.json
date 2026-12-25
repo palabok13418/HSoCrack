@@ -15,6 +15,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vgpu": "0.7.1",
-    "wrangler": "4.177.0"
+    "wrangler": "4.177.0",
+    "@vgpu/wgsl": "0.7.1"
   }
 }

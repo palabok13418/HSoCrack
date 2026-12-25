@@ -55,6 +55,32 @@ test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", 
   assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
 });
 
+test('Aero Shards prepares every WGSL shader for the vgpu ShaderSource v2 API', () => {
+  const aero = fs.readFileSync(path.join(sourceDirectory, 'AeroShards.jsx'), 'utf8');
+  assert.match(aero, /import \\{ prepareShader \\} from ['"]@vgpu\\/wgsl\\/prepare['"]/);
+  assert.match(aero, /const shaderSources = Object\\.freeze\\(/);
+  const shaders = [
+    ['shard', 'SHARD_SHADER'],
+    ['shadow', 'SHADOW_SHADER'],
+    ['marker', 'MARKER_SHADER'],
+    ['prefilter', 'PREFILTER_SHADER'],
+    ['downsample', 'DOWNSAMPLE_SHADER'],
+    ['blur', 'BLUR_SHADER'],
+    ['finish', 'FINISH_SHADER'],
+    ['layerBlur', 'LAYER_BLUR_SHADER'],
+    ['composite', 'COMPOSITE_SHADER'],
+  ];
+  for (const [name, shader] of shaders) {
+    assert.ok(aero.includes(`${name}: prepareShader(${shader})`), shader + ' is prepared');
+    assert.ok(aero.includes(`shader: shaderSources.${name}`), shader + ' draw uses its prepared artifact');
+  }
+  assert.doesNotMatch(
+    aero,
+    /shader:\\s*(?:SHARD_SHADER|SHADOW_SHADER|MARKER_SHADER|PREFILTER_SHADER|DOWNSAMPLE_SHADER|BLUR_SHADER|FINISH_SHADER|LAYER_BLUR_SHADER|COMPOSITE_SHADER)\\b/,
+    'draw() must not receive raw WGSL strings'
+  );
+});
+
 test('Cloudflare and Docker compile supplied background bundles without production frontend dependencies', () => {
   const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
   const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
@@ -69,9 +95,10 @@ test('Cloudflare and Docker compile supplied background bundles without producti
   assert.ok(cloudflarePackage.devDependencies.react);
   assert.ok(cloudflarePackage.devDependencies['react-dom']);
   assert.ok(cloudflarePackage.devDependencies.vgpu);
+  assert.equal(cloudflarePackage.devDependencies['@vgpu/wgsl'], cloudflarePackage.devDependencies.vgpu);
   assert.ok(dockerfile.includes('npm install --prefix /tmp/hso-background-build'));
   assert.ok(dockerfile.includes("printf '%s' '{\"private\":true"));
-  assert.ok(dockerfile.includes('esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1'));
+  assert.ok(dockerfile.includes('esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1 @vgpu/wgsl@0.7.1'));
   assert.ok(dockerfile.includes('NODE_PATH=/tmp/hso-background-build/node_modules'));
   assert.ok(dockerfile.includes('src/web/backgrounds/manager.jsx'));
   assert.ok(dockerfile.includes('--outdir=assets/web --entry-names=backgrounds.bundle'));

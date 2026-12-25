@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { draw, frame, init, sampler, storage, surface, target, uniforms } from 'vgpu';
+import { prepareShader } from '@vgpu/wgsl/prepare';
 
 const ROOT = 'aero-shards';
 const CANVAS = 'aero-shards-canvas';
@@ -1046,6 +1047,19 @@ export default function AeroShards({
         instance.dispose();
         return;
       }
+      // vgpu 0.7+ requires prepared ShaderSource v2 artifacts, not raw WGSL.
+      // Prepare each shader once and reuse the immutable artifacts for every draw.
+      const shaderSources = Object.freeze({
+        shard: prepareShader(SHARD_SHADER),
+        shadow: prepareShader(SHADOW_SHADER),
+        marker: prepareShader(MARKER_SHADER),
+        prefilter: prepareShader(PREFILTER_SHADER),
+        downsample: prepareShader(DOWNSAMPLE_SHADER),
+        blur: prepareShader(BLUR_SHADER),
+        finish: prepareShader(FINISH_SHADER),
+        layerBlur: prepareShader(LAYER_BLUR_SHADER),
+        composite: prepareShader(COMPOSITE_SHADER)
+      });
       cleanups.push(instance.onError(fail));
       const format = navigator.gpu.getPreferredCanvasFormat();
       const sizeFor = () => {
@@ -1123,7 +1137,7 @@ export default function AeroShards({
         solids.push(
           prepare(
             draw(instance, {
-              shader: SHARD_SHADER,
+              shader: shaderSources.shard,
               entry: { fragment: 'fs_solid' },
               vertices: 6,
               cull: 'none',
@@ -1138,7 +1152,7 @@ export default function AeroShards({
         edges.push(
           prepare(
             draw(instance, {
-              shader: SHARD_SHADER,
+              shader: shaderSources.shard,
               entry: { fragment: 'fs_edge' },
               vertices: 6,
               cull: 'none',
@@ -1154,7 +1168,7 @@ export default function AeroShards({
         shadows.push(
           prepare(
             draw(instance, {
-              shader: SHADOW_SHADER,
+              shader: shaderSources.shadow,
               label: `aero-shards-shadow-${index}`,
               set: { source: group.layer, depthMap: group.layer.depth, shadeInfo: shades[index] }
             }),
@@ -1167,7 +1181,7 @@ export default function AeroShards({
       let markerData = new Float32Array(0);
       const markerDraw = prepare(
         draw(instance, {
-          shader: MARKER_SHADER,
+          shader: shaderSources.marker,
           vertices: 6,
           cull: 'none',
           depth: false,
@@ -1216,7 +1230,7 @@ export default function AeroShards({
           verticalParams,
           down: prepare(
             draw(instance, {
-              shader: index === 0 ? PREFILTER_SHADER : DOWNSAMPLE_SHADER,
+              shader: index === 0 ? shaderSources.prefilter : shaderSources.downsample,
               label: `aero-shards-down-${index}`,
               set: { source, linearSampler: linear, bloom: downParams }
             }),
@@ -1224,7 +1238,7 @@ export default function AeroShards({
           ),
           horizontal: prepare(
             draw(instance, {
-              shader: BLUR_SHADER,
+              shader: shaderSources.blur,
               label: `aero-shards-blur-x-${index}`,
               set: { source: level.main, linearSampler: linear, bloom: horizontalParams }
             }),
@@ -1232,7 +1246,7 @@ export default function AeroShards({
           ),
           vertical: prepare(
             draw(instance, {
-              shader: BLUR_SHADER,
+              shader: shaderSources.blur,
               label: `aero-shards-blur-y-${index}`,
               set: { source: level.spare, linearSampler: linear, bloom: verticalParams }
             }),
@@ -1243,7 +1257,7 @@ export default function AeroShards({
       const finishParams = uniforms(instance, { info: [0, 0, 0, 1], paper: [0, 0, 0, 0], mode: [0, 0, 0, 0] });
       const finish = prepare(
         draw(instance, {
-          shader: FINISH_SHADER,
+          shader: shaderSources.finish,
           label: 'aero-shards-finish',
           set: {
             sceneTexture: scene,
@@ -1268,7 +1282,7 @@ export default function AeroShards({
           groups.map((group, index) => ({
             blurX: prepare(
               draw(instance, {
-                shader: LAYER_BLUR_SHADER,
+                shader: shaderSources.layerBlur,
                 label: `aero-shards-depth-x-${level}-${index}`,
                 set: { source: group.shaded, linearSampler: linear, spreadInfo: spreadX[level] }
               }),
@@ -1276,7 +1290,7 @@ export default function AeroShards({
             ),
             blurY: prepare(
               draw(instance, {
-                shader: LAYER_BLUR_SHADER,
+                shader: shaderSources.layerBlur,
                 label: `aero-shards-depth-y-${level}-${index}`,
                 set: { source: group.temp, linearSampler: linear, spreadInfo: spreadY[level] }
               }),
@@ -1284,7 +1298,7 @@ export default function AeroShards({
             ),
             sharp: prepare(
               draw(instance, {
-                shader: COMPOSITE_SHADER,
+                shader: shaderSources.composite,
                 label: `aero-shards-sharp-${level}-${index}`,
                 blend: 'premultiplied',
                 set: { source: group.shaded, linearSampler: linear, mixInfo: mixParams[level] }
@@ -1293,7 +1307,7 @@ export default function AeroShards({
             ),
             soft: prepare(
               draw(instance, {
-                shader: COMPOSITE_SHADER,
+                shader: shaderSources.composite,
                 label: `aero-shards-soft-${level}-${index}`,
                 blend: 'premultiplied',
                 set: { source: group.blurred, linearSampler: linear, mixInfo: mixParams[level] }
