@@ -55,11 +55,12 @@ test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", 
   assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
 });
 
-test('Cloudflare owns the background build and stages the generated bundles for edge delivery', () => {
+test('Cloudflare and Docker compile supplied background bundles without production frontend dependencies', () => {
   const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
   const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
   const botPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workerConfig = fs.readFileSync(path.join(root, 'cloudflare', 'wrangler.jsonc'), 'utf8');
+  const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
   assert.match(buildScript, /'src', 'web', 'backgrounds', 'manager\.jsx'/);
   assert.match(buildScript, /backgrounds\.bundle\.js/);
   assert.match(buildScript, /publicDirectory/);
@@ -68,6 +69,14 @@ test('Cloudflare owns the background build and stages the generated bundles for 
   assert.ok(cloudflarePackage.devDependencies.react);
   assert.ok(cloudflarePackage.devDependencies['react-dom']);
   assert.ok(cloudflarePackage.devDependencies.vgpu);
+  assert.ok(dockerfile.includes('npm install --prefix /tmp/hso-background-build'));
+  assert.ok(dockerfile.includes('esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1'));
+  assert.ok(dockerfile.includes('NODE_PATH=/tmp/hso-background-build/node_modules'));
+  assert.ok(dockerfile.includes('src/web/backgrounds/manager.jsx'));
+  assert.ok(dockerfile.includes('--outdir=assets/web --entry-names=backgrounds.bundle'));
+  assert.ok(dockerfile.includes('test -s assets/web/backgrounds.bundle.js'));
+  assert.ok(dockerfile.includes('test -s assets/web/backgrounds.bundle.css'));
+  assert.ok(dockerfile.includes('rm -rf /tmp/hso-background-build'));
   for (const dependency of ['esbuild', 'react', 'react-dom', 'vgpu']) {
     assert.equal(botPackage.dependencies[dependency], undefined, dependency + ' must not be installed on Kravn');
   }

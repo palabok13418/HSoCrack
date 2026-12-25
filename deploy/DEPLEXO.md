@@ -16,7 +16,7 @@ Deplexo gives dashboard settings higher priority than `deplexo.yaml`. In the app
 
 If the dashboard still says **Generated (Node)**, it is overriding the repository configuration. Change that setting to Dockerfile and redeploy. A correct build should show the repository Dockerfile's `node:24-bookworm-slim` base image and the apt installation of FFmpeg and Chromium, not the generated `node:22-alpine` image.
 
-Do not use a Worker app: the member dashboard, OAuth callbacks and API routes need a public HTTP service.
+The Docker build also compiles the supplied ReactBits background manager into `assets/web/backgrounds.bundle.js` and `assets/web/backgrounds.bundle.css`. Those two generated assets are served by the Node web server; the build-only React/esbuild dependencies are removed before the runtime image is finalized. Do not use a Worker app: the member dashboard, OAuth callbacks and API routes need a public HTTP service.
 
 ## Persistent storage — important
 
@@ -33,7 +33,7 @@ The two files contain the bot's queue, playback history, settings and party stat
 
 Confirm that the Deplexo volume is attached at `/data` and that the app can write there. The Dockerfile creates the mount-point directory in the image, but Deplexo's runtime volume must be mounted by the platform. Deplexo does not provide a managed database, and its volume is not replicated; keep an independent backup of both files.
 
-Preserve the existing `WEB_CREDENTIAL_ENCRYPTION_KEY` and `WEB_POST_QUANTUM_ENCRYPTION_SEED` exactly when copying `webapp.json). Never generate replacement keys during migration. Back up the old host's state before changing providers, copy it to the new volume if you are migrating existing data, and verify it before stopping the previous copy.
+Preserve the existing `WEB_CREDENTIAL_ENCRYPTION_KEY` and `WEB_POST_QUANTUM_ENCRYPTION_SEED` exactly when copying `webapp.json`. Never generate replacement keys during migration. Back up the old host's state before changing providers, copy it to the new volume if you are migrating existing data, and verify it before stopping the previous copy.
 
 ## Environment variables
 
@@ -83,7 +83,7 @@ Deplexo runs one instance per app. Keep the website and bot together in this one
 ## Verify the deployment
 
 1. Confirm the dashboard is set to Dockerfile and port `10000`.
-2. Check the build log uses `node:24-bookworm-slim`, installs FFmpeg and Chromium, and does not say `Build method: generated (node)`.
+2. Check the build log uses `node:24-bookworm-slim`, installs FFmpeg and Chromium, compiles both `backgrounds.bundle.js` and `backgrounds.bundle.css`, and does not say `Build method: generated (node)`.
 3. Confirm both state-file environment variables point to `/data` and that the persistent volume is attached.
 4. Confirm `/healthz` returns `{"ok":true,"service":"hsocrack-web"}`.
 5. Test Cloudflare routing and Discord OAuth before activating the production bot token.

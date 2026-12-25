@@ -25,6 +25,17 @@ RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund \
     && npm cache clean --force
 
 COPY . .
+
+# Build the supplied ReactBits backgrounds for the standalone web app.
+# Keep React and esbuild in a temporary build directory, not production dependencies.
+RUN mkdir -p /tmp/hso-background-build \
+    && printf '%s\\n' '{"private":true,"overrides":{"@modelcontextprotocol/server":"2.6.0"}}' > /tmp/hso-background-build/package.json \
+    && npm install --prefix /tmp/hso-background-build --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1 \
+    && NODE_PATH=/tmp/hso-background-build/node_modules /tmp/hso-background-build/node_modules/.bin/esbuild src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir=assets/web --entry-names=backgrounds.bundle \
+    && test -s assets/web/backgrounds.bundle.js \
+    && test -s assets/web/backgrounds.bundle.css \
+    && rm -rf /tmp/hso-background-build
+
 RUN node scripts/patch-text2wav.js \
     && node --input-type=module -e "const p = await import('puppeteer-core'); if (typeof (p.default || p).launch !== 'function') throw new Error('Puppeteer Core runtime unavailable');" \
     && npm run check \
