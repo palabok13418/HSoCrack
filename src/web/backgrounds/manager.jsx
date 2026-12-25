@@ -78,7 +78,7 @@ function BackgroundStage({ selected, palette }) {
       effect = <FaultyTerminal tint={colors[3]} mouseReact={false} clickEffect="none" />;
       break;
     case 'iridescence':
-      effect = <Iridescence color={colors[3]} />;
+      effect = <Iridescence color={colors[3]} mouseReact={false} clickSwirl={false} />;
       break;
     default:
       return null;

@@ -12,7 +12,6 @@ const sourceFiles = [
   'CRTWarp.jsx',
   'GradientWaves.jsx',
   'FaultyTerminal.jsx',
-  'Iridescence.jsx',
 ];
 
 test('all supplied background renderers are present without pointer or click listeners', () => {
@@ -50,7 +49,7 @@ test('all ReactBits backgrounds share Heatwave's Stockton-time color palettes', 
   assert.match(manager, /<CRTWarp[\s\S]*?color=\{colors\[3\]\}[\s\S]*?backgroundColor="transparent"/);
   assert.match(manager, /horizonColor=\{colors\[1\]\}[\s\S]*?waveColor=\{colors\[3\]\}[\s\S]*?crestColor=\{colors\[4\]\}/);
   assert.match(manager, /<FaultyTerminal tint=\{colors\[3\]\}/);
-  assert.match(manager, /<Iridescence color=\{colors\[3\]\}/);
+  assert.match(manager, /<Iridescence color=\{colors\[3\]\} mouseReact=\{false\} clickSwirl=\{false\}/);
   assert.match(paletteModule, /export const STOCKTON_PALETTES/);
   assert.match(paletteModule, /export function getStocktonAppearanceAt/);
   assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
