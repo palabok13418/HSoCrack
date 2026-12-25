@@ -5,6 +5,7 @@ node_modules/
 .env
 /env
 /HSoCrack-Kravn.env
+/HSoCrack-Render.env
 oauth.json
 secrets/
 *.cookies.txt

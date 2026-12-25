@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+**/node_modules
+.env
+.env.*
+env
+HSoCrack-Kravn.env
+HSoCrack-Render.env
+data/
+models/
+*.log
+.DS_Store
+cloudflare/public/

@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 
-// Panel-provided process.env values always win. For private files, support the
-// standard .env name plus the alternate names used by Kravn's Files uploader.
+// Render environment variables and other process.env values take precedence.
+// Keep the legacy Kravn filename supported during the hosting transition.
 function loadEnvironmentFiles() {
   const candidates = [
     process.env.DOTENV_CONFIG_PATH?.trim(),
     '.env',
     'env',
+    'HSoCrack-Render.env',
     'HSoCrack-Kravn.env',
   ].filter(Boolean);
   const loadedPaths = new Set();
@@ -22,7 +23,7 @@ function loadEnvironmentFiles() {
     try {
       isFile = fs.statSync(resolvedPath).isFile();
     } catch {
-      // Missing candidate files are normal; Kravn may provide values in its panel.
+      // Missing candidate files are normal; Render usually supplies values in its dashboard.
     }
     if (!isFile) continue;
 

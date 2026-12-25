@@ -23,8 +23,8 @@ function runConfigImport(cwd, extraEnv = {}) {
   return result.stdout;
 }
 
-test('loads standard and Kravn environment filenames from the project working directory', () => {
-  for (const filename of ['.env', 'env', 'HSoCrack-Kravn.env']) {
+test('loads standard, Render, and legacy Kravn environment filenames from the project working directory', () => {
+  for (const filename of ['.env', 'env', 'HSoCrack-Render.env', 'HSoCrack-Kravn.env']) {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-env-'));
     try {
       fs.writeFileSync(path.join(tempDir, filename), 'ENV_LOADER_TEST_VALUE=' + filename + String.fromCharCode(10));
@@ -35,7 +35,7 @@ test('loads standard and Kravn environment filenames from the project working di
   }
 });
 
-test('keeps Kravn website environment variables ahead of values in environment files', () => {
+test('keeps Render environment variables ahead of values in environment files', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-env-priority-'));
   try {
     fs.writeFileSync(path.join(tempDir, 'HSoCrack-Kravn.env'), 'ENV_LOADER_TEST_VALUE=from-file' + String.fromCharCode(10));
