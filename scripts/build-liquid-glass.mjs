@@ -23,6 +23,7 @@ if (esbuild) {
     format: 'esm',
     platform: 'browser',
     target: ['es2020'],
+    nodePaths: process.env.NODE_PATH ? process.env.NODE_PATH.split(path.delimiter) : [],
     minify: true,
     legalComments: 'inline',
     sourcemap: false,
