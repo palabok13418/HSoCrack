@@ -41,7 +41,11 @@ test('peak picking ignores negative logits and retains positive local maxima', (
   assert.deepEqual(pickBeatPeaks(logits).map(Math.round), [5, 20]);
 });
 
-test('the committed Beat This! ONNX file loads and returns both model heads', async () => {
+const onnxRuntimeAvailable = await import('onnxruntime-node').then(() => true, () => false);
+
+test('the committed Beat This! ONNX file loads and returns both model heads', {
+  skip: !onnxRuntimeAvailable && 'Install the opt-in AutoMix runtime with npm run install:automix-runtime.',
+}, async () => {
   const modelPath = path.resolve('assets/automix/model_beat_this_final0_q8.onnx');
   const tracker = new BeatTracker({ modelPath, threads: 1 });
   const seconds = 29.9;
