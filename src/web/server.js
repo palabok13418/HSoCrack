@@ -11,6 +11,7 @@ import { CredentialVault, JupiterAutomationService } from './credential-vault.js
 import { createJupiterBrowserAdapter } from './jupiter-browser.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
+import { HSO_THEME_LAYOUT_STYLES } from './theme-layouts.js';
 import {
   buildDashboardGreeting,
   describeStocktonWeather,
@@ -742,6 +743,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '@media(prefers-reduced-motion:reduce){.dashboard-account-trigger,.dashboard-account-details,.dashboard-logout{transition:none!important}.dashboard-account.is-rippling .dashboard-account-details{filter:none!important}}' +
     ACCOUNT_CUSTOMIZATION_STYLES +
     HSO_THEME_REDESIGN_STYLES +
+    HSO_THEME_LAYOUT_STYLES +
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -762,13 +764,24 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="dashboard-account-divider" aria-hidden="true"></div>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><img src="icons/logout-2-linear.svg" alt="" aria-hidden="true"><span>Log out</span></button></form>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout-all"><button class="dashboard-logout" type="submit"><span>Sign out all web sessions</span></button></form>' +
-    '</div></div></header><main class="dashboard-main">' +
-    '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
-    escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1></div>' +
+    '</div></div></header>' +
+    '<nav class="dashboard-primary-nav" aria-label="Dashboard navigation">' +
+    '<a class="dashboard-nav-item" href="/" aria-current="page"><span class="dashboard-nav-index">01</span><span>Overview</span></a>' +
+    '<button class="dashboard-nav-item" type="button" data-dashboard-account-section="connections"><span class="dashboard-nav-index">02</span><span>Connections</span></button>' +
+    '<button class="dashboard-nav-item" type="button" data-dashboard-account-section="customization"><span class="dashboard-nav-index">03</span><span>Appearance</span></button>' +
+    '</nav><main class="dashboard-main">' +
+    '<div class="dashboard-heading"><span class="dashboard-heading-eyebrow">HSOCRACK / OVERVIEW</span><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
+    escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1><p class="dashboard-heading-description">Your account and school grades, together in one place.</p></div>' +
     '<style>' +
     '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
     '</style>' +
     '<div class="dashboard-widgets" aria-label="Dashboard containers">' +
+    '<section class="dashboard-card dashboard-onboarding-card" id="dashboard-onboarding" aria-labelledby="dashboard-onboarding-title"' + (gradesVisible ? ' hidden' : '') + '>' +
+    '<div class="dashboard-onboarding-copy"><span class="dashboard-card-kicker">ACADEMIC SETUP</span><h2 class="dashboard-onboarding-title" id="dashboard-onboarding-title">Connect Jupiter Ed</h2>' +
+    '<p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check.</p>' +
+    '<button class="grades-button primary dashboard-setup-button" type="button" data-dashboard-account-section="connections">Connect Jupiter Ed</button></div>' +
+    '<div class="dashboard-onboarding-steps" aria-label="How it works"><div><span>01</span><strong>Connect</strong><small>Link your school account</small></div><div><span>02</span><strong>Review</strong><small>Request a grade check</small></div></div>' +
+    '</section>' +
     '<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title"' + (gradesVisible ? '' : ' hidden') + '>' +
     '<div class="dashboard-card-header"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Academics</span><h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2></div><span class="dashboard-card-status" id="dashboard-grades-status">No grades saved</span></div>' +
     '<p class="grades-empty-note" id="grades-intro">Upload a screenshot of your Jupiter Ed grades. You can add multiple screenshots if all four classes do not fit on one page.</p>' +

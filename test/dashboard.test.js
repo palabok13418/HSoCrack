@@ -125,6 +125,13 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /\.dashboard-account-username\{display:block;width:100%;[^}]*text-align:left/);
   assert.doesNotMatch(dashboard, /data-name="Dashboard Member"/);
   assert.match(dashboard, /dashboard-topbar/);
+  assert.match(dashboard, /dashboard-primary-nav/);
+  assert.match(dashboard, /data-dashboard-account-section="connections"/);
+  assert.match(dashboard, /data-dashboard-account-section="customization"/);
+  assert.match(dashboard, /id="dashboard-onboarding"/);
+  assert.match(dashboard, /Connect Jupiter Ed/);
+  assert.match(dashboard, /dashboard-onboarding-steps/);
+  assert.match(dashboard, /HSOCRACK \/ OVERVIEW/);
   assert.match(dashboard, /width:90\.4762%;max-width:none/);
   assert.match(dashboard, /\.dashboard-shell\{position:relative;z-index:1;width:100%;height:auto;min-height:100vh;min-height:100dvh;margin:0 auto;padding:16px 0 20px/);
   assert.ok(dashboard.includes('@media(max-width:680px){.dashboard-shell{padding:12px 0 12px}'));

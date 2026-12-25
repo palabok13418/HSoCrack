@@ -139,6 +139,15 @@ for (const tab of tabs) {
   });
 }
 
+for (const shortcut of document.querySelectorAll('[data-dashboard-account-section]')) {
+  shortcut.addEventListener('click', () => {
+    const section = shortcut.dataset.dashboardAccountSection;
+    if (!tabs.some((tab) => tab.dataset.accountTab === section)) return;
+    openAccountOverlay();
+    selectAccountSection(section, true);
+  });
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (overlay && !overlay.hidden) {
