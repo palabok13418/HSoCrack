@@ -70,6 +70,7 @@ test('Cloudflare and Docker compile supplied background bundles without producti
   assert.ok(cloudflarePackage.devDependencies['react-dom']);
   assert.ok(cloudflarePackage.devDependencies.vgpu);
   assert.ok(dockerfile.includes('npm install --prefix /tmp/hso-background-build'));
+  assert.ok(dockerfile.includes("printf '%s' '{\"private\":true"));
   assert.ok(dockerfile.includes('esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1'));
   assert.ok(dockerfile.includes('NODE_PATH=/tmp/hso-background-build/node_modules'));
   assert.ok(dockerfile.includes('src/web/backgrounds/manager.jsx'));
