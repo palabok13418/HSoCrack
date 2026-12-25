@@ -20,7 +20,7 @@ test('Belmo guide documents API service, rolling-deploy singleton risk and durab
   const guide = fs.readFileSync(path.join(root, 'deploy', 'BELMO.md'), 'utf8');
   assert.match(guide, /one API service/i);
   assert.match(guide, /zero-downtime/i);
-  assert.match(guide, /two API containers/i);
+  assert.match(guide, /both API containers/i);
   assert.match(guide, /STATE_FILE/);
   assert.match(guide, /WEB_APP_DATA_FILE/);
   assert.match(guide, /not implemented/i);
