@@ -253,12 +253,16 @@ body.dashboard-page[data-hso-theme="fluent"] .account-tab[aria-selected="true"]{
 body.dashboard-page[data-hso-theme="fluent"] .grades-button,
 body.dashboard-page[data-hso-theme="fluent"] .customization-reset{border-radius:6px}
 
-/* 08 / Neumorphism — a single cool-grey plane, softly raised cards, and inset fields. */
+/* 08 / Neumorphism — one shared base plane, raised cards, and recessed controls. */
 body.dashboard-page[data-hso-theme="neumorphism"]{
- --hso-theme-text:#344255;--hso-theme-muted:#596a7e;--hso-theme-surface:#e6ebf2;--hso-theme-elevated:#e6ebf2;
- --hso-theme-border:rgba(255,255,255,.72);--hso-theme-accent:#526f9b;--hso-theme-accent-strong:#3d5d8b;
- --hso-theme-on-accent:#fff;--hso-theme-shadow:9px 9px 20px rgba(136,150,170,.36),-9px -9px 20px rgba(255,255,255,.86);
- --hso-theme-radius:22px;--hso-theme-control-radius:13px;--hso-theme-control-bg:#e6ebf2;--hso-theme-control-text:#344255
+ --hso-theme-text:#e8eef7;--hso-theme-muted:#acbbcf;
+ --hso-theme-surface:var(--hso-background-color,#0e1729);
+ --hso-theme-elevated:var(--hso-background-color,#0e1729);
+ --hso-theme-border:rgba(220,235,255,.075);
+ --hso-theme-accent:#9eb9df;--hso-theme-accent-strong:#dceaff;--hso-theme-on-accent:#142943;
+ --hso-theme-shadow:10px 10px 24px rgba(0,0,0,.34),-8px -8px 20px rgba(190,215,245,.075);
+ --hso-theme-radius:22px;--hso-theme-control-radius:13px;
+ --hso-theme-control-bg:var(--hso-background-color,#0e1729);--hso-theme-control-text:#e8eef7
 }
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-topbar,
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-card,
@@ -266,28 +270,41 @@ body.dashboard-page[data-hso-theme="neumorphism"] .account-modal,
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-account-details,
 body.dashboard-page[data-hso-theme="neumorphism"] .account-detail-card,
 body.dashboard-page[data-hso-theme="neumorphism"] .jupiter-connection{
- border:1px solid rgba(255,255,255,.72);background:#e6ebf2;box-shadow:9px 9px 20px rgba(136,150,170,.36),-9px -9px 20px rgba(255,255,255,.86)
+ border:1px solid rgba(220,235,255,.075);
+ background:var(--hso-background-color,#0e1729);
+ box-shadow:10px 10px 24px rgba(0,0,0,.34),-8px -8px 20px rgba(190,215,245,.075)
 }
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-heading h1,
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-brand,
 body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-card-title,
-body.dashboard-page[data-hso-theme="neumorphism"] .account-modal-title{color:#344255}
-body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-card-kicker{color:#58749a}
+body.dashboard-page[data-hso-theme="neumorphism"] .account-modal-title{color:#e8eef7}
+body.dashboard-page[data-hso-theme="neumorphism"] .dashboard-card-kicker{color:#a9c0df}
 body.dashboard-page[data-hso-theme="neumorphism"] .account-tab,
 body.dashboard-page[data-hso-theme="neumorphism"] .grades-button,
 body.dashboard-page[data-hso-theme="neumorphism"] .customization-reset{
- border-color:transparent;background:#e6ebf2;color:#344255;box-shadow:4px 4px 9px rgba(136,150,170,.27),-4px -4px 9px rgba(255,255,255,.82)
+ border-color:rgba(220,235,255,.06);
+ background:var(--hso-background-color,#0e1729);
+ color:#e8eef7;
+ box-shadow:4px 4px 9px rgba(0,0,0,.32),-4px -4px 9px rgba(190,215,245,.075)
 }
 body.dashboard-page[data-hso-theme="neumorphism"] .account-tab[aria-selected="true"]{
- background:#dce3ed;color:#2f4d78;box-shadow:inset 4px 4px 8px rgba(136,150,170,.28),inset -4px -4px 8px rgba(255,255,255,.86)
+ border-color:rgba(220,235,255,.08);
+ background:var(--hso-background-color,#0e1729);
+ color:#dceaff;
+ box-shadow:inset 4px 4px 8px rgba(0,0,0,.32),inset -4px -4px 8px rgba(190,215,245,.075)
 }
-body.dashboard-page[data-hso-theme="neumorphism"] .grades-button.primary{background:#526f9b;color:#fff}
+body.dashboard-page[data-hso-theme="neumorphism"] .grades-button.primary{
+ border-color:rgba(220,235,255,.12);background:#415c80;color:#fff;
+ box-shadow:4px 4px 9px rgba(0,0,0,.3),-4px -4px 9px rgba(190,215,245,.075)
+}
 body.dashboard-page[data-hso-theme="neumorphism"] .customization-control,
 body.dashboard-page[data-hso-theme="neumorphism"] .jupiter-connection-form input,
 body.dashboard-page[data-hso-theme="neumorphism"] .grade-edit-row input{
- border-color:transparent;background:#e6ebf2;color:#344255;box-shadow:inset 4px 4px 8px rgba(136,150,170,.28),inset -4px -4px 8px rgba(255,255,255,.86)
+ border-color:rgba(220,235,255,.055);
+ background:var(--hso-background-color,#0e1729);
+ color:#e8eef7;
+ box-shadow:inset 4px 4px 8px rgba(0,0,0,.32),inset -4px -4px 8px rgba(190,215,245,.075)
 }
-
 /* 09 / Minimal — flat, quiet, typography-led, and free of decorative gloss. */
 body.dashboard-page[data-hso-theme="minimal"]{
  --hso-theme-text:#f2f4f7;--hso-theme-muted:#aeb6c2;--hso-theme-surface:#121820;--hso-theme-elevated:#171f29;
