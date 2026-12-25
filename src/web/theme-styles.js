@@ -438,24 +438,6 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button.primary{
  }
 }
 
-@media(prefers-color-scheme:light) and (prefers-reduced-transparency:reduce){
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
-    background:#f1f5fa;border-color:rgba(28,49,76,.28);
-    box-shadow:0 12px 32px rgba(17,34,57,.12);
-  }
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger{background:#e4ebf4}
-}
-@media(prefers-color-scheme:light) and (prefers-contrast:more){
-  body.dashboard-page[data-hso-theme="liquid-glass"]{
-    --hso-theme-muted:#334a67;
-    --hso-theme-border:rgba(23,38,60,.42);
-  }
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{border-width:2px}
-}
 @media(prefers-contrast:more){
  body.dashboard-page[data-hso-theme]{--hso-theme-border:rgba(255,255,255,.48)}
  body.dashboard-page[data-hso-theme="neumorphism"]{--hso-theme-border:#718198}
@@ -1276,6 +1258,24 @@ body.dashboard-page[data-hso-theme="liquid-glass"] summary:focus-visible{outline
   }
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account.is-rippling .dashboard-account-details,
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal.is-rippling{filter:none!important}
+}
+@media(prefers-color-scheme:light) and (prefers-reduced-transparency:reduce){
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
+    background:#f1f5fa;border-color:rgba(28,49,76,.28);
+    box-shadow:0 12px 32px rgba(17,34,57,.12);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger{background:#e4ebf4}
+}
+@media(prefers-color-scheme:light) and (prefers-contrast:more){
+  body.dashboard-page[data-hso-theme="liquid-glass"]{
+    --hso-theme-muted:#334a67;
+    --hso-theme-border:rgba(23,38,60,.42);
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{border-width:2px}
 }
 @media(prefers-contrast:more){
   body.dashboard-page[data-hso-theme="liquid-glass"]{--hso-theme-muted:#e2eaf5;--hso-theme-border:rgba(237,244,255,.46)}
