@@ -19,7 +19,7 @@ export default {
     // Public website assets are served from Cloudflare's static asset store.
     // Missing files fall through to the existing Kravn app during migration,
     // so this change does not break assets that have not been copied yet.
-    if (publicUrl.pathname.startsWith('/assets/')) {
+    if (publicUrl.pathname.startsWith('/assets/') || publicUrl.pathname.startsWith('/icons/')) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return textResponse('Method not allowed', 405);
       }
