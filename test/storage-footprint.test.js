@@ -23,7 +23,8 @@ test('feature runtimes stay out of the base npm install and the Render Docker im
 
   assert.match(packageJson.scripts['install:jupiter-browser'], /@lightpanda\/browser@2\.0\.5/);
   assert.match(packageJson.scripts['install:jupiter-browser'], /puppeteer-core@26\.3\.0/);
-  assert.match(dockerfile, /@lightpanda\/browser@2\.0\.5/);
+  assert.match(dockerfile, /chromium/);
+  assert.match(dockerfile, /PUPPETEER_EXECUTABLE_PATH=\/usr\/bin\/chromium/);
   assert.match(dockerfile, /puppeteer-core@26\.3\.0/);
   assert.match(packageJson.scripts['install:automix-runtime'], /onnxruntime-node@1\.31\.1/);
   assert.match(packageJson.scripts['install:voice-runtime'], /sherpa-onnx-node@2\.0\.4/);

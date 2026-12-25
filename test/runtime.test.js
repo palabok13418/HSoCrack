@@ -26,7 +26,8 @@ test('Render deployment has one Docker web service and persistent state paths', 
   assert.match(blueprint, /mountPath: \/var\/data/);
   assert.match(blueprint, /STATE_FILE[\s\S]*\/var\/data\/state\.json/);
   assert.match(blueprint, /WEB_APP_DATA_FILE[\s\S]*\/var\/data\/webapp\.json/);
-  assert.match(dockerfile, /@lightpanda\/browser@2\.0\.5/);
+  assert.match(dockerfile, /chromium/);
+  assert.match(dockerfile, /PUPPETEER_EXECUTABLE_PATH=\/usr\/bin\/chromium/);
   assert.match(dockerfile, /puppeteer-core@26\.3\.0/);
   assert.match(dockerfile, /FFMPEG_PATH=\/usr\/bin\/ffmpeg/);
 });
