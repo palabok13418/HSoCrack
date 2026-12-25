@@ -36,6 +36,7 @@ const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 const DEFAULT_DISCORD_REDIRECT_URI = 'https://7df9da61.bots.kravn.org';
+const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
 
 function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');
@@ -81,9 +82,13 @@ function trustedCloudflarePublicOrigin(request, expectedSecret) {
   if (!trustedCloudflareProxy(request, expectedSecret)) return '';
   try {
     const parsed = new URL(String(request.headers['x-hsocrack-public-origin'] || ''));
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
-        parsed.pathname !== '/' || parsed.search || parsed.hash) return '';
-    return parsed.origin;
+    if (parsed.protocol !== 'https:' || parsed.origin !== DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN ||
+        parsed.username || parsed.password || parsed.pathname !== '/' ||
+        parsed.search || parsed.hash) return '';
+    // Discord requires the redirect_uri used in the token exchange to exactly
+    // match the URI used to start authorization. The configured callback is the
+    // Workers.dev root including its trailing slash.
+    return parsed.origin + '/';
   } catch {
     return '';
   }
