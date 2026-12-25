@@ -38,7 +38,7 @@ test('dashboard integration uses backdrop optics only on floating functional sur
   assert.match(styles, /prefers-reduced-transparency:reduce/);
   assert.match(styles, /prefers-contrast:more/);
   assert.ok(server.includes('liquid-glass.js'));
-  assert.match(server, /liquid-glass\\.js/);
+  assert.ok(server.includes('liquid-glass.js'));
 });
 
 test('spring utility can be created and stopped in a non-browser runtime', () => {
