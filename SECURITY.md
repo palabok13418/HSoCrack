@@ -2,6 +2,12 @@
 
 HSoCrack uses layered controls for the private member website. These controls reduce risk; they do not replace a professional security review, host hardening, backups, or incident response.
 
+## Runtime security floor
+
+- The supported Node.js ranges are pinned in `package.json` to patched release lines: Node.js 22.24.0+, 24.24.0+, or 26.15.1+ (within the corresponding major line). Do not deploy an earlier patch release.
+- Node.js 26.15.1 fixes CVE-2026-143945, a critical `JSON.parse()` memory-corruption vulnerability that can permit unauthenticated remote code execution under specific conditions. Node.js 26.15.0 and earlier 26.x releases are affected. Update the Kravn runtime and restart the bot and web server processes after changing it.
+- Node.js 22.24.0 and 24.24.0 include the December 9, 2026 security release fixes for those lines. Re-check the official Node.js security releases before future deployments.
+
 ## Required deployment secrets
 
 Configure these only in Kravn's private environment settings:
