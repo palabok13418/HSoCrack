@@ -92,19 +92,26 @@ async function readCourseGrade(page, courseName) {
 }
 
 async function loadRuntime() {
-  process.env.LIGHTPANDA_DISABLE_TELEMETRY = 'true';
-  let browserModule;
   let puppeteerModule;
   try {
-    [browserModule, puppeteerModule] = await Promise.all([
-      import('@lightpanda/browser'),
-      import('puppeteer-core'),
-    ]);
+    puppeteerModule = await import('puppeteer-core');
   } catch {
     throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
   }
+
   const puppeteer = puppeteerModule.default || puppeteerModule;
-  if (typeof browserModule.CDPServer?.launch !== 'function' || typeof puppeteer.connect !== 'function') {
+  if (typeof puppeteer.launch !== 'function' || typeof puppeteer.connect !== 'function') {
+    throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
+  }
+
+  // Render ships full Chromium and launches it directly through Puppeteer.
+  // Keep Lightpanda as the smaller optional fallback for local hosts.
+  const executablePath = String(process.env.PUPPETEER_EXECUTABLE_PATH || '').trim();
+  if (executablePath) return { puppeteer, executablePath };
+
+  process.env.LIGHTPANDA_DISABLE_TELEMETRY = 'true';
+  const browserModule = await import('@lightpanda/browser').catch(() => null);
+  if (typeof browserModule?.CDPServer?.launch !== 'function') {
     throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
   }
   return { CDPServer: browserModule.CDPServer, puppeteer };
@@ -118,18 +125,23 @@ export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime }
     let browser;
     let context;
     let page;
+    let browserOwned = false;
     let closing;
     const close = async () => {
       if (closing) await closing;
-      const resources = { page, context, browser, server };
+      const resources = { page, context, browser, server, browserOwned };
       page = null;
       context = null;
       browser = null;
       server = null;
+      browserOwned = false;
       const cleanup = (async () => {
         try { await resources.page?.close(); } catch {}
         try { await resources.context?.close(); } catch {}
-        try { resources.browser?.disconnect(); } catch {}
+        try {
+          if (resources.browserOwned) await resources.browser?.close();
+          else resources.browser?.disconnect();
+        } catch {}
         try { await resources.server?.close(); } catch {}
       })();
       closing = cleanup;
@@ -139,13 +151,22 @@ export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime }
         if (closing === cleanup) closing = null;
       }
     };
-    const onAbort = () => { if (server) void close(); };
+    const onAbort = () => { if (browser || server) void close(); };
     signal?.addEventListener('abort', onAbort, { once: true });
 
     try {
-      server = await runtime.CDPServer.launch();
+      if (runtime.executablePath) {
+        browserOwned = true;
+        browser = await runtime.puppeteer.launch({
+          executablePath: runtime.executablePath,
+          headless: true,
+          args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+        });
+      } else {
+        server = await runtime.CDPServer.launch();
+        browser = await runtime.puppeteer.connect({ browserWSEndpoint: server.wsEndpoint });
+      }
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
-      browser = await runtime.puppeteer.connect({ browserWSEndpoint: server.wsEndpoint });
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
       context = await browser.createBrowserContext();
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
