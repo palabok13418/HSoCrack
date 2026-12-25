@@ -1,11 +1,12 @@
 # Third-party notices
 
-HSoCrack uses the following optional software for its private Jupiter browser feature:
+HSoCrack uses the following open-source software for its private Jupiter browser feature:
 
-- Lightpanda Browser (`@lightpanda/browser`), version 2.0.5 — the Node.js package is Apache License 2.0; the platform browser binary is GNU Affero General Public License v3.0 (AGPL-3.0). Source and licenses: https://github.com/lightpanda-io/node-packages
+- Chromium, installed from Debian's `chromium` package in the Render image. Debian's package copyright and license notices are included under `/usr/share/doc/chromium/copyright`; upstream source and license: https://chromium.googlesource.com/chromium/src/+/main/LICENSE
 - Puppeteer Core (`puppeteer-core`), version 26.3.0 — Apache License 2.0. Source and license: https://github.com/puppeteer/puppeteer
+- Lightpanda Browser (`@lightpanda/browser`), version 2.0.5 — optional local fallback only; the Node.js package is Apache License 2.0 and the platform browser binary is AGPL-3.0. Source and licenses: https://github.com/lightpanda-io/node-packages
 
-Render's Docker image includes these runtime packages so the Jupiter feature is ready to use. Local/non-Docker installs can add them with `npm run install:jupiter-browser`. The browser launches only after a signed-in member explicitly requests a Jupiter check; normal bot and dashboard startup do not launch a browser.
+The Render image includes Chromium and Puppeteer. Local/non-Docker installs can retain the Lightpanda fallback with `npm run install:jupiter-browser`. Browser processes launch only after a signed-in member explicitly requests a Jupiter check; normal bot and dashboard startup do not launch a browser.
 
 
 ## icons-d2 SVG icons

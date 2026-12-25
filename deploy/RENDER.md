@@ -32,9 +32,9 @@ Before switching an existing live service to these paths, back up the old data/s
 
 ## Headless Jupiter browser
 
-The Render Docker image installs Lightpanda (@lightpanda/browser 2.0.5) and Puppeteer Core (26.3.0). The browser runs inside Render, not Cloudflare. It launches only when an authenticated member presses Check grades now. Each check uses a disposable browser context/profile, is serialized so only one job runs at a time, and closes/cleans up after success, failure, or timeout. CAPTCHA, MFA, and provider verification prompts are not bypassed.
+The Render Docker image installs full headless Chromium from Debian and Puppeteer Core (26.3.0). The browser runs inside Render, not Cloudflare. Puppeteer launches `/usr/bin/chromium` only when an authenticated member presses Check grades now. Each check uses a disposable browser context/profile, is serialized so only one job runs at a time, and closes/cleans up after success, failure, or timeout. CAPTCHA, MFA, and provider verification prompts are not bypassed.
 
-Local/non-Docker installs can add the runtime with npm run install:jupiter-browser. Normal bot and dashboard startup do not launch a browser.
+Local/non-Docker installs can retain the existing Lightpanda + Puppeteer fallback by running `npm run install:jupiter-browser`. Normal bot and dashboard startup do not launch a browser.
 
 ## Private environment variables
 
@@ -65,7 +65,7 @@ The Worker no longer contains the former Kravn hostname as a default. It returns
 
 ## FFmpeg and optional features
 
-The image installs Debian system FFmpeg at /usr/bin/ffmpeg and verifies the DASH demuxer plus PCM output during the build. This avoids downloading a second large static FFmpeg binary from the private GitHub release. FFMPEG_PATH is set to that verified executable.
+The image installs Debian system FFmpeg at `/usr/bin/ffmpeg` and headless Chromium at `/usr/bin/chromium` and verifies the DASH demuxer plus PCM output during the build. This avoids downloading a second large static FFmpeg binary from the private GitHub release. FFMPEG_PATH is set to that verified executable.
 
 AutoMix and local voice recognition remain disabled in the Blueprint to keep CPU and memory available for playback and the browser. Their native Node runtimes are not installed in the image. Enable them only after adding the relevant runtimes and validating resource use; setting their environment flags alone is not enough.
 
