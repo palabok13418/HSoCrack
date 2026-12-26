@@ -609,7 +609,7 @@ function sendHtml(response, status, markup, headers = {}) {
 
 function page(user, canLogin = true, message = '') {
   const statusMessage = String(message || '').trim();
-  const statusMarkup = statusMessage
+  const statusMarkup = canLogin && statusMessage
     ? '<p class="login-status" role="status">' + escapeHtml(statusMessage) + '</p>'
     : '';
   const loginMarkup = canLogin
@@ -617,7 +617,7 @@ function page(user, canLogin = true, message = '') {
       '<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg" alt="" aria-hidden="true">' +
       '<span>Log In with Discord</span></a>'
     : '<p class="login-unavailable" role="status">' +
-      (statusMessage ? '' : 'Discord sign-in is temporarily unavailable. Please try again later.') +
+      escapeHtml(statusMessage || 'Discord sign-in is temporarily unavailable. Please try again later.') +
       '</p>';
   const content = user
     ? '<section class="account" aria-label="Signed-in Discord account"><div class="avatar">' +
