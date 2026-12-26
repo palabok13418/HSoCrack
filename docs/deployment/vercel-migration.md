@@ -16,14 +16,17 @@ The schema deliberately stores the user payload as an opaque JSONB encryption en
 
 All three tables have Row Level Security enabled and deny access to `anon` and `authenticated`. The web server must use a server-only Supabase credential; never ship a service-role key to browser code or commit it to Git.
 
-## Required implementation stages
+## Implementation status
 
-1. Implement an asynchronous Supabase-backed replacement for `WebStore`, preserving the existing post-quantum encryption envelope, session TTL/idle-touch behavior, eight-session cap, and access-ban semantics. Use database-side atomic operations where concurrent requests can race.
-2. Make every web route and `JupiterAutomationService` call site await the store contract. Do not keep a process-local account/session cache as the source of truth.
-3. Separate web startup from `scripts/start.js`; retain the latter as the persistent-host bot/web compatibility entry point until cutover is verified.
-4. Add a Vercel Node.js function adapter for the existing HTTP request handler, plus explicit static-asset routing and security/cache headers. Keep per-request activity state and rate limits safe across function instances or move shared state to durable storage.
-5. Add environment-variable validation and deployment documentation. Configure Vercel only after the database adapter and serverless behavior pass tests.
-6. Migrate any existing encrypted file-backed accounts through an explicit, verified import path. Do not overwrite or discard the existing account file during cutover.
+- [x] Added the asynchronous Supabase-backed `WebStore` adapter. User payloads remain ML-KEM-768 hybrid-encrypted before persistence; raw session tokens and IP/device identifiers are stored only as SHA-256 digests.
+- [x] Added optimistic revision checks for concurrent account updates and a database-locked session creation RPC that enforces the eight-session limit.
+- [x] Converted web-route and Jupiter account-storage call sites to await the store contract. The existing file-backed `WebStore` remains available for the persistent-host deployment.
+- [x] Applied the SQL migrations to the dedicated Supabase project.
+- [ ] Add the Vercel Node.js function entry point and deployment configuration.
+- [ ] Move security rate limits, activity sessions, and media-token state out of process-local maps so separate Vercel instances share authoritative state.
+- [ ] Separate bot startup from web startup and retain the bot on a persistent Node.js host.
+- [ ] Add a verified importer for existing encrypted file-backed accounts. Do not overwrite or discard the existing account file during cutover.
+- [ ] Run the complete test suite and a staging sign-in/session test before configuring production Vercel environment variables.
 
 ## Cutover safety
 

@@ -2786,6 +2786,7 @@ export async function createSupabaseWebServer(options = {}) {
     fetchImpl: options.fetchImpl || fetch,
   });
   try {
+    await store.removeExpiredSessions();
     return createWebServer({ ...options, store });
   } catch (error) {
     store.destroy();
