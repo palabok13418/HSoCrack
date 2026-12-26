@@ -116,6 +116,10 @@ export class HSoCrackWebStoreCore {
     await this.ready;
     const id = String(discordId);
     const tokenHash = digest(rawToken);
+    this.sql.exec(
+      'DELETE FROM hs_web_sessions WHERE expires_at_ms <= ? OR last_seen_at_ms < ?',
+      now, now - SESSION_IDLE_TTL_MS,
+    );
     const existing = this.sql.exec(
       `SELECT token_hash FROM hs_web_sessions
        WHERE discord_id = ? ORDER BY last_seen_at_ms ASC, created_at_ms ASC`,

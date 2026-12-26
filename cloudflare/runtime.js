@@ -154,13 +154,23 @@ export function createCloudflareApp({
       headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
       headers.set('x-forwarded-host', url.host);
 
+      let handler;
       try {
-        const handler = await getAppHandler(env);
-        const nodeRequest = new Request(request, { headers });
-        return await handler.fetch(nodeRequest, env, ctx);
+        handler = await getAppHandler(env);
       } catch {
         return textResponse(
-          'HSoCrack is temporarily unavailable. Check the Cloudflare Worker secrets and WEB_STORE Durable Object binding.',
+          'HSoCrack could not load this page. Please try again shortly.',
+          503,
+        );
+      }
+
+      const nodeRequest = new Request(request, { headers });
+      try {
+        return await handler.fetch(nodeRequest, env, ctx);
+      } catch (error) {
+        logger.error?.('[cloudflare] Node HTTP request failed.', safeInitializationError(error));
+        return textResponse(
+          'HSoCrack could not complete this request. Please try again.',
           503,
         );
       }

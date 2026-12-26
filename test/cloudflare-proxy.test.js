@@ -252,3 +252,49 @@ test('Discord OAuth uses the direct Workers.dev callback without proxy headers',
   assert.ok(store.getUser(userId));
 });
 
+
+
+test('the production Cloudflare app can use its external Durable Object store without a local encryption key', () => {
+  const store = {
+    getUser() { return null; },
+    saveUser() {},
+    createSession() {},
+    getUserForSession() { return null; },
+    deleteSession() {},
+    revokeSessions() {},
+    isAccessBanned() { return false; },
+    addAccessBan() {},
+    getAccessBanCounts() { return { ips: 0, devices: 0 }; },
+    removeExpiredSessions() {},
+    destroy() {},
+  };
+  const server = createWebServer({
+    env: { NODE_ENV: 'production' },
+    store,
+    logger: { info() {}, warn() {}, error() {} },
+  });
+  assert.ok(server);
+  server.close();
+});
+
+test('the Cloudflare public failure response does not expose secret or binding setup details', async () => {
+  const logs = [];
+  const app = createCloudflareApp({
+    logger: { error: (...args) => logs.push(args) },
+    createAppServer: async () => ({ marker: 'node-http-server' }),
+    createHttpServerHandler: () => ({
+      fetch: async () => {
+        const error = new Error('private diagnostic: missing WEB_STORE and WEB_POST_QUANTUM_ENCRYPTION_SEED');
+        error.code = 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED';
+        throw error;
+      },
+    }),
+  });
+  const response = await app.fetch(new Request(publicOrigin + '/'), {});
+  const body = await response.text();
+  assert.equal(response.status, 503);
+  assert.match(body, /Please try again/);
+  assert.doesNotMatch(body, /WEB_STORE|WEB_POST_QUANTUM_ENCRYPTION_SEED|missing/);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0][1].code, 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED');
+});

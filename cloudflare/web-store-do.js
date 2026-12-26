@@ -12,14 +12,14 @@ export class HSoCrackWebStore extends DurableObject {
     this.store = new HSoCrackWebStoreCore(ctx, env);
   }
 
-  getUser(...args) { return this.store.getUser(...args); }
-  saveUser(...args) { return this.store.saveUser(...args); }
-  createSession(...args) { return this.store.createSession(...args); }
-  getUserForSession(...args) { return this.store.getUserForSession(...args); }
-  deleteSession(...args) { return this.store.deleteSession(...args); }
-  revokeSessions(...args) { return this.store.revokeSessions(...args); }
-  isAccessBanned(...args) { return this.store.isAccessBanned(...args); }
-  addAccessBan(...args) { return this.store.addAccessBan(...args); }
-  getAccessBanCounts(...args) { return this.store.getAccessBanCounts(...args); }
-  removeExpiredSessions(...args) { return this.store.removeExpiredSessions(...args); }
+  async getUser(...args) { return this.store.getUser(...args); }
+  async saveUser(...args) { return this.store.saveUser(...args); }
+  async createSession(...args) { return this.store.createSession(...args); }
+  async getUserForSession(...args) { return this.store.getUserForSession(...args); }
+  async deleteSession(...args) { return this.store.deleteSession(...args); }
+  async revokeSessions(...args) { return this.store.revokeSessions(...args); }
+  async isAccessBanned(...args) { return this.store.isAccessBanned(...args); }
+  async addAccessBan(...args) { return this.store.addAccessBan(...args); }
+  async getAccessBanCounts(...args) { return this.store.getAccessBanCounts(...args); }
+  async removeExpiredSessions(...args) { return this.store.removeExpiredSessions(...args); }
 }

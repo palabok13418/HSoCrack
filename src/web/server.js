@@ -940,7 +940,7 @@ export function createWebServer({
   const postQuantumSeed = String(env.WEB_POST_QUANTUM_ENCRYPTION_SEED || '').trim();
   // Production must never silently fall back to plaintext/legacy account-store encryption.
   // Keep the compatibility path available to local development and explicit test stores.
-  if (String(env.NODE_ENV || '').trim().toLowerCase() === 'production' && !postQuantumSeed) {
+  if (String(env.NODE_ENV || '').trim().toLowerCase() === 'production' && !postQuantumSeed && !suppliedStore) {
     throw new Error('WEB_POST_QUANTUM_ENCRYPTION_SEED is required in production; refusing to start with an unprotected or legacy account store.');
   }
   const credentialVault = credentialEncryptionKey ? new CredentialVault(credentialEncryptionKey) : null;
@@ -1241,7 +1241,8 @@ export function createWebServer({
 
   async function currentUser(request) {
     const cookies = parseCookies(request.headers.cookie);
-    return store.getUserForSession(cookies[SESSION_COOKIE]);
+    const sessionToken = cookies[SESSION_COOKIE];
+    return sessionToken ? store.getUserForSession(sessionToken) : null;
   }
 
   function isOriginalApproved(user) {
@@ -2777,11 +2778,14 @@ export function createWebServer({
 }
 
 function createCloudflareWebStore(namespace) {
-  if (!namespace || typeof namespace.idFromName !== 'function' || typeof namespace.get !== 'function') {
-    throw new Error('WEB_STORE Durable Object binding is required.');
+  const objectName = 'hsocrack-primary-web-store-v1';
+  if (!namespace || (
+    typeof namespace.getByName !== 'function' &&
+    (typeof namespace.idFromName !== 'function' || typeof namespace.get !== 'function')
+  )) {
+    throw new Error('The HSoCrack account store is not configured.');
   }
-  const id = namespace.idFromName('hsocrack-primary-web-store-v1');
-  const stub = namespace.get(id);
+
   const methods = [
     'getUser',
     'saveUser',
@@ -2797,9 +2801,12 @@ function createCloudflareWebStore(namespace) {
   const store = Object.fromEntries(methods.map((name) => [
     name,
     (...args) => {
-      if (typeof stub[name] !== 'function') {
-        throw new Error('The HSoCrack Durable Object is missing the ' + name + ' operation.');
-      }
+      const stub = typeof namespace.getByName === 'function'
+        ? namespace.getByName(objectName)
+        : namespace.get(namespace.idFromName(objectName));
+      // Durable Object RPC stubs expose their public methods through a proxy.
+      // Invoke the declared operation directly rather than relying on property
+      // introspection, which is not a reliable capability check for RPC stubs.
       return stub[name](...args);
     },
   ]));
@@ -2812,7 +2819,8 @@ function createCloudflareWebStore(namespace) {
 export async function createCloudflareWebServer(options = {}) {
   const env = options.env || process.env;
   const store = createCloudflareWebStore(env.WEB_STORE);
-  await store.removeExpiredSessions();
+  // Do not make website startup depend on a storage sweep. Session reads
+  // enforce expiry, and createSession prunes stale rows before enforcing caps.
   return createWebServer({ ...options, store });
 }
 
