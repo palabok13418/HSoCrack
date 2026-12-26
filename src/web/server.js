@@ -629,7 +629,7 @@ function page(user, canLogin = true, message = '') {
 
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#101014"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><title>HSoCrack</title>' +
+    '<meta name="theme-color" content="#101014"><link rel="icon" href="/favicon.svg?v=hso-app-icon"><title>HSoCrack</title>' +
     '<style>' +
     ':root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101014;color:#f5f5f7}' +
     '*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{height:100vh;height:100dvh;min-height:0;display:grid;place-items:center;padding:0;background-color:#101014;background-image:url("/assets/web/d8680b1c1576ecc8.svg");background-position:center;background-size:cover;background-repeat:no-repeat;background-attachment:fixed}' +
@@ -815,7 +815,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226"><title>HSoCrack</title>' +
+    '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226"><title>HSoCrack</title>' +
     styles + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
@@ -1312,7 +1312,7 @@ export function createWebServer({
   }
 
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
-  let faviconCache = { markup: '', fetchedAt: 0, pending: null };
+  let faviconCache = { image: null, fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
   async function getStocktonWeather() {
     if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
@@ -1404,10 +1404,10 @@ export function createWebServer({
     return botAvatarCache.pending;
   }
 
-  async function getFaviconMarkup() {
+  async function getFaviconImage() {
     const cacheLifetimeMs = 60 * 60 * 1000;
     if (faviconCache.fetchedAt && Date.now() - faviconCache.fetchedAt < cacheLifetimeMs) {
-      return faviconCache.markup;
+      return faviconCache.image;
     }
     if (faviconCache.pending) return faviconCache.pending;
 
@@ -1428,20 +1428,15 @@ export function createWebServer({
       if (!imageBytes.length || imageBytes.length > 2 * 1024 * 1024) {
         throw new Error('Discord application icon is empty or too large.');
       }
-      const embeddedImage = 'data:' + imageType + ';base64,' + imageBytes.toString('base64');
-      return '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">' +
-        '<defs><clipPath id="hso-app-icon-mask"><rect width="128" height="128" rx="29"/></clipPath></defs>' +
-        '<rect width="128" height="128" rx="29" fill="#141824"/>' +
-        '<image href="' + embeddedImage + '" x="0" y="0" width="128" height="128" preserveAspectRatio="xMidYMid slice" clip-path="url(#hso-app-icon-mask)"/>' +
-        '</svg>';
-    })().then((markup) => {
-      faviconCache = { markup, fetchedAt: Date.now(), pending: null };
-      return markup;
+      return { bytes: imageBytes, contentType: imageType };
+    })().then((image) => {
+      faviconCache = { image, fetchedAt: Date.now(), pending: null };
+      return image;
     }).catch((error) => {
       logger.warn?.('[web] Discord application icon unavailable; no substitute favicon will be served: ' +
         String(error?.message || error).slice(0, 150));
-      faviconCache = { markup: '', fetchedAt: Date.now(), pending: null };
-      return '';
+      faviconCache = { image: null, fetchedAt: Date.now(), pending: null };
+      return null;
     });
     return faviconCache.pending;
   }
@@ -2160,8 +2155,8 @@ export function createWebServer({
     }
 
     if (pathname === '/favicon.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
-      const faviconMarkup = await getFaviconMarkup();
-      if (!faviconMarkup) {
+      const faviconImage = await getFaviconImage();
+      if (!faviconImage) {
         response.writeHead(503, {
           'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store',
@@ -2171,11 +2166,11 @@ export function createWebServer({
         return;
       }
       response.writeHead(200, {
-        'Content-Type': 'image/svg+xml; charset=utf-8',
-        'Content-Length': Buffer.byteLength(faviconMarkup),
+        'Content-Type': faviconImage.contentType,
+        'Content-Length': faviconImage.bytes.length,
         'Cache-Control': 'public, max-age=300, stale-while-revalidate=60',
       });
-      response.end(request.method === 'HEAD' ? undefined : faviconMarkup);
+      response.end(request.method === 'HEAD' ? undefined : faviconImage.bytes);
       return;
     }
 
