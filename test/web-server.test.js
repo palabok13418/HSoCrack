@@ -81,7 +81,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
   assert.match(markup, /Log In with Discord/);
-  assert.ok(markup.includes('<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=hso-app-icon">'));
+  assert.ok(markup.includes('<link rel="icon" href="/favicon.svg?v=hso-app-icon">'));
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
   assert.match(markup, /height:100dvh/);
