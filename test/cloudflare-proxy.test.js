@@ -12,6 +12,30 @@ const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
 const publicRedirectUri = publicOrigin + '/';
 const backendOrigin = 'https://hsocrack.onrender.com';
 
+test('Cloudflare uses asset-first routing for built dashboard files', () => {
+  const config = fs.readFileSync(new URL('../cloudflare/wrangler.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /"directory": "\.\/public"/);
+  assert.match(config, /"binding": "ASSETS"/);
+  assert.doesNotMatch(config, /run_worker_first/);
+});
+
+test('Worker can return an asset binding response before backend proxy configuration', async () => {
+  const response = await cloudflareWorker.fetch(
+    new Request(publicOrigin + '/assets/web/greeting.js'),
+    {
+      ASSETS: {
+        fetch: async () => new Response('export {};', {
+          status: 200,
+          headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
+        }),
+      },
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(await response.text(), 'export {};');
+});
+
 function listen(server) {
   return new Promise((resolve, reject) => {
     server.once('error', reject);
