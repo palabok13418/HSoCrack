@@ -38,6 +38,12 @@ const MAX_FAILED_LOGINS = 8;
 const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.onrender.com'; // Local/test fallback; Render supplies RENDER_EXTERNAL_URL.
 const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
 const DEFAULT_DEPLEXO_PUBLIC_ORIGIN = 'https://hsocrack.de.deplexo.com';
+const JUPITER_ICON_SOURCE = 'https://login.jupitered.com/media/icon_jupiter_32.png';
+const JUPITER_ICON_MAX_BYTES = 64 * 1024;
+const JUPITER_ICON_FALLBACK = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4778d8"/><stop offset="1" stop-color="#263e91"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1"/><path d="M11 10h10v2.4h-3.8v10.1c0 2.1-1.3 3.5-3.5 3.5-1.3 0-2.4-.4-3.2-1.2l1.5-1.8c.4.4.9.7 1.5.7.8 0 1.3-.5 1.3-1.4V12.4H11z" fill="#fff"/></svg>',
+  'utf8',
+);
 
 function digest(value) {
   return createHash('sha256').update(String(value)).digest('hex');
@@ -852,7 +858,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Authenticator app verification is planned as an additional sign-in security option.</p><span class="account-feature-status">Not set up</span></div>' +
     '</div></section>' +
     '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
-    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img class="jupiter-brand-icon" src="https://login.jupitered.com/media/icon_jupiter_32.png" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
+    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img class="jupiter-brand-icon" src="/assets/web/jupiter-icon" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
     '<p><a class="account-footer-button" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p>' +
     '<p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p>' +
     '<div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-disconnect" type="button" hidden>Disconnect Jupiter</button></div>' +
@@ -967,6 +973,74 @@ export function createWebServer({
   const activityArtwork = new Map();
   const activitySessions = new Map();
   const activityMediaTokens = new Map();
+  let jupiterIconCache = null;
+  let jupiterIconPending = null;
+
+  async function getJupiterIconAsset() {
+    if (jupiterIconCache && jupiterIconCache.expiresAt > Date.now()) return jupiterIconCache;
+    if (jupiterIconPending) return jupiterIconPending;
+
+    const pending = (async () => {
+      try {
+        const upstream = await fetchSafeActivityResource(fetchImpl, JUPITER_ICON_SOURCE, {
+          headers: { Accept: 'image/png' },
+        }, 8_000);
+        const finalUrl = new URL(upstream.url || JUPITER_ICON_SOURCE);
+        const contentType = String(upstream.headers.get('content-type') || '')
+          .split(';', 1)[0].trim().toLowerCase();
+        const declaredLength = Number(upstream.headers.get('content-length') || 0);
+        if (!upstream.ok || finalUrl.hostname !== 'login.jupitered.com' ||
+            finalUrl.pathname !== '/media/icon_jupiter_32.png' ||
+            contentType !== 'image/png' ||
+            (declaredLength > 0 && declaredLength > JUPITER_ICON_MAX_BYTES) ||
+            !upstream.body) {
+          try { await upstream.body?.cancel(); } catch {}
+          throw new Error('JUPITER_ICON_UPSTREAM_INVALID');
+        }
+
+        const reader = upstream.body.getReader();
+        const chunks = [];
+        let totalBytes = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > JUPITER_ICON_MAX_BYTES) {
+            try { await reader.cancel(); } catch {}
+            throw new Error('JUPITER_ICON_TOO_LARGE');
+          }
+          chunks.push(Buffer.from(value));
+        }
+        const body = Buffer.concat(chunks, totalBytes);
+        const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        if (body.length < pngSignature.length || !body.subarray(0, 8).equals(pngSignature)) {
+          throw new Error('JUPITER_ICON_INVALID_PNG');
+        }
+        return {
+          body,
+          contentType: 'image/png',
+          cacheControl: 'public, max-age=21600, stale-while-revalidate=3600',
+          expiresAt: Date.now() + 6 * 60 * 60 * 1000,
+        };
+      } catch (error) {
+        logger.warn?.('[web] Jupiter brand icon unavailable; using local fallback.');
+        return {
+          body: JUPITER_ICON_FALLBACK,
+          contentType: 'image/svg+xml; charset=utf-8',
+          cacheControl: 'public, max-age=300',
+          expiresAt: Date.now() + 5 * 60 * 1000,
+        };
+      }
+    })();
+
+    jupiterIconPending = pending;
+    try {
+      jupiterIconCache = await pending;
+      return jupiterIconCache;
+    } finally {
+      if (jupiterIconPending === pending) jupiterIconPending = null;
+    }
+  }
   const activityLyricsService = lyricMixerService || new LyricMixerService({ fetchImpl, timeoutMs: 1800 });
   const activityArtService = activityArtworkService || new ActivityArtworkService({
     fetchImpl,
@@ -1351,7 +1425,7 @@ export function createWebServer({
     response.setHeader('Origin-Agent-Cluster', '?1');
     response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.com https://login.jupitered.com https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com https://login.jupitered.com; font-src 'self' data: https://font-cdn-hoster-mus-api.vercel.app; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.com https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data: https://font-cdn-hoster-mus-api.vercel.app; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
     const requestTarget = String(request.url || '/');
     if (Buffer.byteLength(requestTarget, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
       response.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1906,6 +1980,23 @@ export function createWebServer({
         if (!response.headersSent) sendJson(response, 502, { ok: false, error: 'ARTWORK_PROXY_FAILED' });
         else response.destroy();
       }
+      return;
+    }
+
+    if (pathname === '/assets/web/jupiter-icon') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Method not allowed');
+        return;
+      }
+      const icon = await getJupiterIconAsset();
+      response.writeHead(200, {
+        'Content-Type': icon.contentType,
+        'Content-Length': icon.body.length,
+        'Cache-Control': icon.cacheControl,
+        'X-Content-Type-Options': 'nosniff',
+      });
+      response.end(request.method === 'HEAD' ? undefined : icon.body);
       return;
     }
 
