@@ -2777,14 +2777,23 @@ export function createWebServer({
   return server;
 }
 
-function createCloudflareWebStore(namespace) {
+const CLOUDFLARE_STORE_READ_FALLBACKS = Object.freeze({
+  getUser: null,
+  getUserForSession: null,
+  isAccessBanned: false,
+  getAccessBanCounts: { ips: 0, devices: 0 },
+  deleteSession: undefined,
+  revokeSessions: 0,
+  addAccessBan: false,
+  removeExpiredSessions: undefined,
+});
+
+export function createCloudflareWebStore(namespace, { logger = console } = {}) {
   const objectName = 'hsocrack-primary-web-store-v1';
-  if (!namespace || (
-    typeof namespace.getByName !== 'function' &&
-    (typeof namespace.idFromName !== 'function' || typeof namespace.get !== 'function')
-  )) {
-    throw new Error('The HSoCrack account store is not configured.');
-  }
+  const hasBinding = Boolean(namespace && (
+    typeof namespace.getByName === 'function' ||
+    (typeof namespace.idFromName === 'function' && typeof namespace.get === 'function')
+  ));
 
   const methods = [
     'getUser',
@@ -2798,18 +2807,31 @@ function createCloudflareWebStore(namespace) {
     'getAccessBanCounts',
     'removeExpiredSessions',
   ];
+
   const store = Object.fromEntries(methods.map((name) => [
     name,
-    (...args) => {
-      const stub = typeof namespace.getByName === 'function'
-        ? namespace.getByName(objectName)
-        : namespace.get(namespace.idFromName(objectName));
-      // Durable Object RPC stubs expose their public methods through a proxy.
-      // Invoke the declared operation directly rather than relying on property
-      // introspection, which is not a reliable capability check for RPC stubs.
-      return stub[name](...args);
+    async (...args) => {
+      try {
+        if (!hasBinding) throw new Error('WEB_STORE binding is unavailable.');
+        const stub = typeof namespace.getByName === 'function'
+          ? namespace.getByName(objectName)
+          : namespace.get(namespace.idFromName(objectName));
+        // Durable Object RPC stubs expose their public methods through a proxy.
+        // Invoke the declared operation directly rather than introspecting it.
+        return await stub[name](...args);
+      } catch (error) {
+        // Keep the public website available during storage outages. Reads that
+        // only personalize or protect the public shell degrade to safe defaults;
+        // writes that create accounts or sessions still fail closed.
+        logger.warn?.('[web] Persistent account storage is unavailable during ' + name + '.');
+        if (Object.hasOwn(CLOUDFLARE_STORE_READ_FALLBACKS, name)) {
+          return CLOUDFLARE_STORE_READ_FALLBACKS[name];
+        }
+        throw new Error('Persistent account storage is temporarily unavailable.');
+      }
     },
   ]));
+
   // The Durable Object owns its encryption key in its own isolate. Closing an
   // HTTP adapter must not destroy the shared store or clear its in-memory key.
   store.destroy = () => {};
@@ -2818,12 +2840,11 @@ function createCloudflareWebStore(namespace) {
 
 export async function createCloudflareWebServer(options = {}) {
   const env = options.env || process.env;
-  const store = createCloudflareWebStore(env.WEB_STORE);
-  // Do not make website startup depend on a storage sweep. Session reads
-  // enforce expiry, and createSession prunes stale rows before enforcing caps.
+  const store = createCloudflareWebStore(env.WEB_STORE, { logger: options.logger || console });
+  // Do not make website startup depend on an account-store connection. Public
+  // pages remain available; auth writes require the Durable Object to respond.
   return createWebServer({ ...options, store });
 }
-
 export async function startWebServer({
   port = process.env.PORT || 3000,
   host = '0.0.0.0',

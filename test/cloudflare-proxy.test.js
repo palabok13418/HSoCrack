@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createCloudflareApp } from '../cloudflare/runtime.js';
-import { createWebServer, WebStore } from '../src/web/server.js';
+import { createCloudflareWebServer, createCloudflareWebStore, createWebServer, WebStore } from '../src/web/server.js';
 
 const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
 const publicRedirectUri = publicOrigin;
@@ -297,4 +297,80 @@ test('the Cloudflare public failure response does not expose secret or binding s
   assert.doesNotMatch(body, /WEB_STORE|WEB_POST_QUANTUM_ENCRYPTION_SEED|missing/);
   assert.equal(logs.length, 1);
   assert.equal(logs[0][1].code, 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED');
+});
+
+
+test('public website startup and homepage remain available without Supabase, WEB_STORE, or the encryption seed', async (context) => {
+  const logs = [];
+  const server = await createCloudflareWebServer({
+    env: { NODE_ENV: 'production' },
+    logger: {
+      info() {},
+      warn: (...args) => logs.push(args),
+      error() {},
+    },
+  });
+  const baseUrl = await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + server.address().port));
+  });
+  context.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const response = await fetch(baseUrl + '/');
+  const markup = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(markup, /<title>HSoCrack<\/title>/);
+  assert.doesNotMatch(markup, /temporarily unavailable|WEB_STORE|SUPABASE/i);
+  assert.ok(logs.some(([message]) => /Persistent account storage is unavailable during isAccessBanned/.test(message)));
+});
+
+test('Cloudflare account store degrades safe reads but fails account writes when its binding is absent', async () => {
+  const logs = [];
+  const store = createCloudflareWebStore(undefined, {
+    logger: { warn: (...args) => logs.push(args) },
+  });
+  assert.equal(await store.getUser('23456789012345678'), null);
+  assert.equal(await store.getUserForSession('session'), null);
+  assert.equal(await store.isAccessBanned({ ipHash: 'hash' }), false);
+  assert.deepEqual(await store.getAccessBanCounts(), { ips: 0, devices: 0 });
+  assert.equal(await store.deleteSession('session'), undefined);
+  assert.equal(await store.revokeSessions('23456789012345678'), 0);
+  assert.equal(await store.addAccessBan({ ipHash: 'hash' }), false);
+  await assert.rejects(
+    store.saveUser({ discordId: '23456789012345678' }),
+    /Persistent account storage is temporarily unavailable/,
+  );
+  await assert.rejects(
+    store.createSession('session', '23456789012345678'),
+    /Persistent account storage is temporarily unavailable/,
+  );
+  assert.ok(logs.length >= 9);
+});
+
+test('Cloudflare account store uses the named Durable Object RPC stub when configured', async () => {
+  const calls = [];
+  const stub = {
+    getUser: async (id) => ({ discordId: id }),
+    saveUser: async (user) => user,
+    createSession: async () => true,
+    getUserForSession: async () => null,
+    deleteSession: async () => true,
+    revokeSessions: async () => 2,
+    isAccessBanned: async () => true,
+    addAccessBan: async () => true,
+    getAccessBanCounts: async () => ({ ips: 2, devices: 1 }),
+    removeExpiredSessions: async () => true,
+  };
+  const store = createCloudflareWebStore({
+    getByName(name) {
+      calls.push(name);
+      return stub;
+    },
+  }, { logger: { warn() {} } });
+  assert.deepEqual(await store.getUser('23456789012345678'), { discordId: '23456789012345678' });
+  assert.equal(await store.isAccessBanned({ ipHash: 'hash' }), true);
+  assert.deepEqual(await store.getAccessBanCounts(), { ips: 2, devices: 1 });
+  assert.ok(calls.every((name) => name === 'hsocrack-primary-web-store-v1'));
 });
