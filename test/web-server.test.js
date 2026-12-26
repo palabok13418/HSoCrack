@@ -236,7 +236,7 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
 });
 
 
-test("uses Render's external URL as the default Discord OAuth callback", async (context) => {
+test("uses the Cloudflare Workers.dev URL as the default Discord OAuth callback despite a legacy Render URL", async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-default-redirect-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const env = {
@@ -270,7 +270,7 @@ test("uses Render's external URL as the default Discord OAuth callback", async (
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(
     authorization.searchParams.get('redirect_uri'),
-    'https://hsocrack.onrender.com',
+    'https://hsocrack.palabokmagtiis.workers.dev',
   );
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 });
