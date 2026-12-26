@@ -21,5 +21,6 @@ data/webapp.json
 data/webapp.json.tmp
 data/models/
 
-# Generated website bundles and Cloudflare static asset staging directory.
+# Generated website bundles and deployment static asset directories.
+/public/
 /cloudflare/public/
