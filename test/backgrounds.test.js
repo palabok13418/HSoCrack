@@ -112,6 +112,8 @@ test('Node CI builds and commits the ReactBits browser assets for static-serving
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'node-checks.yml'), 'utf8');
   assert.equal(ignore.split('\n').includes('/assets/web/backgrounds.bundle.js'), false);\n  assert.equal(ignore.split('\n').includes('/assets/web/backgrounds.bundle.css'), false);
   assert.match(workflow, /Build the standalone ReactBits background bundle/);
+  const pagesWorkflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'jekyll-gh-pages.yml'), 'utf8');
+  assert.ok(pagesWorkflow.includes('@vgpu/wgsl@0.7.1'));
   assert.ok(workflow.includes('@vgpu/wgsl@0.7.1'));
   assert.ok(workflow.includes('test -s assets/web/backgrounds.bundle.js'));
   assert.ok(workflow.includes('git add assets/web/liquid-glass-webgl.js assets/web/backgrounds.bundle.js assets/web/backgrounds.bundle.css'));
