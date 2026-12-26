@@ -430,7 +430,8 @@ test('serves the Heatwave background and greeting module', async (context) => {
   assert.match(paletteModule, /getStocktonSunTimes/);
   assert.match(paletteModule, /stocktonWeatherPaletteCategory/);
   assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));
-  assert.ok(script.includes("height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);"));
+  assert.ok(script.includes("height = Math.max(1, preview ? bounds.height : (window.innerHeight || bounds.height));"));
+  assert.ok(script.includes("const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;"));
   assert.ok(script.includes("window.addEventListener('resize', resize, { passive: true });"));
 
   const head = await fetch(baseUrl + '/assets/web/heatwave.js', { method: 'HEAD' });
