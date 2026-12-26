@@ -246,11 +246,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
   const topbarMarkup = dashboard.slice(dashboard.indexOf('<header class="dashboard-topbar"'), dashboard.indexOf('</header>'));
   assert.match(topbarMarkup, /dashboard-account-trigger/);
-  assert.match(topbarMarkup, /<img class="dashboard-brand-logo" src="\\/assets\\/web\\/hsocrack_logo\\.png\\?v=hsocrack-wordmark-20261226" alt="HSoCrack"/);
-  assert.doesNotMatch(topbarMarkup, /<span>HSoCrack<\\/span>/);
-  assert.match(dashboard, /\\.dashboard-brand-logo\\{[^}]*height:32px/);
-  assert.match(dashboard, /\\.dashboard-brand-logo\\{height:23px/);
-  assert.match(dashboard, /\\.dashboard-brand-logo\\{height:20px/);
+  assert.ok(topbarMarkup.includes('<img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack"'));
+  assert.ok(!topbarMarkup.includes('<span>HSoCrack</span>'));
+  assert.ok(dashboard.includes('.dashboard-brand-logo{display:block;width:auto;height:32px'));
+  assert.ok(dashboard.includes('.dashboard-brand-logo{height:23px'));
+  assert.ok(dashboard.includes('.dashboard-brand-logo{height:20px'));
   assert.doesNotMatch(topbarMarkup.slice(0, topbarMarkup.indexOf('class="dashboard-account-details"')), /dashboard-account-name|dashboard-account-username|manage-account-trigger|settings-linear\.svg/);
   const accountDropdown = topbarMarkup.slice(topbarMarkup.indexOf('class="dashboard-account-details"'));
   assert.match(accountDropdown, /dashboard-account-menu-header/);
