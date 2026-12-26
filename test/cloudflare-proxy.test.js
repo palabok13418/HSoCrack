@@ -67,6 +67,22 @@ test('Wrangler explicitly resolves the post-quantum module from the Cloudflare p
   assert.equal(packageJson.dependencies?.['@noble/post-quantum'], '0.8.1');
 });
 
+
+test('Wrangler tracks the Worker runtime variables without storing secrets in plaintext', () => {
+  const config = JSON.parse(fs.readFileSync(
+    new URL('../cloudflare/wrangler.jsonc', import.meta.url),
+    'utf8',
+  ));
+  assert.equal(config.vars.SUPABASE_URL, 'https://xwtosaszqnluzvbcxfwk.supabase.co');
+  assert.equal(config.vars.WEB_DISCORD_REDIRECT_URI, publicRedirectUri);
+  assert.equal(
+    config.vars.WEB_ALLOWED_DISCORD_USERNAMES,
+    'palabok13418,santino09434,kenny95e,mood1030',
+  );
+  assert.equal(Object.hasOwn(config.vars, 'SUPABASE_SERVICE_ROLE_KEY'), false);
+  assert.equal(Object.hasOwn(config.vars, 'DISCORD_TOKEN'), false);
+});
+
 test('Cloudflare serves staged website assets without a backend origin or proxy secret', async () => {
   const { app, env, state } = createTestWorker();
   const response = await app.fetch(new Request(publicOrigin + '/assets/web/greeting.js'), env);
