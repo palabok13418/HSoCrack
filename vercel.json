@@ -5,12 +5,16 @@
     "api/index.js": {
       "includeFiles": "assets/{web,activity}/**"
     },
+    "api/auth/discord.js": {
+      "includeFiles": "assets/{web,activity}/**"
+    },
     "api/[...path].js": {
       "includeFiles": "assets/{web,activity}/**"
     }
   },
   "rewrites": [
     { "source": "/", "destination": "/api/index" },
+    { "source": "/auth/discord", "destination": "/api/auth/discord" },
     { "source": "/(.*)", "destination": "/api/$1" }
   ]
 }
