@@ -5,16 +5,16 @@ import GlassSurface from './GlassSurface.jsx';
 import './GlassSurface.css';
 
 const TARGETS = [
-  { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.11 },
-  { selector: '.dashboard-card', radius: 25, tintOpacity: 0.1 },
-  { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.11 },
-  { selector: '#dashboard-account-details', radius: 22, tintOpacity: 0.12 },
-  { selector: '.account-modal', radius: 28, tintOpacity: 0.12 },
-  { selector: '.account-modal-nav', radius: 22, tintOpacity: 0.1 },
-  { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.1 },
-  { selector: '#account-panel-details .account-detail-card', radius: 20, tintOpacity: 0.11 },
-  { selector: '#account-panel-connections .jupiter-connection', radius: 22, tintOpacity: 0.11 },
-  { selector: '#account-panel-customization .customization-group', radius: 22, tintOpacity: 0.1 },
+  { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.2 },
+  { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
+  { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
+  { selector: '#dashboard-account-details', radius: 22, tintOpacity: 0.22 },
+  { selector: '.account-modal', radius: 28, tintOpacity: 0.22 },
+  { selector: '.account-modal-nav', radius: 22, tintOpacity: 0.18 },
+  { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.2 },
+  { selector: '#account-panel-details .account-detail-card', radius: 20, tintOpacity: 0.2 },
+  { selector: '#account-panel-connections .jupiter-connection', radius: 22, tintOpacity: 0.2 },
+  { selector: '#account-panel-customization .customization-group', radius: 22, tintOpacity: 0.18 },
 ];
 
 const SLOT_CLASS = 'hso-liquid-glass-slot';
@@ -158,18 +158,18 @@ function render() {
         width="100%"
         height="100%"
         borderRadius={radius}
-        refraction={0.96}
-        depth={20}
-        zoom={1.015}
+        refraction={1.1}
+        depth={24}
+        zoom={1.022}
         dispersion={0}
-        frost={2.2}
+        frost={8.2}
         tint="auto"
         tintOpacity={tintOpacity}
-        saturation={1.04}
-        brightness={0.97}
-        shine={0.58}
+        saturation={1.12}
+        brightness={0.96}
+        shine={0.82}
         lightAngle={0}
-        shadow={0.3}
+        shadow={0.38}
         interactive={false}
         followPointer={false}
         adaptive={false}
