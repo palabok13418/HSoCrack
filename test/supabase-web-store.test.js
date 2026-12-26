@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PostQuantumVault } from '../src/web/post-quantum-vault.js';
+import { SupabaseWebStore } from '../src/web/supabase-web-store.js';
+
+const SEED = 'ab'.repeat(64);
+const USER_ID = '123456789012345678';
+const responses = (payload, status = 200) => new Response(JSON.stringify(payload), {
+  status,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+test('SupabaseWebStore encrypts user payloads and stores only token digests', async () => {
+  let storedUser = null;
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).includes('/hsocrack_web_users?select=discord_id&limit=0')) return responses([]);
+    if (String(url).includes('/hsocrack_web_users?discord_id=eq.')) {
+      return responses(storedUser ? [{ encrypted_payload: storedUser.encrypted_payload }] : []);
+    }
+    if (String(url).includes('/hsocrack_web_users?on_conflict=discord_id')) {
+      storedUser = JSON.parse(options.body);
+      return new Response(null, { status: 204 });
+    }
+    if (String(url).includes('/rpc/hsocrack_create_web_session')) return new Response(null, { status: 204 });
+    throw new Error('Unexpected test request: ' + url);
+  };
+
+  const store = await SupabaseWebStore.create({
+    url: 'https://example.supabase.co',
+    serviceRoleKey: 'server-only-test-key',
+    postQuantumSeed: SEED,
+    fetchImpl,
+  });
+  const user = { discordId: USER_ID, username: 'member', email: 'member@example.com' };
+  await store.saveUser(user);
+  assert.equal(storedUser.discord_id, USER_ID);
+  assert.notDeepEqual(storedUser.encrypted_payload, user);
+  const vault = new PostQuantumVault(SEED);
+  assert.deepEqual(
+    JSON.parse(vault.open(storedUser.encrypted_payload).toString('utf8')),
+    user,
+  );
+  assert.deepEqual(await store.getUser(USER_ID), user);
+
+  const rawToken = 'raw-session-token-that-must-never-be-persisted';
+  await store.createSession(rawToken, USER_ID, 1000);
+  const rpc = calls.find((call) => call.url.includes('/rpc/hsocrack_create_web_session'));
+  assert.ok(rpc);
+  const rpcBody = JSON.parse(rpc.options.body);
+  assert.notEqual(rpcBody.p_token_hash, rawToken);
+  assert.match(rpcBody.p_token_hash, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(calls).includes(rawToken), false);
+
+  vault.destroy();
+  store.destroy();
+});
+
+test('SupabaseWebStore rejects missing server-only credentials', async () => {
+  await assert.rejects(
+    SupabaseWebStore.create({ url: 'https://example.supabase.co', postQuantumSeed: SEED }),
+    /SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY/,
+  );
+});

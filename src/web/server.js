@@ -10,6 +10,7 @@ import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { createJupiterBrowserAdapter } from './jupiter-browser.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
+import { SupabaseWebStore } from './supabase-web-store.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
 import {
   buildDashboardGreeting,
@@ -1239,7 +1240,7 @@ export function createWebServer({
     return entry.count <= limit;
   }
 
-  function currentUser(request) {
+  async function currentUser(request) {
     const cookies = parseCookies(request.headers.cookie);
     return store.getUserForSession(cookies[SESSION_COOKIE]);
   }
@@ -1462,8 +1463,8 @@ export function createWebServer({
     const isDiscordAuthFlow = pathname.startsWith('/auth/') || isRootOAuthCallback;
     if (!isDiscordAuthFlow) {
       const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
-      const sessionUser = currentUser(request);
-      if (!sessionUser && store.isAccessBanned(accessKeys)) {
+      const sessionUser = await currentUser(request);
+      if (!sessionUser && await store.isAccessBanned(accessKeys)) {
         sendHtml(response, 403, page(null, config.ready,
           'Access from this browser or network is blocked. Approved members can verify their Discord access below.'));
         return;
@@ -1479,8 +1480,8 @@ export function createWebServer({
         const roles = Array.isArray(membership.member?.roles) ? membership.member.roles : [];
         const roleStillPresent = membership.member && membership.member.pending !== true && roles.includes(config.accessRoleId);
         if (!roleStillPresent) {
-          store.revokeSessions(sessionUser.discordId);
-          store.addAccessBan({ ...accessKeys, discordId: sessionUser.discordId, reason: 'access_role_missing' });
+          await store.revokeSessions(sessionUser.discordId);
+          await store.addAccessBan({ ...accessKeys, discordId: sessionUser.discordId, reason: 'access_role_missing' });
           if (pathname.startsWith('/api/')) sendJson(response, 403, { ok: false, error: 'SITE_ACCESS_NOT_APPROVED' });
           else sendHtml(response, 403, page(null, config.ready,
             'Your approved Discord role is no longer present. Access has been blocked.'), {
@@ -1497,7 +1498,7 @@ export function createWebServer({
         return;
       }
 
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
@@ -1577,14 +1578,14 @@ export function createWebServer({
     }
 
     if (pathname === '/api/jupiter/connection') {
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
       const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (request.method === 'GET' || request.method === 'HEAD') {
-        const status = jupiterAutomation.status(user.discordId);
+        const status = await jupiterAutomation.status(user.discordId);
         sendJson(response, 200, {
           ok: true,
           ...status,
@@ -1605,7 +1606,7 @@ export function createWebServer({
         return;
       }
       if (request.method === 'DELETE') {
-        store.saveUser({
+        await store.saveUser({
           discordId: user.discordId,
           jupiterCredentials: null,
           jupiterConnectedAt: null,
@@ -1630,14 +1631,14 @@ export function createWebServer({
         const state = String(body.state || '').trim().toLowerCase();
         const encrypted = credentialVault.encrypt(user.discordId, { username, password, school, city, state });
         const connectedAt = new Date().toISOString();
-        store.saveUser({
+        await store.saveUser({
           discordId: user.discordId,
           jupiterCredentials: encrypted,
           jupiterConnectedAt: connectedAt,
         });
         sendJson(response, 200, {
           ok: true,
-          ...jupiterAutomation.status(user.discordId),
+          ...await jupiterAutomation.status(user.discordId),
           vaultConfigured: true,
         });
       } catch (error) {
@@ -1653,7 +1654,7 @@ export function createWebServer({
     }
 
     if (pathname === '/api/jupiter/check') {
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
@@ -1688,7 +1689,7 @@ export function createWebServer({
     }
 
     if (pathname === '/api/dashboard/grades') {
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
@@ -1738,7 +1739,7 @@ export function createWebServer({
             grade.percentage = number + '%';
           }
           const gradesUpdatedAt = new Date().toISOString();
-          store.saveUser({ discordId: user.discordId, grades, gradesUpdatedAt });
+          await store.saveUser({ discordId: user.discordId, grades, gradesUpdatedAt });
           sendJson(response, 200, { ok: true, grades, updatedAt: gradesUpdatedAt });
         } catch (error) {
           const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
@@ -1758,7 +1759,7 @@ export function createWebServer({
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
         return;
       }
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
@@ -2507,12 +2508,12 @@ export function createWebServer({
     }
 
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
-      const user = currentUser(request);
+      const user = await currentUser(request);
       const appIconUrl = user ? await getBotAvatarUrl() : '';
       const approvedName = user
         ? config.greetingNames.get(normalizeUsername(user.username)) || 'Member'
         : 'Member';
-      const markup = user ? dashboardPage(user, appIconUrl, approvedName, jupiterAutomation.status(user.discordId)) : page(null, config.ready);
+      const markup = user ? dashboardPage(user, appIconUrl, approvedName, await jupiterAutomation.status(user.discordId)) : page(null, config.ready);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
       const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
@@ -2619,7 +2620,7 @@ export function createWebServer({
           throw new Error('Discord returned an incomplete or ineligible account profile.');
         }
 
-        const existing = store.getUser(discordUser.id);
+        const existing = await store.getUser(discordUser.id);
         const originalApproved = isOriginalApproved({
           discordId: String(discordUser.id),
           username: String(discordUser.username),
@@ -2629,7 +2630,7 @@ export function createWebServer({
         const guildMember = membership.member;
         if (!guildMember || guildMember.pending === true) {
           if (!originalApproved) {
-            store.addAccessBan({
+            await store.addAccessBan({
               ...accessKeys,
               discordId: discordUser.id,
               reason: guildMember ? 'membership_screening_incomplete' : 'not_in_discord_server',
@@ -2646,7 +2647,7 @@ export function createWebServer({
         const guildRoles = Array.isArray(guildMember.roles) ? guildMember.roles : [];
         const roleApproved = guildRoles.includes(config.accessRoleId);
         if (!originalApproved && !roleApproved) {
-          store.addAccessBan({
+          await store.addAccessBan({
             ...accessKeys,
             discordId: discordUser.id,
             reason: 'not_on_original_list_or_access_role',
@@ -2679,11 +2680,11 @@ export function createWebServer({
           linkedAt: existing?.linkedAt || Date.now(),
           lastLoginAt: Date.now(),
         };
-        store.saveUser(user);
+        await store.saveUser(user);
         failedAttempts.delete(ip);
 
         const sessionToken = randomBytes(32).toString('base64url');
-        store.createSession(sessionToken, user.discordId);
+        await store.createSession(sessionToken, user.discordId);
         response.writeHead(302, {
           Location: '/',
           'Cache-Control': 'no-store',
@@ -2715,7 +2716,7 @@ export function createWebServer({
         return;
       }
       const cookies = parseCookies(request.headers.cookie);
-      store.deleteSession(cookies[SESSION_COOKIE]);
+      await store.deleteSession(cookies[SESSION_COOKIE]);
       response.writeHead(303, {
         Location: '/',
         'Cache-Control': 'no-store',
@@ -2737,7 +2738,7 @@ export function createWebServer({
         response.end('Forbidden');
         return;
       }
-      const user = currentUser(request);
+      const user = await currentUser(request);
       if (user) store.revokeSessions?.(user.discordId);
       response.writeHead(303, {
         Location: '/',
@@ -2774,6 +2775,22 @@ export function createWebServer({
     store.destroy?.();
   });
   return server;
+}
+
+export async function createSupabaseWebServer(options = {}) {
+  const env = options.env || process.env;
+  const store = await SupabaseWebStore.create({
+    url: env.SUPABASE_URL,
+    serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    postQuantumSeed: env.WEB_POST_QUANTUM_ENCRYPTION_SEED,
+    fetchImpl: options.fetchImpl || fetch,
+  });
+  try {
+    return createWebServer({ ...options, store });
+  } catch (error) {
+    store.destroy();
+    throw error;
+  }
 }
 
 export async function startWebServer({

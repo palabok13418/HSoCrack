@@ -143,8 +143,8 @@ export class JupiterAutomationService {
     this.activeCheck = false;
   }
 
-  status(discordId) {
-    const user = this.store?.getUser(String(discordId));
+  async status(discordId) {
+    const user = await this.store?.getUser(String(discordId));
     let credentialsReady = false;
     if (user?.jupiterCredentials && this.vault) {
       try {
@@ -177,7 +177,7 @@ export class JupiterAutomationService {
   async check(discordId) {
     const id = String(discordId);
     if (this.activeCheck) return { ok: false, status: 'busy' };
-    const user = this.store?.getUser(id);
+    const user = await this.store?.getUser(id);
     if (!user?.jupiterCredentials || !this.vault) return { ok: false, status: 'not_connected' };
 
     let credentials;
@@ -214,7 +214,7 @@ export class JupiterAutomationService {
       });
       if (!result || result.status !== 'success' || !Array.isArray(result.grades)) {
         const status = String(result?.status || 'no_grades_found');
-        this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: status });
+        await this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: status });
         return { ok: false, status };
       }
 
@@ -239,11 +239,11 @@ export class JupiterAutomationService {
       }).filter(Boolean);
 
       if (grades.length !== 4) {
-        this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: 'insufficient_courses' });
+        await this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: 'insufficient_courses' });
         return { ok: false, status: 'insufficient_courses', found: grades.length };
       }
 
-      this.store.saveUser({
+      await this.store.saveUser({
         discordId: id,
         grades,
         gradesUpdatedAt: checkedAt,
@@ -254,7 +254,7 @@ export class JupiterAutomationService {
     } catch (error) {
       const status = error?.message === 'JUPITER_JOB_TIMEOUT' ? 'timeout'
         : error?.message === 'JUPITER_BROWSER_RUNTIME_UNAVAILABLE' ? 'browser_unavailable' : 'browser_error';
-      this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: status });
+      await this.store.saveUser({ discordId: id, jupiterLastCheckedAt: checkedAt, jupiterLastCheckStatus: status });
       return { ok: false, status };
     } finally {
       if (credentials) {

@@ -104,7 +104,7 @@ test('Jupiter automation requires encrypted school details before a check', asyn
   };
   const store = { getUser: (id) => id === USER_A ? saved : null };
   const service = new JupiterAutomationService({ store, vault });
-  assert.deepEqual(service.status(USER_A), {
+  assert.deepEqual(await service.status(USER_A), {
     connected: true,
     connectedAt: saved.jupiterConnectedAt,
     credentialsReady: false,
