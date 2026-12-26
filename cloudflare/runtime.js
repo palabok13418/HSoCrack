@@ -25,6 +25,30 @@ function textResponse(message, status) {
   });
 }
 
+function safeInitializationError(error) {
+  const name = String(error?.name || 'Error').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) || 'Error';
+  const code = String(error?.code || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80);
+  const status = Number.isInteger(Number(error?.status)) ? Number(error.status) : undefined;
+  let message = String(error?.message || 'Unknown initialization error');
+
+  // Cloudflare logs are useful for debugging, but must never contain bearer
+  // tokens, Supabase secret keys, or JWT-shaped values from an exception.
+  message = message
+    .replace(/\b(?:sb_secret_|sb_publishable_)[A-Za-z0-9_-]+\b/g, '[REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]')
+    .replace(/(Bearer\s+)\S+/gi, '$1[REDACTED]')
+    .replace(/((?:service.?role.?key|post.?quantum.?encryption.?seed)\s*[=:]\s*)\S+/gi, '$1[REDACTED]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, 240);
+
+  return {
+    name,
+    ...(code ? { code } : {}),
+    ...(status !== undefined ? { status } : {}),
+    message,
+  };
+}
+
 function activityFrameRequest(url) {
   return url.pathname === '/' &&
     url.searchParams.has('frame_id') &&
@@ -98,8 +122,7 @@ export function createCloudflareApp({
         return handler;
       })().catch((error) => {
         appHandlerPromise = null;
-        logger.error?.('[cloudflare] HSoCrack Worker initialization failed: ' +
-          String(error?.name || 'Error').slice(0, 80));
+        logger.error?.('[cloudflare] HSoCrack Worker initialization failed.', safeInitializationError(error));
         throw error;
       });
     }

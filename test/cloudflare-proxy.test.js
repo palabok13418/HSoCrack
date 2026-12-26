@@ -130,6 +130,31 @@ test('Cloudflare replaces visitor-supplied forwarding headers with the edge clie
   assert.equal(forwarded.get('x-forwarded-host'), 'hsocrack.palabokmagtiis.workers.dev');
 });
 
+test('Cloudflare logs a useful redacted initialization error without leaking secrets', async () => {
+  const logs = [];
+  const app = createCloudflareApp({
+    logger: { error: (...args) => logs.push(args) },
+    createAppServer: async () => {
+      const error = new Error(
+        'Supabase request failed with Bearer eyJhbGciOiJIUzI1NiJ9.abcdefgh.ijklmnop',
+      );
+      error.code = 'SUPABASE_WEB_STORE_REQUEST_FAILED';
+      error.status = 401;
+      throw error;
+    },
+    createHttpServerHandler: () => ({ fetch: async () => new Response('unexpected') }),
+  });
+
+  const response = await app.fetch(new Request(publicOrigin + '/healthz'), {});
+  assert.equal(response.status, 503);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0][0], /initialization failed/);
+  assert.equal(logs[0][1].code, 'SUPABASE_WEB_STORE_REQUEST_FAILED');
+  assert.equal(logs[0][1].status, 401);
+  assert.match(logs[0][1].message, /Bearer \\[REDACTED\\]/);
+  assert.doesNotMatch(logs[0][1].message, /eyJhbGci/);
+});
+
 test('Cloudflare rejects non-GET requests for staged static assets', async () => {
   const { app, env, state } = createTestWorker();
   const response = await app.fetch(new Request(publicOrigin + '/assets/web/greeting.js', {
