@@ -26,6 +26,26 @@ test('all supplied background renderers are present without pointer or click lis
   }
 });
 
+test('background manager lazy-loads every ReactBits renderer independently', () => {
+  const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
+  for (const [name, file] of [['antigravity', 'Antigravity'], ['aero-shards', 'AeroShards'], ['crt-warp', 'CRTWarp'], ['gradient-waves', 'GradientWaves'], ['faulty-terminal', 'FaultyTerminal'], ['iridescence', 'Iridescence']]) {
+    assert.ok(manager.includes(name + ": React.lazy(() => import('./" + file + ".jsx'))"), file + ' lazy import');
+  }
+  assert.doesNotMatch(manager, /import (Antigravity|AeroShards|CRTWarp|GradientWaves|FaultyTerminal|Iridescence) from/);
+  assert.match(manager, /class BackgroundErrorBoundary extends React.Component/);
+  assert.match(manager, /componentDidCatch/);
+});
+
+test('background manager supplies layout when generated styles are missing', () => {
+  const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
+  const server = fs.readFileSync(path.join(root, 'src', 'web', 'server.js'), 'utf8');
+  for (const selector of ['.hso-background-effect', '.hso-background-effect canvas', '.antigravity', '.aero-shards', '.crt-warp-container', '.gradient-waves-container', '.faulty-terminal-container', '.iridescence-container']) {
+    assert.ok(manager.includes(selector) || server.includes(selector), selector + ' fallback');
+  }
+  assert.match(manager, /hso-background-layout-fallbacks/);
+  assert.match(manager, /hsoBackgroundManager/);
+  assert.match(manager, /hsoBackgroundStatus/);
+});
 test('background manager exposes all six supplied effects and keeps Heatwave as default', () => {
   const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
   for (const background of ['antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal']) {
