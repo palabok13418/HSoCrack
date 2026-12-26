@@ -40,16 +40,17 @@ let themeAnimationTimer = null;
 let closeTimer = null;
 
 const THEME_ICON_MAP = Object.freeze({
-  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'settings.svg' },
-  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle.portrait.and.arrow.right', frutiger: 'logout.svg' },
-  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark.circle', frutiger: 'close.svg' },
-  'user-circle-linear.svg': { material: 'account_circle', sf: 'person.crop.circle', frutiger: 'user.svg' },
-  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'link.svg' },
-  'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'mail.svg' },
-  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark.circle', frutiger: 'check.svg' },
-  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'lock.svg' },
-  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'key.svg' },
-  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark.shield', frutiger: 'shield.svg' },
+  // Frutiger uses verified indexed ICOs from the local icon pack; unmatched actions keep their Solar SVGs.
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP001.ico' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right' },
+  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle' },
+  'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle' },
+  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'C&M002.ico' },
+  'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M001.ico' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Cert001.ico' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Cert002.ico' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Cert003.ico' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Cert004.ico' },
 });
 
 const customDropdowns = new Map();
@@ -57,7 +58,7 @@ let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&display=block';
-const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/script.js';
+const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
   if (document.getElementById(id)) return;
@@ -75,8 +76,18 @@ function ensureSfSymbols() {
     const script = document.createElement('script');
     script.src = SF_SYMBOLS_URL;
     script.async = true;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('SF Symbols could not be loaded from jsDelivr.'));
+    script.onload = () => {
+      if (!customElements.get('sf-sym')) {
+        sfSymbolsLoad = null;
+        reject(new Error('SF Symbols loaded without registering the sf-sym component.'));
+        return;
+      }
+      resolve();
+    };
+    script.onerror = () => {
+      sfSymbolsLoad = null;
+      reject(new Error('SF Symbols could not be loaded from jsDelivr.'));
+    };
     document.head.append(script);
   });
   return sfSymbolsLoad;
@@ -114,7 +125,7 @@ function applyThemeIcons() {
       replacement = document.createElement('sf-sym');
       replacement.setAttribute('name', descriptor.sf);
       replacement.className = 'hso-theme-icon hso-sf-symbol';
-    } else if (frutiger) {
+    } else if (frutiger && descriptor.frutiger) {
       replacement = document.createElement('img');
       replacement.src = '/assets/web/frutiger_aero_icons/' + descriptor.frutiger;
       replacement.alt = '';
@@ -125,6 +136,12 @@ function applyThemeIcons() {
       replacement.alt = '';
       replacement.className = 'hso-theme-icon';
     }
+    Object.assign(replacement.style, {
+      width: '20px', height: '20px', flex: '0 0 20px',
+      display: replacement.tagName === 'IMG' ? 'block' : 'inline-flex',
+      alignItems: 'center', justifyContent: 'center', objectFit: 'contain',
+      fontSize: '20px', lineHeight: '1', verticalAlign: 'middle',
+    });
     replacement.dataset.hsoIconKey = key;
     current.replaceWith(replacement);
   }
