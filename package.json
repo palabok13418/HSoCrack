@@ -22,7 +22,17 @@
     "storage:trim": "npm prune --omit=dev && npm cache clean --force"
   },
   "dependencies": {
-    "@noble/post-quantum": "0.8.1",
+    "@noble/post-quantum": "0.8.1"
+  },
+  "main": "scripts/start.js",
+  "overrides": {
+    "@modelcontextprotocol/server": "2.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "html-to-image": "1.11.13"
+  },
+  "optionalDependencies": {
     "@discordjs/voice": "0.19.2",
     "discord.js": "14.28.1",
     "dotenv": "16.6.1",
@@ -36,13 +46,5 @@
     "spotify-url-info": "3.3.3",
     "youtubei.js": "18.3.0",
     "@icons-d2/svg": "0.1.0"
-  },
-  "main": "scripts/start.js",
-  "overrides": {
-    "@modelcontextprotocol/server": "2.6.0"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.0",
-    "html-to-image": "1.11.13"
   }
 }
