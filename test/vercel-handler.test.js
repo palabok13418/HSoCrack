@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { createVercelHandler } from '../src/web/vercel-handler.js';
+
+function responseDouble() {
+  const response = new EventEmitter();
+  response.headersSent = false;
+  response.writableEnded = false;
+  response.destroyed = false;
+  response.statusCode = 200;
+  response.headers = {};
+  response.body = '';
+  response.writeHead = (status, headers = {}) => {
+    response.statusCode = status;
+    response.headers = headers;
+    response.headersSent = true;
+    return response;
+  };
+  response.end = (body = '') => {
+    response.body = String(body ?? '');
+    response.writableEnded = true;
+    response.emit('finish');
+    return response;
+  };
+  return response;
+}
+
+test('Vercel handler maps public rewrites back to the existing web-server paths', async () => {
+  const seen = [];
+  let storeCalls = 0;
+  let serverCalls = 0;
+  const fakeServer = {
+    emit(event, request, response) {
+      assert.equal(event, 'request');
+      seen.push(request.url);
+      response.writeHead(200, { 'Content-Type': 'text/plain' });
+      response.end('ok');
+      return true;
+    },
+  };
+  const handler = createVercelHandler({
+    env: { SUPABASE_URL: 'https://example.supabase.co' },
+    createStore: async (env) => {
+      storeCalls += 1;
+      assert.equal(env.NODE_ENV, 'production');
+      assert.equal(env.WEB_TRUST_PROXY, 'true');
+      return {};
+    },
+    createAppServer: () => {
+      serverCalls += 1;
+      return fakeServer;
+    },
+    logger: { error() {} },
+  });
+  const rootResponse = responseDouble();
+  await handler({ url: '/api/index', method: 'GET' }, rootResponse);
+  const apiResponse = responseDouble();
+  await handler({ url: '/api/api/activity/token?code=sample', method: 'POST' }, apiResponse);
+  assert.equal(rootResponse.statusCode, 200);
+  assert.equal(apiResponse.statusCode, 200);
+  assert.deepEqual(seen, ['/', '/api/activity/token?code=sample']);
+  assert.equal(storeCalls, 1);
+  assert.equal(serverCalls, 1);
+});
+
+test('Vercel handler hides Supabase initialization details from public responses', async () => {
+  const logs = [];
+  const handler = createVercelHandler({
+    env: {},
+    createStore: async () => { throw new Error('SUPABASE_SECRET_KEY=must-not-be-returned'); },
+    logger: { error: (...args) => logs.push(args) },
+  });
+  const response = responseDouble();
+  await handler({ url: '/api/index', method: 'GET' }, response);
+  assert.equal(response.statusCode, 503);
+  assert.match(response.body, /could not load this page/i);
+  assert.equal(response.body.includes('must-not-be-returned'), false);
+  assert.equal(JSON.stringify(logs).includes('must-not-be-returned'), false);
+});

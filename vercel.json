@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sfo1"],
+  "functions": {
+    "api/[...path].js": {
+      "includeFiles": "assets/{web,activity}/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/index" },
+    { "source": "/(.*)", "destination": "/api/$1" }
+  ]
+}

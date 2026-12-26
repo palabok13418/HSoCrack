@@ -21,12 +21,17 @@ function encodeQuery(value) {
 export class SupabaseWebStore {
   static async create({
     url = process.env.SUPABASE_URL,
+    secretKey = process.env.SUPABASE_SECRET_KEY,
     serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
     postQuantumSeed = process.env.WEB_POST_QUANTUM_ENCRYPTION_SEED,
     fetchImpl = fetch,
   } = {}) {
-    if (!url || !serviceRoleKey || !postQuantumSeed) {
-      throw new Error('SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and WEB_POST_QUANTUM_ENCRYPTION_SEED are required.');
+    const serverKey = String(secretKey || serviceRoleKey || '').trim();
+    if (!url || !serverKey || !postQuantumSeed) {
+      throw new Error('SUPABASE_URL, SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY), and WEB_POST_QUANTUM_ENCRYPTION_SEED are required.');
+    }
+    if (serverKey.startsWith('sb_publishable_')) {
+      throw new Error('A Supabase server secret key or legacy service_role key is required; publishable keys cannot access the private web store.');
     }
     let parsed;
     try { parsed = new URL(url); } catch { throw new Error('SUPABASE_URL must be a valid HTTPS URL.'); }
@@ -35,12 +40,17 @@ export class SupabaseWebStore {
     }
     const store = new SupabaseWebStore({
       baseUrl: parsed.origin,
-      serviceRoleKey: String(serviceRoleKey),
+      serviceRoleKey: serverKey,
       postQuantumSeed: String(postQuantumSeed),
       fetchImpl,
     });
-    await store.request('/hsocrack_web_users?select=discord_id&limit=0');
-    return store;
+    try {
+      await store.request('/hsocrack_web_users?select=discord_id&limit=0');
+      return store;
+    } catch (error) {
+      store.destroy();
+      throw error;
+    }
   }
 
   constructor({ baseUrl, serviceRoleKey, postQuantumSeed, fetchImpl }) {
@@ -53,9 +63,13 @@ export class SupabaseWebStore {
   async request(path, { method = 'GET', body, prefer = '' } = {}) {
     const headers = {
       apikey: this.serviceRoleKey,
-      Authorization: 'Bearer ' + this.serviceRoleKey,
       Accept: 'application/json',
     };
+    // Modern sb_secret_ keys are API keys, not JWTs. Legacy service_role
+    // keys remain JWTs and still require the standard Bearer authorization.
+    if (!this.serviceRoleKey.startsWith('sb_secret_')) {
+      headers.Authorization = 'Bearer ' + this.serviceRoleKey;
+    }
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (prefer) headers.Prefer = prefer;
     const response = await this.fetchImpl(this.baseUrl + '/rest/v1' + path, {

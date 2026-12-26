@@ -92,7 +92,7 @@ The bot updates the fixed voice channel status to `{Song Name} • {Artist Name}
 
 ## Server web app
 
-The member web server and Discord bot run together in one Docker application on the active backend host. Cloudflare serves public `/assets/*` and `/icons/*` files from Workers Static Assets, while dynamic routes, OAuth, member APIs, and encrypted account data are forwarded to the active backend. Keep durable storage attached and preserve the existing encryption keys.
+The member website runs on **Vercel** as a Node.js Function and uses the dedicated **Supabase Postgres** project for encrypted web accounts, hashed sessions, and hashed access bans. The Discord music bot remains a separate, continuously running Node.js process on its persistent bot host; do not start the voice process from a Vercel Function. See [the Vercel deployment guide](docs/deployment/vercel-migration.md) for the website configuration and required server-only environment variables.
 
 ### Dashboard greeting
 

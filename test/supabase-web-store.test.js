@@ -61,6 +61,35 @@ test('SupabaseWebStore encrypts user payloads and stores only token digests', as
 test('SupabaseWebStore rejects missing server-only credentials', async () => {
   await assert.rejects(
     SupabaseWebStore.create({ url: 'https://example.supabase.co', postQuantumSeed: SEED }),
-    /SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY/,
+    /SUPABASE_URL, SUPABASE_SECRET_KEY/,
+  );
+});
+
+
+test('SupabaseWebStore sends modern secret API keys without a JWT Bearer header', async () => {
+  let observedHeaders = null;
+  const store = await SupabaseWebStore.create({
+    url: 'https://example.supabase.co',
+    secretKey: 'sb_secret_server_only_test_key',
+    postQuantumSeed: SEED,
+    fetchImpl: async (_url, options = {}) => {
+      observedHeaders = options.headers;
+      return responses([]);
+    },
+  });
+  assert.equal(observedHeaders.apikey, 'sb_secret_server_only_test_key');
+  assert.equal('Authorization' in observedHeaders, false);
+  store.destroy();
+});
+
+test('SupabaseWebStore rejects a publishable key for server-side account storage', async () => {
+  await assert.rejects(
+    SupabaseWebStore.create({
+      url: 'https://example.supabase.co',
+      secretKey: 'sb_publishable_not_a_server_key',
+      postQuantumSeed: SEED,
+      fetchImpl: async () => responses([]),
+    }),
+    /publishable keys cannot access the private web store/,
   );
 });

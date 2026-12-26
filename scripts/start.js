@@ -7,9 +7,9 @@ import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
 
 const root = process.cwd();
 
-// Render remains the persistent Discord-bot host. The public website and its
-// dynamic routes now run directly in Cloudflare Workers; this server is only a
-// private-service health endpoint for Render's uptime checks.
+// This process is the persistent Discord-bot runtime only. The member website
+// runs separately on Vercel and stores account/session data in Supabase; never
+// launch this long-running voice process from a Vercel Function.
 const healthServer = createServer((request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
