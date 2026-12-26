@@ -41,9 +41,10 @@ Connect repository `palabok13418/HSoCrack` with:
 The website is built as a small Node.js API layer plus CDN-hosted static files:
 
 - `npm run build` runs `scripts/prepare-vercel-public.mjs`, copying `assets/web/**` and `assets/activity/**` into Vercel's `public/**` directory.
-- The build also writes `public/favicon.svg`, `public/favicon.ico`, and the local `public/icons/**` interface icons. The favicon is local and does not depend on a Discord application icon or a Discord API request.
-- Vercel serves files found in `public/**` from its static delivery layer before applying the catch-all rewrite. Images, CSS, JavaScript, fonts, Activity files, icons, and favicons therefore do not need to initialize a Node.js function or contact Supabase.
-- Only dynamic website and API requests are rewritten to the Node.js functions. The explicit root and `/auth/discord` routes remain so the homepage and OAuth start path resolve predictably.
+- The build copies `assets/web/**` and `assets/activity/**` and publishes the local `public/icons/**` interface icons. It deliberately does **not** create `public/favicon.svg` or `public/favicon.ico`.
+- The homepage requests `/favicon.svg`, which is handled dynamically by the Node.js function. The function calls Discord's `GET /api/v10/applications/@me` endpoint using the server-only bot token, then serves the configured Discord application icon from Discord's CDN. No generated or placeholder favicon is substituted if the application has no icon or Discord cannot be reached.
+- Vercel serves the other files found in `public/**` from its static delivery layer before applying the catch-all rewrite. Because no static favicon file is published, `/favicon.svg` reaches the dynamic function instead of being shadowed by a stale build asset.
+- The explicit root and `/auth/discord` routes remain so the homepage and OAuth start path resolve predictably.
 
 Vercel's install command is `npm install --omit=optional --omit=dev --ignore-scripts --no-audit --no-fund --progress=false`. The normal website runtime dependency is `@noble/post-quantum`; Discord, audio, media, and provider packages are optional dependencies used by the persistent bot host. The bot host's normal `npm install` still installs optional dependencies by default and runs the existing postinstall step. Vercel does not need the bot's FFmpeg, Opus, voice, YouTube, Spotify, text-to-speech, or Discord client packages to render the member website.
 
