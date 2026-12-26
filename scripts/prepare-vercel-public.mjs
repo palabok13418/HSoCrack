@@ -112,5 +112,16 @@ fs.copyFileSync(
 fs.writeFileSync(path.join(publicDir, 'favicon.svg'), DEFAULT_FAVICON_MARKUP, 'utf8');
 fs.writeFileSync(path.join(publicDir, 'favicon.ico'), createFaviconIco());
 
+// Vercel performs a second dependency installation when it assembles
+// Serverless Functions. Keep the bot's optional dependencies out of that
+// deployment-only install while leaving the repository manifest untouched.
+const packageManifestPath = path.join(root, 'package.json');
+const packageManifest = JSON.parse(fs.readFileSync(packageManifestPath, 'utf8'));
+const removedOptionalDependencies = Object.keys(packageManifest.optionalDependencies || {}).length;
+delete packageManifest.optionalDependencies;
+delete packageManifest.scripts?.postinstall;
+fs.writeFileSync(packageManifestPath, JSON.stringify(packageManifest, null, 2) + '\\n', 'utf8');
+
 console.log('[vercel] Prepared static website assets for the Vercel CDN.');
 console.log('[vercel] Published ' + Object.keys(icons).length + ' local interface icons and both favicon formats.');
+console.log('[vercel] Removed ' + removedOptionalDependencies + ' bot-only optional dependencies from the deployment manifest.');
