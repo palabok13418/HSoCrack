@@ -156,6 +156,22 @@
   }
 }
 
+/* The navigation rail is a square-edged pane; right-side content stays unboxed. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav {
+  border-radius: 0 !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] .jupiter-connection,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-group {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
 body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
 body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger,
