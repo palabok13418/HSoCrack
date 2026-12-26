@@ -23,5 +23,3 @@ data/models/
 
 # Generated website bundles and Cloudflare static asset staging directory.
 /cloudflare/public/
-/assets/web/backgrounds.bundle.js
-/assets/web/backgrounds.bundle.css
