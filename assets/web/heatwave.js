@@ -355,8 +355,10 @@ function initializeHeatwave(canvas) {
 
   const onBackgroundChange = () => {
     lastFrame = 0;
-    if (isSelectedBackground()) wake();
-    else {
+    if (isSelectedBackground()) {
+      updateTimePalette();
+      wake();
+    } else {
       cancelAnimationFrame(raf);
       raf = 0;
     }

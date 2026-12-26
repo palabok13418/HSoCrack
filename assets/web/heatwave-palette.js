@@ -224,13 +224,21 @@ function weatherSignature(weather) {
   const temperature = finiteNumber(weather.temperatureF);
   const cloudCover = finiteNumber(weather.cloudCoverPercent);
   const precipitation = finiteNumber(weather.precipitationMm);
+  const rain = finiteNumber(weather.rainMm);
+  const showers = finiteNumber(weather.showersMm);
+  const snowfall = finiteNumber(weather.snowfallCm);
   const humidity = finiteNumber(weather.humidity);
+  const wind = finiteNumber(weather.windMph);
   return [
     weather.weatherCode ?? 'x',
     temperature === null ? 'x' : Math.round(temperature),
     cloudCover === null ? 'x' : Math.round(cloudCover / 10) * 10,
     precipitation === null ? 'x' : Math.round(precipitation * 2) / 2,
+    rain === null ? 'x' : Math.round(rain * 2) / 2,
+    showers === null ? 'x' : Math.round(showers * 2) / 2,
+    snowfall === null ? 'x' : Math.round(snowfall * 10) / 10,
     humidity === null ? 'x' : Math.round(humidity / 10) * 10,
+    wind === null ? 'x' : Math.round(wind / 5) * 5,
   ].join(':');
 }
 

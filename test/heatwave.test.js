@@ -79,6 +79,30 @@ test('generates different Stockton palettes for clear, cloud, fog, rain, snow an
   assert.equal(new Set(generated.values()).size, conditions.length);
 });
 
+test('tracks every palette-driving weather measurement when deciding to refresh', () => {
+  const date = new Date('2026-12-23T20:00:00.000Z');
+  const base = {
+    weatherCode: 63,
+    temperatureF: 54,
+    cloudCoverPercent: 100,
+    humidity: 88,
+    precipitationMm: 1,
+    rainMm: 1,
+    showersMm: 0,
+    snowfallCm: 0,
+    windMph: 4,
+  };
+  const calm = getStocktonAppearanceAt(date, base);
+  const windy = getStocktonAppearanceAt(date, { ...base, windMph: 28 });
+  assert.notEqual(calm.key, windy.key);
+  assert.notDeepEqual(calm.colors, windy.colors);
+
+  const lighterRain = getStocktonAppearanceAt(date, { ...base, precipitationMm: 1 });
+  const heavierRain = getStocktonAppearanceAt(date, { ...base, precipitationMm: 5, rainMm: 5 });
+  assert.notEqual(lighterRain.key, heavierRain.key);
+  assert.notDeepEqual(lighterRain.colors, heavierRain.colors);
+});
+
 test('uses a time-only reference palette when live weather is unavailable', () => {
   const date = new Date('2026-12-23T20:00:00.000Z');
   const generated = generateStocktonPalette(date, null);
