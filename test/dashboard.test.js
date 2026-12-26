@@ -273,7 +273,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-icons-csp-20261225"'));
   assert.ok(dashboard.includes('src="/assets/web/jupiter-icon"'));
   assert.equal(dashboard.includes('https://login.jupitered.com/media/icon_jupiter_32.png'), false);
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
@@ -326,6 +326,16 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   const moduleResponse = await fetch(baseUrl + '/assets/web/account.js');
   assert.equal(moduleResponse.status, 200);
   const moduleSource = await moduleResponse.text();
+  const contentSecurityPolicy = moduleResponse.headers.get('content-security-policy') || '';
+  assert.match(contentSecurityPolicy, /style-src[^;]*https:\/\/fonts\.googleapis\.com/);
+  assert.match(contentSecurityPolicy, /font-src[^;]*https:\/\/fonts\.gstatic\.com/);
+  assert.match(moduleSource, /sf-symbols@main\/icons\.js/);
+  assert.doesNotMatch(moduleSource, /sf-symbols@main\/script\.js/);
+  assert.match(moduleSource, /CP001\.ico/);
+  assert.match(moduleSource, /C&M001\.ico/);
+  assert.match(moduleSource, /C&M002\.ico/);
+  assert.match(moduleSource, /Cert001\.ico/);
+  assert.doesNotMatch(moduleSource, /frutiger: '[^']+\.svg'/);
   assert.match(moduleSource, /manage-account-overlay/);
   assert.match(moduleSource, /APPEARANCE_STORAGE_KEY/);
   assert.match(moduleSource, /hso-theme-changing/);
@@ -347,6 +357,11 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.equal(iconResponse.status, 200);
   assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
+
+  for (const filename of ['CP001.ico', 'C&M001.ico', 'C&M002.ico', 'Cert001.ico', 'Cert002.ico', 'Cert003.ico', 'Cert004.ico']) {
+    const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
+    assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
+  }
 });
 
 test('serves the Heatwave background and greeting module', async (context) => {
