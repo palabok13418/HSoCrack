@@ -1,26 +1,27 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import GlassSurface, { GlassGroup } from './GlassSurface.jsx';
+import GlassSurface from './GlassSurface.jsx';
 import './GlassSurface.css';
 
 const TARGETS = [
-  { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.18 },
-  { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
-  { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
-  { selector: '#dashboard-account-details', radius: 22, tintOpacity: 0.24 },
-  { selector: '.account-modal', radius: 28, tintOpacity: 0.2 },
-  { selector: '.account-modal-nav', radius: 22, tintOpacity: 0.17 },
-  { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.16 },
-  { selector: '#account-panel-details .account-detail-card', radius: 20, tintOpacity: 0.2 },
-  { selector: '#account-panel-connections .jupiter-connection', radius: 22, tintOpacity: 0.2 },
-  { selector: '#account-panel-customization .customization-group', radius: 22, tintOpacity: 0.18 },
+  { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.11 },
+  { selector: '.dashboard-card', radius: 25, tintOpacity: 0.1 },
+  { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.11 },
+  { selector: '#dashboard-account-details', radius: 22, tintOpacity: 0.12 },
+  { selector: '.account-modal', radius: 28, tintOpacity: 0.12 },
+  { selector: '.account-modal-nav', radius: 22, tintOpacity: 0.1 },
+  { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.1 },
+  { selector: '#account-panel-details .account-detail-card', radius: 20, tintOpacity: 0.11 },
+  { selector: '#account-panel-connections .jupiter-connection', radius: 22, tintOpacity: 0.11 },
+  { selector: '#account-panel-customization .customization-group', radius: 22, tintOpacity: 0.1 },
 ];
 
 const SLOT_CLASS = 'hso-liquid-glass-slot';
 const ROOT_CLASS = 'hso-liquid-glass-react-root';
 const reducedTransparency = window.matchMedia?.('(prefers-reduced-transparency: reduce)') || { matches: false };
 const slots = new Map();
+const targetStyles = new Map();
 let reactRoot = null;
 let mount = null;
 let started = false;
@@ -31,9 +32,56 @@ function enabled() {
   return document.body?.dataset.hsoTheme === 'liquid-glass' && !reducedTransparency.matches;
 }
 
+function rememberStyle(target, property) {
+  return {
+    value: target.style.getPropertyValue(property),
+    priority: target.style.getPropertyPriority(property),
+  };
+}
+
+function restoreStyle(target, property, saved) {
+  if (saved.value) target.style.setProperty(property, saved.value, saved.priority);
+  else target.style.removeProperty(property);
+}
+
+function prepareTarget(target) {
+  if (targetStyles.has(target)) return;
+
+  const computed = getComputedStyle(target);
+  const position = rememberStyle(target, 'position');
+  const isolation = rememberStyle(target, 'isolation');
+  const changedPosition = computed.position === 'static';
+  const changedIsolation = computed.isolation === 'auto';
+
+  // Only static elements need a containing block for their absolute glass layer.
+  // Preserve absolute/fixed positioning, especially on the account popover.
+  if (changedPosition) target.style.setProperty('position', 'relative');
+  if (changedIsolation) target.style.setProperty('isolation', 'isolate');
+
+  targetStyles.set(target, { position, isolation, changedPosition, changedIsolation });
+}
+
+function restoreTarget(target) {
+  const saved = targetStyles.get(target);
+  if (!saved) return;
+  if (saved.changedPosition) restoreStyle(target, 'position', saved.position);
+  if (saved.changedIsolation) restoreStyle(target, 'isolation', saved.isolation);
+  targetStyles.delete(target);
+}
+
+function canHostSurface(target) {
+  if (!target.isConnected || target.closest('[hidden], [inert]')) return false;
+  const computed = getComputedStyle(target);
+  return computed.display !== 'none' &&
+    computed.visibility !== 'hidden' &&
+    target.getClientRects().length > 0;
+}
+
 function getSlot(target) {
   let slot = slots.get(target);
   if (slot?.isConnected) return slot;
+
+  prepareTarget(target);
   slot = document.createElement('div');
   slot.className = SLOT_CLASS;
   slot.dataset.glassStage = '';
@@ -44,17 +92,22 @@ function getSlot(target) {
 }
 
 function clearSlots() {
-  for (const slot of slots.values()) slot.remove();
+  for (const [target, slot] of slots) {
+    slot.remove();
+    restoreTarget(target);
+  }
   slots.clear();
+  for (const target of targetStyles.keys()) restoreTarget(target);
 }
 
 function collectTargets() {
   const found = [];
   const seen = new Set();
+
   for (const spec of TARGETS) {
     const matches = [...document.querySelectorAll(spec.selector)];
     matches.forEach((target, index) => {
-      if (seen.has(target) || !target.isConnected) return;
+      if (seen.has(target) || !canHostSurface(target)) return;
       seen.add(target);
       found.push({
         ...spec,
@@ -63,6 +116,15 @@ function collectTargets() {
       });
     });
   }
+
+  // Hidden tabs, closed menus, and inert dashboard content leave the WebGL scene.
+  for (const [target, slot] of slots) {
+    if (seen.has(target)) continue;
+    slot.remove();
+    slots.delete(target);
+    restoreTarget(target);
+  }
+
   return found;
 }
 
@@ -80,56 +142,48 @@ function render() {
     return;
   }
 
-  const portals = collectTargets().map(({ slot, radius, tintOpacity, key }) =>
+  const targets = collectTargets();
+  if (!targets.length) {
+    reactRoot.render(null);
+    delete document.body.dataset.hsoGlassRenderer;
+    document.body.dataset.hsoGlassStatus = 'idle';
+    return;
+  }
+
+  // Each canvas is anchored inside its own element, behind that element's content.
+  // GlassSurface's module-level engine shares one WebGL2 stage across these sheets.
+  const portals = targets.map(({ target, slot, radius, tintOpacity, key }) =>
     createPortal(
       <GlassSurface
         width="100%"
         height="100%"
         borderRadius={radius}
+        refraction={0.96}
+        depth={20}
+        zoom={1.015}
+        dispersion={0}
+        frost={2.2}
         tint="auto"
         tintOpacity={tintOpacity}
+        saturation={1.04}
+        brightness={0.97}
+        shine={0.58}
+        lightAngle={0}
+        shadow={0.3}
         interactive={false}
         followPointer={false}
         adaptive={false}
         intro={false}
         className="hso-liquid-glass-surface"
-        style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
+        style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}
       />,
       slot,
       key
     )
   );
 
-  reactRoot.render(
-    <GlassGroup
-      className="hso-liquid-glass-group"
-      merge={0}
-      refraction={1.18}
-      depth={25}
-      zoom={1.045}
-      dispersion={0.16}
-      frost={3.2}
-      saturation={1.16}
-      brightness={1.035}
-      shine={1.22}
-      lightAngle={0}
-      shadow={0.46}
-      followPointer={false}
-      showFps={false}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 2147483000,
-        pointerEvents: 'none',
-        overflow: 'visible',
-      }}
-    >
-      {portals}
-    </GlassGroup>
-  );
-  document.body.dataset.hsoGlassRenderer = 'glasssurface-webgl2';
+  reactRoot.render(<>{portals}</>);
+  document.body.dataset.hsoGlassRenderer = 'glasssurface-webgl2-shared-stage';
   document.body.dataset.hsoGlassStatus = 'mounted';
 }
 
@@ -157,6 +211,7 @@ function start() {
     observer.observe(target, options);
     observers.push(observer);
   };
+
   watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme'] });
   watch(document.getElementById('manage-account-overlay'), {
     attributes: true,

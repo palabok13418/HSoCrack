@@ -89,20 +89,9 @@
   justify-content: center;
 }
 
-/* HSoCrack dashboard: place the supplied optical surfaces over the live page. */
+/* HSoCrack dashboard optical surfaces. Keep each target's layout intact. */
 .hso-liquid-glass-react-root {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-}
-.hso-liquid-glass-react-root > .hso-liquid-glass-group {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  pointer-events: none !important;
-  overflow: visible !important;
+  display: contents;
 }
 .hso-liquid-glass-slot {
   position: absolute !important;
@@ -116,6 +105,7 @@
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  z-index: -1 !important;
   pointer-events: none !important;
 }
 .hso-liquid-glass-slot .glass-surface__content {
@@ -142,17 +132,27 @@
     backdrop-filter: none !important;
   }
 
+  /* Remove the old CSS gloss where WebGL2 now supplies the glass highlights. */
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::before,
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::after,
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::before,
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::after,
   body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details::after,
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal::before,
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal::after,
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card::before,
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card::after {
     display: none !important;
     content: none !important;
+  }
+
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-overlay.is-open .account-overlay-backdrop {
+    background: rgba(8, 14, 25, .34);
+    -webkit-backdrop-filter: blur(5px) saturate(112%) brightness(.88);
+    backdrop-filter: blur(5px) saturate(112%) brightness(.88);
   }
 }
 
@@ -166,6 +166,5 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,
 body.dashboard-page[data-hso-theme="liquid-glass"] .jupiter-connection,
 body.dashboard-page[data-hso-theme="liquid-glass"] .customization-group,
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] {
-  position: relative;
   isolation: isolate;
 }

@@ -60,7 +60,14 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(glassCss.includes('.glass-surface__canvas'));
   assert.ok(integration.includes('createPortal'));
   assert.ok(integration.includes('import GlassSurface, { GlassGroup }'));
-  assert.ok(integration.includes('refraction={1.18}'));
+  assert.ok(integration.includes('refraction={0.96}'));
+  assert.ok(integration.includes('dispersion={0}'));
+  assert.ok(integration.includes('shine={0.58}'));
+  assert.ok(integration.includes('tintOpacity: 0.1'));
+  assert.ok(integration.includes("target.closest('[hidden], [inert]')"));
+  assert.ok(integration.includes('computed.position === \'static\''));
+  assert.ok(integration.includes("target.style.setProperty('position', 'relative')"));
+  assert.ok(integration.includes('zIndex: -1'));
   assert.ok(integration.includes('prefers-reduced-transparency'));
   for (const target of [
     '#dashboard-topbar',
@@ -78,6 +85,10 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
   assert.ok(server.includes('backgrounds.bundle.js?v=backgrounds-user-glasssurface-20261226'));
   assert.ok(glassCss.includes('background: transparent !important'));
+  assert.ok(glassCss.includes('#dashboard-account-trigger::before'));
+  assert.ok(glassCss.includes('#dashboard-account-details::after'));
+  assert.ok(glassCss.includes('z-index: -1 !important'));
+  assert.ok(glass.includes('Math.min(window.devicePixelRatio || 1, 2)'));
   assert.ok(glassCss.includes('prefers-reduced-transparency: no-preference'));
 });
 

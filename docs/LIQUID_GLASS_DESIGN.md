@@ -1,36 +1,30 @@
-# HSoCrack Liquid Glass — supplied WebGL2 engine
+# HSoCrack Liquid Glass — visual and performance tuning
 
-The active dashboard implementation is the complete React GlassSurface component source supplied for HSoCrack. It renders a live backdrop using WebGL2 fragment shaders rather than a flat translucent card, a CSS-only blur, or a DOM-to-image capture of external resources.
+The dashboard uses the supplied React GlassSurface WebGL2 shader renderer. Each glass layer is anchored inside its own existing dashboard element, while the supplied module-level renderer shares one WebGL2 stage across the visible surfaces.
 
-## Source files
+## Screenshot-driven corrections
 
-- src/web/liquid-glass/GlassSurface.jsx — supplied React implementation, including shader programs, page capture, optical surface renderer, grouping, and lens controls.
-- src/web/liquid-glass/GlassSurface.css — supplied component CSS plus HSoCrack dashboard mounting and transparent-surface overrides.
-- src/web/liquid-glass/integration.jsx — React portal integration for dashboard surfaces.
-- src/web/backgrounds/manager.jsx — existing React bundle entrypoint; imports the integration so Docker's backgrounds bundle includes the renderer.
+- Preserve each target's original layout position. Only static targets temporarily become relative positioning anchors; absolute and fixed elements such as the account popover keep their original placement. Original inline styles are restored when a target leaves the scene, the theme changes, or the page unloads.
+- Do not mount surfaces inside hidden or inert UI. Hidden tabs and the closed account popover do not consume WebGL work. When the Account Center is open, inert dashboard surfaces leave the scene.
+- Paint the optical layer inside each element behind its real text and controls. This avoids a fixed full-screen glass canvas drawing over page content.
+- Remove duplicate CSS gradients, pseudo-element gloss, and backdrop filters from the surfaces now rendered by WebGL2. Preserve separate control styling and focus states.
+- Reduce the optical intensity: lower refraction, zoom, saturation, brightness, highlights, tint opacity, and shadow. Remove chromatic dispersion from the dashboard preset.
+- Cap the renderer's working device-pixel ratio at 2. The existing 8.4-million-pixel canvas budget remains in place.
+- Version both generated background bundle URLs so browsers fetch the current renderer CSS and JavaScript together.
 
-The supplied source is kept as a React component. It exports GlassSurface, GlassGroup, and GlassLens. HSoCrack uses GlassGroup for a shared page capture and portals individual GlassSurface pieces into existing dashboard elements, preserving their markup, account controls, tab behavior, and event handlers.
+## Rendering settings
 
-## Active dashboard surfaces
+The dashboard preset uses refraction 0.96, depth 20, zoom 1.015, dispersion 0, frost 2.2, saturation 1.04, brightness 0.97, shine 0.58, and shadow 0.3. Surface tint opacity ranges from 0.10 to 0.12 depending on the element.
 
-- Dashboard top bar and dashboard cards.
-- Account avatar control and account popover.
-- Account Center outer panel and navigation.
-- Selected Account Center tab.
-- Account detail cards, Jupiter connection panel, and customization group.
+These settings retain visible curvature and rim highlights without allowing edge gleam or multi-tap chromatic sampling to overwhelm the page content. `dispersion=0` selects the shader's single-sample refraction path instead of its seven-tap chromatic path.
 
-The single GlassGroup maintains one shared page capture for these surfaces; independent pieces are kept separate rather than merging into one large glass shape. Surface tint is kept light so the captured Stockton background and page content remain visible through the material.
+## Performance and accessibility
 
-## Appearance and fallback behavior
-
-- Actual refraction, chromatic dispersion, depth, rim lighting, and shine are produced by the supplied WebGL2 shader pipeline.
-- Old opaque background fills and CSS pseudo-gloss are disabled while the WebGL2 theme is active, so they cannot wash the panels into solid gray cards.
-- The renderer is not mounted when the user selects another interface theme.
-- prefers-reduced-transparency: reduce leaves the existing accessible opaque theme styling in place and tears down the glass surface.
-- The supplied engine retains its own CSS frost fallback for browsers or devices where WebGL2 cannot initialize.
-
-The earlier gentpan and ybouane ports remain in the repository as vendored legacy implementations and are not mounted by the dashboard's default Liquid Glass appearance. The page no longer loads the old liquid-glass-ui.js dual-engine integration.
+- One module-level WebGL2 stage serves the individually positioned glass sheets; the integration does not create a separate WebGL context per panel.
+- Hidden and inert targets are removed from the scene. The Account Center therefore does not keep the background dashboard's glass cards rendering beneath its modal.
+- `prefers-reduced-transparency: reduce` continues to disable the WebGL renderer and use the existing opaque CSS theme.
+- Existing ReactBits backgrounds, Stockton palette behavior, account controls, and modal keyboard handling are unchanged.
 
 ## Build
 
-The existing Docker build bundles src/web/backgrounds/manager.jsx with React, React DOM, and esbuild into assets/web/backgrounds.bundle.js and assets/web/backgrounds.bundle.css. The supplied component is now part of that same build, so no extra production runtime package or external image-capture dependency is required for this integration.
+The existing `src/web/backgrounds/manager.jsx` entry bundles this integration with the supplied component. The existing Docker and GitHub Pages asset builds generate the browser bundle; no new production dependency is added.

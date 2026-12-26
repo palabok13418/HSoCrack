@@ -4578,7 +4578,7 @@ const update = (stage, now) => {
   let busy = false;
   if (engine.steady) tunePace(now, now - engine.time);
   engine.time = now;
-  engine.dpr = Math.min(window.devicePixelRatio || 1, 3);
+  engine.dpr = Math.min(window.devicePixelRatio || 1, 2);
   engine.turns.clear();
   engine.resting = performance.now() < engine.due;
   engine.spent = 0;
