@@ -81,6 +81,7 @@ export function createVercelHandler({
             DISCORD_OAUTH_CLIENT_SECRET: '',
             DISCORD_TOKEN: '',
             DISCORD_GUILD_ID: '',
+            WEB_AUTH_UNAVAILABLE_MESSAGE: 'Member sign-in is temporarily unavailable because the account database is not accepting requests. The public site can still be viewed, but accounts and sessions cannot be saved yet.',
           };
         }
         return createAppServer({ env: appEnv, store, logger });
