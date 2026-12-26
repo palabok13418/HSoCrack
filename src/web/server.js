@@ -2263,7 +2263,7 @@ export function createWebServer({
       }
 
       // Only serve the indexed ICO files in this asset pack; reject path traversal and other files.
-      if (!/^[A-Za-z&]{2,8}\\d{3}\\.ico$/.test(iconName)) {
+      if (!/^[A-Za-z&]{2,8}[0-9]{3}[.]ico$/.test(iconName)) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Frutiger icon not found');
         return;
