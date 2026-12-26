@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_FAVICON_MARKUP } from '../src/web/favicon.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
+fs.mkdirSync(publicDir, { recursive: true });
 
 function copyDirectory(sourceName, destinationName) {
   const source = path.join(root, 'assets', sourceName);
@@ -14,73 +13,6 @@ function copyDirectory(sourceName, destinationName) {
   fs.rmSync(destination, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.cpSync(source, destination, { recursive: true });
-}
-
-function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function pngChunk(type, data) {
-  const name = Buffer.from(type, 'ascii');
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const checksum = Buffer.alloc(4);
-  checksum.writeUInt32BE(crc32(Buffer.concat([name, data])));
-  return Buffer.concat([length, name, data, checksum]);
-}
-
-function createFaviconPng() {
-  const width = 32;
-  const height = 32;
-  const pixels = Buffer.alloc(height * (1 + width * 4));
-  for (let y = 0; y < height; y += 1) {
-    const row = y * (1 + width * 4);
-    pixels[row] = 0;
-    for (let x = 0; x < width; x += 1) {
-      const inLeftBar = x >= 7 && x <= 11;
-      const inRightBar = x >= 20 && x <= 24;
-      const inCrossbar = y >= 14 && y <= 18 && x >= 10 && x <= 21;
-      const foreground = inLeftBar || inRightBar || inCrossbar;
-      const offset = row + 1 + x * 4;
-      const color = foreground ? [245, 245, 247, 255] : [16, 16, 20, 255];
-      pixels.set(color, offset);
-    }
-  }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 6;
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  return Buffer.concat([
-    signature,
-    pngChunk('IHDR', header),
-    pngChunk('IDAT', deflateSync(pixels)),
-    pngChunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
-function createFaviconIco() {
-  const png = createFaviconPng();
-  const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(1, 4);
-  const entry = Buffer.alloc(16);
-  entry[0] = 32;
-  entry[1] = 32;
-  entry.writeUInt16LE(1, 4);
-  entry.writeUInt16LE(32, 6);
-  entry.writeUInt32LE(png.length, 8);
-  entry.writeUInt32LE(22, 12);
-  return Buffer.concat([header, entry, png]);
 }
 
 const icons = {
@@ -95,6 +27,10 @@ const icons = {
   'shield-check-linear.svg': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
   'user-circle-linear.svg': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6.5 19a6 6 0 0 1 11 0"/>',
 };
+for (const filename of ['favicon.svg', 'favicon.ico']) {
+  fs.rmSync(path.join(publicDir, filename), { force: true });
+}
+
 const iconDirectory = path.join(publicDir, 'icons');
 fs.mkdirSync(iconDirectory, { recursive: true });
 for (const [name, body] of Object.entries(icons)) {
@@ -109,8 +45,6 @@ fs.copyFileSync(
   path.join(root, 'assets', 'activity', 'index.html'),
   path.join(publicDir, 'activity', 'index.html'),
 );
-fs.writeFileSync(path.join(publicDir, 'favicon.svg'), DEFAULT_FAVICON_MARKUP, 'utf8');
-fs.writeFileSync(path.join(publicDir, 'favicon.ico'), createFaviconIco());
 
 // Vercel performs a second dependency installation when it assembles
 // Serverless Functions. Keep the bot's optional dependencies out of that
@@ -123,5 +57,5 @@ delete packageManifest.scripts?.postinstall;
 fs.writeFileSync(packageManifestPath, JSON.stringify(packageManifest, null, 2) + '\n', 'utf8');
 
 console.log('[vercel] Prepared static website assets for the Vercel CDN.');
-console.log('[vercel] Published ' + Object.keys(icons).length + ' local interface icons and both favicon formats.');
+console.log('[vercel] Published ' + Object.keys(icons).length + ' local interface icons; the favicon remains a live Discord application icon route.');
 console.log('[vercel] Removed ' + removedOptionalDependencies + ' bot-only optional dependencies from the deployment manifest.');
