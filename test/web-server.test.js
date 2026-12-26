@@ -513,7 +513,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(home.status, 200);
   const signedInMarkup = await home.text();
   assert.match(signedInMarkup, /<h1 id="dashboard-greeting" data-name="Alex">[^<]*Alex\.<\/h1>/);
-  assert.match(signedInMarkup, /<strong class="dashboard-account-name">Approved Member<\/strong>/);
+  assert.match(signedInMarkup, /<strong id="dashboard-account-name" class="dashboard-account-name">Approved Member<\/strong>/);
   assert.match(signedInMarkup, /@approved/);
   assert.doesNotMatch(signedInMarkup, /data-name="Approved Member"/);
   assert.match(signedInMarkup, /src="\/api\/account\/avatar"/);
