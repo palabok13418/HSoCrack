@@ -26,16 +26,28 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run check
-      - name: Commit the built Liquid Glass browser bundle
+      - name: Build the standalone ReactBits background bundle
+        if: matrix.node-version == 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/hso-background-build"
+          mkdir -p "$build_dir"
+          printf '%s' '{"private":true,"overrides":{"@modelcontextprotocol/server":"2.6.0"}}' > "$build_dir/package.json"
+          npm install --prefix "$build_dir" --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1 @vgpu/wgsl@0.7.1
+          NODE_PATH="$build_dir/node_modules" "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir=assets/web --entry-names=backgrounds.bundle --node-path="$build_dir/node_modules"
+          test -s assets/web/backgrounds.bundle.js
+          test -s assets/web/backgrounds.bundle.css
+      - name: Commit built browser bundles
         if: matrix.node-version == 22
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/web/liquid-glass-webgl.js
+          git add assets/web/liquid-glass-webgl.js assets/web/backgrounds.bundle.js assets/web/backgrounds.bundle.css
           if git diff --cached --quiet; then
-            echo "Liquid Glass browser bundle is already current."
+            echo "Browser bundles are already current."
           else
-            git commit -m "build(liquid-glass): add browser WebGL bundle"
+            git commit -m "build(web): update standalone browser bundles"
             git push origin HEAD:main
           fi
 
