@@ -11,6 +11,9 @@
  */
 import { toCanvas } from 'html-to-image';
 
+// Keep remote images from aborting a full Liquid Glass DOM capture when CORS blocks embedding.
+const IMAGE_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+
 interface CacheEntry {
 	canvas: HTMLCanvasElement;
 	w: number;
@@ -522,6 +525,7 @@ export class HtmlCapture {
 				// the shader output) uses the same Inter face the live
 				// page does. Skips html-to-image's noisy CSSOM walk.
 				fontEmbedCSS: this.fontEmbedCSSForElement(element),
+				imagePlaceholder: IMAGE_PLACEHOLDER,
 				filter: hideSet
 					? (node: HTMLElement) => !hideSet.has(node)
 					: undefined,
@@ -579,6 +583,7 @@ export class HtmlCapture {
 				// uses the page's actual webfont at the correct weight
 				// and unicode subset for this element's text content.
 				fontEmbedCSS: this.fontEmbedCSSForElement(element),
+				imagePlaceholder: IMAGE_PLACEHOLDER,
 			});
 
 			this.cache.set(element, { canvas: rendered, w, h });
