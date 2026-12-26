@@ -90,8 +90,8 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
-  assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-visual-performance-20261226'));
-  assert.ok(server.includes('backgrounds.bundle.css?v=liquid-glass-visual-performance-20261226'));
+  assert.ok(server.includes('backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226'));
+  assert.ok(server.includes('backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226'));
   assert.ok(glassCss.includes('background: transparent !important'));
   assert.ok(glassCss.includes('#dashboard-account-trigger::before'));
   assert.ok(glassCss.includes('#dashboard-account-details::after'));
