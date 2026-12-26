@@ -246,6 +246,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /aria-controls="manage-account-overlay"/);
   const topbarMarkup = dashboard.slice(dashboard.indexOf('<header class="dashboard-topbar"'), dashboard.indexOf('</header>'));
   assert.match(topbarMarkup, /dashboard-account-trigger/);
+  assert.match(topbarMarkup, /<img class="dashboard-brand-logo" src="\\/assets\\/web\\/hsocrack_logo\\.png\\?v=hsocrack-wordmark-20261226" alt="HSoCrack"/);
+  assert.doesNotMatch(topbarMarkup, /<span>HSoCrack<\\/span>/);
+  assert.match(dashboard, /\\.dashboard-brand-logo\\{[^}]*height:32px/);
+  assert.match(dashboard, /\\.dashboard-brand-logo\\{height:23px/);
+  assert.match(dashboard, /\\.dashboard-brand-logo\\{height:20px/);
   assert.doesNotMatch(topbarMarkup.slice(0, topbarMarkup.indexOf('class="dashboard-account-details"')), /dashboard-account-name|dashboard-account-username|manage-account-trigger|settings-linear\.svg/);
   const accountDropdown = topbarMarkup.slice(topbarMarkup.indexOf('class="dashboard-account-details"'));
   assert.match(accountDropdown, /dashboard-account-menu-header/);
@@ -315,6 +320,28 @@ test('serves the Jupiter brand icon through a cached same-origin endpoint', asyn
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-type'), 'image/png');
   assert.equal(upstreamRequests, 1);
+});
+
+test('serves the HSoCrack navbar wordmark PNG', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-navbar-logo-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: {}, store });
+  const baseUrl = await listen(server);
+  context.after(() => { server.close(); fs.rmSync(directory, { recursive: true, force: true }); });
+
+  const response = await fetch(baseUrl + '/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.match(response.headers.get('cache-control') || '', /immutable/);
+  const image = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 430);
+  assert.equal(image.readUInt32BE(20), 64);
+
+  const head = await fetch(baseUrl + '/assets/web/hsocrack_logo.png', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'image/png');
+  assert.equal(Number(head.headers.get('content-length')), image.length);
 });
 
 test('serves the Manage account module and icons-d2 SVG assets', async (context) => {
