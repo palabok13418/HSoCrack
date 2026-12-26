@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-import { HSoCrackWebStore } from '../cloudflare/web-store-do.js';
+import { HSoCrackWebStoreCore } from '../cloudflare/web-store-core.js';
 
 const SEED = 'a'.repeat(128);
 
@@ -28,7 +28,7 @@ function createTestStore() {
     blockConcurrencyWhile: (callback) => callback(),
   };
   return {
-    store: new HSoCrackWebStore(ctx, { WEB_POST_QUANTUM_ENCRYPTION_SEED: SEED }),
+    store: new HSoCrackWebStoreCore(ctx, { WEB_POST_QUANTUM_ENCRYPTION_SEED: SEED }),
     sql,
     close: () => database.close(),
   };
