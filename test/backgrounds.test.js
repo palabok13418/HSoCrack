@@ -42,7 +42,7 @@ test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", 
   const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
   const paletteModule = fs.readFileSync(path.join(root, 'assets', 'web', 'heatwave-palette.js'), 'utf8');
   assert.match(manager, /heatwave-palette\.js/);
-  assert.match(manager, /getStocktonAppearanceAt\(getStocktonMinuteOfDay\(\)\)/);
+  assert.match(manager, /getStocktonAppearanceAt\(new Date\(\), currentWeather\)/);
   assert.match(manager, /window\.setInterval\([\s\S]*?15000\)/);
   assert.match(manager, /<Antigravity[\s\S]*?colors=\{colors\}[\s\S]*?colorMode="flow"/);
   assert.match(manager, /shardColor=\{colors\[2\]\}[\s\S]*?accentColor=\{colors\[4\]\}/);
@@ -53,6 +53,9 @@ test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", 
   assert.match(paletteModule, /export const STOCKTON_PALETTES/);
   assert.match(paletteModule, /export function getStocktonAppearanceAt/);
   assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
+  assert.match(paletteModule, /export function getStocktonSunTimes/);
+  assert.match(paletteModule, /export function getStocktonTimePhase/);
+  assert.match(paletteModule, /export function stocktonWeatherPaletteCategory/);
 });
 
 test('Aero Shards prepares every WGSL shader for the vgpu ShaderSource v2 API', () => {

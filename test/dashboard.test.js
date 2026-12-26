@@ -332,9 +332,11 @@ test('serves the Heatwave background and greeting module', async (context) => {
   assert.match(paletteResponse.headers.get('content-type'), /^text\/javascript/);
   const paletteModule = await paletteResponse.text();
   assert.match(paletteModule, /America\/Los_Angeles/);
-  assert.match(paletteModule, /#243440/);
-  assert.match(paletteModule, /#F2B866/);
+  assert.match(paletteModule, /#101A2B/);
+  assert.match(paletteModule, /#F4C58A/);
   assert.match(paletteModule, /getStocktonAppearanceAt/);
+  assert.match(paletteModule, /getStocktonSunTimes/);
+  assert.match(paletteModule, /stocktonWeatherPaletteCategory/);
   assert.ok(script.includes("gl.uniform2f(locateUniform('uOrigin'), 0.5, 0.0)"));
   assert.ok(script.includes("height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);"));
   assert.ok(script.includes("window.addEventListener('resize', resize, { passive: true });"));
