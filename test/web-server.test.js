@@ -159,7 +159,7 @@ test('serves a rounded HSoCrack Discord application icon as the site favicon', a
   assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(favicon)));
 });
 
-test('serves a local fallback favicon when the Discord application has no icon', async (context) => {
+test('does not invent a favicon when the Discord application has no icon', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-favicon-fallback-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const server = createWebServer({ env: {}, store, logger: { warn() {} } });
@@ -170,12 +170,10 @@ test('serves a local fallback favicon when the Discord application has no icon',
   });
 
   const response = await fetch(baseUrl + '/favicon.svg');
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
-  const favicon = await response.text();
-  assert.match(favicon, /viewBox="0 0 128 128"/);
-  assert.match(favicon, /fill="#5865f2"/);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(await response.text(), 'Discord application icon unavailable');
 });
 
 test('serves the repository SVG login background as an image', async (context) => {
