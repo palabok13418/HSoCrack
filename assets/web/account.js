@@ -39,6 +39,339 @@ let themeAnimationTimer = null;
 
 let closeTimer = null;
 
+const THEME_ICON_MAP = Object.freeze({
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'settings.svg' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle.portrait.and.arrow.right', frutiger: 'logout.svg' },
+  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark.circle', frutiger: 'close.svg' },
+  'user-circle-linear.svg': { material: 'account_circle', sf: 'person.crop.circle', frutiger: 'user.svg' },
+  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'link.svg' },
+  'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'mail.svg' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark.circle', frutiger: 'check.svg' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'lock.svg' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'key.svg' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark.shield', frutiger: 'shield.svg' },
+});
+
+const customDropdowns = new Map();
+let customDropdownObserver = null;
+let customDropdownId = 0;
+let sfSymbolsLoad = null;
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&display=block';
+const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/script.js';
+
+function loadStyleOnce(id, href) {
+  if (document.getElementById(id)) return;
+  const link = document.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.append(link);
+}
+
+function ensureSfSymbols() {
+  if (customElements.get('sf-sym')) return Promise.resolve();
+  if (sfSymbolsLoad) return sfSymbolsLoad;
+  sfSymbolsLoad = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = SF_SYMBOLS_URL;
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('SF Symbols could not be loaded from jsDelivr.'));
+    document.head.append(script);
+  });
+  return sfSymbolsLoad;
+}
+
+function applyThemeIcons() {
+  const theme = document.body?.dataset.hsoTheme || 'liquid-glass';
+  const material = theme === 'material-3' || theme === 'material-3-glass';
+  const frutiger = theme === 'frutiger-aero';
+  const liquid = theme === 'liquid-glass';
+
+  if (material) loadStyleOnce('hso-material-symbols-font', MATERIAL_SYMBOLS_URL);
+  if (liquid) void ensureSfSymbols().catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
+
+  const candidates = [...document.querySelectorAll('img[src*="/icons/"],img[src^="icons/"]')];
+  for (const image of candidates) {
+    const key = image.getAttribute('src').split('/').pop();
+    if (!THEME_ICON_MAP[key]) continue;
+    const node = document.createElement('span');
+    node.dataset.hsoIconKey = key;
+    image.replaceWith(node);
+  }
+
+  for (const current of [...document.querySelectorAll('[data-hso-icon-key]')]) {
+    const key = current.dataset.hsoIconKey;
+    const descriptor = THEME_ICON_MAP[key];
+    if (!descriptor) continue;
+    let replacement;
+    if (material) {
+      replacement = document.createElement('span');
+      replacement.className = 'hso-theme-icon material-symbols-rounded';
+      replacement.textContent = descriptor.material;
+      replacement.style.fontVariationSettings = '"FILL" 0, "wght" 450, "GRAD" 0, "opsz" 22';
+    } else if (liquid) {
+      replacement = document.createElement('sf-sym');
+      replacement.setAttribute('name', descriptor.sf);
+      replacement.className = 'hso-theme-icon hso-sf-symbol';
+    } else if (frutiger) {
+      replacement = document.createElement('img');
+      replacement.src = '/assets/web/frutiger_aero_icons/' + descriptor.frutiger;
+      replacement.alt = '';
+      replacement.className = 'hso-theme-icon hso-frutiger-icon';
+    } else {
+      replacement = document.createElement('img');
+      replacement.src = '/icons/' + key;
+      replacement.alt = '';
+      replacement.className = 'hso-theme-icon';
+    }
+    replacement.dataset.hsoIconKey = key;
+    current.replaceWith(replacement);
+  }
+}
+
+function getSelectLabel(select) {
+  const label = select.closest('label');
+  const ownText = label ? [...label.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent.trim()).filter(Boolean).join(' ') : '';
+  return ownText || (select.id === 'hso-background-effect' ? 'Background effect' : select.id === 'hso-site-font' ? 'Site font' : 'Select an option');
+}
+
+function selectedOptionLabel(select) {
+  return select.selectedOptions?.[0]?.textContent?.trim() || 'Choose…';
+}
+
+function closeCustomDropdown(state) {
+  if (!state?.wrapper.classList.contains('is-open')) return;
+  state.wrapper.classList.remove('is-open');
+  state.trigger.setAttribute('aria-expanded', 'false');
+  state.menu.hidden = true;
+  if (state.previewCleanup) state.previewCleanup();
+  state.previewCleanup = null;
+}
+
+function closeOtherCustomDropdowns(except) {
+  for (const state of customDropdowns.values()) if (state !== except) closeCustomDropdown(state);
+}
+
+function fontFamilyForPreview(value) {
+  if (value === 'system') return 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  return '"' + value.replace(/["\\]/g, '') + '", ' + SITE_FONT_FALLBACK;
+}
+
+async function ensureSiteFontLoaded(siteFont) {
+  if (siteFont === 'system' || loadedSiteFonts.has(siteFont)) return true;
+  const font = availableSiteFonts.get(siteFont);
+  if (!font) return false;
+  const face = new FontFace(siteFont, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
+    { style: 'normal', weight: '400', display: 'swap' });
+  document.fonts.add(await face.load());
+  loadedSiteFonts.add(siteFont);
+  return true;
+}
+
+function updateDropdownPreview(state, value) {
+  const { select, previewStage, previewTitle, previewCopy, wrapper } = state;
+  if (select.id === 'hso-background-effect') {
+    const option = [...select.options].find((item) => item.value === value);
+    if (!option || !previewStage) return;
+    if (state.previewCleanup) state.previewCleanup();
+    previewStage.replaceChildren();
+    previewTitle.textContent = option.textContent;
+    previewCopy.textContent = 'Live preview using the actual background renderer.';
+    const previewAPI = window.HSoBackgroundPreviews;
+    if (previewAPI?.mount) state.previewCleanup = previewAPI.mount(previewStage, value);
+    else previewCopy.textContent = 'The live background preview is initializing…';
+    return;
+  }
+
+  if (select.id === 'hso-site-font' && previewStage) {
+    const option = [...select.options].find((item) => item.value === value);
+    if (!option) return;
+    if (state.previewCleanup) state.previewCleanup();
+    state.previewCleanup = null;
+    previewTitle.textContent = value === 'system' ? 'System default' : option.textContent;
+    previewCopy.textContent = 'The sample below uses the actual font face.';
+    const sample = document.createElement('div');
+    sample.className = 'hso-font-preview-sample';
+    sample.textContent = 'Aa Bb Cc 123';
+    sample.style.fontFamily = fontFamilyForPreview(value);
+    previewStage.replaceChildren(sample);
+    if (value !== 'system') {
+      void ensureSiteFontLoaded(value).then(() => {
+        if (wrapper.classList.contains('is-open') && previewTitle.textContent === option.textContent) {
+          sample.style.fontFamily = fontFamilyForPreview(value);
+        }
+      }).catch(() => {
+        sample.style.fontFamily = SITE_FONT_FALLBACK;
+        previewCopy.textContent = 'This font preview could not be loaded.';
+      });
+    }
+  }
+}
+
+function refreshCustomDropdown(state) {
+  const { select, triggerValue, options, previewStage, previewTitle, previewCopy, selectType } = state;
+  triggerValue.textContent = selectedOptionLabel(select);
+  options.replaceChildren();
+  for (const option of [...select.options]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hso-select-option';
+    button.setAttribute('role', 'option');
+    button.dataset.value = option.value;
+    button.setAttribute('aria-selected', String(option.value === select.value));
+    const title = document.createElement('span');
+    title.className = 'hso-select-option-title';
+    title.textContent = option.textContent;
+    button.append(title);
+    if (selectType === 'font') {
+      const sample = document.createElement('span');
+      sample.className = 'hso-select-option-sample';
+      sample.textContent = 'Aa 123';
+      sample.style.fontFamily = fontFamilyForPreview(option.value);
+      button.append(sample);
+    } else {
+      const hint = document.createElement('span');
+      hint.className = 'hso-select-option-hint';
+      hint.textContent = 'Preview';
+      button.append(hint);
+    }
+    button.addEventListener('pointerenter', () => updateDropdownPreview(state, option.value));
+    button.addEventListener('focus', () => updateDropdownPreview(state, option.value));
+    button.addEventListener('click', () => {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      closeCustomDropdown(state);
+      state.trigger.focus();
+    });
+    options.append(button);
+  }
+  if (previewStage) {
+    updateDropdownPreview(state, select.value);
+  }
+}
+
+function initializeCustomDropdown(select) {
+  if (!(select instanceof HTMLSelectElement) || select.dataset.hsoCustomDropdown === 'true') return;
+  const label = getSelectLabel(select);
+  const wrapper = document.createElement('div');
+  wrapper.className = 'hso-select-wrap';
+  wrapper.dataset.selectId = select.id || 'hso-select-' + (++customDropdownId);
+  select.insertAdjacentElement('afterend', wrapper);
+  wrapper.append(select);
+  select.classList.add('hso-native-select');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  select.dataset.hsoCustomDropdown = 'true';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'hso-select-trigger';
+  trigger.setAttribute('role', 'combobox');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-label', label);
+  trigger.setAttribute('aria-controls', 'hso-listbox-' + (++customDropdownId));
+  const triggerValue = document.createElement('span');
+  triggerValue.className = 'hso-select-trigger-value';
+  const arrow = document.createElement('span');
+  arrow.className = 'hso-select-chevron';
+  arrow.setAttribute('aria-hidden', 'true');
+  trigger.append(triggerValue, arrow);
+
+  const menu = document.createElement('div');
+  menu.className = 'hso-select-menu';
+  menu.id = trigger.getAttribute('aria-controls');
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', label);
+  menu.hidden = true;
+
+  let previewStage = null;
+  let previewTitle = null;
+  let previewCopy = null;
+  const selectType = select.id === 'hso-background-effect' ? 'background'
+    : select.id === 'hso-site-font' ? 'font' : 'generic';
+  if (selectType !== 'generic') {
+    const preview = document.createElement('div');
+    preview.className = 'hso-select-preview';
+    previewTitle = document.createElement('strong');
+    previewTitle.className = 'hso-select-preview-title';
+    previewCopy = document.createElement('span');
+    previewCopy.className = 'hso-select-preview-copy';
+    previewStage = document.createElement('div');
+    previewStage.className = 'hso-select-preview-stage';
+    preview.append(previewTitle, previewStage, previewCopy);
+    menu.append(preview);
+  }
+  const options = document.createElement('div');
+  options.className = 'hso-select-options';
+  menu.append(options);
+  wrapper.append(trigger, menu);
+
+  const state = { select, wrapper, trigger, triggerValue, menu, options, previewStage, previewTitle, previewCopy, selectType, previewCleanup: null };
+  customDropdowns.set(select, state);
+  refreshCustomDropdown(state);
+
+  trigger.addEventListener('click', () => {
+    if (wrapper.classList.contains('is-open')) { closeCustomDropdown(state); return; }
+    closeOtherCustomDropdowns(state);
+    wrapper.classList.add('is-open');
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    refreshCustomDropdown(state);
+  });
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!wrapper.classList.contains('is-open')) trigger.click();
+      const visible = [...options.querySelectorAll('[role="option"]')];
+      const selected = visible.findIndex((item) => item.dataset.value === select.value);
+      visible[Math.max(0, selected)]?.focus();
+    } else if (event.key === 'Escape') closeCustomDropdown(state);
+  });
+  menu.addEventListener('keydown', (event) => {
+    const items = [...options.querySelectorAll('[role="option"]')];
+    const current = items.indexOf(document.activeElement);
+    let next = current;
+    if (event.key === 'ArrowDown') next = Math.min(items.length - 1, current + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, current - 1);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'Escape') { event.preventDefault(); closeCustomDropdown(state); trigger.focus(); return; }
+    else return;
+    event.preventDefault();
+    items[next]?.focus();
+  });
+  select.addEventListener('change', () => refreshCustomDropdown(state));
+}
+
+function initializeAllCustomDropdowns(root = document) {
+  root.querySelectorAll?.('select').forEach(initializeCustomDropdown);
+}
+
+function observeCustomDropdowns() {
+  initializeAllCustomDropdowns();
+  if (customDropdownObserver || !document.body) return;
+  customDropdownObserver = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.matches?.('select')) initializeCustomDropdown(node);
+        initializeAllCustomDropdowns(node);
+      }
+    }
+  });
+  customDropdownObserver.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('pointerdown', (event) => {
+    for (const state of customDropdowns.values()) {
+      if (!state.wrapper.contains(event.target)) closeCustomDropdown(state);
+    }
+  });
+}
+
+
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
     const selected = tab.dataset.accountTab === name;
@@ -209,6 +542,7 @@ function applyAppearance({ animate = false } = {}) {
   if (!document.body) return;
   document.body.dataset.hsoTheme = appearance.theme;
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
+  applyThemeIcons();
   document.dispatchEvent(new CustomEvent('hso:background-change', {
     detail: { background: appearance.backgroundEffect },
   }));
@@ -223,6 +557,7 @@ function applyAppearance({ animate = false } = {}) {
   if (backgroundColorInput) backgroundColorInput.value = appearance.backgroundColor;
   if (backgroundEffectSelect) backgroundEffectSelect.value = appearance.backgroundEffect;
   if (siteFontSelect && (appearance.siteFont === 'system' || availableSiteFonts.has(appearance.siteFont))) siteFontSelect.value = appearance.siteFont;
+  for (const state of customDropdowns.values()) refreshCustomDropdown(state);
   if (animate) {
     document.body.classList.remove('hso-theme-changing');
     void document.body.offsetWidth;
@@ -262,15 +597,9 @@ backgroundEffectSelect?.addEventListener('change', () => {
 
 async function selectSiteFont(siteFont) {
   if (siteFont === 'system') { updateAppearance({ siteFont }, { animate: true }); return; }
-  const font = availableSiteFonts.get(siteFont);
-  if (!font) return;
+  if (!availableSiteFonts.has(siteFont)) return;
   try {
-    if (!loadedSiteFonts.has(siteFont)) {
-      const face = new FontFace(siteFont, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
-        { style: 'normal', weight: '400', display: 'swap' });
-      document.fonts.add(await face.load());
-      loadedSiteFonts.add(siteFont);
-    }
+    await ensureSiteFontLoaded(siteFont);
     updateAppearance({ siteFont }, { animate: true });
   } catch {
     setAppearanceStatus('That font could not be loaded from your Font CDN. The previous font is still active.', 'error');
@@ -293,6 +622,7 @@ async function loadSiteFonts() {
     for (const [family, font] of unique) {
       availableSiteFonts.set(family, font);
       const option = document.createElement('option'); option.value = family; option.textContent = family; siteFontSelect.append(option);
+      const dropdown = customDropdowns.get(siteFontSelect); if (dropdown) refreshCustomDropdown(dropdown);
     }
     if (appearance.siteFont !== 'system' && availableSiteFonts.has(appearance.siteFont)) {
       siteFontSelect.value = appearance.siteFont;
@@ -304,6 +634,7 @@ async function loadSiteFonts() {
     if (appearance.siteFont !== 'system') { appearance.siteFont = 'system'; applyAppearance(); }
   }
 }
+observeCustomDropdowns();
 loadSiteFonts();
 
 appearanceResetButton?.addEventListener('click', () => {
