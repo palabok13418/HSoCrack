@@ -64,19 +64,20 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
   assert.equal(serverCalls, 1);
 });
 
-test('Vercel handler hides Supabase initialization details from public responses', async () => {
+test('Vercel handler hides app initialization details from public responses', async () => {
   const logs = [];
   const handler = createVercelHandler({
     env: {},
-    createStore: async () => { throw new Error('SUPABASE_SECRET_KEY=must-not-be-returned'); },
+    createStore: async () => ({}),
+    createAppServer: () => { throw new Error('private application initialization detail'); },
     logger: { error: (...args) => logs.push(args) },
   });
   const response = responseDouble();
   await handler({ url: '/api/index', method: 'GET' }, response);
   assert.equal(response.statusCode, 503);
   assert.match(response.body, /could not load this page/i);
-  assert.equal(response.body.includes('must-not-be-returned'), false);
-  assert.equal(JSON.stringify(logs).includes('must-not-be-returned'), false);
+  assert.equal(response.body.includes('private application initialization detail'), false);
+  assert.equal(JSON.stringify(logs).includes('private application initialization detail'), false);
 });
 
 
