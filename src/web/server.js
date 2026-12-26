@@ -2247,6 +2247,61 @@ export function createWebServer({
       return;
     }
 
+    const frutigerIconPrefix = '/assets/web/frutiger_aero_icons/';
+    if (pathname.startsWith(frutigerIconPrefix)) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Method not allowed');
+        return;
+      }
+
+      let iconName = '';
+      try {
+        iconName = decodeURIComponent(pathname.slice(frutigerIconPrefix.length));
+      } catch {
+        iconName = '';
+      }
+
+      // Only serve the indexed ICO files in this asset pack; reject path traversal and other files.
+      if (!/^[A-Za-z&]{2,8}\\d{3}\\.ico$/.test(iconName)) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Frutiger icon not found');
+        return;
+      }
+
+      const iconDirectory = path.resolve(process.cwd(), 'assets', 'web', 'frutiger_aero_icons');
+      const iconFile = path.resolve(iconDirectory, iconName);
+      if (path.dirname(iconFile) !== iconDirectory) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Frutiger icon not found');
+        return;
+      }
+
+      try {
+        const stats = fs.statSync(iconFile);
+        if (!stats.isFile() || stats.size > 2 * 1024 * 1024) throw new Error('Invalid Frutiger icon.');
+        response.writeHead(200, {
+          'Content-Type': 'image/x-icon',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') response.end();
+        else {
+          const stream = fs.createReadStream(iconFile);
+          stream.on('error', () => {
+            if (!response.headersSent) response.writeHead(404);
+            response.end();
+          });
+          stream.pipe(response);
+        }
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Frutiger icon not found');
+      }
+      return;
+    }
+
     const liquidGlassAssets = new Map([
       ['/assets/web/liquid-glass.js', { file: 'liquid-glass.js', label: 'gentpan Liquid Glass SVG engine' }],
       ['/assets/web/liquid-glass-components.js', { file: 'liquid-glass-components.js', label: 'gentpan Liquid Glass components' }],
