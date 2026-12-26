@@ -56,7 +56,14 @@ test('refuses production startup without post-quantum account-store encryption',
 test('serves the web health endpoint and member space page', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
-  const server = createWebServer({ store, env: {} });
+  const server = createWebServer({
+    store,
+    env: {
+      DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-secret',
+      DISCORD_GUILD_ID: '12345678901234567',
+      DISCORD_TOKEN: 'test-bot-token',
+    },
+  });
   const baseUrl = await listen(server);
   context.after(() => {
     server.close();
@@ -152,6 +159,25 @@ test('serves a rounded HSoCrack Discord application icon as the site favicon', a
   assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(favicon)));
 });
 
+test('serves a local fallback favicon when the Discord application has no icon', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-favicon-fallback-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({ env: {}, store, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/favicon.svg');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+  const favicon = await response.text();
+  assert.match(favicon, /viewBox="0 0 128 128"/);
+  assert.match(favicon, /fill="#5865f2"/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
 test('serves the repository SVG login background as an image', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-background-'));
   const imagePath = path.join(directory, 'd8680b1c1576ecc8.svg');
@@ -230,9 +256,17 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
+  const home = await fetch(baseUrl + '/');
+  assert.equal(home.status, 200);
+  const homeMarkup = await home.text();
+  assert.match(homeMarkup, /Discord sign-in is not configured yet/);
+  assert.doesNotMatch(homeMarkup, /href="\\/auth\\/discord"/);
+
   const response = await fetch(baseUrl + '/auth/discord');
   assert.equal(response.status, 503);
-  assert.match(await response.text(), /class="button discord-button"/);
+  const responseMarkup = await response.text();
+  assert.match(responseMarkup, /Discord sign-in needs private OAuth and allowlist settings/);
+  assert.doesNotMatch(responseMarkup, /href="\\/auth\\/discord"/);
 });
 
 
