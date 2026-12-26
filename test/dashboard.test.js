@@ -57,7 +57,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   const signedOutMarkup = await signedOut.text();
   assert.match(signedOutMarkup, /<title>HSoCrack<\/title>/);
   assert.match(signedOutMarkup, /Discord sign-in is not configured yet/);
-  assert.doesNotMatch(signedOutMarkup, /href="\\/auth\\/discord"/);
+  assert.equal(signedOutMarkup.includes('href="/auth/discord"'), false);
   assert.doesNotMatch(signedOutMarkup, /heatwave-canvas|Dashboard Member/);
 
   const signedIn = await fetch(baseUrl + '/', {
