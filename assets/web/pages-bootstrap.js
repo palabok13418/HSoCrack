@@ -73,7 +73,13 @@
       ? 'Email address associated with this account.'
       : 'Discord did not return an email address for this account.');
     const verified = document.getElementById('hso-account-email-verified');
-    if (verified) verified.hidden = !(user.emailVerified && email);
+    if (verified) {
+      const isVerified = Boolean(user.emailVerified && email);
+      verified.hidden = !isVerified;
+      if (isVerified && !verified.textContent.includes('Verified by Discord')) {
+        verified.append(document.createTextNode('Verified by Discord'));
+      }
+    }
 
     const appIcon = document.getElementById('dashboard-app-icon');
     if (appIcon && payload.appIconUrl) {
