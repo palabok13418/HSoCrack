@@ -107,6 +107,16 @@ test('Aero Shards prepares every WGSL shader for the vgpu ShaderSource v2 API', 
   );
 });
 
+test('Node CI builds and commits the ReactBits browser assets for static-serving hosts', () => {
+  const ignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'node-checks.yml'), 'utf8');
+  assert.doesNotMatch(ignore, /^\\/assets\\/web\\/backgrounds\\.bundle\\.(js|css)$/m);
+  assert.match(workflow, /Build the standalone ReactBits background bundle/);
+  assert.match(workflow, /@vgpu\\/wgsl@0\\.7\\.1/);
+  assert.match(workflow, /test -s assets\\/web\\/backgrounds\\.bundle\\.js/);
+  assert.match(workflow, /git add assets\\/web\\/liquid-glass-webgl\\.js assets\\/web\\/backgrounds\\.bundle\\.js assets\\/web\\/backgrounds\\.bundle\\.css/);
+  assert.match(workflow, /build\\(web\\): update standalone browser bundles/);
+});
 test('Cloudflare and Docker compile supplied background bundles without production frontend dependencies', () => {
   const buildScript = fs.readFileSync(path.join(root, 'cloudflare', 'build-assets.mjs'), 'utf8');
   const cloudflarePackage = JSON.parse(fs.readFileSync(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
