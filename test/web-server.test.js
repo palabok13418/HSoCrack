@@ -140,12 +140,13 @@ test('allows credentialed Pages API requests only from the configured frontend o
     headers: {
       Origin: allowedOrigin,
       'Access-Control-Request-Method': 'GET',
-      'Access-Control-Request-Headers': 'accept',
+      'Access-Control-Request-Headers': 'accept,authorization',
     },
   });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), allowedOrigin);
   assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(preflight.headers.get('access-control-allow-headers'), /authorization/i);
   assert.equal(preflight.headers.get('cross-origin-resource-policy'), 'cross-origin');
 
   const session = await fetch(baseUrl + '/api/session', {

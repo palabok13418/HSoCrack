@@ -1498,7 +1498,7 @@ export function createWebServer({
       response.setHeader('Access-Control-Allow-Origin', requestOrigin);
       response.setHeader('Access-Control-Allow-Credentials', 'true');
       response.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, DELETE, OPTIONS');
-      response.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+      response.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type, Authorization');
       response.setHeader('Access-Control-Max-Age', '600');
       response.setHeader('Vary', 'Origin');
     }
