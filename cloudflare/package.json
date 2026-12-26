@@ -6,8 +6,11 @@
   "scripts": {
     "deploy": "npm run build:assets && wrangler deploy",
     "dev": "wrangler dev",
-    "check": "node --check worker.js",
+    "check": "node --check worker.js && node --check runtime.js",
     "build:assets": "node build-assets.mjs"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.1"
   },
   "devDependencies": {
     "@icons-d2/svg": "0.1.0",

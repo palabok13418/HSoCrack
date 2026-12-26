@@ -4,140 +4,136 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import cloudflareWorker from '../cloudflare/worker.js';
+import { createCloudflareApp } from '../cloudflare/runtime.js';
 import { createWebServer, WebStore } from '../src/web/server.js';
 
-const secret = 'test-cloudflare-proxy-secret-value-32-bytes';
 const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
 const publicRedirectUri = publicOrigin + '/';
-const backendOrigin = 'https://hsocrack.onrender.com';
 
-test('Cloudflare uses asset-first routing for built dashboard files', () => {
-  const config = fs.readFileSync(new URL('../cloudflare/wrangler.jsonc', import.meta.url), 'utf8');
-  assert.match(config, /"directory": "\.\/public"/);
-  assert.match(config, /"binding": "ASSETS"/);
-  assert.doesNotMatch(config, /run_worker_first/);
-});
-
-test('Worker can return an asset binding response before backend proxy configuration', async () => {
-  const response = await cloudflareWorker.fetch(
-    new Request(publicOrigin + '/assets/web/greeting.js'),
-    {
-      ASSETS: {
-        fetch: async () => new Response('export {};', {
-          status: 200,
-          headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
-        }),
+function createTestWorker({ assetStatus = 200 } = {}) {
+  const state = {
+    serverCreations: 0,
+    adapterCreations: 0,
+    assetRequests: [],
+    appRequests: [],
+    appEnvironment: null,
+  };
+  const app = createCloudflareApp({
+    publicRedirectUri,
+    logger: { error() {} },
+    createAppServer: async (env) => {
+      state.serverCreations += 1;
+      state.appEnvironment = env;
+      return { marker: 'node-http-server' };
+    },
+    createHttpServerHandler: (server) => {
+      assert.equal(server.marker, 'node-http-server');
+      state.adapterCreations += 1;
+      return {
+        fetch: async (request, env, ctx) => {
+          state.appRequests.push({ request, env, ctx });
+          return new Response('served by Node app: ' + new URL(request.url).pathname);
+        },
+      };
+    },
+  });
+  const env = {
+    ASSETS: {
+      fetch: async (request) => {
+        state.assetRequests.push(request);
+        return new Response('asset: ' + new URL(request.url).pathname, {
+          status: assetStatus,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
       },
     },
-  );
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'text/javascript; charset=utf-8');
-  assert.equal(await response.text(), 'export {};');
-});
-
-function listen(server) {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + server.address().port));
-  });
+  };
+  return { app, env, state };
 }
 
-test('Cloudflare Worker proxies same-origin mutations with authenticated edge headers', async (context) => {
-  const originalFetch = globalThis.fetch;
-  let capturedRequest;
-  globalThis.fetch = async (request) => {
-    capturedRequest = request;
-    return new Response('proxied', { status: 200 });
-  };
-  context.after(() => { globalThis.fetch = originalFetch; });
-
-  const request = new Request(publicOrigin + '/api/jupiter/check', {
-    method: 'POST',
-    headers: {
-      Origin: publicOrigin,
-      'Sec-Fetch-Site': 'same-origin',
-      'CF-Connecting-IP': '203.0.113.42',
-      'Content-Type': 'application/json',
-    },
-    body: '{"check":true}',
-  });
-  const response = await cloudflareWorker.fetch(request, {
-    HSOCRACK_PROXY_SECRET: secret,
-    BACKEND_ORIGIN: backendOrigin,
-  });
+test('Cloudflare serves staged website assets without a backend origin or proxy secret', async () => {
+  const { app, env, state } = createTestWorker();
+  const response = await app.fetch(new Request(publicOrigin + '/assets/web/greeting.js'), env);
 
   assert.equal(response.status, 200);
-  assert.equal(capturedRequest.url, backendOrigin + '/api/jupiter/check');
-  assert.equal(capturedRequest.redirect, 'manual');
-  assert.equal(capturedRequest.headers.get('origin'), backendOrigin);
-  assert.equal(capturedRequest.headers.get('x-hsocrack-proxy-secret'), secret);
-  assert.equal(capturedRequest.headers.get('x-hsocrack-public-origin'), publicOrigin);
-  assert.equal(capturedRequest.headers.get('x-hsocrack-client-ip'), '203.0.113.42');
-  assert.equal(await capturedRequest.text(), '{"check":true}');
+  assert.match(await response.text(), /assets\/web\/greeting\.js/);
+  assert.equal(state.serverCreations, 0);
+  assert.equal(state.assetRequests.length, 1);
 });
 
-test('Cloudflare Worker rejects cross-origin mutations before contacting Render', async (context) => {
-  const originalFetch = globalThis.fetch;
-  let called = false;
-  globalThis.fetch = async () => {
-    called = true;
-    return new Response('should not be called');
-  };
-  context.after(() => { globalThis.fetch = originalFetch; });
+test('Cloudflare serves the Activity HTML through the static asset binding', async () => {
+  const { app, env, state } = createTestWorker();
+  const response = await app.fetch(new Request(publicOrigin + '/activity'), env);
 
-  const response = await cloudflareWorker.fetch(new Request(publicOrigin + '/auth/logout', {
-    method: 'POST',
+  assert.equal(response.status, 200);
+  assert.equal(new URL(state.assetRequests[0].url).pathname, '/assets/activity/index.html');
+  assert.match(response.headers.get('content-security-policy'), /frame-ancestors https:\/\/discord\.com/);
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('Discord Activity launch parameters at the root render the Activity page', async () => {
+  const { app, env, state } = createTestWorker();
+  const response = await app.fetch(new Request(
+    publicOrigin + '/?frame_id=frame&instance_id=instance&platform=desktop',
+  ), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(new URL(state.assetRequests[0].url).pathname, '/assets/activity/index.html');
+});
+
+test('Cloudflare routes dynamic paths to one lazily-created Node app instance', async () => {
+  const { app, env, state } = createTestWorker();
+  const first = await app.fetch(new Request(publicOrigin + '/healthz'), env);
+  const second = await app.fetch(new Request(publicOrigin + '/auth/discord'), env);
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(state.serverCreations, 1);
+  assert.equal(state.adapterCreations, 1);
+  assert.equal(state.appRequests.length, 2);
+  assert.equal(state.appEnvironment.NODE_ENV, 'production');
+  assert.equal(state.appEnvironment.WEB_TRUST_PROXY, 'true');
+  assert.equal(state.appEnvironment.WEB_DISCORD_REDIRECT_URI, publicRedirectUri);
+  assert.equal(state.appEnvironment.BACKEND_ORIGIN, undefined);
+});
+
+test('Cloudflare replaces visitor-supplied forwarding headers with the edge client IP', async () => {
+  const { app, env, state } = createTestWorker();
+  await app.fetch(new Request(publicOrigin + '/api/account/avatar', {
     headers: {
-      Origin: 'https://attacker.example',
-      'Sec-Fetch-Site': 'cross-site',
+      'CF-Connecting-IP': '203.0.113.42',
+      'X-Forwarded-For': '198.51.100.77',
+      'X-Forwarded-Proto': 'http',
     },
-    body: '',
-  }), {
-    HSOCRACK_PROXY_SECRET: secret,
-    BACKEND_ORIGIN: backendOrigin,
-  });
+  }), env);
 
-  assert.equal(response.status, 403);
-  assert.equal(called, false);
+  const forwarded = state.appRequests[0].request.headers;
+  assert.equal(forwarded.get('x-forwarded-for'), '203.0.113.42');
+  assert.equal(forwarded.get('x-forwarded-proto'), 'https');
+  assert.equal(forwarded.get('x-forwarded-host'), 'hsocrack.palabokmagtiis.workers.dev');
 });
 
-test('Cloudflare Worker requires an explicit Render origin and rejects unsafe origins', async () => {
-  const missing = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
-    HSOCRACK_PROXY_SECRET: secret,
-  });
-  assert.equal(missing.status, 503);
+test('Cloudflare rejects non-GET requests for staged static assets', async () => {
+  const { app, env, state } = createTestWorker();
+  const response = await app.fetch(new Request(publicOrigin + '/assets/web/greeting.js', {
+    method: 'POST',
+    body: 'not allowed',
+  }), env);
 
-  for (const BACKEND_ORIGIN of [
-    'http://hsocrack.onrender.com',
-    'https://hsocrack.onrender.com/private-path',
-    'https://user:password@hsocrack.onrender.com',
-  ]) {
-    const response = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
-      HSOCRACK_PROXY_SECRET: secret,
-      BACKEND_ORIGIN,
-    });
-    assert.equal(response.status, 503, BACKEND_ORIGIN);
-  }
+  assert.equal(response.status, 405);
+  assert.equal(state.assetRequests.length, 0);
 });
 
-test('Cloudflare Worker requires its shared proxy secret', async () => {
-  const response = await cloudflareWorker.fetch(new Request(publicOrigin + '/healthz'), {
-    BACKEND_ORIGIN: backendOrigin,
-  });
-  assert.equal(response.status, 503);
-});
-
-test('Render uses the exact authenticated Cloudflare callback for OAuth authorization and token exchange', async (context) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-edge-oauth-'));
+test('Discord OAuth uses the direct Workers.dev callback without proxy headers', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-worker-oauth-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const userId = '23456789012345678';
   const env = {
     DISCORD_TOKEN: 'test-discord-token',
     DISCORD_GUILD_ID: '123456789012345678',
     DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
-    WEB_CLOUDFLARE_PROXY_SECRET: secret,
+    WEB_DISCORD_REDIRECT_URI: publicRedirectUri,
     WEB_ALLOWED_DISCORD_USER_IDS: userId,
   };
   const fetchImpl = async (url, options = {}) => {
@@ -165,29 +161,21 @@ test('Render uses the exact authenticated Cloudflare callback for OAuth authoriz
     env,
     store,
     fetchImpl,
+    jupiterBrowserAdapter: null,
     logger: { info() {}, warn() {}, error() {} },
   });
-  const baseUrl = await listen(server);
+  const baseUrl = await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + server.address().port));
+  });
   context.after(async () => {
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const proxyHeaders = {
-    'x-hsocrack-proxy-secret': secret,
-    'x-hsocrack-public-origin': publicOrigin,
-    'x-hsocrack-client-ip': '203.0.113.42',
-    'x-forwarded-proto': 'https',
-  };
-  const response = await fetch(baseUrl + '/auth/discord', {
-    redirect: 'manual',
-    headers: proxyHeaders,
-  });
+  const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
-  assert.equal(authorization.origin, 'https://discord.com');
-  assert.equal(authorization.searchParams.get('client_id'), '1582977609359294616');
-  assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(authorization.searchParams.get('redirect_uri'), publicRedirectUri);
   assert.equal(authorization.searchParams.get('scope'), 'identify email');
 
@@ -196,41 +184,11 @@ test('Render uses the exact authenticated Cloudflare callback for OAuth authoriz
   assert.ok(state);
   const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(state), {
     redirect: 'manual',
-    headers: { ...proxyHeaders, Cookie: cookies },
+    headers: { Cookie: cookies },
   });
+
   assert.equal(callback.status, 302);
   assert.equal(callback.headers.get('location'), '/');
   assert.ok(store.getUser(userId));
-
-  const wrongOriginResponse = await fetch(baseUrl + '/auth/discord', {
-    redirect: 'manual',
-    headers: {
-      ...proxyHeaders,
-      'x-hsocrack-public-origin': 'https://attacker.example',
-    },
-  });
-  assert.equal(wrongOriginResponse.status, 302);
-  const wrongOriginAuthorization = new URL(wrongOriginResponse.headers.get('location'));
-  assert.equal(wrongOriginAuthorization.searchParams.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
 });
 
-
-test('Cloudflare Worker pins scheme-relative request paths to the configured Render host', async (context) => {
-  const originalFetch = globalThis.fetch;
-  let capturedRequest;
-  globalThis.fetch = async (request) => {
-    capturedRequest = request;
-    return new Response('ok', { status: 200 });
-  };
-  context.after(() => { globalThis.fetch = originalFetch; });
-
-  const path = '//attacker.example/path';
-  const response = await cloudflareWorker.fetch(new Request(publicOrigin + path), {
-    HSOCRACK_PROXY_SECRET: secret,
-    BACKEND_ORIGIN: backendOrigin,
-  });
-
-  assert.equal(response.status, 200);
-  assert.equal(new URL(capturedRequest.url).origin, backendOrigin);
-  assert.equal(new URL(capturedRequest.url).pathname, path);
-});

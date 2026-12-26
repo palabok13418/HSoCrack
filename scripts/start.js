@@ -1,27 +1,63 @@
+import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyText2WavPatch } from './patch-text2wav.js';
 import { ensureBundledFfmpeg } from './ensure-ffmpeg.js';
-import { config } from '../src/config.js'; // Load private env and share the bot's resolved state path.
-import { startWebServer } from '../src/web/server.js';
 
 const root = process.cwd();
 
-// Start the website immediately so Render's HTTP health check does not wait
-// for the first FFmpeg download or Discord startup sequence.
-const webServer = await startWebServer({ stateFile: config.stateFile });
+// Render remains the persistent Discord-bot host. The public website and its
+// dynamic routes now run directly in Cloudflare Workers; this server is only a
+// private-service health endpoint for Render's uptime checks.
+const healthServer = createServer((request, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (request.url === '/healthz' && (request.method === 'GET' || request.method === 'HEAD')) {
+    response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(request.method === 'HEAD'
+      ? undefined
+      : JSON.stringify({ ok: true, service: 'hsocrack-bot' }));
+    return;
+  }
+
+  response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  response.end(request.method === 'HEAD' ? undefined : 'Not found');
+});
+
+const port = Number(process.env.PORT || 3000);
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  throw new Error('PORT must be an integer between 0 and 65535.');
+}
+await new Promise((resolve, reject) => {
+  const onError = (error) => {
+    healthServer.off('listening', onListening);
+    reject(error);
+  };
+  const onListening = () => {
+    healthServer.off('error', onError);
+    resolve();
+  };
+  healthServer.once('error', onError);
+  healthServer.once('listening', onListening);
+  healthServer.listen(port, '0.0.0.0');
+});
+console.info('[runtime] Bot health endpoint listening on 0.0.0.0:' + port + '.');
+
 const env = { ...process.env };
 try {
   await applyText2WavPatch();
 } catch (error) {
   console.error(`[runtime] Could not prepare text2wav WASM loader: ${error.message}`);
+  healthServer.close();
   process.exit(1);
 }
 
 const ffmpegPath = await ensureBundledFfmpeg({ root, env });
 if (!ffmpegPath) {
   console.error('[runtime] FFmpeg setup failed. See the [ffmpeg] error above; refusing to start a bot that cannot play audio.');
+  healthServer.close();
   process.exit(1);
 }
 
@@ -47,24 +83,26 @@ const entry = path.join(root, 'src', 'index.js');
 const child = spawn(process.execPath, [entry], { stdio: 'inherit', env });
 
 let stopping = false;
+function stop(signal) {
+  if (stopping) return;
+  stopping = true;
+  healthServer.close();
+  child.kill(signal);
+}
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    if (stopping) return;
-    stopping = true;
-    webServer.close();
-    child.kill(signal);
-  });
+  process.on(signal, () => stop(signal));
 }
 
 child.on('error', (error) => {
   console.error(`[runtime] Could not start bot process: ${error.message}`);
-  webServer.close();
+  healthServer.close();
   process.exitCode = 1;
 });
 
 child.on('exit', (code, signal) => {
   // Do not leave Render's health check green if the Discord bot has stopped.
-  webServer.close();
+  healthServer.close();
   if (signal) {
     console.error(`[runtime] Bot process exited after ${signal}.`);
     process.exitCode = 1;

@@ -18,22 +18,14 @@ services:
         value: "10000"
       - key: FFMPEG_PATH
         value: /usr/bin/ffmpeg
-      - key: PUPPETEER_EXECUTABLE_PATH
-        value: /usr/bin/chromium
       - key: STATE_FILE
         value: /var/data/state.json
-      - key: WEB_APP_DATA_FILE
-        value: /var/data/webapp.json
-      - key: WEB_TRUST_PROXY
-        value: "false"
       - key: AUTOMIX_ENABLED
         value: "false"
       - key: VOICE_COMMANDS_ENABLED
         value: "false"
       - key: TTS_ENABLED
         value: "true"
-      - key: WEB_ACCESS_ROLE_ID
-        value: "1585749786731225138"
       - key: DISCORD_CLIENT_ID
         value: "1582977609359294616"
       - key: DISCORD_TOKEN
@@ -43,16 +35,4 @@ services:
       - key: DISCORD_VOICE_CHANNEL_ID
         sync: false
       - key: ADDON_MANIFEST_URL
-        sync: false
-      - key: DISCORD_OAUTH_CLIENT_SECRET
-        sync: false
-      - key: WEB_CREDENTIAL_ENCRYPTION_KEY
-        sync: false
-      - key: WEB_POST_QUANTUM_ENCRYPTION_SEED
-        sync: false
-      - key: WEB_ALLOWED_DISCORD_USER_IDS
-        sync: false
-      - key: WEB_APPROVED_GREETING_NAMES
-        sync: false
-      - key: WEB_CLOUDFLARE_PROXY_SECRET
         sync: false

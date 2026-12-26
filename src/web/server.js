@@ -8,7 +8,6 @@ import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
-import { createJupiterBrowserAdapter } from './jupiter-browser.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
 import { SupabaseWebStore } from './supabase-web-store.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
@@ -934,6 +933,7 @@ export function createWebServer({
   logger = console,
   lyricMixerService = null,
   activityArtworkService = null,
+  jupiterBrowserAdapter = null,
   stateFile = null,
 } = {}) {
   const config = authConfiguration(env);
@@ -963,7 +963,7 @@ export function createWebServer({
   const jupiterAutomation = new JupiterAutomationService({
     store,
     vault: credentialVault,
-    adapter: createJupiterBrowserAdapter(),
+    adapter: jupiterBrowserAdapter,
   });
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
