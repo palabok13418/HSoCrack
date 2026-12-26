@@ -121,7 +121,7 @@ test('Heatwave and every ReactBits background share the same live Stockton palet
   assert.match(manager, /getStocktonAppearanceAt\(new Date\(\), currentWeather\)/);
   assert.match(manager, /hso:stockton-weather/);
   assert.ok(manager.includes("props = { colors, colorMode: 'flow'"));
-  for (const prop of ['shardColor={colors[2]}', 'color={colors[3]}', 'horizonColor={colors[1]}', 'tint={colors[3]}']) {
+  for (const prop of ['shardColor: colors[2]', 'color: colors[3]', 'horizonColor: colors[1]', 'tint: colors[3]']) {
     assert.ok(manager.includes(prop), prop);
   }
 });
