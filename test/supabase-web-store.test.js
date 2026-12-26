@@ -19,9 +19,10 @@ test('SupabaseWebStore encrypts user payloads and stores only token digests', as
     if (String(url).includes('/hsocrack_web_users?discord_id=eq.')) {
       return responses(storedUser ? [{ encrypted_payload: storedUser.encrypted_payload }] : []);
     }
-    if (String(url).includes('/hsocrack_web_users?on_conflict=discord_id')) {
-      storedUser = JSON.parse(options.body);
-      return new Response(null, { status: 204 });
+    if (String(url).includes('/rpc/hsocrack_upsert_web_user_payload')) {
+      const body = JSON.parse(options.body);
+      storedUser = { discord_id: body.p_discord_id, encrypted_payload: body.p_encrypted_payload, revision: 1 };
+      return responses(1);
     }
     if (String(url).includes('/rpc/hsocrack_create_web_session')) return new Response(null, { status: 204 });
     throw new Error('Unexpected test request: ' + url);
