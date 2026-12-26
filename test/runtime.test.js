@@ -11,9 +11,9 @@ test('declares a Node.js-only bot entry point and supported Node.js runtime rang
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.main, 'scripts/start.js');
   assert.equal(pkg.scripts.start, 'node scripts/start.js');
-  assert.match(pkg.engines.node, /22\\.24\\.0/);
-  assert.match(pkg.engines.node, /24\\.24\\.0/);
-  assert.match(pkg.engines.node, /26\\.15\\.1/);
+  assert.match(pkg.engines.node, /22\.24\.0/);
+  assert.match(pkg.engines.node, /24\.24\.0/);
+  assert.match(pkg.engines.node, /26\.15\.1/);
   assert.ok(fs.existsSync(path.join(root, pkg.main)));
 });
 
@@ -32,7 +32,7 @@ test('Render runs one persistent Discord bot and stores only bot state locally',
   assert.equal(startup.includes('../src/web/server.js'), false);
   assert.match(dockerfile, /chromium/);
   assert.ok(dockerfile.includes('PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium'));
-  assert.match(dockerfile, /puppeteer-core@26\\.3\\.0/);
+  assert.match(dockerfile, /puppeteer-core@26\.3\.0/);
   assert.ok(dockerfile.includes('FFMPEG_PATH=/usr/bin/ffmpeg'));
 });
 
