@@ -65,7 +65,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
   assert.doesNotMatch(dashboard, /liquid-glass-ui\.js\?/);
-  assert.match(dashboard, /backgrounds\.bundle\.js\?v=liquid-glass-visual-performance-20261226/);
+  assert.match(dashboard, /backgrounds\.bundle\.js\?v=reactbits-renderer-isolation-20261226/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
   const liquidGlassAssets = [
     ['/assets/web/liquid-glass.js', /export function createGlass/],
@@ -90,9 +90,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
   }
   const backgroundManager = fs.readFileSync(new URL('../src/web/backgrounds/manager.jsx', import.meta.url), 'utf8');
-  assert.ok(backgroundManager.includes("import Iridescence from './Iridescence.jsx';"));
+  assert.ok(backgroundManager.includes("iridescence: React.lazy(() => import('./Iridescence.jsx'))"));
   assert.ok(backgroundManager.includes("case 'iridescence':"));
-  assert.match(backgroundManager, /<Iridescence color=\{colors\[3\]\} mouseReact=\{false\} clickSwirl=\{false\} \/>/);
+  assert.ok(backgroundManager.includes("props = { color: colors[3], mouseReact: false, clickSwirl: false }"));
   const iridescenceSource = fs.readFileSync(new URL('../src/web/backgrounds/Iridescence.jsx', import.meta.url), 'utf8');
   assert.ok(iridescenceSource.includes('uniform sampler2D uField;'));
   assert.ok(iridescenceSource.includes('uniform vec4 uSwirls[6];'));
@@ -227,8 +227,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-stockton-palette-20261225"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=liquid-glass-visual-performance-20261226"));
-  assert.ok(dashboard.includes("backgrounds.bundle.css?v=liquid-glass-visual-performance-20261226"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"));
+  assert.ok(dashboard.includes("backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
