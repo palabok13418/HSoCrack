@@ -151,7 +151,7 @@ test('Cloudflare logs a useful redacted initialization error without leaking sec
   assert.match(logs[0][0], /initialization failed/);
   assert.equal(logs[0][1].code, 'SUPABASE_WEB_STORE_REQUEST_FAILED');
   assert.equal(logs[0][1].status, 401);
-  assert.match(logs[0][1].message, /Bearer \\[REDACTED\\]/);
+  assert.match(logs[0][1].message, /Bearer \[REDACTED\]/);
   assert.doesNotMatch(logs[0][1].message, /eyJhbGci/);
 });
 
