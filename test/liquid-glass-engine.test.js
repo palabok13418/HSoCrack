@@ -34,6 +34,9 @@ test('ybouane TypeScript WebGL engine is ported and built locally', () => {
   assert.match(renderer, /export class GlassRenderer/);
   assert.match(renderer, /FS_GLASS|shader/);
   assert.match(capture, /from 'html-to-image'/);
+  assert.equal((capture.match(/imagePlaceholder: IMAGE_PLACEHOLDER/g) || []).length, 2);
+  const browserBundle = read('assets/web/liquid-glass-webgl.js');
+  assert.equal((browserBundle.match(/imagePlaceholder:/g) || []).length, 2);
   assert.match(liquid, /hidden.*aria-hidden.*aria-selected/);
   assert.match(build, /liquid-glass-webgl\.js/);
   assert.match(build, /bundle: true/);
