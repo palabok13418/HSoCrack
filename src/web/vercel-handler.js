@@ -1,4 +1,4 @@
-import { createWebServer } from './server.js';
+import { createCloudflareWebStore, createWebServer } from './server.js';
 import { SupabaseWebStore } from './supabase-web-store.js';
 
 function normalizeFunctionUrl(value) {
@@ -66,8 +66,24 @@ export function createVercelHandler({
     if (!serverPromise) {
       serverPromise = (async () => {
         const runtimeEnv = { ...env, NODE_ENV: 'production', WEB_TRUST_PROXY: 'true' };
-        const store = await createStore(runtimeEnv);
-        return createAppServer({ env: runtimeEnv, store, logger });
+        let store;
+        let appEnv = runtimeEnv;
+        try {
+          store = await createStore(runtimeEnv);
+        } catch (error) {
+          // Keep the public page available during initial setup or a temporary
+          // Supabase outage. Disable OAuth until durable account storage is back;
+          // the fallback adapter permits safe reads and fails closed on writes.
+          logger.error?.('[vercel] Supabase account storage is unavailable; serving the public site in read-only mode.', safeErrorDetails(error));
+          store = createCloudflareWebStore(null, { logger });
+          appEnv = {
+            ...runtimeEnv,
+            DISCORD_OAUTH_CLIENT_SECRET: '',
+            DISCORD_TOKEN: '',
+            DISCORD_GUILD_ID: '',
+          };
+        }
+        return createAppServer({ env: appEnv, store, logger });
       })().catch((error) => {
         serverPromise = null;
         throw error;

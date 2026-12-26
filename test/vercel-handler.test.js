@@ -78,3 +78,40 @@ test('Vercel handler hides Supabase initialization details from public responses
   assert.equal(response.body.includes('must-not-be-returned'), false);
   assert.equal(JSON.stringify(logs).includes('must-not-be-returned'), false);
 });
+
+
+test('Vercel keeps the public page available and disables OAuth when Supabase is unavailable', async () => {
+  let capturedEnv = null;
+  let capturedStore = null;
+  const fakeServer = {
+    emit(_event, _request, response) {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<main>HSoCrack</main>');
+      return true;
+    },
+  };
+  const handler = createVercelHandler({
+    env: {
+      DISCORD_OAUTH_CLIENT_SECRET: 'configured-but-storage-is-unavailable',
+      DISCORD_TOKEN: 'configured-token',
+      DISCORD_GUILD_ID: '12345678901234567',
+    },
+    createStore: async () => { throw new Error('SUPABASE_SECRET_KEY is missing'); },
+    createAppServer: ({ env, store }) => {
+      capturedEnv = env;
+      capturedStore = store;
+      return fakeServer;
+    },
+    logger: { error() {}, warn() {} },
+  });
+  const response = responseDouble();
+  await handler({ url: '/api/index', method: 'GET' }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /HSoCrack/);
+  assert.equal(capturedEnv.DISCORD_OAUTH_CLIENT_SECRET, '');
+  assert.equal(capturedEnv.DISCORD_TOKEN, '');
+  assert.equal(capturedEnv.DISCORD_GUILD_ID, '');
+  assert.equal(await capturedStore.getUserForSession('unavailable-session'), null);
+  await assert.rejects(capturedStore.createSession('token', '12345678901234567', 1), /temporarily unavailable/);
+});
