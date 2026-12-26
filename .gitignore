@@ -24,3 +24,4 @@ data/models/
 # Generated website bundles and deployment static asset directories.
 /public/
 /cloudflare/public/
+_site/

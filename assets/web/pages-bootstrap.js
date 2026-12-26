@@ -1,0 +1,130 @@
+// Runtime identity binding for the static GitHub Pages frontend.
+(() => {
+  const apiOrigin = window.HSO_API_ORIGIN;
+  if (!apiOrigin) return;
+
+  const apiFetch = (path) => fetch(path, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    credentials: 'include',
+  });
+
+  async function loadSession() {
+    const isDashboard = Boolean(document.querySelector('.dashboard-shell'));
+    const isLogin = Boolean(document.querySelector('.login-container'));
+    if (!isDashboard && !isLogin) return;
+
+    const loginButton = document.querySelector('.discord-button');
+    if (loginButton) loginButton.href = apiOrigin + '/auth/discord';
+
+    let response;
+    try {
+      response = await apiFetch('/api/session');
+    } catch {
+      showLoginStatus('The HSoCrack account service could not be reached. Please try again.');
+      return;
+    }
+
+    if (isLogin) {
+      if (response.ok) window.location.replace(new URL('dashboard.html', window.location.href).href);
+      else if (response.status !== 401) {
+        showLoginStatus(response.status === 403
+          ? 'This browser or network is not approved for HSoCrack.'
+          : 'The HSoCrack account service is temporarily unavailable.');
+      }
+      return;
+    }
+
+    if (response.status === 401) {
+      window.location.replace(new URL('index.html', window.location.href).href);
+      return;
+    }
+    if (!response.ok) {
+      showDashboardStatus(response.status === 403
+        ? 'Access to this HSoCrack account is blocked.'
+        : 'Your dashboard could not connect to the account service.');
+      return;
+    }
+
+    const payload = await response.json();
+    const user = payload.user || {};
+    const displayName = String(user.globalName || user.username || 'Member');
+    const username = String(user.username || '');
+    setText('dashboard-account-name', displayName);
+    setText('dashboard-account-username', '@' + username);
+    setText('hso-account-discord-name', displayName);
+    setText('hso-account-discord-username', '@' + username);
+
+    const avatar = document.getElementById('dashboard-account-avatar');
+    if (avatar && user.avatarUrl) {
+      const image = document.createElement('img');
+      image.id = 'dashboard-account-avatar';
+      image.className = 'dashboard-account-avatar';
+      image.alt = '';
+      image.src = apiOrigin + user.avatarUrl;
+      avatar.replaceWith(image);
+    } else if (avatar) {
+      avatar.textContent = displayName.slice(0, 1).toUpperCase();
+    }
+
+    const email = String(user.email || '');
+    setText('hso-account-email', email || 'No email available from Discord');
+    setText('hso-account-email-note', email
+      ? 'Email address associated with this account.'
+      : 'Discord did not return an email address for this account.');
+    const verified = document.getElementById('hso-account-email-verified');
+    if (verified) verified.hidden = !(user.emailVerified && email);
+
+    const appIcon = document.getElementById('dashboard-app-icon');
+    if (appIcon && payload.appIconUrl) {
+      const image = document.createElement('img');
+      image.src = apiOrigin + payload.appIconUrl;
+      image.alt = 'HSoCrack app icon';
+      appIcon.replaceChildren(image);
+    }
+
+    const greeting = document.getElementById('dashboard-greeting');
+    if (greeting) greeting.dataset.name = String(payload.approvedName || 'Member');
+
+    const connected = Boolean(payload.jupiterStatus?.connected);
+    const grades = document.getElementById('dashboard-grades');
+    if (grades) grades.hidden = !connected;
+    window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));
+
+    for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
+      form.action = apiOrigin + '/auth/logout';
+    }
+  }
+
+  function setText(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  }
+
+  function showLoginStatus(message) {
+    let status = document.querySelector('.login-status');
+    if (!status) {
+      status = document.createElement('p');
+      status.className = 'login-status';
+      status.setAttribute('role', 'status');
+      document.querySelector('.login-container')?.prepend(status);
+    }
+    if (status) status.textContent = message;
+  }
+
+  function showDashboardStatus(message) {
+    const heading = document.querySelector('.dashboard-heading');
+    if (!heading) return;
+    let status = document.getElementById('hso-pages-api-status');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'hso-pages-api-status';
+      status.setAttribute('role', 'status');
+      status.style.cssText = 'margin:12px 0;color:#f2c6c6;font-size:13px;line-height:1.5';
+      heading.append(status);
+    }
+    status.textContent = message;
+  }
+
+  void loadSession();
+})();

@@ -1,21 +1,58 @@
-# HSoCrack website: Vercel + Supabase
+# HSoCrack website: GitHub Pages frontend + Vercel backend
 
 ## Hosting layout
 
-- **Vercel:** public member website, Discord OAuth routes, dashboard APIs, and website assets.
+- **GitHub Pages:** static member-site frontend at `https://palabok13418.github.io/HSoCrack/`. It publishes the login page, dashboard shell, browser scripts, styles, fonts, backgrounds, icons, and Activity frontend assets.
+- **Vercel:** Node.js Function backend at `https://hsocrack.vercel.app`. It handles Discord OAuth, account/session checks, member authorization, dashboard APIs, avatar/favicon proxying, and server-side services.
 - **Supabase Postgres:** encrypted account payloads, hashed sessions, and hashed IP/device access bans.
 - **Persistent Node.js bot host:** Discord bot, voice connection, FFmpeg/Opus pipeline, music playback, and the bot's persistent state.
 
-The bot must remain a continuously running Node.js process. Do not launch it from a Vercel Function. The root `npm start` script is for the persistent bot host; Vercel invokes the dedicated function under `api/[...path].js` and does not use `npm start`.
+The bot must remain a continuously running Node.js process. Do not launch it from a Vercel Function or GitHub Pages. The root `npm start` script is for the persistent bot host; Vercel invokes the dedicated function under `api/[...path].js` and does not use `npm start`.
 
-## Existing Supabase project
+## GitHub Pages frontend
 
-Reuse the existing project; do not create or reset another one:
+The `main` branch deploys the static frontend through `.github/workflows/jekyll-gh-pages.yml`. The workflow calls `scripts/prepare-github-pages.mjs`, copies the browser assets, builds the existing ReactBits background bundle, and uploads the site artifact to GitHub Pages.
 
-- Name: `HSoCrack`
-- Project ref: `xwtosaszqnluzvbcxfwk`
-- Region: `us-west-1`
-- Project URL: `https://xwtosaszqnluzvbcxfwk.supabase.co`
+The generated site contains:
+
+- `index.html`: static login shell; the Discord sign-in link opens the Vercel OAuth endpoint.
+- `dashboard.html`: static dashboard shell. It loads the authenticated member profile from `GET /api/session` and binds it to the existing dashboard layout.
+- `activity/index.html`: static Activity frontend and assets.
+- `assets/web/**`, `assets/activity/**`, and `icons/**`: browser assets served by GitHub Pages.
+
+The browser uses `assets/web/pages-bridge.js` to send `/api/**` requests to Vercel with `credentials: include`. The Pages site is a project site under `/HSoCrack`; the build script rewrites root asset paths to that base path. Change `PAGES_BASE_PATH` in the workflow only when the Pages site path changes.
+
+## Vercel backend configuration
+
+Keep the existing Vercel project linked to `palabok13418/HSoCrack` on `main`:
+
+- Project: `hsocrack`
+- Production URL: `https://hsocrack.vercel.app`
+- Project ID: `prj_Rxt3aLBrw7NtYr3ctPsJAScjG3MM`
+- Team ID: `team_loqDtuClIaCeaFIyUHVNYNJR`
+- Root directory: repository root (`.`)
+- Framework preset: Other
+- Build command: `npm run build` (prepares the existing Vercel static asset bundle in `public/`)
+- Output directory: leave unset; Vercel serves `public/**` alongside the API functions.
+- Function region: `sfo1`.
+
+Vercel continues to use `api/index.js` and `api/[...path].js`. The catch-all function normalizes `/api/**` routes and invokes the same Node.js request handler. Keep the existing Vercel rewrite rules; do not point GitHub Pages at Vercel's generated `public/` output.
+
+The Pages frontend uses these public settings:
+
+| Variable | Value | Purpose |
+|---|---|---|
+| `WEB_FRONTEND_URL` | `https://palabok13418.github.io/HSoCrack/` | Post-login and logout destination |
+| `WEB_FRONTEND_ORIGINS` | `https://palabok13418.github.io` | Exact origin allowed for credentialed browser API requests |
+| `WEB_DISCORD_REDIRECT_URI` | `https://hsocrack.vercel.app` | Discord OAuth callback; keep registered in the Discord Developer Portal |
+
+Set `WEB_FRONTEND_URL` and `WEB_FRONTEND_ORIGINS` in Vercel for Production, Preview, and Development. These are public configuration values, not secrets. The API returns CORS headers only for the configured HTTPS origin(s), allows credentialed requests, handles preflight requests, and accepts that origin for CSRF-checked API writes and logout.
+
+The session/device cookies remain Secure and HttpOnly and use `SameSite=None` so cross-site requests can include them. Browser privacy settings or third-party-cookie blocking can still prevent a GitHub Pages site from sending cookies to a Vercel domain. For the most reliable session behavior across browsers, use a custom domain with the Pages frontend and Vercel API on subdomains of the same registrable domain (for example, `app.example.com` and `api.example.com`). Do not weaken the HttpOnly session-cookie protection or move the session token into browser storage to work around blocked cookies.
+
+## Supabase project and schema
+
+The website store uses the configured Supabase project and a private server-only API credential. Keep the existing schema and encryption seed intact.
 
 The following migrations are already applied:
 
@@ -23,86 +60,63 @@ The following migrations are already applied:
 - `atomic_web_session_creation`
 - `atomic_web_user_updates`
 
-The schema contains `hsocrack_web_users`, `hsocrack_web_sessions`, and `hsocrack_web_access_bans`. All three tables have Row Level Security enabled; `anon` and `authenticated` have no table access. The server adapter uses a private Supabase API credential. User data remains ML-KEM-768 hybrid-encrypted before it reaches Postgres, while session tokens and IP/device identifiers are stored only as SHA-256 digests.
+The schema contains `hsocrack_web_users`, `hsocrack_web_sessions`, and `hsocrack_web_access_bans`. All three tables have Row Level Security enabled; `anon` and `authenticated` have no table access. User data remains ML-KEM-768 hybrid-encrypted before it reaches Postgres, while session tokens and IP/device identifiers are stored only as SHA-256 digests.
 
-## Vercel project configuration
-
-Connect repository `palabok13418/HSoCrack` with:
-
-- Production branch: `main`
-- Root directory: repository root (`.`)
-- Framework preset: Other
-- Node.js runtime: `26.x` (Vercel currently supports 26.x, 24.x, and 22.x)
-- Function region: `sfo1`, close to the Supabase `us-west-1` database region
-- Install command: `npm install --omit=optional --omit=dev --ignore-scripts --no-audit --no-fund --progress=false`
-- Build command: `npm run build` (prepares CDN-hosted website assets in `public/`)
-- Output directory: leave unset; Vercel serves the generated `public/` folder alongside the API functions
-
-The website is built as a small Node.js API layer plus CDN-hosted static files:
-
-- `npm run build` runs `scripts/prepare-vercel-public.mjs`, copying `assets/web/**` and `assets/activity/**` into Vercel's `public/**` directory.
-- The build copies `assets/web/**` and `assets/activity/**` and publishes the local `public/icons/**` interface icons. It deliberately does **not** create `public/favicon.svg` or `public/favicon.ico`.
-- The homepage requests `/favicon.svg`, which is handled dynamically by the Node.js function. The function calls Discord's `GET /api/v10/applications/@me` endpoint using the server-only bot token, then proxies the original Discord application icon bytes from Discord's CDN with their original image MIME type. It does not redraw, wrap, or generate an alternate icon, and no placeholder is substituted if the application has no icon or Discord cannot be reached.
-- Vercel serves the other files found in `public/**` from its static delivery layer before applying the catch-all rewrite. Because no static favicon file is published, `/favicon.svg` reaches the dynamic function instead of being shadowed by a stale build asset.
-- The explicit root and `/auth/discord` routes remain so the homepage and OAuth start path resolve predictably.
-
-Vercel's install command is `npm install --omit=optional --omit=dev --ignore-scripts --no-audit --no-fund --progress=false`. The normal website runtime dependency is `@noble/post-quantum`; Discord, audio, media, and provider packages are optional dependencies used by the persistent bot host. The bot host's normal `npm install` still installs optional dependencies by default and runs the existing postinstall step. Vercel does not need the bot's FFmpeg, Opus, voice, YouTube, Spotify, text-to-speech, or Discord client packages to render the member website.
+Do not reset or recreate the database during this frontend migration. Keep the exact existing `WEB_POST_QUANTUM_ENCRYPTION_SEED`; rotating it casually can make existing encrypted account payloads unreadable.
 
 ## Vercel environment variables
 
-Add these in Vercel Project Settings → Environment Variables. Keep secrets scoped to Production and Preview only where appropriate; never commit them or expose them to browser code.
+Keep the existing server-only variables configured in Vercel. Never commit them or expose them to browser code.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `SUPABASE_URL` | Yes | `https://xwtosaszqnluzvbcxfwk.supabase.co` |
-| `SUPABASE_SECRET_KEY` | Yes | Preferred modern server-only `sb_secret_...` key. Do not use a publishable/anon key. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Alternative | Legacy JWT service_role key; use only if you are not using `SUPABASE_SECRET_KEY`. |
-| `WEB_POST_QUANTUM_ENCRYPTION_SEED` | Yes | The exact existing 64-byte (128 hex-character) seed used by the web account encryption. Never rotate it casually. |
-| `DISCORD_OAUTH_CLIENT_SECRET` | Yes | Discord application OAuth client secret. |
-| `DISCORD_TOKEN` | Yes | Bot token used server-side for guild membership/role verification. |
-| `DISCORD_GUILD_ID` | Yes | The HSoCrack server ID. |
-| `WEB_DISCORD_REDIRECT_URI` | Yes | Exact production callback URI shown below; must also be registered in Discord Developer Portal. |
-| `WEB_ALLOWED_DISCORD_USER_IDS` | Recommended | Comma-separated immutable Discord user IDs for initial enrollment. |
-| `WEB_ALLOWED_DISCORD_USERNAMES` | Legacy fallback | Use only during migration if immutable IDs are not yet configured. |
-| `WEB_ACCESS_ROLE_ID` | Optional | Defaults to `1585749786731225138`. |
-| `WEB_TRUST_PROXY` | Yes | Set to `true` for Vercel's forwarded client IP handling. |
-| `WEB_CREDENTIAL_ENCRYPTION_KEY` | Optional | Required only to store encrypted Jupiter credentials; otherwise that feature remains disabled. |
-| `WEB_OWNER_DISCORD_USERNAME` / `WEB_OWNER_EMAIL_OVERRIDE` | Optional | Owner-only email override; keep private and verify the email before enabling it. |
-| `WEB_APPROVED_GREETING_NAMES` | Optional | Private JSON mapping of approved Discord usernames to dashboard greeting names. |
-| `MUS_API_BASE_URL` | Optional | Mus-API base URL for Activity artwork integrations. |
+| `SUPABASE_URL` | Yes | The active Supabase project URL |
+| `SUPABASE_SECRET_KEY` | Yes | Preferred server-only `sb_secret_...` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Alternative | Legacy JWT service_role key if the modern secret key is not used |
+| `WEB_POST_QUANTUM_ENCRYPTION_SEED` | Yes | Exact existing 64-byte / 128-hex-character seed |
+| `DISCORD_OAUTH_CLIENT_SECRET` | Yes | Discord OAuth client secret |
+| `DISCORD_TOKEN` | Yes | Bot token used server-side for guild membership/role verification |
+| `DISCORD_GUILD_ID` | Yes | HSoCrack server ID |
+| `WEB_DISCORD_REDIRECT_URI` | Yes | `https://hsocrack.vercel.app`; keep exact callback registered in Discord |
+| `WEB_FRONTEND_URL` | Yes | GitHub Pages site URL shown above |
+| `WEB_FRONTEND_ORIGINS` | Yes | GitHub Pages origin shown above; comma-separated HTTPS origins if additional sites are intentionally allowed |
+| `WEB_ALLOWED_DISCORD_USER_IDS` | Recommended | Comma-separated immutable Discord user IDs for initial enrollment |
+| `WEB_ALLOWED_DISCORD_USERNAMES` | Legacy fallback | Use only while migrating to immutable IDs |
+| `WEB_ACCESS_ROLE_ID` | Optional | Defaults to `1585749786731225138` |
+| `WEB_TRUST_PROXY` | Yes | Set to `true` for Vercel forwarded client IP handling |
+| `WEB_CREDENTIAL_ENCRYPTION_KEY` | Optional | Required only for encrypted Jupiter credentials |
+| `WEB_OWNER_DISCORD_USERNAME` / `WEB_OWNER_EMAIL_OVERRIDE` | Optional | Owner-only email override; keep private and verify before enabling |
+| `WEB_APPROVED_GREETING_NAMES` | Optional | Private JSON mapping of approved Discord usernames to dashboard greeting names |
+| `MUS_API_BASE_URL` | Optional | Mus-API base URL for Activity artwork integrations |
 
-Use the modern Supabase `SUPABASE_SECRET_KEY` where possible. It is not a JWT; the adapter sends it via the `apikey` header and deliberately does not add a JWT Bearer header. The legacy `SUPABASE_SERVICE_ROLE_KEY` is still supported with its normal Bearer header. Both are server-only credentials that bypass RLS; never prefix either with `NEXT_PUBLIC_`, add them to client JavaScript, or commit them to Git.
+The `SUPABASE_SECRET_KEY`, legacy service role key, Discord OAuth client secret, Discord bot token, encryption seed, and owner email override are server-only credentials. Never add them to GitHub Pages build variables, browser JavaScript, or source control. A Supabase publishable/anon key is not sufficient for the private account adapter.
 
-The Supabase project URL can be configured automatically, but the Supabase secret key, Discord OAuth client secret, Discord bot token, guild ID, and encryption seed must be entered privately in Vercel. Do not paste those secrets into chat or source control. A publishable/anon key is not sufficient for this private adapter.
+## Discord OAuth and sessions
 
-## Discord OAuth callback
+The OAuth flow starts at `https://hsocrack.vercel.app/auth/discord`. Discord returns to the existing registered callback `https://hsocrack.vercel.app`. After a successful authorization and member/role check, Vercel creates the HttpOnly session and redirects the browser to the GitHub Pages dashboard.
 
-The new Vercel project name is `hsocrack`; its expected default production URL is:
+The Pages dashboard requests `/api/session` to confirm the active session and populate the existing dashboard shell. Subsequent browser API calls use the Vercel origin with credentialed CORS. API writes and logout continue to enforce the configured front-end origin; do not change these to wildcard CORS or wildcard origins.
 
-```text
-https://hsocrack.vercel.app
-```
+For browser environments that block third-party cookies, the Pages-to-Vercel session may not persist. Use a same-site custom-domain arrangement before treating cross-browser sign-in as fully production-ready. The original Vercel-rendered root remains available as a rollback path until the Pages frontend has been tested.
 
-Set `WEB_DISCORD_REDIRECT_URI=https://hsocrack.vercel.app` and add that exact URI under Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. Keep the old Cloudflare callback registered only during cutover/rollback; remove it after the Vercel site and OAuth flow are verified.
+## Important backend boundaries
 
-The app keeps the dynamic `/auth/discord` route, one-time `state`, and PKCE challenge. Do not replace this with a static authorization URL.
+- The website API continues to use Node.js Functions and the private Supabase store on Vercel.
+- The Discord bot remains a separate persistent Node.js runtime. Never run the bot inside a serverless request.
+- The Activity playback reader currently reads the bot's `STATE_FILE` from its local filesystem. Vercel cannot see the bot host's local playback file; live Activity playback still needs an authenticated shared playback-state bridge from the bot host.
+- Jupiter headless-browser automation still needs a Vercel-compatible browser adapter before the live check feature can be treated as enabled.
+- Short-lived throttling, member-verification caches, and Activity session/media tickets are currently held in function memory and are not globally shared across scaled instances.
 
-## Important serverless boundaries
+## Migration verification
 
-If Supabase configuration is missing or a connection check fails, the Vercel handler still serves the public page in read-only mode. It disables Discord OAuth until the durable store is healthy; account/session writes remain fail-closed. This lets the site render without pretending that login persistence is working. A few non-durable caches in `src/web/server.js` still live in function memory: failed-login throttling, API rate-limit counters, Discord guild-member cache, and temporary Discord Activity session/media tickets. Those caches are not shared across independently scaled Vercel instances. Before treating their limits or Activity tickets as globally authoritative, move those short-lived records into Supabase-backed atomic operations or another shared store.
+1. Confirm the GitHub Pages workflow completes and `https://palabok13418.github.io/HSoCrack/` serves the static login page and assets.
+2. Confirm Vercel Production has `WEB_FRONTEND_URL` and `WEB_FRONTEND_ORIGINS` set to the exact values above.
+3. Check `https://hsocrack.vercel.app/healthz` returns the website API health response.
+4. Confirm an unauthenticated Pages visit displays the Discord sign-in button.
+5. Complete Discord OAuth and confirm the browser returns to `/HSoCrack/dashboard.html`.
+6. Verify the dashboard loads the member profile using `GET /api/session`, including avatar, account identity, email status, and Jupiter connection state.
+7. Test grades read/write, Jupiter connection/check, avatar, logout, and role-revocation behavior from the Pages origin.
+8. Test sign-in with third-party cookies blocked. If the session does not persist, configure the same-site custom-domain arrangement before retiring the Vercel-rendered fallback.
+9. Verify the separate bot host remains healthy and its voice connection is unaffected.
 
-The Discord Activity playback reader also currently reads `STATE_FILE` from the local filesystem. Since the bot and Vercel website now run on separate hosts, Vercel cannot see the bot host's local playback file. The normal member website and account sign-in can run on Vercel, but live Activity playback needs a shared authenticated playback-state endpoint or storage bridge from the bot host. Jupiter headless-browser automation likewise needs a Vercel-compatible browser adapter before its live check feature can be considered enabled.
-
-## Cutover and verification checklist
-
-1. Confirm the existing Supabase project remains `ACTIVE_HEALTHY` and keep all three applied migrations and their RLS policies intact.
-2. Connect `palabok13418/HSoCrack` to the Vercel project on `main`; ensure the root directory is `.`.
-3. Set the private Vercel environment values above, especially the existing encryption seed and server-only Supabase secret key.
-4. Register `https://hsocrack.vercel.app` in Discord OAuth2 Redirects.
-5. Deploy and confirm the root login page returns HTTP 200.
-6. Test Discord OAuth, approved-member/role verification, account persistence, session persistence across multiple requests, logout, and access-ban behavior.
-7. Test key website assets (including the background bundle and Frutiger icon pack) and the dashboard APIs.
-8. Confirm Vercel Function logs do not expose credentials and that the function stays within the bundle and execution limits.
-9. Only after successful Vercel verification should the old Cloudflare website route be retired.
-
-The existing Supabase project is reused without destructive changes. This deployment does not move or stop the separate Discord voice bot.
+Do not retire the Vercel website fallback or its existing static assets until the Pages frontend and backend API have been verified end to end.

@@ -119,6 +119,54 @@ test('serves the web health endpoint and member space page', async (context) => 
 });
 
 
+test('allows credentialed Pages API requests only from the configured frontend origin', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-pages-cors-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const server = createWebServer({
+    store,
+    env: {
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+    },
+  });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const allowedOrigin = 'https://palabok13418.github.io';
+  const preflight = await fetch(baseUrl + '/api/session', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: allowedOrigin,
+      'Access-Control-Request-Method': 'GET',
+      'Access-Control-Request-Headers': 'accept',
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), allowedOrigin);
+  assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true');
+  assert.equal(preflight.headers.get('cross-origin-resource-policy'), 'cross-origin');
+
+  const session = await fetch(baseUrl + '/api/session', {
+    headers: { Origin: allowedOrigin, Accept: 'application/json' },
+  });
+  assert.equal(session.status, 401);
+  assert.equal(session.headers.get('access-control-allow-origin'), allowedOrigin);
+  assert.deepEqual(await session.json(), { ok: false, error: 'UNAUTHORIZED' });
+
+  const untrustedPreflight = await fetch(baseUrl + '/api/session', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://example.invalid',
+      'Access-Control-Request-Method': 'GET',
+    },
+  });
+  assert.equal(untrustedPreflight.status, 403);
+  assert.equal(untrustedPreflight.headers.get('access-control-allow-origin'), null);
+});
+
+
 test('serves the original HSoCrack Discord application icon bytes as the site favicon', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-favicon-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));

@@ -1,28 +1,20 @@
-# Sample workflow for building and deploying a Jekyll site to GitHub Pages
-name: Deploy Jekyll with GitHub Pages dependencies preinstalled
+name: Deploy HSoCrack frontend to GitHub Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  # Build job
   build:
     runs-on: ubuntu-latest
     steps:
@@ -30,18 +22,26 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: main
-      - name: Setup Pages
+          persist-credentials: false
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Build with Jekyll
-        uses: actions/jekyll-build-pages@v1
-        with:
-          source: ./
-          destination: ./_site
-      - name: Setup Node.js for icons-d2 assets
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build supplied background effects for GitHub Pages
+
+      - name: Install web-only build dependency
+        run: npm install --omit=optional --omit=dev --ignore-scripts --no-audit --no-fund --progress=false
+
+      - name: Generate static Pages frontend
+        run: node scripts/prepare-github-pages.mjs
+        env:
+          HSO_API_ORIGIN: https://hsocrack.vercel.app
+          PAGES_BASE_PATH: /HSoCrack
+
+      - name: Build supplied ReactBits background effects
         shell: bash
         run: |
           set -euo pipefail
@@ -60,8 +60,9 @@ jobs:
           mkdir -p "$out_dir"
           NODE_PATH="$build_dir/node_modules" "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir="$out_dir" --entry-names=backgrounds.bundle
           mkdir -p "_site/assets/web"
-          sudo install -m 0644 "$out_dir/backgrounds.bundle.js" "_site/assets/web/backgrounds.bundle.js"
-          sudo install -m 0644 "$out_dir/backgrounds.bundle.css" "_site/assets/web/backgrounds.bundle.css"
+          install -m 0644 "$out_dir/backgrounds.bundle.js" "_site/assets/web/backgrounds.bundle.js"
+          install -m 0644 "$out_dir/backgrounds.bundle.css" "_site/assets/web/backgrounds.bundle.css"
+
       - name: Copy icons-d2 SVGs into the Pages artifact
         shell: bash
         run: |
@@ -69,18 +70,18 @@ jobs:
           npm pack @icons-d2/svg@0.1.0 --silent --pack-destination "$RUNNER_TEMP"
           tarball="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'icons-d2-svg-*.tgz' -print -quit)"
           test -n "$tarball"
-          mkdir -p "$RUNNER_TEMP/icons-d2"
-          sudo mkdir -p "_site/icons"
+          mkdir -p "$RUNNER_TEMP/icons-d2" "_site/icons"
           tar -xzf "$tarball" -C "$RUNNER_TEMP/icons-d2" --strip-components=1
           for icon in settings-linear.svg user-circle-linear.svg link-linear.svg close-circle-linear.svg letter-linear.svg check-circle-linear.svg lock-password-linear.svg key-linear.svg shield-check-linear.svg logout-2-linear.svg; do
             test -f "$RUNNER_TEMP/icons-d2/svg/$icon"
-            sudo install -m 0644 "$RUNNER_TEMP/icons-d2/svg/$icon" "_site/icons/$icon"
+            install -m 0644 "$RUNNER_TEMP/icons-d2/svg/$icon" "_site/icons/$icon"
           done
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
 
-  # Deployment job
   deploy:
     environment:
       name: github-pages

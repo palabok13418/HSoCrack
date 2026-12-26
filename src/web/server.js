@@ -68,7 +68,7 @@ function parseCookies(header = '') {
 
 function cookie(name, value, maxAge) {
   return name + '=' + encodeURIComponent(value) +
-    '; Path=/; Max-Age=' + maxAge + '; HttpOnly; Secure; SameSite=Lax';
+    '; Path=/; Max-Age=' + maxAge + '; HttpOnly; Secure; SameSite=None';
 }
 
 function clearCookie(name) {
@@ -155,7 +155,7 @@ function accessBanKeys(request, trustProxy = false, cloudflareProxySecret = '') 
   };
 }
 
-function sameOriginRequest(request) {
+function sameOriginRequest(request, allowedOrigins = new Set()) {
   const fetchSite = String(request.headers['sec-fetch-site'] || '').trim().toLowerCase();
   const originHeader = String(request.headers.origin || '').trim();
   if (!originHeader) return fetchSite === 'same-origin';
@@ -171,14 +171,14 @@ function sameOriginRequest(request) {
       ? forwardedProtocol
       : request.socket?.encrypted ? 'https' : 'http';
     if (!requestHost || !['http', 'https'].includes(requestProtocol)) return false;
-    return suppliedOrigin.origin === requestProtocol + '://' + requestHost;
+    return suppliedOrigin.origin === requestProtocol + '://' + requestHost || allowedOrigins.has(suppliedOrigin.origin);
   } catch {
     return false;
   }
 }
 
-function sameOriginLogoutRequest(request) {
-  return sameOriginRequest(request);
+function sameOriginLogoutRequest(request, allowedOrigins) {
+  return sameOriginRequest(request, allowedOrigins);
 }
 
 function escapeHtml(value) {
@@ -260,9 +260,29 @@ function authConfiguration(env) {
   const usernames = allowedUsernames(env);
   const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
+  const frontendOrigins = new Set(String(env.WEB_FRONTEND_ORIGINS || '')
+    .split(',').map((value) => value.trim()).filter(Boolean).map((value) => {
+      const parsed = new URL(value);
+      if (parsed.protocol !== 'https:' || parsed.origin !== value || parsed.username || parsed.password) {
+        throw new Error('WEB_FRONTEND_ORIGINS must contain HTTPS origins only, without paths or credentials.');
+      }
+      return parsed.origin;
+    }));
+  const frontendUrl = String(env.WEB_FRONTEND_URL || '').trim();
+  if (frontendUrl) {
+    let parsedFrontend;
+    try { parsedFrontend = new URL(frontendUrl); } catch {
+      throw new Error('WEB_FRONTEND_URL must be a valid HTTPS URL.');
+    }
+    if (parsedFrontend.protocol !== 'https:' || parsedFrontend.username || parsedFrontend.password ||
+        parsedFrontend.search || parsedFrontend.hash) {
+      throw new Error('WEB_FRONTEND_URL must be an HTTPS URL without credentials, query, or fragment.');
+    }
+    frontendOrigins.add(parsedFrontend.origin);
+  }
   return {
     clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
-    cloudflareProxySecret, usernames, userIds, greetingNames,
+    cloudflareProxySecret, usernames, userIds, greetingNames, frontendOrigins, frontendUrl,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
@@ -606,7 +626,7 @@ function sendHtml(response, status, markup, headers = {}) {
   response.end(markup);
 }
 
-function page(user, canLogin = true, message = '') {
+export function page(user, canLogin = true, message = '') {
   const statusMessage = String(message || '').trim();
   const statusMarkup = canLogin && statusMessage
     ? '<p class="login-status" role="status">' + escapeHtml(statusMessage) + '</p>'
@@ -759,7 +779,7 @@ body[data-hso-theme="material-3-glass"] .customization-theme-choice[aria-pressed
 @media(prefers-reduced-motion:reduce){body[data-hso-theme="material-3-glass"] button,body[data-hso-theme="material-3-glass"] a{transition:none!important}body[data-hso-theme="material-3-glass"] button:active,body[data-hso-theme="material-3-glass"] a:active{transform:none}}
 `;
 
-function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
+export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
   const displayName = escapeHtml(user.globalName || user.username || 'Member');
   const greetingName = escapeHtml(approvedName || 'Member');
   const username = escapeHtml(user.username || '');
@@ -820,14 +840,14 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '<canvas id="heatwave-canvas" aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
-    '<div class="dashboard-brand"><span class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></div>' +
+    '<div class="dashboard-brand"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></div>' +
     '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
     '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
-    (user.avatarUrl ? '<img class="dashboard-account-avatar" src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
-      '<span class="dashboard-account-avatar dashboard-account-avatar-fallback">' + escapeHtml(String(user.username || 'U').slice(0, 1).toUpperCase()) + '</span>') +
+    (user.avatarUrl ? '<img id="dashboard-account-avatar" class="dashboard-account-avatar" src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
+      '<span id="dashboard-account-avatar" class="dashboard-account-avatar dashboard-account-avatar-fallback">' + escapeHtml(String(user.username || 'U').slice(0, 1).toUpperCase()) + '</span>') +
     '</button>' +
     '<div class="dashboard-account-details" id="dashboard-account-details" aria-hidden="true">' +
-    '<div class="dashboard-account-menu-header"><div class="dashboard-account-menu-identity"><strong class="dashboard-account-name">' + displayName + '</strong><span class="dashboard-account-username">@' + username + '</span></div>' +
+    '<div class="dashboard-account-menu-header"><div class="dashboard-account-menu-identity"><strong id="dashboard-account-name" class="dashboard-account-name">' + displayName + '</strong><span id="dashboard-account-username" class="dashboard-account-username">@' + username + '</span></div>' +
     '<button class="account-settings-trigger" id="manage-account-trigger" type="button" aria-label="Manage account settings" title="Manage account settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="manage-account-overlay"><img src="icons/settings-linear.svg" alt="" aria-hidden="true"></button></div>' +
     '<div class="dashboard-account-divider" aria-hidden="true"></div>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><img src="icons/logout-2-linear.svg" alt="" aria-hidden="true"><span>Log out</span></button></form>' +
@@ -861,9 +881,9 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
     '</nav><div class="account-modal-content">' +
     '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
     '<h3 class="account-section-heading">Account Details</h3><p class="account-section-description">Your Discord identity and the sign-in security options available to this account.</p>' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/user-circle-linear.svg" alt="">Discord account</h4><p class="account-detail-value">' + displayName + '</p><p class="account-detail-note">@' + username + '</p></div>' +
+    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/user-circle-linear.svg" alt="">Discord account</h4><p id="hso-account-discord-name" class="account-detail-value">' + displayName + '</p><p id="hso-account-discord-username" class="account-detail-note">@' + username + '</p></div>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/letter-linear.svg" alt="">Email</h4>' +
-    (accountEmail ? '<p class="account-detail-value">' + accountEmail + '</p>' + (emailVerified ? '<span class="account-detail-status"><img src="icons/check-circle-linear.svg" alt="">Verified by Discord</span>' : '') + '<p class="account-detail-note">Email address associated with this account.</p>' : '<p class="account-detail-value">No email available from Discord</p><p class="account-detail-note">Discord did not return an email address for this account.</p>') +
+    (accountEmail ? '<p id="hso-account-email" class="account-detail-value">' + accountEmail + '</p>' + '<span id="hso-account-email-verified" class="account-detail-status"' + (emailVerified ? '' : ' hidden') + '><img src="icons/check-circle-linear.svg" alt="">Verified by Discord</span>' + '<p id="hso-account-email-note" class="account-detail-note">Email address associated with this account.</p>' : '<p id="hso-account-email" class="account-detail-value">No email available from Discord</p><span id="hso-account-email-verified" class="account-detail-status" hidden><img src="icons/check-circle-linear.svg" alt="">Verified by Discord</span><p id="hso-account-email-note" class="account-detail-note">Discord did not return an email address for this account.</p>') +
     '</div>' +
     '<div class="account-security-grid">' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/lock-password-linear.svg" alt="">Password</h4><p class="account-detail-note">Password sign-in is not available yet. Discord remains your active sign-in method.</p><span class="account-feature-status">Not available yet</span></div>' +
@@ -1471,6 +1491,27 @@ export function createWebServer({
       return;
     }
     const pathname = requestUrl.pathname;
+    const requestOrigin = String(request.headers.origin || '').trim();
+    const allowFrontendOrigin = Boolean(requestOrigin && config.frontendOrigins.has(requestOrigin));
+    if (allowFrontendOrigin) {
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      response.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      response.setHeader('Access-Control-Allow-Credentials', 'true');
+      response.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, DELETE, OPTIONS');
+      response.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+      response.setHeader('Access-Control-Max-Age', '600');
+      response.setHeader('Vary', 'Origin');
+    }
+    if (request.method === 'OPTIONS') {
+      if (!allowFrontendOrigin) {
+        response.writeHead(403, { 'Cache-Control': 'no-store' });
+        response.end();
+        return;
+      }
+      response.writeHead(204, { 'Cache-Control': 'no-store' });
+      response.end();
+      return;
+    }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
 
     if (pathname === '/healthz') {
@@ -1489,7 +1530,8 @@ export function createWebServer({
       const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
       const sessionUser = await currentUser(request);
       if (!sessionUser && await store.isAccessBanned(accessKeys)) {
-        sendHtml(response, 403, page(null, config.ready,
+        if (pathname.startsWith('/api/')) sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
+        else sendHtml(response, 403, page(null, config.ready,
           'Access from this browser or network is blocked. Approved members can verify their Discord access below.'));
         return;
       }
@@ -1514,6 +1556,33 @@ export function createWebServer({
           return;
         }
       }
+    }
+
+    if (pathname === '/api/session') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      const jupiterStatus = await getJupiterAutomation().status(user.discordId);
+      sendJson(response, 200, {
+        ok: true,
+        user: {
+          globalName: String(user.globalName || user.username || 'Member'),
+          username: String(user.username || ''),
+          email: String(user.email || ''),
+          emailVerified: Boolean(user.emailVerified && user.email),
+          avatarUrl: String(user.avatarUrl || ''),
+        },
+        approvedName: config.greetingNames.get(normalizeUsername(user.username)) || 'Member',
+        jupiterStatus: { connected: Boolean(jupiterStatus?.connected) },
+        appIconUrl: '/favicon.svg',
+      });
+      return;
     }
 
     if (pathname === '/api/account/avatar') {
@@ -1621,7 +1690,7 @@ export function createWebServer({
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT, DELETE' });
         return;
       }
-      if (!sameOriginRequest(request)) {
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
@@ -1687,7 +1756,7 @@ export function createWebServer({
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
         return;
       }
-      if (!sameOriginRequest(request)) {
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
@@ -1728,7 +1797,7 @@ export function createWebServer({
       }
       if (request.method === 'PUT') {
         const rateKey = 'grades:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
-        if (!sameOriginRequest(request)) {
+        if (!sameOriginRequest(request, config.frontendOrigins)) {
           sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
           return;
         }
@@ -1882,7 +1951,7 @@ export function createWebServer({
     }
 
     if (pathname === '/api/activity/token' && request.method === 'POST') {
-      if (!sameOriginRequest(request)) {
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
@@ -2720,7 +2789,7 @@ export function createWebServer({
         const sessionToken = randomBytes(32).toString('base64url');
         await store.createSession(sessionToken, user.discordId);
         response.writeHead(302, {
-          Location: '/',
+          Location: config.frontendUrl ? new URL('dashboard.html', config.frontendUrl).href : '/',
           'Cache-Control': 'no-store',
           'Set-Cookie': [
             cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
@@ -2743,7 +2812,7 @@ export function createWebServer({
         response.end('Method not allowed');
         return;
       }
-      if (!sameOriginLogoutRequest(request)) {
+      if (!sameOriginLogoutRequest(request, config.frontendOrigins)) {
         logger.warn?.('[web] Rejected a cross-origin logout request.');
         response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end('Forbidden');
@@ -2752,7 +2821,7 @@ export function createWebServer({
       const cookies = parseCookies(request.headers.cookie);
       await store.deleteSession(cookies[SESSION_COOKIE]);
       response.writeHead(303, {
-        Location: '/',
+        Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
         'Set-Cookie': clearCookie(SESSION_COOKIE),
       });
@@ -2766,7 +2835,7 @@ export function createWebServer({
         response.end('Method not allowed');
         return;
       }
-      if (!sameOriginLogoutRequest(request)) {
+      if (!sameOriginLogoutRequest(request, config.frontendOrigins)) {
         logger.warn?.('[web] Rejected a cross-origin all-session revocation request.');
         response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end('Forbidden');
@@ -2775,7 +2844,7 @@ export function createWebServer({
       const user = await currentUser(request);
       if (user) store.revokeSessions?.(user.discordId);
       response.writeHead(303, {
-        Location: '/',
+        Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
         'Set-Cookie': clearCookie(SESSION_COOKIE),
       });
