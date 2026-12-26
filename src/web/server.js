@@ -9,7 +9,6 @@ import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
-import { SupabaseWebStore } from './supabase-web-store.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
 import {
   buildDashboardGreeting,
@@ -35,7 +34,7 @@ const WEB_STORE_PQ_FORMAT = 'hsocrack-post-quantum-web-store-v2';
 const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
-const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.onrender.com'; // Local/test fallback; Render supplies RENDER_EXTERNAL_URL.
+const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.palabokmagtiis.workers.dev';
 const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
 const DEFAULT_DEPLEXO_PUBLIC_ORIGIN = 'https://hsocrack.de.deplexo.com';
 const JUPITER_ICON_SOURCE = 'https://login.jupitered.com/media/icon_jupiter_32.png';
@@ -95,7 +94,7 @@ function trustedCloudflarePublicOrigin(request, expectedSecret) {
     // Discord requires the redirect_uri used in the token exchange to exactly
     // match the URI used to start authorization. The configured callback is the
     // Workers.dev root including its trailing slash.
-    return parsed.origin + '/';
+    return parsed.origin;
   } catch {
     return '';
   }
@@ -239,18 +238,18 @@ function allowedDiscordUserIds(env) {
 function authConfiguration(env) {
   const clientId = '1582977609359294616';
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || '').trim();
-  const redirectUri = String(env.WEB_DISCORD_REDIRECT_URI || env.RENDER_EXTERNAL_URL || DEFAULT_DISCORD_REDIRECT_URI).trim();
+  const redirectUri = String(env.WEB_DISCORD_REDIRECT_URI || DEFAULT_DISCORD_REDIRECT_URI).trim();
   let parsedRedirect;
   try {
     parsedRedirect = new URL(redirectUri);
   } catch {
-    throw new Error('WEB_DISCORD_REDIRECT_URI or RENDER_EXTERNAL_URL must be a valid HTTPS URL.');
+    throw new Error('WEB_DISCORD_REDIRECT_URI must be a valid HTTPS URL.');
   }
   if (parsedRedirect.protocol !== 'https:' || !parsedRedirect.hostname ||
       parsedRedirect.username || parsedRedirect.password ||
       parsedRedirect.search || parsedRedirect.hash ||
       !['/', '/auth/discord/callback'].includes(parsedRedirect.pathname)) {
-    throw new Error('WEB_DISCORD_REDIRECT_URI or RENDER_EXTERNAL_URL must use HTTPS and a supported callback path.');
+    throw new Error('WEB_DISCORD_REDIRECT_URI must use HTTPS and a supported callback path.');
   }
   const guildId = String(env.DISCORD_GUILD_ID || '').trim();
   const botToken = String(env.DISCORD_TOKEN || '').trim();
@@ -2777,21 +2776,44 @@ export function createWebServer({
   return server;
 }
 
-export async function createSupabaseWebServer(options = {}) {
-  const env = options.env || process.env;
-  const store = await SupabaseWebStore.create({
-    url: env.SUPABASE_URL,
-    serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
-    postQuantumSeed: env.WEB_POST_QUANTUM_ENCRYPTION_SEED,
-    fetchImpl: options.fetchImpl || fetch,
-  });
-  try {
-    await store.removeExpiredSessions();
-    return createWebServer({ ...options, store });
-  } catch (error) {
-    store.destroy();
-    throw error;
+function createCloudflareWebStore(namespace) {
+  if (!namespace || typeof namespace.idFromName !== 'function' || typeof namespace.get !== 'function') {
+    throw new Error('WEB_STORE Durable Object binding is required.');
   }
+  const id = namespace.idFromName('hsocrack-primary-web-store-v1');
+  const stub = namespace.get(id);
+  const methods = [
+    'getUser',
+    'saveUser',
+    'createSession',
+    'getUserForSession',
+    'deleteSession',
+    'revokeSessions',
+    'isAccessBanned',
+    'addAccessBan',
+    'getAccessBanCounts',
+    'removeExpiredSessions',
+  ];
+  const store = Object.fromEntries(methods.map((name) => [
+    name,
+    (...args) => {
+      if (typeof stub[name] !== 'function') {
+        throw new Error('The HSoCrack Durable Object is missing the ' + name + ' operation.');
+      }
+      return stub[name](...args);
+    },
+  ]));
+  // The Durable Object owns its encryption key in its own isolate. Closing an
+  // HTTP adapter must not destroy the shared store or clear its in-memory key.
+  store.destroy = () => {};
+  return store;
+}
+
+export async function createCloudflareWebServer(options = {}) {
+  const env = options.env || process.env;
+  const store = createCloudflareWebStore(env.WEB_STORE);
+  await store.removeExpiredSessions();
+  return createWebServer({ ...options, store });
 }
 
 export async function startWebServer({

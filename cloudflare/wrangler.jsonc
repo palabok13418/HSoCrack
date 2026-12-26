@@ -19,13 +19,12 @@
     "MAX_QUEUE_LENGTH": "100",
     "NODE_ENV": "production",
     "STATE_FILE": "./data/state.json",
-    "SUPABASE_URL": "https://xwtosaszqnluzvbcxfwk.supabase.co",
     "TTS_ENABLED": "true",
     "VOICE_COMMANDS_ENABLED": "true",
     "VOSK_MODEL_PATH": "./models/vosk-model-small-en-us-0.15-onnx-int8",
     "WEB_ALLOWED_DISCORD_USERNAMES": "palabok13418,santino09434,kenny95e,mood1030",
     "WEB_APP_DATA_FILE": "./data/webapp.json",
-    "WEB_DISCORD_REDIRECT_URI": "https://hsocrack.palabokmagtiis.workers.dev/"
+    "WEB_DISCORD_REDIRECT_URI": "https://hsocrack.palabokmagtiis.workers.dev"
   },
   "assets": {
     "directory": "./public",
@@ -40,5 +39,21 @@
   },
   "alias": {
     "@noble/post-quantum/ml-kem.js": "./node_modules/@noble/post-quantum/ml-kem.js"
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "WEB_STORE",
+        "class_name": "HSoCrackWebStore"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-web-store",
+      "new_sqlite_classes": [
+        "HSoCrackWebStore"
+      ]
+    }
+  ]
 }

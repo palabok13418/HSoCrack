@@ -1,89 +1,89 @@
-# HSoCrack on Cloudflare Workers
+# HSoCrack on Cloudflare Free
 
-Cloudflare Workers hosts the complete HSoCrack web application's HTTP routes, Discord OAuth flow, dashboard, and APIs directly. The Worker runs the existing Node HTTP application through Cloudflare's `cloudflare:node` HTTP server adapter; it does **not** forward requests to Render or another web backend.
+The HSoCrack member website, Discord OAuth flow, dashboard APIs, static assets, and encrypted account/session store run on Cloudflare:
 
-The Discord music bot remains on the persistent Render service. Render is not the website backend: it runs the bot process and a small `/healthz` endpoint only. Supabase stores web accounts, encrypted account payloads, sessions, and access bans.
+- **Workers** serves the website and HTTP application.
+- **SQLite-backed Durable Objects** persist encrypted member records, hashed sessions, and hashed IP/device access bans.
+- **Workers Static Assets** serves the website and Discord Activity files.
 
-## Cloudflare Workers Build settings
+The web application no longer requires Supabase, D1 database creation, Render, or Deplexo. The primary account store is one named Durable Object; its SQLite database is private to that Durable Object.
 
-Configure the connected Worker in **Cloudflare Dashboard → Workers & Pages → HSoCrack → Settings → Build**:
+## Cloudflare Free setup
+
+The repository's Worker is configured in `wrangler.jsonc` with the `WEB_STORE` Durable Object binding and the `v1-web-store` SQLite-class migration. Wrangler applies the class migration when the Worker is deployed; no database ID needs to be copied into the configuration.
+
+Cloudflare Workers Build settings:
 
 - **Git repository:** `palabok13418/HSoCrack`
 - **Branch:** `main`
 - **Root directory:** `cloudflare`
 - **Build command:** `npm run build:assets`
 - **Deploy command:** `npx wrangler deploy`
-- **Build watch paths / path includes**, when available: `cloudflare/**`, `assets/**`, `src/web/**`, and `src/services/**`
 
-Keep the root directory set to `cloudflare`. This installs the isolated Cloudflare dependencies (Wrangler, React, esbuild, VGPU, icon assets, and the post-quantum crypto library), not the Discord bot's FFmpeg and voice stack. The build bundles the supplied React background effects and stages the website's `assets/` tree and SVG icons into `cloudflare/public/`. That generated directory is a deployment artifact and is not committed.
+The build installs the isolated Cloudflare dependencies and stages the website's assets into `cloudflare/public/`. That generated directory is a deployment artifact and is not committed.
 
-The `cloudflare/wrangler.jsonc` file pins the public Discord OAuth callback to:
+## Discord OAuth
+
+Register this exact redirect URI in Discord Developer Portal → HSoCrack application → OAuth2 → Redirects:
 
 ```text
-https://hsocrack.palabokmagtiis.workers.dev/
+https://hsocrack.palabokmagtiis.workers.dev
 ```
 
-Keep the trailing slash. Register that exact URL in Discord Developer Portal → HSoCrack application → OAuth2 → Redirects. The login route creates one-time state and PKCE values; do not replace it with a static authorization link.
+The authorization request uses the same base values as the supplied link:
 
-The Worker compatibility date is `2026-12-25`. Cloudflare's current Node.js compatibility includes the Node HTTP server APIs and `httpServerHandler` integration used by this app. See the official [Node.js HTTP runtime documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/http/) and [Node.js compatibility documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
+- Client ID: `1582977609359294616`
+- Response type: `code`
+- Redirect URI: `https://hsocrack.palabokmagtiis.workers.dev` (no trailing slash)
+- Scope: `identify email`
 
-## Required Worker variables and secrets
+The site's `/auth/discord` route constructs the authorization URL at login time and adds one-time `state` and PKCE challenge parameters. Keep that route instead of hard-coding the bare authorization URL: the extra parameters protect the login callback against request forgery and code interception.
 
-Add these under **Workers & Pages → HSoCrack → Settings → Variables and Secrets**. Never commit populated secret values.
+## Worker variables and secrets
+
+Set these in **Cloudflare Dashboard → Workers & Pages → HSoCrack → Settings → Variables and Secrets**. Keep secrets as Worker secrets, not in `wrangler.jsonc`.
 
 | Name | Type | Purpose |
 |---|---|---|
-| `SUPABASE_URL` | Variable | The dedicated HSoCrack Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret | Server-only Supabase access for account/session persistence |
-| `WEB_POST_QUANTUM_ENCRYPTION_SEED` | Secret | Existing 64-byte seed (128 hex characters) used to decrypt the existing encrypted member store |
 | `DISCORD_OAUTH_CLIENT_SECRET` | Secret | Discord OAuth authorization-code exchange |
-| `DISCORD_TOKEN` | Secret | Bot-authenticated Discord membership and role checks |
-| `DISCORD_GUILD_ID` | Variable | The HSoCrack Discord server ID |
-| `WEB_ALLOWED_DISCORD_USER_IDS` | Variable | Existing original enrollment allowlist |
+| `DISCORD_TOKEN` | Secret | Server-side Discord guild membership and role checks |
+| `WEB_POST_QUANTUM_ENCRYPTION_SEED` | Secret | Existing 64-byte seed (128 hex characters) used for ML-KEM-768 hybrid account encryption |
+| `DISCORD_GUILD_ID` | Variable | HSoCrack Discord server ID |
+| `WEB_ALLOWED_DISCORD_USER_IDS` | Variable | Immutable Discord user-ID enrollment allowlist |
+| `WEB_ALLOWED_DISCORD_USERNAMES` | Variable | Legacy username allowlist, only while migrating to IDs |
 | `WEB_ACCESS_ROLE_ID` | Variable | Optional; defaults to the configured HSoCrack access role |
 | `WEB_APPROVED_GREETING_NAMES` | Variable | Optional private JSON mapping of Discord usernames to approved greeting names |
 | `WEB_CREDENTIAL_ENCRYPTION_KEY` | Secret | Optional 32-byte Jupiter credential encryption key (64 hex characters or base64) |
 | `WEB_OWNER_DISCORD_USERNAME` | Variable | Optional private owner account selector |
 | `WEB_OWNER_EMAIL_OVERRIDE` | Secret | Optional private verified owner-email override |
 
-`NODE_ENV` and `WEB_DISCORD_REDIRECT_URI` are already set in `cloudflare/wrangler.jsonc`. The Worker internally trusts the Cloudflare-provided client IP after replacing any client-supplied `X-Forwarded-For` header.
+Keep the existing `WEB_POST_QUANTUM_ENCRYPTION_SEED` unchanged. The Durable Object encrypts user payloads with the same ML-KEM-768 hybrid envelope as the previous store. Rotating this seed without a deliberate data re-encryption migration would make old encrypted records unreadable.
 
-**Do not configure `BACKEND_ORIGIN`, `HSOCRACK_PROXY_SECRET`, or `WEB_CLOUDFLARE_PROXY_SECRET` for this deployment.** They belong to the retired reverse-proxy design and are not required by this direct Worker deployment. The Worker no longer returns the “Render backend origin is not configured” error.
+After the new Worker version has been deployed and the login/session flow has been verified, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are no longer used and can be removed from the Worker settings. This repository change does not delete the Supabase project or its data; retain it as a rollback/backup until the new store has been confirmed.
 
-## Supabase
+## Free-plan capacity
 
-Use the existing dedicated HSoCrack Supabase project (not the Mus-API project). Keep `SUPABASE_SERVICE_ROLE_KEY` and `WEB_POST_QUANTUM_ENCRYPTION_SEED` exclusively in Worker secrets. Do not expose either value to browser JavaScript or add them to `vars`.
+Cloudflare currently lists these included allowances for the relevant products:
 
-The existing web-store migrations and encrypted user/session records remain in Supabase. The Worker connects to the project using the server-side service-role key and the existing post-quantum encryption seed; no new database migration is required for this hosting cutover.
+- Workers Free: 100,000 requests per day and 10 ms CPU time per HTTP request.
+- SQLite-backed Durable Objects Free: 100,000 requests per day, 13,000 GB-seconds per day, 5 million SQLite rows read per day, 100,000 rows written per day, and 5 GB stored data per account.
 
-## Render: persistent Discord bot only
+Exceeding a free Durable Object allowance can cause further operations to fail until the daily limit resets at 00:00 UTC. These are account-wide limits shared with other Cloudflare projects, not HSoCrack-only allocations. Review the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) before increasing usage.
 
-Render continues to run one bot instance because the Discord voice connection, FFmpeg, and local bot state require a persistent Node.js process. The Render container now exposes only `/healthz` for service health checks; it no longer serves the member website or handles Discord OAuth.
+## Discord music bot runtime boundary
 
-Keep the existing Render service at one instance and retain its persistent disk for:
+The website migration does not move the existing voice bot into Workers. Discord voice transports audio over UDP, and Cloudflare documents outbound UDP sockets as unsupported in Workers; the Worker TCP socket API is not a replacement for Discord's outbound UDP voice transport. The current bot also depends on a persistent Node.js process, FFmpeg, Opus, and local model/runtime assets. Cloudflare Containers are not included on the Free plan.
 
-- `STATE_FILE=/var/data/state.json`
+Therefore the current `discord.js` / `@discordjs/voice` music playback process cannot be moved to Cloudflare Free without losing voice playback. Do not remove the existing bot runtime until a separate, technically viable replacement is chosen. This Worker continues to host the member website and OAuth flow independently.
 
-The Worker does not read that local file. Do not move the Discord bot into Cloudflare Workers, and do not scale the Render bot service horizontally.
+References: [Discord Voice Connections](https://docs.discord.com/developers/topics/voice-connections), [Cloudflare Workers TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/), [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/).
 
-The Render service only needs the bot variables documented in [RENDER.md](../deploy/RENDER.md). Store the same Discord bot token and guild ID as Worker secrets/variables where the web app requires them.
+## Verify after deployment
 
-## Current runtime boundaries
+1. Open `https://hsocrack.palabokmagtiis.workers.dev/`; the login page should load.
+2. Select **Log In with Discord** and confirm the browser is sent to Discord with the client ID, exact redirect URI, and `identify email` scope above (plus dynamic state and PKCE parameters).
+3. Complete OAuth and confirm the callback returns to the Workers.dev root.
+4. Confirm dashboard access, session persistence across requests, and logout.
+5. Confirm the Durable Object `HSoCrackWebStore` migration is active in the Worker deployment.
 
-- **Jupiter browser automation:** Cloudflare Workers does not run the project's persistent Chromium/Lightpanda browser profile. Jupiter credential storage remains encrypted, but automatic grade checks are reported as unavailable until a dedicated browser runtime is connected.
-- **Discord Activity playback:** the Activity page and static assets are served by Cloudflare. The current now-playing API still reads the bot's local state file, which is not shared with a Worker. Live playback requires the bot to publish snapshots to durable shared storage before it can work correctly across Worker instances.
-- **Per-isolate transient state:** the existing in-memory login throttles, Activity sessions/media tickets, and short-lived caches are isolate-local. They still need a shared Durable Object or database-backed implementation for globally consistent behavior across Worker instances.
-
-These are explicit remaining integration items; they are not reasons to configure a second web backend.
-
-## Verify
-
-After the Worker secrets are configured and the deployment completes:
-
-1. Open `https://hsocrack.palabokmagtiis.workers.dev/`; the HSoCrack login page should be served by the Worker.
-2. Open `/healthz`; expect `{"ok":true,"service":"hsocrack-web"}`.
-3. Complete Discord OAuth and confirm the callback stays on the Workers.dev hostname.
-4. Check the dashboard, same-origin API requests, account session persistence, and logout.
-5. Confirm the Render service reports healthy at `/healthz` and the Discord bot remains connected.
-
-Committing this repository change does not edit Cloudflare Dashboard secrets or deploy the Worker automatically. Add the required values in the Worker settings, then deploy from `main`.
+A repository commit does not edit Cloudflare Dashboard secrets or guarantee that a production deployment has completed. Keep the existing encryption seed and Discord secrets configured while the new version is rolled out.

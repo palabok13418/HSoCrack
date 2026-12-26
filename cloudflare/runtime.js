@@ -1,5 +1,5 @@
 const SAFE_ASSET_METHODS = new Set(['GET', 'HEAD']);
-const DEFAULT_PUBLIC_REDIRECT_URI = 'https://hsocrack.palabokmagtiis.workers.dev/';
+const DEFAULT_PUBLIC_REDIRECT_URI = 'https://hsocrack.palabokmagtiis.workers.dev';
 const ACTIVITY_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
@@ -32,7 +32,7 @@ function safeInitializationError(error) {
   let message = String(error?.message || 'Unknown initialization error');
 
   // Cloudflare logs are useful for debugging, but must never contain bearer
-  // tokens, Supabase secret keys, or JWT-shaped values from an exception.
+  // tokens, service credentials, or JWT-shaped values from an exception.
   message = message
     .replace(/\b(?:sb_secret_|sb_publishable_)[A-Za-z0-9_-]+\b/g, '[REDACTED]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]')
@@ -160,7 +160,7 @@ export function createCloudflareApp({
         return await handler.fetch(nodeRequest, env, ctx);
       } catch {
         return textResponse(
-          'HSoCrack is temporarily unavailable. Check the Cloudflare Worker secrets and Supabase connection.',
+          'HSoCrack is temporarily unavailable. Check the Cloudflare Worker secrets and WEB_STORE Durable Object binding.',
           503,
         );
       }

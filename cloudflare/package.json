@@ -6,7 +6,7 @@
   "scripts": {
     "deploy": "npm run build:assets && wrangler deploy",
     "dev": "wrangler dev",
-    "check": "node --check worker.js && node --check runtime.js",
+    "check": "node --check worker.js && node --check runtime.js && node --check web-store-do.js",
     "build:assets": "node build-assets.mjs"
   },
   "dependencies": {

@@ -8,7 +8,7 @@ import { createCloudflareApp } from '../cloudflare/runtime.js';
 import { createWebServer, WebStore } from '../src/web/server.js';
 
 const publicOrigin = 'https://hsocrack.palabokmagtiis.workers.dev';
-const publicRedirectUri = publicOrigin + '/';
+const publicRedirectUri = publicOrigin;
 
 function createTestWorker({ assetStatus = 200 } = {}) {
   const state = {
@@ -73,8 +73,11 @@ test('Wrangler tracks the Worker runtime variables without storing secrets in pl
     new URL('../cloudflare/wrangler.jsonc', import.meta.url),
     'utf8',
   ));
-  assert.equal(config.vars.SUPABASE_URL, 'https://xwtosaszqnluzvbcxfwk.supabase.co');
   assert.equal(config.vars.WEB_DISCORD_REDIRECT_URI, publicRedirectUri);
+  assert.equal(Object.hasOwn(config.vars, 'SUPABASE_URL'), false);
+  assert.equal(config.durable_objects.bindings[0].name, 'WEB_STORE');
+  assert.equal(config.durable_objects.bindings[0].class_name, 'HSoCrackWebStore');
+  assert.deepEqual(config.migrations[0].new_sqlite_classes, ['HSoCrackWebStore']);
   assert.equal(
     config.vars.WEB_ALLOWED_DISCORD_USERNAMES,
     'palabok13418,santino09434,kenny95e,mood1030',
@@ -152,9 +155,9 @@ test('Cloudflare logs a useful redacted initialization error without leaking sec
     logger: { error: (...args) => logs.push(args) },
     createAppServer: async () => {
       const error = new Error(
-        'Supabase request failed with Bearer eyJhbGciOiJIUzI1NiJ9.abcdefgh.ijklmnop',
+        'Durable Object request failed with Bearer eyJhbGciOiJIUzI1NiJ9.abcdefgh.ijklmnop',
       );
-      error.code = 'SUPABASE_WEB_STORE_REQUEST_FAILED';
+      error.code = 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED';
       error.status = 401;
       throw error;
     },
@@ -165,7 +168,7 @@ test('Cloudflare logs a useful redacted initialization error without leaking sec
   assert.equal(response.status, 503);
   assert.equal(logs.length, 1);
   assert.match(logs[0][0], /initialization failed/);
-  assert.equal(logs[0][1].code, 'SUPABASE_WEB_STORE_REQUEST_FAILED');
+  assert.equal(logs[0][1].code, 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED');
   assert.equal(logs[0][1].status, 401);
   assert.match(logs[0][1].message, /Bearer \[REDACTED\]/);
   assert.doesNotMatch(logs[0][1].message, /eyJhbGci/);
