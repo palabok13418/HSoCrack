@@ -29,7 +29,8 @@ test('all supplied background renderers are present without pointer or click lis
 test('background manager lazy-loads every ReactBits renderer independently', () => {
   const manager = fs.readFileSync(path.join(sourceDirectory, 'manager.jsx'), 'utf8');
   for (const [name, file] of [['antigravity', 'Antigravity'], ['aero-shards', 'AeroShards'], ['crt-warp', 'CRTWarp'], ['gradient-waves', 'GradientWaves'], ['faulty-terminal', 'FaultyTerminal'], ['iridescence', 'Iridescence']]) {
-    assert.ok(manager.includes(name + ": React.lazy(() => import('./" + file + ".jsx'))"), file + ' lazy import');
+    const key = name.includes('-') ? "'" + name + "'" : name;
+    assert.ok(manager.includes(key + ": React.lazy(() => import('./" + file + ".jsx'))"), file + ' lazy import');
   }
   assert.doesNotMatch(manager, /import (Antigravity|AeroShards|CRTWarp|GradientWaves|FaultyTerminal|Iridescence) from/);
   assert.match(manager, /class BackgroundErrorBoundary extends React.Component/);
@@ -64,12 +65,12 @@ test("all ReactBits backgrounds share Heatwave's Stockton-time color palettes", 
   assert.match(manager, /heatwave-palette\.js/);
   assert.match(manager, /getStocktonAppearanceAt\(new Date\(\), currentWeather\)/);
   assert.match(manager, /window\.setInterval\([\s\S]*?15000\)/);
-  assert.match(manager, /<Antigravity[\s\S]*?colors=\{colors\}[\s\S]*?colorMode="flow"/);
-  assert.match(manager, /shardColor=\{colors\[2\]\}[\s\S]*?accentColor=\{colors\[4\]\}/);
-  assert.match(manager, /<CRTWarp[\s\S]*?color=\{colors\[3\]\}[\s\S]*?backgroundColor="transparent"/);
-  assert.match(manager, /horizonColor=\{colors\[1\]\}[\s\S]*?waveColor=\{colors\[3\]\}[\s\S]*?crestColor=\{colors\[4\]\}/);
-  assert.match(manager, /<FaultyTerminal tint=\{colors\[3\]\}/);
-  assert.match(manager, /<Iridescence color=\{colors\[3\]\} mouseReact=\{false\} clickSwirl=\{false\}/);
+  assert.ok(manager.includes("props = { colors, colorMode: 'flow'"));
+  assert.ok(manager.includes('props = { shardColor: colors[2], accentColor: colors[4]'));
+  assert.ok(manager.includes("props = { color: colors[3], backgroundColor: 'transparent'"));
+  assert.ok(manager.includes('props = { horizonColor: colors[1], waveColor: colors[3], crestColor: colors[4]'));
+  assert.ok(manager.includes('props = { tint: colors[3]'));
+  assert.ok(manager.includes('props = { color: colors[3], mouseReact: false, clickSwirl: false }'));
   assert.match(paletteModule, /export const STOCKTON_PALETTES/);
   assert.match(paletteModule, /export function getStocktonAppearanceAt/);
   assert.match(paletteModule, /export function getStocktonMinuteOfDay/);
