@@ -1,4 +1,5 @@
 import React from 'react';
+import '../liquid-glass/integration.jsx';
 import { createRoot } from 'react-dom/client';
 import { getStocktonAppearanceAt } from '../../../assets/web/heatwave-palette.js';
 import Antigravity from './Antigravity.jsx';

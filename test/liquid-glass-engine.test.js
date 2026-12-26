@@ -43,30 +43,43 @@ test('ybouane TypeScript WebGL engine is ported and built locally', () => {
   assert.match(build, /format: 'esm'/);
 });
 
-test('Liquid Glass default theme runs both actual upstream engines on functional surfaces', () => {
-  const integration = read('assets/web/liquid-glass-ui.js');
-  const account = read('assets/web/account.js');
+test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', () => {
+  const glass = read('src/web/liquid-glass/GlassSurface.jsx');
+  const glassCss = read('src/web/liquid-glass/GlassSurface.css');
+  const integration = read('src/web/liquid-glass/integration.jsx');
+  const manager = read('src/web/backgrounds/manager.jsx');
   const server = read('src/web/server.js');
-  const styles = read('src/web/theme-styles.js');
-  assert.match(account, /theme: 'liquid-glass'/);
-  assert.match(server, /data-hso-theme="liquid-glass"/);
-  assert.match(integration, /LiquidGlass\.init/);
-  assert.match(integration, /createGlass\(/);
-  assert.match(integration, /mode: 'backdrop'/);
-  assert.match(integration, /dashboard-topbar/);
-  assert.match(integration, /dashboard-account-details/);
-  assert.match(integration, /account-modal/);
-  assert.match(integration, /createGlassRenderer/);
-  assert.match(integration, /liquid-glass-components/);
-  assert.match(integration, /prefers-reduced-transparency/);
-  assert.match(styles, /data-hso-theme="liquid-glass"[^]*?isolation:isolate/);
-  assert.match(styles, /prefers-reduced-transparency:reduce/);
-  assert.match(styles, /prefers-contrast:more/);
-  for (const asset of ['liquid-glass.js','liquid-glass-components.js','liquid-glass-webgl-renderer.js','liquid-glass-webgl.js']) {
-    assert.ok(server.includes(asset), asset + ' route');
-  }
-});
+  const account = read('assets/web/account.js');
 
+  assert.ok(glass.includes('const QUAD = \`#version 300 es'));
+  assert.ok(glass.includes('const GLASS = \`#version 300 es'));
+  assert.match(glass, /uniform sampler2D uPlate/);
+  assert.match(glass, /export const GlassGroup/);
+  assert.match(glass, /export const GlassLens/);
+  assert.match(glass, /export default GlassSurface/);
+  assert.match(glassCss, /\\.glass-surface__canvas/);
+  assert.match(integration, /createPortal/);
+  assert.match(integration, /import GlassSurface, \\{ GlassGroup \\}/);
+  assert.match(integration, /refraction=\\{1\\.18\\}/);
+  assert.match(integration, /prefers-reduced-transparency/);
+  for (const target of [
+    '#dashboard-topbar',
+    '.dashboard-card',
+    '#dashboard-account-trigger',
+    '#dashboard-account-details',
+    '.account-modal',
+    '.account-modal-nav',
+    '.account-detail-card',
+    '.jupiter-connection',
+    '.customization-group',
+  ]) assert.ok(integration.includes(target), target + ' glass target');
+  assert.match(manager, /import '\\.\\.\\/liquid-glass\\/integration\\.jsx'/);
+  assert.match(account, /theme: 'liquid-glass'/);
+  assert.doesNotMatch(server, /liquid-glass-ui\\.js\\?v=/);
+  assert.match(server, /backgrounds\\.bundle\\.js\\?v=backgrounds-user-glasssurface-20261226/);
+  assert.match(glassCss, /background: transparent !important/);
+  assert.match(glassCss, /prefers-reduced-transparency: no-preference/);
+});
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {
   const spring = createSpring(0, () => {});
   spring.stop();

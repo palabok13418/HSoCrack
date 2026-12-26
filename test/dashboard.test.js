@@ -64,7 +64,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   });
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
-  assert.match(dashboard, /liquid-glass-ui\.js\?v=liquid-glass-dual-engine-20261225/);
+  assert.doesNotMatch(dashboard, /liquid-glass-ui\.js\?/);
+  assert.match(dashboard, /backgrounds\.bundle\.js\?v=backgrounds-user-glasssurface-20261226/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
   const liquidGlassAssets = [
     ['/assets/web/liquid-glass.js', /export function createGlass/],
