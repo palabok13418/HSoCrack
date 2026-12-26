@@ -227,7 +227,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-stockton-palette-20261225"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-stockton-palette-20261225"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=backgrounds-user-glasssurface-20261226"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
