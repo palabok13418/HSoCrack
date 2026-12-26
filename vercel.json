@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["sfo1"],
   "functions": {
+    "api/index.js": {
+      "includeFiles": "assets/{web,activity}/**"
+    },
     "api/[...path].js": {
       "includeFiles": "assets/{web,activity}/**"
     }
