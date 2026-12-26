@@ -44,13 +44,13 @@ class BackgroundErrorBoundary extends React.Component {
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error) {
     const message = String(error && error.message || error || 'Unknown renderer error').slice(0, 180);
-    if (document.body) { document.body.dataset.hsoBackgroundStatus = 'error'; document.body.dataset.hsoBackgroundError = this.props.background; }
+    if (!this.props.preview && document.body) { document.body.dataset.hsoBackgroundStatus = 'error'; document.body.dataset.hsoBackgroundError = this.props.background; }
     console.error('[HSoCrack] Background ' + this.props.background + ' failed:', message);
   }
   componentDidMount() { this.markReady(); }
   componentDidUpdate() { this.markReady(); }
   markReady() {
-    if (this.state.failed || !document.body) return;
+    if (this.props.preview || this.state.failed || !document.body) return;
     document.body.dataset.hsoBackgroundStatus = 'ready';
     document.body.dataset.hsoBackgroundActive = this.props.background;
     delete document.body.dataset.hsoBackgroundError;
@@ -58,7 +58,7 @@ class BackgroundErrorBoundary extends React.Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-function BackgroundStage({ selected, palette }) {
+function BackgroundStage({ selected, palette, preview = false }) {
   if (!ALLOWED_BACKGROUNDS.has(selected) || selected === 'heatwave') return null;
   const Component = EFFECTS[selected];
   if (!Component) return null;
@@ -79,11 +79,49 @@ function BackgroundStage({ selected, palette }) {
     default: return null;
   }
   return <div className="hso-background-effect" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none' }}>
-    <BackgroundErrorBoundary key={selected} background={selected}>
+    <BackgroundErrorBoundary key={selected} background={selected} preview={preview}>
       <React.Suspense fallback={null}><Component {...props} style={{ width: '100%', height: '100%' }} /></React.Suspense>
     </BackgroundErrorBoundary>
   </div>;
 }
+
+const previewMounts = new Map();
+
+function clearBackgroundPreview(container) {
+  const current = previewMounts.get(container);
+  if (!current) return;
+  current.destroy?.();
+  current.root?.unmount();
+  previewMounts.delete(container);
+  container.replaceChildren();
+}
+
+function mountBackgroundPreview(container, selected) {
+  if (!(container instanceof HTMLElement) || !ALLOWED_BACKGROUNDS.has(selected)) return () => {};
+  clearBackgroundPreview(container);
+  container.replaceChildren();
+  container.style.position = 'relative';
+  container.style.overflow = 'hidden';
+  container.style.background = 'var(--hso-background-color, #0e1729)';
+
+  if (selected === 'heatwave') {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hso-background-preview-canvas';
+    Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' });
+    container.append(canvas);
+    const destroy = window.HSoHeatwavePreview?.mount(canvas);
+    previewMounts.set(container, { destroy });
+  } else {
+    const root = createRoot(container);
+    const palette = getStocktonAppearanceAt(new Date(), window.__hsoStocktonWeather || null).colors;
+    root.render(<BackgroundStage selected={selected} palette={palette} preview />);
+    previewMounts.set(container, { root });
+  }
+
+  return () => clearBackgroundPreview(container);
+}
+
+window.HSoBackgroundPreviews = Object.freeze({ mount: mountBackgroundPreview, clear: clearBackgroundPreview });
 
 const mount = document.getElementById('hso-background-root');
 if (mount) {
