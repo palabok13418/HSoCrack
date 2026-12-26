@@ -273,6 +273,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
   assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
+  const csp = signedIn.headers.get('content-security-policy') || '';
+  assert.match(csp, /script-src[^;]*https:\/\/static\\.cloudflareinsights\\.com/);
+  assert.match(csp, /connect-src[^;]*https:\/\/cdn\\.discordapp\\.com/);
+  assert.match(csp, /connect-src[^;]*https:\/\/login\\.jupitered\\.com/);
   assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
 });
 
