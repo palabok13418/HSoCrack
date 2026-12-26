@@ -9,6 +9,7 @@ import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
+import { DEFAULT_FAVICON_MARKUP } from './favicon.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
 import {
   buildDashboardGreeting,
@@ -606,7 +607,18 @@ function sendHtml(response, status, markup, headers = {}) {
   response.end(markup);
 }
 
-function page(user) {
+function page(user, canLogin = true, message = '') {
+  const statusMessage = String(message || '').trim();
+  const statusMarkup = statusMessage
+    ? '<p class="login-status" role="status">' + escapeHtml(statusMessage) + '</p>'
+    : '';
+  const loginMarkup = canLogin
+    ? '<a class="button discord-button" href="/auth/discord">' +
+      '<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg" alt="" aria-hidden="true">' +
+      '<span>Log In with Discord</span></a>'
+    : '<p class="login-unavailable" role="status">' +
+      (statusMessage ? '' : 'Discord sign-in is temporarily unavailable. Please try again later.') +
+      '</p>';
   const content = user
     ? '<section class="account" aria-label="Signed-in Discord account"><div class="avatar">' +
       (user.avatarUrl ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
@@ -614,9 +626,7 @@ function page(user) {
       '</div><div class="account-text"><strong>' + escapeHtml(user.globalName || user.username) +
       '</strong><span>@' + escapeHtml(user.username || '') + '</span></div></section>' +
       '<form method="post" action="/auth/logout"><button class="secondary" type="submit">Sign out</button></form>'
-    : '<a class="button discord-button" href="/auth/discord">' +
-      '<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg" alt="" aria-hidden="true">' +
-      '<span>Log In with Discord</span></a>';
+    : '<section class="login-container" aria-label="Discord sign-in">' + statusMarkup + loginMarkup + '</section>';
 
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -629,6 +639,7 @@ function page(user) {
     '.button,button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;padding:0 20px;border:0;border-radius:13px;color:#fff;font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}' +
     '.button.discord-button{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:12px;width:min(264px,calc(100vw - 40px));min-height:54px;padding:0 22px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#5865f2;box-shadow:0 2px 5px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.13);font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-size:15px;font-weight:700;line-height:1;letter-spacing:-.01em;transition:background-color .3s ease,box-shadow .3s ease,transform .3s ease}.button.discord-button::before{position:absolute;z-index:-1;inset:-7px;border-radius:inherit;background:#5865f2;filter:blur(13px);opacity:0;transform:scale(.92);transition:opacity .36s cubic-bezier(.2,.7,.2,1),transform .36s cubic-bezier(.2,.7,.2,1);pointer-events:none;content:""}.button.discord-button:hover::before,.button.discord-button:focus-visible::before{opacity:.82;transform:scale(1)}.button.discord-button span{white-space:nowrap}.button.discord-button:hover{background:#5865f2;box-shadow:0 0 0 1px rgba(88,101,242,.34),0 0 16px rgba(88,101,242,.62),0 0 34px rgba(88,101,242,.38),inset 0 1px 0 rgba(255,255,255,.13);transform:translateY(-1px)}.button.discord-button:active{background:#3c46ad;box-shadow:0 2px 5px rgba(0,0,0,.22);transform:translateY(0) scale(.985)}.button.discord-button:focus-visible{outline:3px solid rgba(255,255,255,.92);outline-offset:4px}.discord-icon{display:block;width:24px;height:auto;flex:0 0 24px;object-fit:contain}@media(prefers-reduced-motion:reduce){.button.discord-button,.button.discord-button::before{transition:none}}' +
     '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
+    '.login-container{display:grid;justify-items:center;gap:16px;padding:24px}.login-status,.login-unavailable{max-width:min(520px,calc(100vw - 48px));margin:0;color:#d7d7df;text-align:center;font-size:13px;line-height:1.6}.login-unavailable{color:#b9b9c6}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
     '</style></head><body><main>' + content + '</main></body></html>';
 }
@@ -959,11 +970,17 @@ export function createWebServer({
   if (!config.userIds.size && config.usernames.size) {
     logger.warn?.('[web] The enrollment allowlist still uses mutable Discord usernames. Configure WEB_ALLOWED_DISCORD_USER_IDS to use immutable account IDs.');
   }
-  const jupiterAutomation = new JupiterAutomationService({
-    store,
-    vault: credentialVault,
-    adapter: jupiterBrowserAdapter,
-  });
+  let jupiterAutomation = null;
+  function getJupiterAutomation() {
+    if (!jupiterAutomation) {
+      jupiterAutomation = new JupiterAutomationService({
+        store,
+        vault: credentialVault,
+        adapter: jupiterBrowserAdapter,
+      });
+    }
+    return jupiterAutomation;
+  }
   const loginBackgroundFile = path.resolve(String(env.WEB_LOGIN_BACKGROUND_FILE ||
     path.join(process.cwd(), 'assets', 'web', 'd8680b1c1576ecc8.svg')));
   const discordLoginIconFile = path.resolve(path.join(process.cwd(), 'assets', 'web', '5abc27131b4da101245e010771dff1cdbefd7f38.svg'));
@@ -1046,11 +1063,23 @@ export function createWebServer({
       if (jupiterIconPending === pending) jupiterIconPending = null;
     }
   }
-  const activityLyricsService = lyricMixerService || new LyricMixerService({ fetchImpl, timeoutMs: 1800 });
-  const activityArtService = activityArtworkService || new ActivityArtworkService({
-    fetchImpl,
-    musApiBaseUrl: env.MUS_API_BASE_URL || env.MUS_API_BASE || env.musaudio_api_base,
-  });
+  let activityLyricsService = lyricMixerService;
+  function getActivityLyricsService() {
+    if (!activityLyricsService) {
+      activityLyricsService = new LyricMixerService({ fetchImpl, timeoutMs: 1800 });
+    }
+    return activityLyricsService;
+  }
+  let activityArtService = activityArtworkService;
+  function getActivityArtService() {
+    if (!activityArtService) {
+      activityArtService = new ActivityArtworkService({
+        fetchImpl,
+        musApiBaseUrl: env.MUS_API_BASE_URL || env.MUS_API_BASE || env.musaudio_api_base,
+      });
+    }
+    return activityArtService;
+  }
 
   function logActivityPlayback(snapshot) {
     const signature = snapshot.playing && snapshot.track
@@ -1142,7 +1171,7 @@ export function createWebServer({
 
     entry = { status: 'loading', result: null, expiresAt: Number.MAX_SAFE_INTEGER, promise: null };
     activityLyrics.set(key, entry);
-    entry.promise = Promise.resolve().then(() => activityLyricsService.fetchTrack({
+    entry.promise = Promise.resolve().then(() => getActivityLyricsService().fetchTrack({
       ...track,
       duration: Number(track.durationMs || 0) / 1000,
     })).then((result) => {
@@ -1182,7 +1211,7 @@ export function createWebServer({
 
     entry = { status: 'loading', result: null, expiresAt: Number.MAX_SAFE_INTEGER, promise: null };
     activityArtwork.set(key, entry);
-    entry.promise = activityArtService.lookup(track).then((result) => {
+    entry.promise = getActivityArtService().lookup(track).then((result) => {
       entry.result = result || { staticUrl: '', animatedUrl: '', source: null };
       entry.status = entry.result.staticUrl || entry.result.animatedUrl ? 'ready' : 'unavailable';
       entry.expiresAt = Date.now() + (entry.status === 'ready' ? 6 * 60 * 60 * 1000 : 30 * 60 * 1000);
@@ -1284,7 +1313,7 @@ export function createWebServer({
   }
 
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
-  let faviconCache = { markup: '', fetchedAt: 0, pending: null };
+  let faviconCache = { markup: DEFAULT_FAVICON_MARKUP, fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
   async function getStocktonWeather() {
     if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
@@ -1385,7 +1414,7 @@ export function createWebServer({
 
     faviconCache.pending = (async () => {
       const iconUrl = await getBotAvatarUrl();
-      if (!iconUrl) throw new Error('The HSoCrack Discord application has no configured icon.');
+      if (!iconUrl) return DEFAULT_FAVICON_MARKUP;
       const upstream = await fetchImpl(iconUrl, {
         headers: { Accept: 'image/png,image/gif,image/jpeg,image/webp' },
         signal: AbortSignal.timeout(8000),
@@ -1410,9 +1439,12 @@ export function createWebServer({
       faviconCache = { markup, fetchedAt: Date.now(), pending: null };
       return markup;
     }).catch((error) => {
-      logger.warn('[web] Could not build the rounded HSoCrack favicon: ' + String(error?.message || error).slice(0, 150));
-      faviconCache = { markup: '', fetchedAt: Date.now(), pending: null };
-      return '';
+      if (config.botToken) {
+        logger.warn('[web] Could not build the rounded HSoCrack favicon; using the built-in icon: ' +
+          String(error?.message || error).slice(0, 150));
+      }
+      faviconCache = { markup: DEFAULT_FAVICON_MARKUP, fetchedAt: Date.now(), pending: null };
+      return DEFAULT_FAVICON_MARKUP;
     });
     return faviconCache.pending;
   }
@@ -1585,7 +1617,7 @@ export function createWebServer({
       }
       const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (request.method === 'GET' || request.method === 'HEAD') {
-        const status = await jupiterAutomation.status(user.discordId);
+        const status = await getJupiterAutomation().status(user.discordId);
         sendJson(response, 200, {
           ok: true,
           ...status,
@@ -1638,7 +1670,7 @@ export function createWebServer({
         });
         sendJson(response, 200, {
           ok: true,
-          ...await jupiterAutomation.status(user.discordId),
+          ...await getJupiterAutomation().status(user.discordId),
           vaultConfigured: true,
         });
       } catch (error) {
@@ -1672,7 +1704,7 @@ export function createWebServer({
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
         return;
       }
-      const result = await jupiterAutomation.check(user.discordId);
+      const result = await getJupiterAutomation().check(user.discordId);
       if (result.ok) {
         sendJson(response, 200, result);
         return;
@@ -2132,17 +2164,13 @@ export function createWebServer({
 
     if (pathname === '/favicon.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
       const favicon = await getFaviconMarkup();
-      if (!favicon) {
-        response.writeHead(503, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
-        response.end();
-        return;
-      }
+      const faviconMarkup = favicon || DEFAULT_FAVICON_MARKUP;
       response.writeHead(200, {
         'Content-Type': 'image/svg+xml; charset=utf-8',
-        'Content-Length': Buffer.byteLength(favicon),
+        'Content-Length': Buffer.byteLength(faviconMarkup),
         'Cache-Control': 'no-store',
       });
-      response.end(request.method === 'HEAD' ? undefined : favicon);
+      response.end(request.method === 'HEAD' ? undefined : faviconMarkup);
       return;
     }
 
@@ -2513,7 +2541,11 @@ export function createWebServer({
       const approvedName = user
         ? config.greetingNames.get(normalizeUsername(user.username)) || 'Member'
         : 'Member';
-      const markup = user ? dashboardPage(user, appIconUrl, approvedName, await jupiterAutomation.status(user.discordId)) : page(null, config.ready);
+      const authUnavailableMessage = String(env.WEB_AUTH_UNAVAILABLE_MESSAGE || '').trim() ||
+        'Discord sign-in is not configured yet. Please check the private Discord settings on the server.';
+      const markup = user
+        ? dashboardPage(user, appIconUrl, approvedName, await getJupiterAutomation().status(user.discordId))
+        : page(null, config.ready, config.ready ? '' : authUnavailableMessage);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
       const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
@@ -2527,7 +2559,9 @@ export function createWebServer({
     if (pathname === '/auth/discord' && request.method === 'GET') {
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!config.ready) {
-        sendHtml(response, 503, page(null, false, 'Discord sign-in needs private OAuth and allowlist settings on the server.'));
+        const unavailableMessage = String(env.WEB_AUTH_UNAVAILABLE_MESSAGE || '').trim() ||
+          'Discord sign-in needs private OAuth and allowlist settings on the server.';
+        sendHtml(response, 503, page(null, false, unavailableMessage));
         return;
       }
       if (isRateLimited(ip)) {
