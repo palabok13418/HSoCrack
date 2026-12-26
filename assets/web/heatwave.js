@@ -181,7 +181,7 @@ function createProgram(gl) {
   return { program, uniforms };
 }
 
-function initializeHeatwave(canvas) {
+function initializeHeatwave(canvas, { preview = false } = {}) {
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: true,
@@ -206,7 +206,7 @@ function initializeHeatwave(canvas) {
 
   const vao = gl.createVertexArray();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const isSelectedBackground = () => document.body?.dataset.hsoBackground === 'heatwave';
+  const isSelectedBackground = () => preview || document.body?.dataset.hsoBackground === 'heatwave';
   let currentWeather = window.__hsoStocktonWeather || null;
   const initial = getStocktonAppearanceAt(new Date(), currentWeather);
   let currentColors = initial.colors.map(hexToRgb);
@@ -272,8 +272,9 @@ function initializeHeatwave(canvas) {
   }
 
   function resize() {
-    width = Math.max(1, window.innerWidth || canvas.getBoundingClientRect().width);
-    height = Math.max(1, window.innerHeight || canvas.getBoundingClientRect().height);
+    const bounds = canvas.getBoundingClientRect();
+    width = Math.max(1, preview ? bounds.width : (window.innerWidth || bounds.width));
+    height = Math.max(1, preview ? bounds.height : (window.innerHeight || bounds.height));
     const base = Math.min(window.devicePixelRatio || 1, 2);
     const longest = Math.max(width, height) * base;
     const ratio = longest > MAX_RENDER_DIM ? (base * MAX_RENDER_DIM) / longest : base;
@@ -354,6 +355,7 @@ function initializeHeatwave(canvas) {
   }
 
   const onBackgroundChange = () => {
+    if (preview) return;
     lastFrame = 0;
     if (isSelectedBackground()) {
       updateTimePalette();
@@ -406,9 +408,11 @@ function initializeHeatwave(canvas) {
   resize();
   if (!reduceMotion) wake();
 
-  window.addEventListener('pagehide', () => {
+  const destroy = () => {
+    if (!alive) return;
     alive = false;
     cancelAnimationFrame(raf);
+    raf = 0;
     window.clearInterval(paletteTimer);
     observer?.disconnect();
     window.removeEventListener('resize', resize);
@@ -420,7 +424,13 @@ function initializeHeatwave(canvas) {
       gl.deleteVertexArray(vao);
       gl.deleteProgram(scene.program);
     }
-  }, { once: true });
+  };
+  if (!preview) window.addEventListener('pagehide', destroy, { once: true });
+  return destroy;
+}
+
+if (typeof window !== 'undefined') {
+  window.HSoHeatwavePreview = Object.freeze({ mount: (canvas) => initializeHeatwave(canvas, { preview: true }) });
 }
 
 if (typeof document !== 'undefined') {
