@@ -438,7 +438,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.match(signedInMarkup, /<strong class="dashboard-account-name">Approved Member<\/strong>/);
   assert.match(signedInMarkup, /@approved/);
   assert.doesNotMatch(signedInMarkup, /data-name="Approved Member"/);
-  assert.match(signedInMarkup, /src="\\/api\\/account\\/avatar"/);
+  assert.match(signedInMarkup, /src="\/api\/account\/avatar"/);
   assert.equal(store.getUser('23456789012345678')?.avatarUrl, '/api/account/avatar');
   assert.equal(store.getUser('23456789012345678')?.discordAvatarHash, 'avatar-hash');
   const avatar = await fetch(baseUrl + '/api/account/avatar', { headers: { Cookie: sessionCookie } });
