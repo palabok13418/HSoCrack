@@ -272,12 +272,47 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
   assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-iridescence-20261224"'));
+  assert.ok(dashboard.includes('src="/assets/web/jupiter-icon"'));
+  assert.equal(dashboard.includes('https://login.jupitered.com/media/icon_jupiter_32.png'), false);
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);
   const csp = signedIn.headers.get('content-security-policy') || '';
   assert.match(csp, /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
   assert.match(csp, /connect-src[^;]*https:\/\/cdn\.discordapp\.com/);
-  assert.match(csp, /connect-src[^;]*https:\/\/login\.jupitered\.com/);
-  assert.match(signedIn.headers.get('content-security-policy'), /https:\/\/login\.jupitered\.com/);
+  assert.match(csp, /img-src 'self'/);
+  assert.doesNotMatch(csp, /(?:connect-src|img-src)[^;]*https:\/\/login\.jupitered\.com/);
+});
+
+test('serves the Jupiter brand icon through a cached same-origin endpoint', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-jupiter-icon-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO2D7oQAAAAASUVORK5CYII=', 'base64');
+  let upstreamRequests = 0;
+  const fetchImpl = async (url, options = {}) => {
+    assert.equal(String(url), 'https://login.jupitered.com/media/icon_jupiter_32.png');
+    assert.equal(options.headers.Accept, 'image/png');
+    upstreamRequests += 1;
+    return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png' } });
+  };
+  const server = createWebServer({ env: {}, store, fetchImpl, logger: { warn() {}, info() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const first = await fetch(baseUrl + '/assets/web/jupiter-icon');
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('content-type'), 'image/png');
+  assert.match(first.headers.get('cache-control') || '', /max-age=21600/);
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()), png);
+
+  const second = await fetch(baseUrl + '/assets/web/jupiter-icon');
+  assert.equal(second.status, 200);
+  assert.deepEqual(Buffer.from(await second.arrayBuffer()), png);
+  const head = await fetch(baseUrl + '/assets/web/jupiter-icon', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'image/png');
+  assert.equal(upstreamRequests, 1);
 });
 
 test('serves the Manage account module and icons-d2 SVG assets', async (context) => {
