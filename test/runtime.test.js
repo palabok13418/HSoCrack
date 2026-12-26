@@ -23,17 +23,17 @@ test('Render runs one persistent Discord bot and stores only bot state locally',
   const startup = read('scripts/start.js');
   assert.match(blueprint, /type: web/);
   assert.match(blueprint, /runtime: docker/);
-  assert.match(blueprint, /healthCheckPath: \\/healthz/);
-  assert.match(blueprint, /mountPath: \\/var\\/data/);
-  assert.match(blueprint, /STATE_FILE[\\s\\S]*\\/var\\/data\\/state\\.json/);
+  assert.ok(blueprint.includes('healthCheckPath: /healthz'));
+  assert.ok(blueprint.includes('mountPath: /var/data'));
+  assert.ok(blueprint.includes('key: STATE_FILE') && blueprint.includes('value: /var/data/state.json'));
   assert.doesNotMatch(blueprint, /WEB_APP_DATA_FILE|WEB_CLOUDFLARE_PROXY_SECRET|WEB_POST_QUANTUM_ENCRYPTION_SEED/);
   assert.match(startup, /createServer/);
   assert.match(startup, /service: 'hsocrack-bot'/);
-  assert.doesNotMatch(startup, /src\\/web\\/server\\.js/);
+  assert.equal(startup.includes('../src/web/server.js'), false);
   assert.match(dockerfile, /chromium/);
-  assert.match(dockerfile, /PUPPETEER_EXECUTABLE_PATH=\\/usr\\/bin\\/chromium/);
+  assert.ok(dockerfile.includes('PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium'));
   assert.match(dockerfile, /puppeteer-core@26\\.3\\.0/);
-  assert.match(dockerfile, /FFMPEG_PATH=\\/usr\\/bin\\/ffmpeg/);
+  assert.ok(dockerfile.includes('FFMPEG_PATH=/usr/bin/ffmpeg'));
 });
 
 test('does not require a Python runtime or Python bridge files', () => {
