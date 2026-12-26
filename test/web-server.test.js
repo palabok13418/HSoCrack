@@ -260,13 +260,13 @@ test('keeps Discord sign-in disabled until private credentials and an allowlist 
   assert.equal(home.status, 200);
   const homeMarkup = await home.text();
   assert.match(homeMarkup, /Discord sign-in is not configured yet/);
-  assert.doesNotMatch(homeMarkup, /href="\\/auth\\/discord"/);
+  assert.equal(homeMarkup.includes('href="/auth/discord"'), false);
 
   const response = await fetch(baseUrl + '/auth/discord');
   assert.equal(response.status, 503);
   const responseMarkup = await response.text();
   assert.match(responseMarkup, /Discord sign-in needs private OAuth and allowlist settings/);
-  assert.doesNotMatch(responseMarkup, /href="\\/auth\\/discord"/);
+  assert.equal(responseMarkup.includes('href="/auth/discord"'), false);
 });
 
 
