@@ -361,13 +361,13 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   for (const filename of ['CP001.ico', 'C&M001.ico', 'C&M002.ico', 'Cert001.ico', 'Cert002.ico', 'Cert003.ico', 'Cert004.ico']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
-    assert.match(frutigerIcon.headers.get('content-type'), /image\\/x-icon/);
+    assert.ok((frutigerIcon.headers.get('content-type') || '').startsWith('image/x-icon'));
     assert.ok(Number(frutigerIcon.headers.get('content-length')) > 0);
   }
 
   const iconHead = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/CP001.ico', { method: 'HEAD' });
   assert.equal(iconHead.status, 200);
-  assert.match(iconHead.headers.get('content-type'), /image\\/x-icon/);
+  assert.ok((iconHead.headers.get('content-type') || '').startsWith('image/x-icon'));
 
   const invalidIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/..%2F..%2Fpackage.json');
   assert.equal(invalidIcon.status, 404);
