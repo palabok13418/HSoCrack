@@ -904,7 +904,7 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
 function parseAvatarUrl(user) {
   const discordId = String(user?.id || '');
   const avatarHash = String(user?.avatar || '');
-  if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) return '';
+  if (!/^\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) return '';
   return '/api/account/avatar';
 }
 
@@ -1501,12 +1501,12 @@ export function createWebServer({
 
       const discordId = String(user.discordId || '');
       let avatarHash = String(user.discordAvatarHash || '');
-      if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
+      if (!/^\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
         // Existing accounts may still have the original Discord CDN URL stored.
         // Accept only that user's exact avatar path; never proxy an arbitrary URL.
         try {
           const legacyUrl = new URL(String(user.avatarUrl || ''));
-          const match = legacyUrl.pathname.match(/^\\/avatars\\/(\\d{15,25})\\/([A-Za-z0-9_-]{1,128})\\.(?:png|gif)$/);
+          const match = legacyUrl.pathname.match(/^\/avatars\/(\d{15,25})\/([A-Za-z0-9_-]{1,128})\.(?:png|gif)$/);
           if (legacyUrl.origin === 'https://cdn.discordapp.com' &&
               match?.[1] === discordId && legacyUrl.searchParams.get('size') === '128') {
             avatarHash = match[2];
@@ -1514,7 +1514,7 @@ export function createWebServer({
         } catch {}
       }
 
-      if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
+      if (!/^\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Avatar unavailable');
         return;
@@ -1540,7 +1540,7 @@ export function createWebServer({
 
         const imageType = String(upstream.headers.get('content-type') || '')
           .split(';', 1)[0].trim().toLowerCase();
-        if (!/^image\\/(?:avif|gif|jpe?g|png|webp)$/.test(imageType)) {
+        if (!/^image\/(?:avif|gif|jpe?g|png|webp)$/.test(imageType)) {
           try { await upstream.body?.cancel(); } catch {}
           sendJson(response, 502, { ok: false, error: 'AVATAR_UNAVAILABLE' });
           return;
