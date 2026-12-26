@@ -391,6 +391,12 @@ test('links an approved Discord account with one-time state and PKCE', async (co
       assert.equal(options.headers.Authorization, 'Bot private-bot-token');
       return new Response(JSON.stringify({ pending: false }), { status: 200 });
     }
+    if (target === 'https://cdn.discordapp.com/avatars/23456789012345678/avatar-hash.png?size=128') {
+      return new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
@@ -432,6 +438,13 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.match(signedInMarkup, /<strong class="dashboard-account-name">Approved Member<\/strong>/);
   assert.match(signedInMarkup, /@approved/);
   assert.doesNotMatch(signedInMarkup, /data-name="Approved Member"/);
+  assert.match(signedInMarkup, /src="\\/api\\/account\\/avatar"/);
+  assert.equal(store.getUser('23456789012345678')?.avatarUrl, '/api/account/avatar');
+  assert.equal(store.getUser('23456789012345678')?.discordAvatarHash, 'avatar-hash');
+  const avatar = await fetch(baseUrl + '/api/account/avatar', { headers: { Cookie: sessionCookie } });
+  assert.equal(avatar.status, 200);
+  assert.equal(avatar.headers.get('content-type'), 'image/png');
+  assert.equal((await avatar.arrayBuffer()).byteLength, 4);
   assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
 });
 
