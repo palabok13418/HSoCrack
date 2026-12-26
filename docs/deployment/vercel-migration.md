@@ -42,7 +42,7 @@ The website is built as a small Node.js API layer plus CDN-hosted static files:
 
 - `npm run build` runs `scripts/prepare-vercel-public.mjs`, copying `assets/web/**` and `assets/activity/**` into Vercel's `public/**` directory.
 - The build copies `assets/web/**` and `assets/activity/**` and publishes the local `public/icons/**` interface icons. It deliberately does **not** create `public/favicon.svg` or `public/favicon.ico`.
-- The homepage requests `/favicon.svg`, which is handled dynamically by the Node.js function. The function calls Discord's `GET /api/v10/applications/@me` endpoint using the server-only bot token, then serves the configured Discord application icon from Discord's CDN. No generated or placeholder favicon is substituted if the application has no icon or Discord cannot be reached.
+- The homepage requests `/favicon.svg`, which is handled dynamically by the Node.js function. The function calls Discord's `GET /api/v10/applications/@me` endpoint using the server-only bot token, then proxies the original Discord application icon bytes from Discord's CDN with their original image MIME type. It does not redraw, wrap, or generate an alternate icon, and no placeholder is substituted if the application has no icon or Discord cannot be reached.
 - Vercel serves the other files found in `public/**` from its static delivery layer before applying the catch-all rewrite. Because no static favicon file is published, `/favicon.svg` reaches the dynamic function instead of being shadowed by a stale build asset.
 - The explicit root and `/auth/discord` routes remain so the homepage and OAuth start path resolve predictably.
 
