@@ -13,6 +13,10 @@ async function refreshGreeting() {
     if (response.status === 401) return;
     if (!response.ok) throw new Error('Greeting service unavailable');
     const data = await response.json();
+    window.__hsoStocktonWeather = data.weather || null;
+    document.dispatchEvent(new CustomEvent('hso:stockton-weather', {
+      detail: { weather: window.__hsoStocktonWeather },
+    }));
     if (typeof data.message === 'string' && data.message) {
       heading.textContent = data.message;
     }

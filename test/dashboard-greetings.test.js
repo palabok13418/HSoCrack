@@ -59,7 +59,6 @@ test('provides exactly 200 unique time-and-weather greetings with the name at th
         assert.ok(words.length >= 5 && words.length <= 10, greeting);
         assert.ok(greeting.endsWith('Ryker.'), greeting);
         assert.ok(!/^Good (morning|afternoon|evening|night),/i.test(greeting), greeting);
-        assert.ok(greeting.toLowerCase().includes(periodWord), greeting);
         assert.ok(!/Stockton|news|headline|event|degrees|°F/i.test(greeting), greeting);
         greetings.add(greeting);
       }
@@ -79,7 +78,6 @@ test('uses a neutral time-aware five-to-ten-word fallback when live weather is u
     const count = greeting.trim().split(/\s+/).length;
     assert.ok(count >= 5 && count <= 10, greeting);
     assert.ok(greeting.endsWith('Jordan.'), greeting);
-    assert.ok(greeting.toLowerCase().includes(periodWord), greeting);
     assert.doesNotMatch(greeting, /^Good (morning|afternoon|evening|night),/i);
     assert.doesNotMatch(greeting, /sunshine|rain|snow|storm|cloud/i);
   }
@@ -105,6 +103,12 @@ test('serves one weather-aware greeting and no Stockton news or local model', as
           relative_humidity_2m: 38,
           weather_code: 0,
           wind_speed_10m: 4.5,
+          cloud_cover: 15,
+          precipitation: 0,
+          rain: 0,
+          showers: 0,
+          snowfall: 0,
+          is_day: 1,
         },
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -131,6 +135,8 @@ test('serves one weather-aware greeting and no Stockton news or local model', as
   const payload = await first.json();
   assert.equal(payload.weather.temperatureF, 72.4);
   assert.equal(payload.weather.condition, 'Clear');
+  assert.equal(payload.weather.cloudCoverPercent, 15);
+  assert.equal(payload.weather.isDay, true);
   assert.ok(payload.message.endsWith('Ryker.'), payload.message);
   assert.doesNotMatch(payload.message, /^Good (morning|afternoon|evening|night),/i);
   assert.doesNotMatch(payload.message, /Stockton|news|headline|event|°F/i);

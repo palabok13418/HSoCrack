@@ -1,14 +1,22 @@
 import {
   STOCKTON_TIME_ZONE,
   getStocktonAppearanceAt,
+  getStocktonSunTimes,
+  getStocktonTimePhase,
   getStocktonMinuteOfDay,
+  generateStocktonPalette,
+  stocktonWeatherPaletteCategory,
 } from './heatwave-palette.js';
 
 export {
   STOCKTON_TIME_ZONE,
   STOCKTON_PALETTES,
   getStocktonAppearanceAt,
+  getStocktonSunTimes,
+  getStocktonTimePhase,
   getStocktonMinuteOfDay,
+  generateStocktonPalette,
+  stocktonWeatherPaletteCategory,
 } from './heatwave-palette.js';
 
 const MAX_COLORS = 5;
@@ -199,7 +207,8 @@ function initializeHeatwave(canvas) {
   const vao = gl.createVertexArray();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const isSelectedBackground = () => document.body?.dataset.hsoBackground === 'heatwave';
-  const initial = getStocktonAppearanceAt(getStocktonMinuteOfDay());
+  let currentWeather = window.__hsoStocktonWeather || null;
+  const initial = getStocktonAppearanceAt(new Date(), currentWeather);
   let currentColors = initial.colors.map(hexToRgb);
   let currentSettings = { ...initial.settings };
   let fromColors = currentColors.map((color) => [...color]);
@@ -225,7 +234,7 @@ function initializeHeatwave(canvas) {
   const locateUniform = (name) => scene.uniforms[name];
 
   function beginTransition(next) {
-    if (next.name === targetAppearance.name) return;
+    if (next.key === targetAppearance.key) return;
     fromColors = currentColors.map((color) => [...color]);
     fromSettings = { ...currentSettings };
     targetAppearance = next;
@@ -239,7 +248,7 @@ function initializeHeatwave(canvas) {
   }
 
   function updateTimePalette() {
-    beginTransition(getStocktonAppearanceAt(getStocktonMinuteOfDay()));
+    beginTransition(getStocktonAppearanceAt(new Date(), currentWeather));
   }
 
   function syncTransition(now) {
@@ -376,11 +385,19 @@ function initializeHeatwave(canvas) {
   document.addEventListener('visibilitychange', onVisibility);
   document.addEventListener('hso:background-change', onBackgroundChange);
   canvas.addEventListener('webglcontextlost', onContextLost);
+  const onStocktonWeather = (event) => {
+    currentWeather = event.detail?.weather || null;
+    const before = targetAppearance.key;
+    updateTimePalette();
+    if (targetAppearance.key !== before) wake();
+  };
+  document.addEventListener('hso:stockton-weather', onStocktonWeather);
+
   const paletteTimer = window.setInterval(() => {
     if (!isSelectedBackground()) return;
-    const before = targetAppearance.name;
+    const before = targetAppearance.key;
     updateTimePalette();
-    if (targetAppearance.name !== before) wake();
+    if (targetAppearance.key !== before) wake();
   }, 15000);
 
   startedAt = performance.now();
@@ -395,6 +412,7 @@ function initializeHeatwave(canvas) {
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibility);
     document.removeEventListener('hso:background-change', onBackgroundChange);
+    document.removeEventListener('hso:stockton-weather', onStocktonWeather);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     if (!gl.isContextLost()) {
       gl.deleteVertexArray(vao);

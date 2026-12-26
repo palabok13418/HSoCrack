@@ -1241,6 +1241,17 @@ export function createWebServer({
             ? Number(current.relative_humidity_2m) : null,
           windMph: Number.isFinite(Number(current.wind_speed_10m))
             ? Number(current.wind_speed_10m) : null,
+          cloudCoverPercent: Number.isFinite(Number(current.cloud_cover))
+            ? Number(current.cloud_cover) : null,
+          precipitationMm: Number.isFinite(Number(current.precipitation))
+            ? Number(current.precipitation) : null,
+          rainMm: Number.isFinite(Number(current.rain))
+            ? Number(current.rain) : null,
+          showersMm: Number.isFinite(Number(current.showers))
+            ? Number(current.showers) : null,
+          snowfallCm: Number.isFinite(Number(current.snowfall))
+            ? Number(current.snowfall) : null,
+          isDay: Number(current.is_day) === 1,
           condition: describeStocktonWeather(weatherCode),
         };
       } catch (error) {

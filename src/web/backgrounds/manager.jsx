@@ -1,9 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  getStocktonAppearanceAt,
-  getStocktonMinuteOfDay,
-} from '../../../assets/web/heatwave-palette.js';
+import { getStocktonAppearanceAt } from '../../../assets/web/heatwave-palette.js';
 import Antigravity from './Antigravity.jsx';
 import AeroShards from './AeroShards.jsx';
 import CRTWarp from './CRTWarp.jsx';
@@ -33,7 +30,7 @@ function BackgroundStage({ selected, palette }) {
 
   const colors = Array.isArray(palette) && palette.length >= 5
     ? palette
-    : getStocktonAppearanceAt(getStocktonMinuteOfDay()).colors;
+    : getStocktonAppearanceAt(new Date(), window.__hsoStocktonWeather || null).colors;
 
   let effect = null;
   switch (selected) {
@@ -95,21 +92,30 @@ if (mount) {
     return allowedBackgrounds.has(selected) ? selected : 'heatwave';
   };
   let selected = readSelection();
-  let appearance = getStocktonAppearanceAt(getStocktonMinuteOfDay());
+  let currentWeather = window.__hsoStocktonWeather || null;
+  let appearance = getStocktonAppearanceAt(new Date(), currentWeather);
 
   const renderBackground = () => {
     root.render(<BackgroundStage selected={selected} palette={appearance.colors} />);
   };
   renderBackground();
 
-  // Keep every ReactBits background on the same Stockton-time palette that
-  // drives Heatwave. Polling matches Heatwave's phase-check cadence.
+  // Every ReactBits background uses the exact same solar-time and weather
+  // palette as Heatwave. One generator supplies all five shared swatches.
   const paletteTimer = window.setInterval(() => {
-    const next = getStocktonAppearanceAt(getStocktonMinuteOfDay());
-    if (next.name === appearance.name) return;
+    const next = getStocktonAppearanceAt(new Date(), currentWeather);
+    if (next.key === appearance.key) return;
     appearance = next;
     renderBackground();
   }, 15000);
+
+  const onStocktonWeather = (event) => {
+    currentWeather = event.detail?.weather || null;
+    const next = getStocktonAppearanceAt(new Date(), currentWeather);
+    if (next.key === appearance.key) return;
+    appearance = next;
+    renderBackground();
+  };
 
   const onBackgroundChange = (event) => {
     const next = allowedBackgrounds.has(event.detail?.background)
@@ -121,9 +127,11 @@ if (mount) {
   };
 
   document.addEventListener('hso:background-change', onBackgroundChange);
+  document.addEventListener('hso:stockton-weather', onStocktonWeather);
   window.addEventListener('pagehide', () => {
     window.clearInterval(paletteTimer);
     document.removeEventListener('hso:background-change', onBackgroundChange);
+    document.removeEventListener('hso:stockton-weather', onStocktonWeather);
     root.unmount();
   }, { once: true });
 }
