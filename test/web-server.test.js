@@ -119,7 +119,7 @@ test('serves the web health endpoint and member space page', async (context) => 
 });
 
 
-test('serves a rounded HSoCrack Discord application icon as the site favicon', async (context) => {
+test('serves the original HSoCrack Discord application icon bytes as the site favicon', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-favicon-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
@@ -146,17 +146,15 @@ test('serves a rounded HSoCrack Discord application icon as the site favicon', a
 
   const response = await fetch(baseUrl + '/favicon.svg');
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
-  const favicon = await response.text();
-  assert.match(favicon, /viewBox="0 0 128 128"/);
-  assert.match(favicon, /<rect width="128" height="128" rx="29"/);
-  assert.ok(favicon.includes('clip-path="url(#hso-app-icon-mask)"'));
-  assert.ok(favicon.includes('data:image/png;base64,' + iconBytes.toString('base64')));
-  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  const favicon = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(favicon, iconBytes);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=300, stale-while-revalidate=60');
 
   const head = await fetch(baseUrl + '/favicon.svg', { method: 'HEAD' });
   assert.equal(head.status, 200);
-  assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(favicon)));
+  assert.equal(head.headers.get('content-type'), 'image/png');
+  assert.equal(head.headers.get('content-length'), String(iconBytes.length));
 });
 
 test('does not invent a favicon when the Discord application has no icon', async (context) => {
