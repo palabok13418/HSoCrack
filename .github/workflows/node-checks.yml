@@ -35,7 +35,7 @@ jobs:
           mkdir -p "$build_dir"
           printf '%s' '{"private":true,"overrides":{"@modelcontextprotocol/server":"2.6.0"}}' > "$build_dir/package.json"
           npm install --prefix "$build_dir" --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1 @vgpu/wgsl@0.7.1
-          NODE_PATH="$build_dir/node_modules" "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir=assets/web --entry-names=backgrounds.bundle --node-path="$build_dir/node_modules"
+          NODE_PATH="$build_dir/node_modules" "$build_dir/node_modules/.bin/esbuild" src/web/backgrounds/manager.jsx --bundle --minify --format=esm --platform=browser --target=es2022 --jsx=automatic --outdir=assets/web --entry-names=backgrounds.bundle
           test -s assets/web/backgrounds.bundle.js
           test -s assets/web/backgrounds.bundle.css
       - name: Commit built browser bundles
