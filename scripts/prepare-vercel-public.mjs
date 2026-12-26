@@ -120,7 +120,7 @@ const packageManifest = JSON.parse(fs.readFileSync(packageManifestPath, 'utf8'))
 const removedOptionalDependencies = Object.keys(packageManifest.optionalDependencies || {}).length;
 delete packageManifest.optionalDependencies;
 delete packageManifest.scripts?.postinstall;
-fs.writeFileSync(packageManifestPath, JSON.stringify(packageManifest, null, 2) + '\\n', 'utf8');
+fs.writeFileSync(packageManifestPath, JSON.stringify(packageManifest, null, 2) + '\n', 'utf8');
 
 console.log('[vercel] Prepared static website assets for the Vercel CDN.');
 console.log('[vercel] Published ' + Object.keys(icons).length + ' local interface icons and both favicon formats.');
