@@ -891,7 +891,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Authenticator app verification is planned as an additional sign-in security option.</p><span class="account-feature-status">Not set up</span></div>' +
     '</div></section>' +
     '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
-    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img class="jupiter-brand-icon" src="/assets/web/jupiter-icon" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
+    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img id="jupiter-brand-icon" class="jupiter-brand-icon" src="/assets/web/jupiter-icon" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
     '<p><a class="account-footer-button" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p>' +
     '<p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p>' +
     '<div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-disconnect" type="button" hidden>Disconnect Jupiter</button></div>' +
@@ -1576,7 +1576,7 @@ export function createWebServer({
           username: String(user.username || ''),
           email: String(user.email || ''),
           emailVerified: Boolean(user.emailVerified && user.email),
-          avatarUrl: String(user.avatarUrl || ''),
+          avatarUrl: (user.avatarUrl || user.discordAvatarHash) ? '/api/account/avatar' : '',
         },
         approvedName: config.greetingNames.get(normalizeUsername(user.username)) || 'Member',
         jupiterStatus: { connected: Boolean(jupiterStatus?.connected) },
@@ -1659,7 +1659,7 @@ export function createWebServer({
           'Content-Type': imageType,
           'Content-Length': imageBytes.length,
           'Cache-Control': 'private, max-age=300, stale-while-revalidate=60',
-          'Cross-Origin-Resource-Policy': 'same-origin',
+          'Cross-Origin-Resource-Policy': 'cross-origin',
           'X-Content-Type-Options': 'nosniff',
         });
         response.end(request.method === 'HEAD' ? undefined : imageBytes);
@@ -2146,6 +2146,7 @@ export function createWebServer({
           'Content-Type': upstream.headers.get('content-type') ||
             (pathname.endsWith('/static') ? 'image/jpeg' : 'video/mp4'),
           'Cache-Control': 'private, max-age=60',
+          'Cross-Origin-Resource-Policy': 'cross-origin',
           'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
         };
         for (const name of ['content-length', 'content-range']) {
@@ -2178,6 +2179,7 @@ export function createWebServer({
         'Content-Type': icon.contentType,
         'Content-Length': icon.body.length,
         'Cache-Control': icon.cacheControl,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
         'X-Content-Type-Options': 'nosniff',
       });
       response.end(request.method === 'HEAD' ? undefined : icon.body);
@@ -2238,6 +2240,7 @@ export function createWebServer({
         'Content-Type': faviconImage.contentType,
         'Content-Length': faviconImage.bytes.length,
         'Cache-Control': 'public, max-age=300, stale-while-revalidate=60',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
       });
       response.end(request.method === 'HEAD' ? undefined : faviconImage.bytes);
       return;

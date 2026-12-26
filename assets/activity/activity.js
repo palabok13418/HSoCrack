@@ -192,6 +192,12 @@ async function renderLyrics(data, track) {
   els.lyrics.currentTime = currentPosition();
   els.lyrics.paused = Boolean(data.paused || data.status !== 'playing');
 }
+function backendMediaUrl(value) {
+  const url = String(value || '');
+  if (!url.startsWith('/api/')) return url;
+  const apiOrigin = String(window.HSO_API_ORIGIN || '');
+  return apiOrigin ? apiOrigin + url : url;
+}
 function clearArtwork() {
   els.motionArt.pause();
   els.motionArt.removeAttribute('src');
@@ -206,7 +212,7 @@ function clearArtwork() {
   displayedMotionUrl = '';
 }
 function setArtwork(data) {
-  const staticUrl = data.staticArtworkUrl || '';
+  const staticUrl = backendMediaUrl(data.staticArtworkUrl || '');
   if (staticUrl && staticUrl !== displayedStaticUrl) {
     displayedStaticUrl = staticUrl;
     els.staticArt.removeAttribute('data-loaded');
@@ -223,7 +229,7 @@ function setArtwork(data) {
     els.staticArt.src = staticUrl;
     els.glow.src = staticUrl;
   }
-  const motionUrl = data.motionArtworkUrl || '';
+  const motionUrl = backendMediaUrl(data.motionArtworkUrl || '');
   if (motionUrl && motionUrl !== displayedMotionUrl) {
     displayedMotionUrl = motionUrl;
     els.motionArt.pause();
@@ -295,7 +301,7 @@ async function renderSnapshot(data) {
   els.player.toggleAttribute('data-paused', !playing);
   if (data.artworkState === 'ready') {
     setArtwork(data);
-    const currentArtwork = data.staticArtworkUrl || data.motionArtworkUrl || '';
+    const currentArtwork = backendMediaUrl(data.staticArtworkUrl || data.motionArtworkUrl || '');
     if (currentArtwork) mesh.setArtwork(currentArtwork);
   }
   mesh.setPlaying(playing);

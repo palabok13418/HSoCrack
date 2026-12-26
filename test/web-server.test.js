@@ -196,6 +196,7 @@ test('serves the original HSoCrack Discord application icon bytes as the site fa
   const response = await fetch(baseUrl + '/favicon.svg');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin');
   const favicon = Buffer.from(await response.arrayBuffer());
   assert.deepEqual(favicon, iconBytes);
   assert.equal(response.headers.get('cache-control'), 'public, max-age=300, stale-while-revalidate=60');
@@ -523,6 +524,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const avatar = await fetch(baseUrl + '/api/account/avatar', { headers: { Cookie: sessionCookie } });
   assert.equal(avatar.status, 200);
   assert.equal(avatar.headers.get('content-type'), 'image/png');
+  assert.equal(avatar.headers.get('cross-origin-resource-policy'), 'cross-origin');
   assert.equal((await avatar.arrayBuffer()).byteLength, 4);
   assert.equal(store.getUser('23456789012345678')?.emailVerified, true);
 });

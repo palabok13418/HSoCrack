@@ -123,6 +123,7 @@ function sampleArtwork(url) {
   return new Promise((resolve) => {
     if (!url) return resolve(FALLBACK);
     const image = new Image();
+    image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = () => {
       try {

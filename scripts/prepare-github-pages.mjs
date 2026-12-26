@@ -63,7 +63,8 @@ const dashboardMarkup = dashboardPage({
   emailVerified: false,
   avatarUrl: '',
 }, '', 'Member', { connected: false })
-  .replace('href="/favicon.svg', 'href="' + apiOrigin + '/favicon.svg');
+  .replace('href="/favicon.svg', 'href="' + apiOrigin + '/favicon.svg')
+  .replace('src="/assets/web/jupiter-icon"', '');
 
 const injectHead = (markup) => markup.replace('</head>',
   '<script src="' + basePath + '/assets/web/pages-bridge.js"></script></head>');

@@ -17,8 +17,8 @@ The generated site contains:
 
 - `index.html`: static login shell; the Discord sign-in link opens the Vercel OAuth endpoint.
 - `dashboard.html`: static dashboard shell. It loads the authenticated member profile from `GET /api/session` and binds it to the existing dashboard layout.
-- `activity/index.html`: static Activity frontend and assets.
-- `assets/web/**`, `assets/activity/**`, and `icons/**`: browser assets served by GitHub Pages.
+- `activity/index.html`: static Activity frontend and assets. Keep the existing Discord Developer Portal Activity URL mapping pointed at the Pages Activity path if the Activity is enabled.
+- `assets/web/**`, `assets/activity/**`, and `icons/**`: browser assets served by GitHub Pages. Activity artwork URLs are routed back to Vercel for authenticated playback-media delivery.
 
 The browser uses `assets/web/pages-bridge.js` to send `/api/**` requests to Vercel with `credentials: include`. The Pages site is a project site under `/HSoCrack`; the build script rewrites root asset paths to that base path. Change `PAGES_BASE_PATH` in the workflow only when the Pages site path changes.
 

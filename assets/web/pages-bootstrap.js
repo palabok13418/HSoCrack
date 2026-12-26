@@ -9,6 +9,22 @@
     credentials: 'include',
   });
 
+  async function loadBackendImage(path) {
+    try {
+      const resourcePath = String(path || '');
+      if (!resourcePath.startsWith('/')) return '';
+      const response = await fetch(apiOrigin + resourcePath, {
+        headers: { accept: 'image/avif,image/webp,image/png,image/gif,image/jpeg' },
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      if (!response.ok) return '';
+      return URL.createObjectURL(await response.blob());
+    } catch {
+      return '';
+    }
+  }
+
   async function loadSession() {
     const isDashboard = Boolean(document.querySelector('.dashboard-shell'));
     const isLogin = Boolean(document.querySelector('.login-container'));
@@ -56,12 +72,13 @@
     setText('hso-account-discord-username', '@' + username);
 
     const avatar = document.getElementById('dashboard-account-avatar');
-    if (avatar && user.avatarUrl) {
+    const avatarUrl = user.avatarUrl ? await loadBackendImage(user.avatarUrl) : '';
+    if (avatar && avatarUrl) {
       const image = document.createElement('img');
       image.id = 'dashboard-account-avatar';
       image.className = 'dashboard-account-avatar';
       image.alt = '';
-      image.src = apiOrigin + user.avatarUrl;
+      image.src = avatarUrl;
       avatar.replaceWith(image);
     } else if (avatar) {
       avatar.textContent = displayName.slice(0, 1).toUpperCase();
@@ -82,12 +99,17 @@
     }
 
     const appIcon = document.getElementById('dashboard-app-icon');
-    if (appIcon && payload.appIconUrl) {
+    const appIconUrl = payload.appIconUrl ? await loadBackendImage(payload.appIconUrl) : '';
+    if (appIcon && appIconUrl) {
       const image = document.createElement('img');
-      image.src = apiOrigin + payload.appIconUrl;
+      image.src = appIconUrl;
       image.alt = 'HSoCrack app icon';
       appIcon.replaceChildren(image);
     }
+
+    const jupiterIcon = document.getElementById('jupiter-brand-icon');
+    const jupiterIconUrl = jupiterIcon ? await loadBackendImage('/assets/web/jupiter-icon') : '';
+    if (jupiterIcon && jupiterIconUrl) jupiterIcon.src = jupiterIconUrl;
 
     const greeting = document.getElementById('dashboard-greeting');
     if (greeting) greeting.dataset.name = String(payload.approvedName || 'Member');
