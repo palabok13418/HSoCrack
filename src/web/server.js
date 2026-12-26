@@ -9,7 +9,6 @@ import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
-import { DEFAULT_FAVICON_MARKUP } from './favicon.js';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
 import {
   buildDashboardGreeting,
@@ -1313,7 +1312,7 @@ export function createWebServer({
   }
 
   let botAvatarCache = { url: '', fetchedAt: 0, pending: null };
-  let faviconCache = { markup: DEFAULT_FAVICON_MARKUP, fetchedAt: 0, pending: null };
+  let faviconCache = { markup: '', fetchedAt: 0, pending: null };
   let stocktonWeatherCache = { value: null, fetchedAt: 0, pending: null };
   async function getStocktonWeather() {
     if (Date.now() - stocktonWeatherCache.fetchedAt < 10 * 60 * 1000) {
@@ -1414,7 +1413,7 @@ export function createWebServer({
 
     faviconCache.pending = (async () => {
       const iconUrl = await getBotAvatarUrl();
-      if (!iconUrl) return DEFAULT_FAVICON_MARKUP;
+      if (!iconUrl) throw new Error('The Discord application has no configured icon.');
       const upstream = await fetchImpl(iconUrl, {
         headers: { Accept: 'image/png,image/gif,image/jpeg,image/webp' },
         signal: AbortSignal.timeout(8000),
@@ -1439,12 +1438,10 @@ export function createWebServer({
       faviconCache = { markup, fetchedAt: Date.now(), pending: null };
       return markup;
     }).catch((error) => {
-      if (config.botToken) {
-        logger.warn('[web] Could not build the rounded HSoCrack favicon; using the built-in icon: ' +
-          String(error?.message || error).slice(0, 150));
-      }
-      faviconCache = { markup: DEFAULT_FAVICON_MARKUP, fetchedAt: Date.now(), pending: null };
-      return DEFAULT_FAVICON_MARKUP;
+      logger.warn?.('[web] Discord application icon unavailable; no substitute favicon will be served: ' +
+        String(error?.message || error).slice(0, 150));
+      faviconCache = { markup: '', fetchedAt: Date.now(), pending: null };
+      return '';
     });
     return faviconCache.pending;
   }
@@ -2163,12 +2160,20 @@ export function createWebServer({
     }
 
     if (pathname === '/favicon.svg' && (request.method === 'GET' || request.method === 'HEAD')) {
-      const favicon = await getFaviconMarkup();
-      const faviconMarkup = favicon || DEFAULT_FAVICON_MARKUP;
+      const faviconMarkup = await getFaviconMarkup();
+      if (!faviconMarkup) {
+        response.writeHead(503, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Retry-After': '300',
+        });
+        response.end(request.method === 'HEAD' ? undefined : 'Discord application icon unavailable');
+        return;
+      }
       response.writeHead(200, {
         'Content-Type': 'image/svg+xml; charset=utf-8',
         'Content-Length': Buffer.byteLength(faviconMarkup),
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'public, max-age=300, stale-while-revalidate=60',
       });
       response.end(request.method === 'HEAD' ? undefined : faviconMarkup);
       return;
