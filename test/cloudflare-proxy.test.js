@@ -51,6 +51,22 @@ function createTestWorker({ assetStatus = 200 } = {}) {
   return { app, env, state };
 }
 
+test('Wrangler explicitly resolves the post-quantum module from the Cloudflare project install', () => {
+  const config = JSON.parse(fs.readFileSync(
+    new URL('../cloudflare/wrangler.jsonc', import.meta.url),
+    'utf8',
+  ));
+  assert.equal(
+    config.alias?.['@noble/post-quantum/ml-kem.js'],
+    './node_modules/@noble/post-quantum/ml-kem.js',
+  );
+  const packageJson = JSON.parse(fs.readFileSync(
+    new URL('../cloudflare/package.json', import.meta.url),
+    'utf8',
+  ));
+  assert.equal(packageJson.dependencies?.['@noble/post-quantum'], '0.8.1');
+});
+
 test('Cloudflare serves staged website assets without a backend origin or proxy secret', async () => {
   const { app, env, state } = createTestWorker();
   const response = await app.fetch(new Request(publicOrigin + '/assets/web/greeting.js'), env);

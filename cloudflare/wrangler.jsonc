@@ -10,9 +10,15 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/assets/*", "/icons/*"]
+    "run_worker_first": [
+      "/assets/*",
+      "/icons/*"
+    ]
   },
   "observability": {
     "enabled": true
+  },
+  "alias": {
+    "@noble/post-quantum/ml-kem.js": "./node_modules/@noble/post-quantum/ml-kem.js"
   }
 }
