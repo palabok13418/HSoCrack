@@ -717,7 +717,8 @@ test('requires same-origin POST to /auth/logout and clears the active session', 
     headers: { Cookie: '__Host-hso_session=' + rawSession },
   });
   const markup = await home.text();
-  assert.match(markup, /Log In with Discord/);
+  assert.match(markup, /Discord sign-in is not configured yet/);
+  assert.equal(markup.includes('href="/auth/discord"'), false);
   assert.doesNotMatch(markup, /Logout Member|@logout-member/);
 });
 
