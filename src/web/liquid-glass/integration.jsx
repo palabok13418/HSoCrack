@@ -8,13 +8,10 @@ const TARGETS = [
   { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.2 },
   { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
   { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
-  { selector: '#dashboard-account-details', radius: 22, tintOpacity: 0.22 },
+  { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.22 },
   { selector: '.account-modal', radius: 28, tintOpacity: 0.22 },
-  { selector: '.account-modal-nav', radius: 22, tintOpacity: 0.18 },
+  { selector: '.account-modal-nav', radius: 0, tintOpacity: 0.18 },
   { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.2 },
-  { selector: '#account-panel-details .account-detail-card', radius: 20, tintOpacity: 0.2 },
-  { selector: '#account-panel-connections .jupiter-connection', radius: 22, tintOpacity: 0.2 },
-  { selector: '#account-panel-customization .customization-group', radius: 22, tintOpacity: 0.18 },
 ];
 
 const SLOT_CLASS = 'hso-liquid-glass-slot';
@@ -213,6 +210,8 @@ function start() {
   };
 
   watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme'] });
+  // The dropdown is hidden until the account pill opens; observe that state change so its glass surface mounts on demand.
+  watch(document.getElementById('dashboard-account'), { attributes: true, attributeFilter: ['class', 'data-open'] });
   watch(document.getElementById('manage-account-overlay'), {
     attributes: true,
     attributeFilter: ['hidden', 'class'],
