@@ -11,12 +11,12 @@ function createTestStore() {
   const database = new DatabaseSync(':memory:');
   const sql = {
     exec(query, ...bindings) {
-      if (!bindings.length && /^\\s*(CREATE|PRAGMA)\\b/i.test(query)) {
+      if (!bindings.length && /^\s*(CREATE|PRAGMA)\b/i.test(query)) {
         database.exec(query);
         return { toArray: () => [], rowsWritten: 0 };
       }
       const statement = database.prepare(query);
-      if (/^\\s*(SELECT|WITH)\\b/i.test(query)) {
+      if (/^\s*(SELECT|WITH)\b/i.test(query)) {
         return { toArray: () => statement.all(...bindings), rowsWritten: 0 };
       }
       const result = statement.run(...bindings);
@@ -47,7 +47,7 @@ test('Durable Object store encrypts member payloads and stores only session-toke
     discordId,
   ).toArray()[0].encrypted_payload;
   assert.match(encrypted, /hsocrack-post-quantum-web-store-v2/);
-  assert.doesNotMatch(encrypted, /member@example\\.com|username/);
+  assert.doesNotMatch(encrypted, /member@example\.com|username/);
 
   await store.saveUser({ discordId, globalName: 'Member Name' });
   assert.deepEqual(await store.getUser(discordId), {
