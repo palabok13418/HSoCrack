@@ -74,7 +74,7 @@ export class SupabaseWebStore {
 
   async getUser(discordId) {
     const id = String(discordId);
-    const rows = await this.request('/hsocrack_web_users?discord_id=eq.' + encodeQuery(id) + '&select=encrypted_payload&limit=1');
+    const rows = await this.request('/hsocrack_web_users?discord_id=eq.' + encodeQuery(id) + '&select=encrypted_payload,revision&limit=1');
     if (!rows?.length) return null;
     let user;
     try {
@@ -91,15 +91,28 @@ export class SupabaseWebStore {
   async saveUser(user) {
     const id = String(user?.discordId || '');
     if (!/^\d{15,25}$/.test(id)) throw new Error('A valid Discord account ID is required.');
-    const existing = await this.getUser(id);
-    const merged = { ...existing, ...user, discordId: id };
-    const encrypted_payload = this.postQuantumVault.seal(Buffer.from(JSON.stringify(merged), 'utf8'));
-    await this.request('/hsocrack_web_users?on_conflict=discord_id', {
-      method: 'POST',
-      body: { discord_id: id, encrypted_payload },
-      prefer: 'resolution=merge-duplicates,return=minimal',
-    });
-    return merged;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const rows = await this.request('/hsocrack_web_users?discord_id=eq.' + encodeQuery(id) +
+        '&select=encrypted_payload,revision&limit=1');
+      let existing = null;
+      let expectedRevision = 0;
+      if (rows?.length) {
+        expectedRevision = Number(rows[0].revision);
+        try {
+          existing = JSON.parse(this.postQuantumVault.open(rows[0].encrypted_payload).toString('utf8'));
+        } catch {
+          throw new Error('SUPABASE_WEB_USER_DECRYPTION_FAILED');
+        }
+      }
+      const merged = { ...existing, ...user, discordId: id };
+      const encrypted_payload = this.postQuantumVault.seal(Buffer.from(JSON.stringify(merged), 'utf8'));
+      const result = await this.request('/rpc/hsocrack_upsert_web_user_payload', {
+        method: 'POST',
+        body: { p_discord_id: id, p_encrypted_payload: encrypted_payload, p_expected_revision: expectedRevision },
+      });
+      if (Number.isSafeInteger(Number(result)) && Number(result) > 0) return merged;
+    }
+    throw new Error('SUPABASE_WEB_USER_UPDATE_CONFLICT');
   }
 
   async createSession(rawToken, discordId, now = Date.now()) {
