@@ -902,9 +902,10 @@ function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterSt
 }
 
 function parseAvatarUrl(user) {
-  if (!user.avatar) return '';
-  return 'https://cdn.discordapp.com/avatars/' + encodeURIComponent(user.id) + '/' +
-    encodeURIComponent(user.avatar) + '.png?size=128';
+  const discordId = String(user?.id || '');
+  const avatarHash = String(user?.avatar || '');
+  if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) return '';
+  return '/api/account/avatar';
 }
 
 async function discordFetch(url, options, fetchImpl) {
@@ -1484,6 +1485,91 @@ export function createWebServer({
           return;
         }
       }
+    }
+
+    if (pathname === '/api/account/avatar') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+
+      const user = currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+
+      const discordId = String(user.discordId || '');
+      let avatarHash = String(user.discordAvatarHash || '');
+      if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
+        // Existing accounts may still have the original Discord CDN URL stored.
+        // Accept only that user's exact avatar path; never proxy an arbitrary URL.
+        try {
+          const legacyUrl = new URL(String(user.avatarUrl || ''));
+          const match = legacyUrl.pathname.match(/^\\/avatars\\/(\\d{15,25})\\/([A-Za-z0-9_-]{1,128})\\.(?:png|gif)$/);
+          if (legacyUrl.origin === 'https://cdn.discordapp.com' &&
+              match?.[1] === discordId && legacyUrl.searchParams.get('size') === '128') {
+            avatarHash = match[2];
+          }
+        } catch {}
+      }
+
+      if (!/^\\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Avatar unavailable');
+        return;
+      }
+
+      const extension = avatarHash.startsWith('a_') ? 'gif' : 'png';
+      const avatarUrl = 'https://cdn.discordapp.com/avatars/' + encodeURIComponent(discordId) + '/' +
+        encodeURIComponent(avatarHash) + '.' + extension + '?size=128';
+      try {
+        const upstream = await fetchImpl(avatarUrl, {
+          headers: { Accept: 'image/avif,image/webp,image/png,image/gif,image/jpeg' },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!upstream.ok) {
+          try { await upstream.body?.cancel(); } catch {}
+          response.writeHead(upstream.status === 404 ? 404 : 502, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+          });
+          response.end(request.method === 'HEAD' ? undefined : 'Avatar unavailable');
+          return;
+        }
+
+        const imageType = String(upstream.headers.get('content-type') || '')
+          .split(';', 1)[0].trim().toLowerCase();
+        if (!/^image\\/(?:avif|gif|jpe?g|png|webp)$/.test(imageType)) {
+          try { await upstream.body?.cancel(); } catch {}
+          sendJson(response, 502, { ok: false, error: 'AVATAR_UNAVAILABLE' });
+          return;
+        }
+        const advertisedLength = Number(upstream.headers.get('content-length') || 0);
+        if (Number.isFinite(advertisedLength) && advertisedLength > 512 * 1024) {
+          try { await upstream.body?.cancel(); } catch {}
+          sendJson(response, 502, { ok: false, error: 'AVATAR_UNAVAILABLE' });
+          return;
+        }
+        const imageBytes = Buffer.from(await upstream.arrayBuffer());
+        if (!imageBytes.length || imageBytes.length > 512 * 1024) {
+          sendJson(response, 502, { ok: false, error: 'AVATAR_UNAVAILABLE' });
+          return;
+        }
+
+        response.writeHead(200, {
+          'Content-Type': imageType,
+          'Content-Length': imageBytes.length,
+          'Cache-Control': 'private, max-age=300, stale-while-revalidate=60',
+          'Cross-Origin-Resource-Policy': 'same-origin',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        response.end(request.method === 'HEAD' ? undefined : imageBytes);
+      } catch (error) {
+        logger.warn('[web] Discord account avatar proxy failed: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 502, { ok: false, error: 'AVATAR_UNAVAILABLE' });
+      }
+      return;
     }
 
     if (pathname === '/api/jupiter/connection') {
@@ -2494,6 +2580,7 @@ export function createWebServer({
           username: String(discordUser.username),
           globalName: String(discordUser.global_name || discordUser.username),
           avatarUrl: parseAvatarUrl(discordUser),
+          discordAvatarHash: String(discordUser.avatar || ''),
           email,
           emailVerified,
           isOwner,
