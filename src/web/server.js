@@ -926,7 +926,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</div>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
     '<div class="customization-controls">' +
-    '<label class="customization-field customization-background-field">Background effect<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option><option value="iridescence">Iridescence</option></select></label>' +
+    '<label class="customization-field customization-background-field">Background<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option><option value="iridescence">Iridescence</option></select></label>' +
     '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
     '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select></label>' +
     '</div>' +
@@ -935,7 +935,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-icons-csp-20261225"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=custom-themed-dropdown-previews-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {

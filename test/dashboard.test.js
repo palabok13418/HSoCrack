@@ -86,7 +86,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="heatwave-canvas"/);
   assert.match(dashboard, /id="hso-background-root"/);
   assert.match(dashboard, /data-hso-background="heatwave"/);
-  assert.match(dashboard, /id="hso-background-effect"/);
+  assert.match(dashboard, /<label class="customization-field customization-background-field">Background<select class="customization-control" id="hso-background-effect">/);
+  assert.doesNotMatch(dashboard, /Background effect/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.hso-select-menu/);
+  assert.match(dashboard, /\.hso-select-preview-stage/);
+  assert.match(dashboard, /\.hso-select-option-sample/);
   for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence']) {
     assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
   }
@@ -279,7 +283,14 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
   assert.doesNotMatch(dashboard, /d8680b1c1576ecc8\.svg|Log In with Discord/);
   assert.ok(dashboard.includes('src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"'));
-  assert.ok(dashboard.includes('src="/assets/web/account.js?v=account-icons-csp-20261225"'));
+  assert.ok(dashboard.includes('src="/assets/web/account.js?v=custom-themed-dropdown-previews-20261227"'));
+  const accountScriptResponse = await fetch(baseUrl + '/assets/web/account.js');
+  assert.equal(accountScriptResponse.status, 200);
+  const accountScript = await accountScriptResponse.text();
+  assert.match(accountScript, /function positionCustomDropdown/);
+  assert.match(accountScript, /document\.body\.append\(menu\)/);
+  assert.match(accountScript, /window\.HSoBackgroundPreviews/);
+  assert.match(accountScript, /--hso-preview-font/);
   assert.ok(dashboard.includes('src="/assets/web/jupiter-icon"'));
   assert.equal(dashboard.includes('https://login.jupitered.com/media/icon_jupiter_32.png'), false);
   assert.match(signedIn.headers.get('content-security-policy'), /script-src 'self'/);

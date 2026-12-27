@@ -27,6 +27,7 @@ const FONT_CDN_API = FONT_CDN_ORIGIN + '/api/fonts';
 const SITE_FONT_FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const availableSiteFonts = new Map();
 const loadedSiteFonts = new Set();
+const pendingSiteFonts = new Map();
 const ALLOWED_THEMES = new Set([
   'liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua',
   'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal',
@@ -152,7 +153,7 @@ function getSelectLabel(select) {
   const ownText = label ? [...label.childNodes]
     .filter((node) => node.nodeType === Node.TEXT_NODE)
     .map((node) => node.textContent.trim()).filter(Boolean).join(' ') : '';
-  return ownText || (select.id === 'hso-background-effect' ? 'Background effect' : select.id === 'hso-site-font' ? 'Site font' : 'Select an option');
+  return ownText || (select.id === 'hso-background-effect' ? 'Background' : select.id === 'hso-site-font' ? 'Site font' : 'Select an option');
 }
 
 function selectedOptionLabel(select) {
@@ -162,6 +163,7 @@ function selectedOptionLabel(select) {
 function closeCustomDropdown(state) {
   if (!state?.wrapper.classList.contains('is-open')) return;
   state.wrapper.classList.remove('is-open');
+  state.menu.classList.remove('is-open');
   state.trigger.setAttribute('aria-expanded', 'false');
   state.menu.hidden = true;
   if (state.previewCleanup) state.previewCleanup();
@@ -172,6 +174,32 @@ function closeOtherCustomDropdowns(except) {
   for (const state of customDropdowns.values()) if (state !== except) closeCustomDropdown(state);
 }
 
+function positionCustomDropdown(state) {
+  if (!state?.wrapper.classList.contains('is-open') || state.menu.hidden) return;
+  const rect = state.trigger.getBoundingClientRect();
+  if (rect.bottom < 0 || rect.top > window.innerHeight) { closeCustomDropdown(state); return; }
+  const maxWidth = Math.max(180, window.innerWidth - 16);
+  const width = Math.min(Math.max(rect.width, 260), maxWidth);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  state.menu.style.width = width + 'px';
+  state.menu.style.left = left + 'px';
+  const naturalHeight = Math.min(Math.max(state.menu.scrollHeight, 160), 520);
+  const spaceAbove = Math.max(0, rect.top - 12);
+  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12);
+  const openAbove = spaceBelow < Math.min(naturalHeight, 300) && spaceAbove > spaceBelow;
+  const availableSpace = openAbove ? spaceAbove : spaceBelow;
+  const maxHeight = Math.max(120, Math.min(520, availableSpace || naturalHeight));
+  state.menu.style.maxHeight = maxHeight + 'px';
+  const menuHeight = Math.min(naturalHeight, maxHeight);
+  state.menu.style.top = openAbove
+    ? Math.max(8, rect.top - menuHeight - 8) + 'px'
+    : Math.max(8, Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 8)) + 'px';
+}
+
+function repositionOpenCustomDropdowns() {
+  for (const state of customDropdowns.values()) positionCustomDropdown(state);
+}
+
 function fontFamilyForPreview(value) {
   if (value === 'system') return 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   return '"' + value.replace(/["\\]/g, '') + '", ' + SITE_FONT_FALLBACK;
@@ -179,13 +207,19 @@ function fontFamilyForPreview(value) {
 
 async function ensureSiteFontLoaded(siteFont) {
   if (siteFont === 'system' || loadedSiteFonts.has(siteFont)) return true;
+  const pending = pendingSiteFonts.get(siteFont);
+  if (pending) return pending;
   const font = availableSiteFonts.get(siteFont);
   if (!font) return false;
   const face = new FontFace(siteFont, 'url("' + FONT_CDN_ORIGIN + encodeURI(font.urlPath.replace(/["\\]/g, '')) + '")',
     { style: 'normal', weight: '400', display: 'swap' });
-  document.fonts.add(await face.load());
-  loadedSiteFonts.add(siteFont);
-  return true;
+  const loading = face.load().then((loadedFace) => {
+    document.fonts.add(loadedFace);
+    loadedSiteFonts.add(siteFont);
+    return true;
+  }).finally(() => pendingSiteFonts.delete(siteFont));
+  pendingSiteFonts.set(siteFont, loading);
+  return loading;
 }
 
 function updateDropdownPreview(state, value) {
@@ -213,15 +247,15 @@ function updateDropdownPreview(state, value) {
     const sample = document.createElement('div');
     sample.className = 'hso-font-preview-sample';
     sample.textContent = 'Aa Bb Cc 123';
-    sample.style.fontFamily = fontFamilyForPreview(value);
+    sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
     previewStage.replaceChildren(sample);
     if (value !== 'system') {
       void ensureSiteFontLoaded(value).then(() => {
         if (wrapper.classList.contains('is-open') && previewTitle.textContent === option.textContent) {
-          sample.style.fontFamily = fontFamilyForPreview(value);
+          sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
         }
       }).catch(() => {
-        sample.style.fontFamily = SITE_FONT_FALLBACK;
+        sample.style.setProperty('--hso-preview-font', SITE_FONT_FALLBACK);
         previewCopy.textContent = 'This font preview could not be loaded.';
       });
     }
@@ -247,12 +281,12 @@ function refreshCustomDropdown(state) {
       const sample = document.createElement('span');
       sample.className = 'hso-select-option-sample';
       sample.textContent = 'Aa 123';
-      sample.style.fontFamily = fontFamilyForPreview(option.value);
+      sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(option.value));
       button.append(sample);
     } else {
       const hint = document.createElement('span');
       hint.className = 'hso-select-option-hint';
-      hint.textContent = 'Preview';
+      hint.textContent = 'Live preview';
       button.append(hint);
     }
     button.addEventListener('pointerenter', () => updateDropdownPreview(state, option.value));
@@ -265,7 +299,7 @@ function refreshCustomDropdown(state) {
     });
     options.append(button);
   }
-  if (previewStage) {
+  if (previewStage && wrapper.classList.contains('is-open')) {
     updateDropdownPreview(state, select.value);
   }
 }
@@ -325,7 +359,9 @@ function initializeCustomDropdown(select) {
   const options = document.createElement('div');
   options.className = 'hso-select-options';
   menu.append(options);
-  wrapper.append(trigger, menu);
+  menu.dataset.selectId = wrapper.dataset.selectId;
+  wrapper.append(trigger);
+  document.body.append(menu);
 
   const state = { select, wrapper, trigger, triggerValue, menu, options, previewStage, previewTitle, previewCopy, selectType, previewCleanup: null };
   customDropdowns.set(select, state);
@@ -336,8 +372,10 @@ function initializeCustomDropdown(select) {
     closeOtherCustomDropdowns(state);
     wrapper.classList.add('is-open');
     menu.hidden = false;
+    menu.classList.add('is-open');
     trigger.setAttribute('aria-expanded', 'true');
     refreshCustomDropdown(state);
+    positionCustomDropdown(state);
   });
   trigger.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -383,9 +421,11 @@ function observeCustomDropdowns() {
   customDropdownObserver.observe(document.body, { childList: true, subtree: true });
   document.addEventListener('pointerdown', (event) => {
     for (const state of customDropdowns.values()) {
-      if (!state.wrapper.contains(event.target)) closeCustomDropdown(state);
+      if (!state.wrapper.contains(event.target) && !state.menu.contains(event.target)) closeCustomDropdown(state);
     }
   });
+  window.addEventListener('resize', repositionOpenCustomDropdowns, { passive: true });
+  document.addEventListener('scroll', repositionOpenCustomDropdowns, { capture: true, passive: true });
 }
 
 
@@ -683,5 +723,6 @@ window.addEventListener('pagehide', () => {
     dashboardShell.removeAttribute('aria-hidden');
   }
   overlay?.classList.remove('is-open', 'is-closing');
+  for (const state of customDropdowns.values()) closeCustomDropdown(state);
   setAvatarMenuOpen(false);
 }, { once: true });

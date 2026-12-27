@@ -1289,4 +1289,33 @@ body.dashboard-page[data-hso-theme] .account-modal-close:hover{
 body.dashboard-page[data-hso-theme] .account-modal-close img{width:20.9px;height:20.9px}
 
 
+/* Theme-aware custom menus; native selects remain the source of truth. */
+body.dashboard-page[data-hso-theme] .hso-select-wrap{position:relative;display:block;width:100%;min-width:0}
+body.dashboard-page[data-hso-theme] .hso-native-select{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important;appearance:none!important}
+body.dashboard-page[data-hso-theme] .hso-select-trigger{width:100%;min-width:0;min-height:43px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--hso-theme-border);border-radius:var(--hso-theme-control-radius);background:var(--hso-theme-control-bg);color:var(--hso-theme-control-text);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);font-size:12px;font-weight:600;text-align:left;cursor:pointer;transition:border-color .2s ease,background .2s ease,box-shadow .2s ease,transform .2s ease}
+body.dashboard-page[data-hso-theme] .hso-select-trigger:hover,body.dashboard-page[data-hso-theme] .hso-select-wrap.is-open .hso-select-trigger{border-color:var(--hso-theme-accent);background:color-mix(in srgb,var(--hso-theme-control-bg) 78%,var(--hso-theme-accent) 22%)}
+body.dashboard-page[data-hso-theme] .hso-select-trigger:focus-visible{outline:2px solid var(--hso-theme-accent-strong);outline-offset:3px}
+body.dashboard-page[data-hso-theme] .hso-select-trigger-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.dashboard-page[data-hso-theme] .hso-select-chevron{width:9px;height:9px;flex:0 0 9px;margin:0 2px 4px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;opacity:.74;transform:rotate(45deg);transition:transform .2s ease,opacity .2s ease}
+body.dashboard-page[data-hso-theme] .hso-select-wrap.is-open .hso-select-chevron{margin-bottom:-4px;transform:rotate(225deg);opacity:1}
+body.dashboard-page[data-hso-theme] .hso-select-menu{position:fixed;z-index:120;display:grid;grid-template-rows:auto minmax(0,1fr);gap:9px;padding:10px;overflow:hidden;border:1px solid var(--hso-theme-border);border-radius:var(--hso-theme-radius);background:var(--hso-theme-elevated);color:var(--hso-theme-text);box-shadow:var(--hso-theme-shadow);backdrop-filter:var(--hso-theme-glass);-webkit-backdrop-filter:var(--hso-theme-glass);isolation:isolate}
+body.dashboard-page[data-hso-theme] .hso-select-menu[hidden]{display:none!important}
+body.dashboard-page[data-hso-theme] .hso-select-preview{min-width:0;display:grid;gap:7px;padding:9px;border:1px solid var(--hso-theme-border);border-radius:var(--hso-theme-control-radius);background:var(--hso-theme-control-bg)}
+body.dashboard-page[data-hso-theme] .hso-select-preview-title{display:block;overflow:hidden;color:var(--hso-theme-text);font-size:11px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+body.dashboard-page[data-hso-theme] .hso-select-preview-stage{position:relative;width:100%;height:112px;min-height:112px;overflow:hidden;isolation:isolate;border:1px solid color-mix(in srgb,var(--hso-theme-border) 75%,var(--hso-theme-accent) 25%);border-radius:var(--hso-theme-control-radius);background:var(--hso-background-color,#0e1729)}
+body.dashboard-page[data-hso-theme] .hso-select-preview-stage canvas,body.dashboard-page[data-hso-theme] .hso-select-preview-stage>div{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+body.dashboard-page[data-hso-theme] .hso-select-preview-copy{display:block;color:var(--hso-theme-muted);font-size:10px;line-height:1.4}
+body.dashboard-page[data-hso-theme] .hso-select-options{display:grid;align-content:start;gap:4px;min-height:0;overflow-x:hidden;overflow-y:auto;padding:1px 2px 2px 1px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hso-theme-border) transparent}
+body.dashboard-page[data-hso-theme] .hso-select-option{width:100%;min-width:0;min-height:40px;padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid transparent;border-radius:var(--hso-theme-control-radius);background:transparent;color:var(--hso-theme-text);font-size:11px;font-weight:600;text-align:left;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+body.dashboard-page[data-hso-theme] .hso-select-option:hover,body.dashboard-page[data-hso-theme] .hso-select-option:focus-visible{outline:none;border-color:var(--hso-theme-border);background:color-mix(in srgb,var(--hso-theme-control-bg) 72%,var(--hso-theme-accent) 28%)}
+body.dashboard-page[data-hso-theme] .hso-select-option[aria-selected="true"]{border-color:var(--hso-theme-border);background:color-mix(in srgb,var(--hso-theme-control-bg) 78%,var(--hso-theme-accent) 22%);color:var(--hso-theme-text)}
+body.dashboard-page[data-hso-theme] .hso-select-option[aria-selected="true"]::after{content:"✓";flex:0 0 auto;color:var(--hso-theme-accent-strong);font-size:13px;font-weight:800}
+body.dashboard-page[data-hso-theme] .hso-select-option-title{min-width:0;overflow-wrap:anywhere}
+body.dashboard-page[data-hso-theme] .hso-select-option-hint{flex:0 0 auto;color:var(--hso-theme-muted);font-size:9px;font-weight:650;letter-spacing:.02em;opacity:.84}
+body.dashboard-page[data-hso-theme] .hso-select-option-sample{flex:0 0 auto;min-width:62px;color:var(--hso-theme-text);font-size:13px;font-weight:500;text-align:right;font-family:var(--hso-preview-font,var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif))!important}
+body.dashboard-page[data-hso-theme] .hso-font-preview-sample{display:grid;place-items:center;width:100%;height:100%;min-height:112px;color:var(--hso-theme-text);font-size:29px;letter-spacing:-.045em;font-family:var(--hso-preview-font,var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif))!important}
+@media(prefers-reduced-motion:reduce){body.dashboard-page[data-hso-theme] .hso-select-trigger,body.dashboard-page[data-hso-theme] .hso-select-chevron,body.dashboard-page[data-hso-theme] .hso-select-option{transition:none!important}}
+
+
+
 `;
