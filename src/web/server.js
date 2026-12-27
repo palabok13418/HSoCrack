@@ -753,7 +753,6 @@ const ACCOUNT_CUSTOMIZATION_STYLES = String.raw`/* Account Center appearance cus
 .hso-totp-qr{display:block;width:min(220px,100%);height:auto;margin:14px auto;padding:8px;border-radius:13px;background:#fff}
 .hso-totp-secret{display:block;max-width:100%;margin:10px 0;padding:10px;border:1px solid rgba(231,242,255,.16);border-radius:9px;background:rgba(3,10,22,.45);color:#fff;overflow-wrap:anywhere;white-space:normal}
 #hso-totp-recovery pre{max-height:220px;overflow:auto;padding:12px;border-radius:10px;background:rgba(3,10,22,.56);color:#fff;font-size:12px;line-height:1.8;white-space:pre-wrap;user-select:all}
-`;
 body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease}
 body.dashboard-page.heatwave-fallback[data-hso-background="heatwave"]{background-color:var(--hso-background-color,#0b1220);}
 body.dashboard-page *{font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important}
