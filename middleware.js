@@ -49,33 +49,21 @@ function validHeaderNames(value) {
   );
 }
 
-function withCorsHeaders(response, origin) {
-  const headers = new Headers(response.headers);
-  // Preserve multiple Set-Cookie values while cloning a streamed response.
-  const cookies = typeof response.headers.getSetCookie === 'function'
-    ? response.headers.getSetCookie()
-    : [];
-  if (cookies.length) {
-    headers.delete('set-cookie');
-    for (const cookie of cookies) headers.append('set-cookie', cookie);
-  }
-  headers.set('Access-Control-Allow-Origin', origin);
-  headers.set('Access-Control-Allow-Credentials', 'true');
-  headers.set('Access-Control-Expose-Headers', 'Content-Type, Content-Length, Cache-Control');
-  headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
-  headers.append('Vary', 'Origin');
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
 
 export async function handleCorsRequest(request, env = process.env, continueRequest = next) {
   const origin = getAllowedOrigin(request.headers.get('origin'), env);
   if (request.method.toUpperCase() !== 'OPTIONS') {
-    const response = await continueRequest();
-    return origin ? withCorsHeaders(response, origin) : response;
+    if (!origin) return continueRequest();
+    // Vercel next({ headers }) attaches response headers without cloning the routed response.
+    return continueRequest({
+      headers: {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Cache-Control',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Vary': 'Origin',
+      },
+    });
   }
 
   const requestedMethod = String(
