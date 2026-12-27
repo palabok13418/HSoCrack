@@ -36,7 +36,7 @@ Keep the existing Vercel project linked to `palabok13418/HSoCrack` on `main`:
 - Output directory: leave unset; Vercel serves `public/**` alongside the API functions.
 - Function region: `sfo1`.
 
-Vercel uses `api/index.js` for the homepage, `api/[path].js` for single-segment paths, the exact `api/session.js` and `api/auth/discord.js` functions for sign-in bootstrap, and depth-specific dynamic functions under `api/[first]/[second].js`, `api/[first]/[second]/[third].js`, and `api/[first]/[second]/[third]/[fourth].js` for nested routes. Plain Vercel Functions do not support a Next.js-style `[...path]` catch-all; each dynamic bracket pair matches one path segment. The shared handler removes Vercel's `/api` function prefix so the application receives its original route. Keep the existing rewrite rules; do not point GitHub Pages at Vercel's generated `public/` output.
+Vercel uses `api/index.js` for the homepage, `api/[first].js` for single-segment paths, the exact `api/session.js` and `api/auth/discord.js` functions for sign-in bootstrap, and depth-specific dynamic functions under `api/[first]/[second].js`, `api/[first]/[second]/[third].js`, and `api/[first]/[second]/[third]/[fourth].js` for nested routes. Plain Vercel Functions do not support a Next.js-style `[...path]` catch-all; each dynamic bracket pair matches one path segment. The shared handler removes Vercel's `/api` function prefix so the application receives its original route. Keep the existing rewrite rules; do not point GitHub Pages at Vercel's generated `public/` output.
 
 The Pages frontend uses these public settings:
 
