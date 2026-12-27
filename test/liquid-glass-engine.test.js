@@ -92,6 +92,10 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"]'));
   assert.ok(css.includes('.account-tab[aria-selected="true"]'));
   assert.ok(css.includes('transform: translate3d(0, 0, 0)'));
+  assert.ok(css.includes('hso-lg-menu-enter'));
+  assert.ok(css.includes('dashboard-account-details.hso-account-popover.is-open'));
+  assert.ok(!css.includes('scale('));
+  assert.ok(!css.includes('perspective('));
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
   assert.ok(server.includes('liquid-glass-system.css?v=docs-engine-whole-language-20261227'));

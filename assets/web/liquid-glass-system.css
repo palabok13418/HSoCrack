@@ -195,6 +195,28 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-popover-menu {
   background: rgba(25, 42, 65, .88); box-shadow: 0 20px 60px rgba(0, 0, 0, .34);
 }
 
+/* Glass hosts translate into view; no scale or perspective transform is applied to a live filter. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details {
+  transform: translate3d(12px, -12px, 0);
+  transform-origin: top right;
+  filter: none;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover.is-open {
+  transform: translate3d(0, 0, 0);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+  animation: hso-lg-menu-enter .2s cubic-bezier(.2, .75, .25, 1) both;
+  transform-origin: center;
+}
+@keyframes hso-lg-menu-enter {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-trigger:active,
+body.dashboard-page[data-hso-theme="liquid-glass"] button:active {
+  transform: translate3d(0, 1px, 0);
+}
+
 @media (prefers-reduced-transparency: reduce) {
   body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host,
   body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
