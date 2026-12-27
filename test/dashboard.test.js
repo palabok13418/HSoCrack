@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-dorfic-frutiger-icons-v2-20261227/);
+  assert.match(dashboard, /account-live-outline-icons-dorfic-v4-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -133,12 +133,19 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
   assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
   assert.match(wallpaperAccountSource, /function ensureMaterialSymbols\(\)/);
-  assert.match(wallpaperAccountSource, /Material\+Symbols\+Rounded:opsz,wght,FILL@20\.\.48,100\.\.700,0\.\.1&display=swap/);
+  assert.match(wallpaperAccountSource, /Material\+Symbols\+Outlined:FILL@0\.\.1&icon_names=account_circle,check_circle,close,key,link,lock,logout,mail,settings,verified_user&display=block/);
+  assert.match(wallpaperAccountSource, /material-symbols-outlined/);
+  assert.match(wallpaperAccountSource, /Material Symbols Outlined/);
   assert.match(wallpaperAccountSource, /hsoMaterialSymbols === 'ready'/);
   assert.match(wallpaperAccountSource, /keeping the local SVG icons visible/);
-  assert.match(wallpaperAccountSource, /CP006\.ico/);
-  assert.match(wallpaperAccountSource, /Window005\.ico/);
+  assert.match(wallpaperAccountSource, /Settings\.svg/);
+  assert.match(wallpaperAccountSource, /LogOut\.svg/);
+  assert.match(wallpaperAccountSource, /Sign006\.ico/);
   assert.match(wallpaperAccountSource, /User007\.ico/);
+  assert.match(wallpaperAccountSource, /Sign001\.ico/);
+  assert.match(wallpaperAccountSource, /Password\.svg/);
+  assert.match(wallpaperAccountSource, /Passkey\.svg/);
+  assert.match(wallpaperAccountSource, /Authenticator\.svg/);
   assert.match(wallpaperAccountSource, /fontFeatureSettings: '\"liga\"'/);
   assert.match(wallpaperAccountSource, /document\.fonts\.load/);
   assert.match(wallpaperAccountSource, /document\.body\.append\(avatarMenu\)/);
@@ -210,6 +217,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   }
   assert.match(dashboard, /Glass navigation over solid content/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
+  assert.match(dashboard, /\.account-tab-selection-indicator/);
+  assert.match(dashboard, /transform 520ms cubic-bezier/);
+  assert.match(dashboard, /DORFic — daylight, orange, red, futurism, graphic/);
+  assert.match(dashboard, /repeating-linear-gradient\(135deg/);
+  assert.match(dashboard, /Frutiger Aero: no outer Jupiter panel border/);
+  assert.match(dashboard, /\.account-panel\[data-account-panel="details"\] \.account-detail-card/);
   assert.match(dashboard, /DORFic/);
   assert.match(dashboard, /preview-dorfic/);
   assert.match(dashboard, /Classic Mac blue gel controls and pinstripes/);
@@ -488,16 +501,23 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
 
-  for (const filename of ['CP006.ico', 'App003.ico', 'Window005.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Window006.ico', 'Cert008.ico', 'Cert005.ico', 'Cert001.ico']) {
+  for (const filename of ['Sign006.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Sign001.ico']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
     assert.ok((frutigerIcon.headers.get('content-type') || '').startsWith('image/x-icon'));
     assert.ok(Number(frutigerIcon.headers.get('content-length')) > 0);
   }
 
-  const iconHead = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/CP006.ico', { method: 'HEAD' });
+  const iconHead = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/Sign006.ico', { method: 'HEAD' });
   assert.equal(iconHead.status, 200);
   assert.ok((iconHead.headers.get('content-type') || '').startsWith('image/x-icon'));
+
+  for (const filename of ['Settings.svg', 'LogOut.svg', 'Password.svg', 'Passkey.svg', 'Authenticator.svg']) {
+    const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
+    assert.equal(frutigerIcon.status, 200, 'Frutiger vector icon ' + filename + ' should be served locally');
+    assert.match(frutigerIcon.headers.get('content-type') || '', /image\/svg\+xml/);
+    assert.match(await frutigerIcon.text(), /<svg/);
+  }
 
   const invalidIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/..%2F..%2Fpackage.json');
   assert.equal(invalidIcon.status, 404);

@@ -688,7 +688,7 @@ body.hso-theme-changing .dashboard-topbar,body.hso-theme-changing .dashboard-car
 .customization-theme-copy{min-width:0;display:grid;gap:4px}.customization-theme-copy strong{display:block;overflow-wrap:anywhere;font-size:11px;font-weight:720;line-height:1.3}.customization-theme-copy small{display:block;color:rgba(226,237,251,.57);font-size:9px;line-height:1.4}
 .customization-theme-preview{position:relative;display:block;width:76px;height:54px;overflow:hidden;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:#26364c;box-shadow:inset 0 1px 2px rgba(255,255,255,.22)}
 .customization-theme-preview:before{content:"";position:absolute;left:7px;right:7px;top:7px;height:9px;border-radius:6px;background:rgba(255,255,255,.46)}.customization-theme-preview:after{content:"";position:absolute;left:7px;right:23px;bottom:7px;height:20px;border-radius:6px;background:rgba(255,255,255,.22);box-shadow:31px 0 0 -5px rgba(255,255,255,.14)}
-.preview-liquid-glass{background:linear-gradient(145deg,#354b70,#10192e 68%,#7da3c9)}.preview-dorfic{background:linear-gradient(135deg,#fff 0%,#f0f2f5 58%,#ff6a00 59%,#e52521 100%)}.preview-material-3{background:linear-gradient(145deg,#2e344b,#191d2b)}.preview-frutiger-aero{background:radial-gradient(circle at 72% 25%,#fff 0 3%,transparent 4%),linear-gradient(145deg,#64d5f8,#0c6cba 55%,#b8f4ff)}.preview-y2k{background:linear-gradient(135deg,#f2a7df,#52577e 45%,#e5e8fa 55%,#7b5caa)}.preview-aqua{background:linear-gradient(180deg,#d7f8ff,#3b9dd2 48%,#1760a0)}.preview-material-3-glass{background:linear-gradient(145deg,rgba(199,220,255,.8),rgba(42,72,118,.95)),linear-gradient(45deg,#253959,#6f90bf)}.preview-fluent{background:linear-gradient(135deg,#7fa6ce,#334b6a 58%,#1b2739)}.preview-neumorphism{background:linear-gradient(145deg,#42546d,#243349)}.preview-minimal{background:linear-gradient(145deg,#252b35,#111720)}.preview-cyberpunk{background:linear-gradient(135deg,#21203d,#152c42 55%,#6b285e)}.preview-retro-terminal{background:linear-gradient(145deg,#071e19,#0b3327 65%,#0e5c39)}
+.preview-liquid-glass{background:linear-gradient(145deg,#354b70,#10192e 68%,#7da3c9)}.preview-dorfic{background:linear-gradient(135deg,#f7f8f9 0 53%,#ff6500 53% 63%,#3d4853 63% 76%,#d62828 76% 83%,#f7f8f9 83%)}.preview-dorfic{background:linear-gradient(135deg,#fff 0%,#f0f2f5 58%,#ff6a00 59%,#e52521 100%)}.preview-material-3{background:linear-gradient(145deg,#2e344b,#191d2b)}.preview-frutiger-aero{background:radial-gradient(circle at 72% 25%,#fff 0 3%,transparent 4%),linear-gradient(145deg,#64d5f8,#0c6cba 55%,#b8f4ff)}.preview-y2k{background:linear-gradient(135deg,#f2a7df,#52577e 45%,#e5e8fa 55%,#7b5caa)}.preview-aqua{background:linear-gradient(180deg,#d7f8ff,#3b9dd2 48%,#1760a0)}.preview-material-3-glass{background:linear-gradient(145deg,rgba(199,220,255,.8),rgba(42,72,118,.95)),linear-gradient(45deg,#253959,#6f90bf)}.preview-fluent{background:linear-gradient(135deg,#7fa6ce,#334b6a 58%,#1b2739)}.preview-neumorphism{background:linear-gradient(145deg,#42546d,#243349)}.preview-minimal{background:linear-gradient(145deg,#252b35,#111720)}.preview-cyberpunk{background:linear-gradient(135deg,#21203d,#152c42 55%,#6b285e)}.preview-retro-terminal{background:linear-gradient(145deg,#071e19,#0b3327 65%,#0e5c39)}
 .customization-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.customization-field{min-width:0;display:grid;align-content:start;gap:7px;color:rgba(238,245,255,.83);font-size:11px;font-weight:650}
 .customization-field input[type="color"]{width:100%;height:43px;padding:4px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(255,255,255,.075);cursor:pointer}
 .customization-control{width:100%;min-width:0;height:43px;padding:0 11px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(7,15,28,.42);color:#f8fbff;font-size:12px;font-weight:500}.customization-control option{background:#172236;color:#fff}
@@ -974,7 +974,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="wallpaper-modal"><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button>' +
     '<div class="wallpaper-grid" id="hso-wallpaper-grid" aria-label="Available wallpapers"></div></div></section>' +
     '</div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-dorfic-frutiger-icons-v2-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-live-outline-icons-dorfic-v4-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -2515,8 +2515,11 @@ export function createWebServer({
         iconName = '';
       }
 
-      // Only serve the indexed ICO files in this asset pack; reject path traversal and other files.
-      if (!/^[A-Za-z&]{2,8}[0-9]{3}[.]ico$/.test(iconName)) {
+      // Serve indexed Vista ICO files and an explicit first-party Frutiger SVG set.
+      const frutigerVectorIcons = new Set(['Settings.svg', 'LogOut.svg', 'Password.svg', 'Passkey.svg', 'Authenticator.svg']);
+      const isIndexedIco = /^[A-Za-z&]{2,8}[0-9]{3}[.]ico$/.test(iconName);
+      const isApprovedVector = frutigerVectorIcons.has(iconName);
+      if (!isIndexedIco && !isApprovedVector) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Frutiger icon not found');
         return;
@@ -2534,7 +2537,7 @@ export function createWebServer({
         const stats = fs.statSync(iconFile);
         if (!stats.isFile() || stats.size > 2 * 1024 * 1024) throw new Error('Invalid Frutiger icon.');
         response.writeHead(200, {
-          'Content-Type': 'image/x-icon',
+          'Content-Type': iconName.endsWith('.svg') ? 'image/svg+xml; charset=utf-8' : 'image/x-icon',
           'Content-Length': stats.size,
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff',

@@ -6,6 +6,7 @@ const overlay = document.getElementById('manage-account-overlay');
 const modal = overlay?.querySelector('.account-modal');
 const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
+const accountNav = document.querySelector('.account-modal-nav');
 const panels = [...document.querySelectorAll('[data-account-panel]')];
 const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
@@ -58,17 +59,17 @@ if (avatarMenu && avatarMenu.parentElement !== document.body) {
 }
 
 const THEME_ICON_MAP = Object.freeze({
-  // These Windows Vista-era icons were checked visually against each account action.
-  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP006.ico' },
-  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'App003.ico' },
-  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle', frutiger: 'Window005.ico' },
+  // Each Frutiger icon is visually checked and matched to the action.
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'Settings.svg' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'LogOut.svg' },
+  'close-circle-linear.svg': { material: 'close', sf: 'xmark-circle', frutiger: 'Sign006.ico' },
   'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User007.ico' },
   'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
   'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
-  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Window006.ico' },
-  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Cert008.ico' },
-  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Cert005.ico' },
-  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Cert001.ico' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Sign001.ico' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Password.svg' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Passkey.svg' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Authenticator.svg' },
 });
 
 const customDropdowns = new Map();
@@ -76,7 +77,7 @@ let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 let materialSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL@20..48,100..700,0..1&display=swap';
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,check_circle,close,key,link,lock,logout,mail,settings,verified_user&display=block';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -102,12 +103,14 @@ function ensureMaterialSymbols() {
   };
   addPreconnect('hso-material-symbols-preconnect', 'https://fonts.googleapis.com');
   addPreconnect('hso-material-symbols-font-preconnect', 'https://fonts.gstatic.com', true);
-
   const link = document.getElementById('hso-material-symbols-font') || document.createElement('link');
   materialSymbolsLoad = new Promise((resolve) => {
-    const sample = 'settings logout cancel account_circle link mail check_circle lock key verified_user';
+    const sample = 'account_circle check_circle close key link lock logout mail settings verified_user';
+    let settled = false;
     const fail = (error) => {
-      console.warn('[HSoCrack] Material Symbols unavailable; keeping the local SVG icons visible:', error);
+      if (settled) return;
+      settled = true;
+      console.warn('[HSoCrack] Material Symbols Outlined unavailable; keeping the local SVG icons visible:', error);
       document.documentElement.dataset.hsoMaterialSymbols = 'unavailable';
       link.remove();
       materialSymbolsLoad = null;
@@ -116,12 +119,14 @@ function ensureMaterialSymbols() {
     const verifyFont = async () => {
       try {
         if (document.fonts?.load) {
-          const faces = await document.fonts.load('500 22px "Material Symbols Rounded"', sample);
+          const faces = await document.fonts.load('400 22px "Material Symbols Outlined"', sample);
           await document.fonts.ready;
-          if (!faces.length || !document.fonts.check('500 22px "Material Symbols Rounded"', sample)) {
-            throw new Error('The Material Symbols font face did not become available.');
+          if (!faces.length || !document.fonts.check('400 22px "Material Symbols Outlined"', sample)) {
+            throw new Error('The requested Material Symbols Outlined glyph subset did not load.');
           }
         }
+        if (settled) return;
+        settled = true;
         link.dataset.hsoLoaded = 'true';
         document.documentElement.dataset.hsoMaterialSymbols = 'ready';
         resolve(true);
@@ -175,17 +180,13 @@ function applyThemeIcons() {
   const frutiger = theme === 'frutiger-aero';
   const liquid = theme === 'liquid-glass';
   const materialReady = document.documentElement.dataset.hsoMaterialSymbols === 'ready';
-
   if (material && !materialReady) {
     void ensureMaterialSymbols().then((ready) => {
       const activeTheme = document.body?.dataset.hsoTheme;
-      if (ready && (activeTheme === 'material-3' || activeTheme === 'material-3-glass')) {
-        applyThemeIcons();
-      }
+      if (ready && (activeTheme === 'material-3' || activeTheme === 'material-3-glass')) applyThemeIcons();
     });
   }
   if (liquid) void ensureSfSymbols().catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
-
   const candidates = [...document.querySelectorAll('img[src*="/icons/"],img[src^="icons/"]')];
   for (const image of candidates) {
     const key = image.getAttribute('src').split('/').pop();
@@ -194,7 +195,6 @@ function applyThemeIcons() {
     node.dataset.hsoIconKey = key;
     image.replaceWith(node);
   }
-
   for (const current of [...document.querySelectorAll('[data-hso-icon-key]')]) {
     const key = current.dataset.hsoIconKey;
     const descriptor = THEME_ICON_MAP[key];
@@ -202,17 +202,15 @@ function applyThemeIcons() {
     let replacement;
     if (material && materialReady) {
       replacement = document.createElement('span');
-      replacement.className = 'hso-theme-icon material-symbols-rounded';
+      replacement.className = 'hso-theme-icon material-symbols-outlined';
       replacement.textContent = descriptor.material;
       replacement.setAttribute('aria-hidden', 'true');
       Object.assign(replacement.style, {
-        fontFamily: '"Material Symbols Rounded"',
+        fontFamily: '"Material Symbols Outlined"',
         fontFeatureSettings: '"liga"',
         fontVariantLigatures: 'common-ligatures',
-        fontVariationSettings: '"FILL" 0, "wght" 500, "opsz" 22',
-        fontWeight: '500',
-        fontOpticalSizing: 'auto',
-        whiteSpace: 'nowrap',
+        fontVariationSettings: '"FILL" 0',
+        fontWeight: '400', fontOpticalSizing: 'auto', whiteSpace: 'nowrap',
       });
     } else if (liquid) {
       replacement = document.createElement('sf-sym');
@@ -230,8 +228,7 @@ function applyThemeIcons() {
       replacement.className = 'hso-theme-icon';
     }
     Object.assign(replacement.style, {
-      width: frutiger ? '22px' : '20px',
-      height: frutiger ? '22px' : '20px',
+      width: frutiger ? '22px' : '20px', height: frutiger ? '22px' : '20px',
       flex: frutiger ? '0 0 22px' : '0 0 20px',
       display: replacement.tagName === 'IMG' ? 'block' : 'inline-flex',
       alignItems: 'center', justifyContent: 'center', objectFit: 'contain',
@@ -562,6 +559,39 @@ function observeCustomDropdowns() {
 }
 
 
+let accountTabIndicator = null;
+let accountTabIndicatorPositioned = false;
+
+if (accountNav) {
+  accountTabIndicator = document.createElement('span');
+  accountTabIndicator.className = 'account-tab-selection-indicator';
+  accountTabIndicator.setAttribute('aria-hidden', 'true');
+  accountNav.prepend(accountTabIndicator);
+}
+
+function updateAccountTabIndicator({ animate = true } = {}) {
+  if (!accountNav || !accountTabIndicator || !tabs.length) return;
+  const selected = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+  if (!selected || !selected.offsetWidth || !selected.offsetHeight) return;
+  const firstPlacement = !accountTabIndicatorPositioned;
+  if (firstPlacement || !animate || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    accountTabIndicator.style.transition = 'none';
+  }
+  accountTabIndicator.style.width = selected.offsetWidth + 'px';
+  accountTabIndicator.style.height = selected.offsetHeight + 'px';
+  accountTabIndicator.style.transform = 'translate3d(' + selected.offsetLeft + 'px,' + selected.offsetTop + 'px,0)';
+  accountTabIndicator.dataset.positioned = 'true';
+  accountTabIndicatorPositioned = true;
+  if (firstPlacement || !animate) {
+    window.requestAnimationFrame(() => accountTabIndicator?.style.removeProperty('transition'));
+  }
+}
+if (accountNav && typeof ResizeObserver !== 'undefined') {
+  const indicatorResizeObserver = new ResizeObserver(() => updateAccountTabIndicator({ animate: false }));
+  indicatorResizeObserver.observe(accountNav);
+  for (const tab of tabs) indicatorResizeObserver.observe(tab);
+}
+
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
     const selected = tab.dataset.accountTab === name;
@@ -569,6 +599,7 @@ function selectAccountSection(name, moveFocus = false) {
     tab.tabIndex = selected ? 0 : -1;
   }
   for (const panel of panels) panel.hidden = panel.dataset.accountPanel !== name;
+  updateAccountTabIndicator();
   if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
 }
 
@@ -673,6 +704,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 window.addEventListener('resize', () => {
   if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
+  if (overlay && !overlay.hidden) updateAccountTabIndicator({ animate: false });
 }, { passive: true });
 document.addEventListener('scroll', () => {
   if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
@@ -782,6 +814,7 @@ function applyAppearance({ animate = false } = {}) {
   document.body.dataset.hsoTheme = appearance.theme;
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
   applyThemeIcons();
+  if (!overlay?.hidden) updateAccountTabIndicator({ animate: false });
   document.dispatchEvent(new CustomEvent('hso:background-change', {
     detail: { background: appearance.backgroundEffect },
   }));
