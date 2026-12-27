@@ -574,7 +574,7 @@ export class WebStore {
     const memberTotals = new Map();
     for (const entry of this.state.moneyJar.entries) {
       const id = String(entry.verifiedByDiscordId || '');
-      if (!/^\\d{15,25}$/.test(id)) continue;
+      if (!/^\d{15,25}$/.test(id)) continue;
       memberTotals.set(id, (memberTotals.get(id) || 0) + Number(entry.amountCents || 0));
     }
     return { balanceCents, entryCount: this.state.moneyJar.entries.length, entries,
@@ -2586,7 +2586,7 @@ export function createWebServer({
           catch (error) { logger.warn?.('[web] Money Jar member profile unavailable: ' + String(error?.message || error).slice(0, 100)); }
           if (!member) {
             const fallbackName = String(config.greetingNames.get(normalizeUsername(identity.username)) || identity.username || 'Member').trim();
-            const firstName = fallbackName.split(/\\s+/)[0] || 'Member';
+            const firstName = fallbackName.split(/\s+/)[0] || 'Member';
             return { discordId: identity.discordId || '', displayName: fallbackName, firstName,
               initial: firstName.slice(0, 1).toUpperCase(), avatarUrl: '',
               amountCents: totals.get(String(identity.discordId || '')) || 0 };
@@ -2597,14 +2597,14 @@ export function createWebServer({
           const accountName = String(member.firstName ||
             config.greetingNames.get(normalizeUsername(member.username || identity.username)) ||
             member.globalName || member.username || identity.username || 'Member').trim();
-          const firstName = accountName.split(/\\s+/)[0] || 'Member';
+          const firstName = accountName.split(/\s+/)[0] || 'Member';
           const displayName = String(member.globalName || member.username || identity.username || accountName);
-          let avatarUrl = /^https:\/\/(?:cdn\\.discordapp\\.com|media\\.discordapp\\.net)\\//i.test(stored) ? stored : '';
-          if (!avatarUrl && /^\\d{15,25}$/.test(id) && /^(?:a_)?[a-f0-9]{20,64}$/i.test(hash)) {
+          let avatarUrl = /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(stored) ? stored : '';
+          if (!avatarUrl && /^\d{15,25}$/.test(id) && /^(?:a_)?[a-f0-9]{20,64}$/i.test(hash)) {
             const extension = hash.startsWith('a_') ? 'gif' : 'png';
             avatarUrl = 'https://cdn.discordapp.com/avatars/' + encodeURIComponent(id) + '/' + encodeURIComponent(hash) + '.' + extension + '?size=128';
           }
-          if (!avatarUrl && /^\\d{15,25}$/.test(id)) {
+          if (!avatarUrl && /^\d{15,25}$/.test(id)) {
             const defaultAvatar = Number((BigInt(id) >> 22n) % 6n);
             avatarUrl = 'https://cdn.discordapp.com/embed/avatars/' + defaultAvatar + '.png';
           }

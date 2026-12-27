@@ -14,7 +14,7 @@
   function message(text,state='info',inModal=false){const el=inModal?modalStatus:status;el.textContent=text;el.dataset.state=state;}
   digitInputs.forEach((input,index)=>{
     input.addEventListener('input',()=>{
-      input.value=String(input.value||'').replace(/\\D/g,'').slice(-1);
+      input.value=String(input.value||'').replace(/\D/g,'').slice(-1);
       if(input.value&&index<digitInputs.length-1)digitInputs[index+1].focus();
     });
     input.addEventListener('keydown',event=>{
@@ -24,7 +24,7 @@
     });
   });
   amountGroup.addEventListener('paste',event=>{
-    const pasted=String(event.clipboardData?.getData('text')||'').replace(/\\D/g,'').slice(0,3);
+    const pasted=String(event.clipboardData?.getData('text')||'').replace(/\D/g,'').slice(0,3);
     if(!pasted)return;
     event.preventDefault();
     digitInputs.forEach((input,index)=>{input.value=pasted[index]||'';});
