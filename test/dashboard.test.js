@@ -103,12 +103,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
   assert.ok((await wallpaperAsset.arrayBuffer()).byteLength > 0);
-  const accountScript = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
-  assert.match(accountScript, /const WALLPAPER_FILES = Object\.freeze\(\[/);
-  assert.match(accountScript, /populateWallpaperGallery/);
-  assert.match(accountScript, /WALLPAPER_ASSET_PREFIX/);
-  assert.doesNotMatch(accountScript, /wallpaper-search|wallpaperSearch|Search wallpapers/i);
-  assert.doesNotMatch(accountScript, /BACKGROUND_DESCRIPTIONS|hso-font-preview-specimen/);
+  const wallpaperAccountSource = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
+  assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
+  assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
+  assert.match(wallpaperAccountSource, /WALLPAPER_ASSET_PREFIX/);
+  assert.doesNotMatch(wallpaperAccountSource, /wallpaper-search|wallpaperSearch|Search wallpapers/i);
+  assert.doesNotMatch(wallpaperAccountSource, /BACKGROUND_DESCRIPTIONS|hso-font-preview-specimen/);
   const serverSource = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
   assert.match(serverSource, /const wallpaperAssetPrefix = '\/assets\/web\/wallpaper\/'/);
   for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence']) {
@@ -312,8 +312,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(accountScriptResponse.status, 200);
   const accountScript = await accountScriptResponse.text();
   assert.match(accountScript, /function positionCustomDropdown/);
-  assert.match(accountScript, /BACKGROUND_DESCRIPTIONS/);
-  assert.match(accountScript, /hso-font-preview-specimen/);
+  assert.doesNotMatch(accountScript, /BACKGROUND_DESCRIPTIONS/);
+  assert.doesNotMatch(accountScript, /hso-font-preview-specimen/);
   assert.match(accountScript, /fontPreviewObserver/);
   assert.match(accountScript, /aria-haspopup/);
   const refreshStart = accountScript.indexOf('function refreshCustomDropdown(state)');
