@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,15 @@ fs.mkdirSync(iconDirectory, { recursive: true });
 for (const [name, body] of Object.entries(icons)) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
   fs.writeFileSync(path.join(iconDirectory, name), svg, 'utf8');
+}
+
+const wallpaperPreviewBuild = spawnSync(process.execPath, [path.join(root, 'scripts', 'prepare-wallpaper-thumbnails.mjs')], {
+  cwd: root,
+  env: { ...process.env, HSO_WALLPAPER_PREVIEW_OUTPUT: path.join(root, 'assets', 'web', 'wallpaper-previews') },
+  stdio: 'inherit',
+});
+if (wallpaperPreviewBuild.error || wallpaperPreviewBuild.status !== 0) {
+  throw new Error('Could not prepare the optimized wallpaper gallery previews.');
 }
 
 copyDirectory('web', 'web');

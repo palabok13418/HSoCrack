@@ -20,7 +20,6 @@ const wallpaperOverlay = document.getElementById('hso-wallpaper-overlay');
 const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
 const wallpaperGrid = document.getElementById('hso-wallpaper-grid');
 const wallpaperCount = document.getElementById('hso-wallpaper-count');
-const wallpaperTotal = document.getElementById('hso-wallpaper-total');
 const wallpaperCloseButton = document.getElementById('hso-wallpaper-close');
 const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
@@ -47,6 +46,8 @@ const ALLOWED_BACKGROUNDS = new Set([
 const WALLPAPER_FILES = Object.freeze(["acer_1.jpg","acer_8.jpg","asadal_stock_220.jpg","asadal_stock_7.jpg","Bloom-wallpaper-OLED.jpg","hp_15.jpg","hp_3.jpg","hp_6.jpg","lenovo_39.jpg","mac_os_10.jpg","mac_os_14.jpg","mac_os_15.jpg","mac_os_2.jpg","mac_os_23.jpg","mac_os_36.jpg","mac_os_38.jpg","mac_os_39.jpg","mac_os_40.jpg","mac_os_43.jpg","mac_os_45.jpg","miscellaneous_12.jpg","miscellaneous_29.jpg","miscellaneous_31.jpg","perfect_hue_11.jpg","perfect_hue_23.jpg","perfect_hue_3.jpg","perfect_hue_5.jpg","windows_7_2.jpg","windows_stock_photos_22.jpg","windows_stock_photos_4.jpg","windows_stock_photos_63.jpg","windows_xp_14.jpg"]);
 const ALLOWED_WALLPAPERS = new Set(WALLPAPER_FILES);
 const WALLPAPER_ASSET_PREFIX = '/assets/web/wallpaper/';
+const WALLPAPER_PREVIEW_ASSET_PREFIX = '/assets/web/wallpaper-previews/';
+const WALLPAPER_OVERLAY_BACKGROUNDS = new Set(['antigravity', 'aero-shards']);
 let appearance = { ...DEFAULT_APPEARANCE };
 let themeAnimationTimer = null;
 
@@ -674,6 +675,7 @@ function applyAppearance({ animate = false } = {}) {
   document.body.style.setProperty('--hso-background-color', appearance.backgroundColor);
   const hasWallpaper = ALLOWED_WALLPAPERS.has(appearance.wallpaper);
   document.body.dataset.hsoWallpaper = String(hasWallpaper);
+  document.body.dataset.hsoWallpaperOverlay = String(hasWallpaper && WALLPAPER_OVERLAY_BACKGROUNDS.has(appearance.backgroundEffect));
   if (wallpaperLayer) {
     const wallpaperUrl = hasWallpaper ? WALLPAPER_ASSET_PREFIX + encodeURIComponent(appearance.wallpaper) : '';
     wallpaperLayer.style.setProperty('--hso-wallpaper-image', wallpaperUrl ? 'url("' + wallpaperUrl + '")' : 'none');
@@ -723,14 +725,15 @@ backgroundColorInput?.addEventListener('input', () => {
 
 backgroundEffectSelect?.addEventListener('change', () => {
   const backgroundEffect = backgroundEffectSelect.value;
-  if (ALLOWED_BACKGROUNDS.has(backgroundEffect)) updateAppearance({ backgroundEffect, wallpaper: '' });
+  if (ALLOWED_BACKGROUNDS.has(backgroundEffect)) {
+    updateAppearance({ backgroundEffect, wallpaper: WALLPAPER_OVERLAY_BACKGROUNDS.has(backgroundEffect) ? appearance.wallpaper : '' });
+  }
 });
 
 function populateWallpaperGallery() {
   if (!wallpaperGrid || wallpaperGrid.dataset.populated === 'true') return;
   wallpaperGrid.dataset.populated = 'true';
   if (wallpaperCount) wallpaperCount.textContent = String(WALLPAPER_FILES.length);
-  if (wallpaperTotal) wallpaperTotal.textContent = WALLPAPER_FILES.length + ' wallpapers';
   if (wallpaperButton) {
     wallpaperButton.setAttribute('aria-label', 'Open wallpapers, ' + WALLPAPER_FILES.length + ' available');
     wallpaperButton.title = WALLPAPER_FILES.length + ' wallpapers';
@@ -743,11 +746,20 @@ function populateWallpaperGallery() {
     choice.setAttribute('aria-label', 'Select wallpaper ' + (index + 1));
     choice.setAttribute('aria-pressed', String(appearance.wallpaper === fileName));
     const image = document.createElement('img');
-    image.src = WALLPAPER_ASSET_PREFIX + encodeURIComponent(fileName);
+    const originalUrl = WALLPAPER_ASSET_PREFIX + encodeURIComponent(fileName);
+    const previewName = fileName.replace(/\.[^.]+$/, '.webp');
+    image.src = WALLPAPER_PREVIEW_ASSET_PREFIX + encodeURIComponent(previewName);
     image.alt = '';
-    image.loading = 'lazy';
+    image.loading = index < 6 ? 'eager' : 'lazy';
+    image.fetchPriority = index < 4 ? 'high' : 'low';
     image.decoding = 'async';
+    image.sizes = '(max-width: 560px) 44vw, (max-width: 900px) 30vw, 20vw';
     image.draggable = false;
+    image.addEventListener('error', () => {
+      if (image.dataset.originalFallback === 'true') return;
+      image.dataset.originalFallback = 'true';
+      image.src = originalUrl;
+    }, { once: true });
     const selected = document.createElement('span');
     selected.className = 'wallpaper-choice-selected';
     selected.setAttribute('aria-hidden', 'true');

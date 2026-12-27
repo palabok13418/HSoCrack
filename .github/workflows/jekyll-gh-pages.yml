@@ -41,6 +41,11 @@ jobs:
           HSO_API_ORIGIN: https://hsocrack.vercel.app
           PAGES_BASE_PATH: /HSoCrack
 
+      - name: Generate optimized wallpaper previews
+        run: node scripts/prepare-wallpaper-thumbnails.mjs
+        env:
+          HSO_WALLPAPER_PREVIEW_OUTPUT: _site/assets/web/wallpaper-previews
+
       - name: Build supplied ReactBits background effects
         shell: bash
         run: |

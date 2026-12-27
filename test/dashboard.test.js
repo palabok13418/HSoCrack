@@ -89,6 +89,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /<label class="customization-field customization-background-field">Background<select class="customization-control" id="hso-background-effect">/);
   assert.doesNotMatch(dashboard, /Background effect/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.hso-select-menu/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.wallpaper-modal/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.wallpaper-modal-close/);
   assert.match(dashboard, /\.hso-select-preview-stage/);
   assert.match(dashboard, /\.hso-select-option-sample/);
   assert.doesNotMatch(dashboard, /Choose a background|LIVE SCENE|Move through the list to see each real background in motion|A character-filled terminal look/);
@@ -97,6 +99,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="hso-wallpaper-overlay"/);
   assert.match(dashboard, /id="hso-wallpaper-count">32<\/span>/);
   assert.match(dashboard, /wallpaper-modal\{[^}]*height:50dvh/);
+  assert.match(dashboard, /class="account-modal-topline"/);
+  assert.doesNotMatch(dashboard, /class="account-modal-header"/);
+  assert.doesNotMatch(dashboard, /<h3>Wallpapers<\/h3>|id="hso-wallpaper-total"|32 wallpapers/);
+  assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
+  assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
+  assert.match(dashboard, /wallpaper-previews/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
   assert.match(dashboard, /wallpaper-gallery-live-preview-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
@@ -107,10 +115,15 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
   assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
   assert.match(wallpaperAccountSource, /WALLPAPER_ASSET_PREFIX/);
+  assert.match(wallpaperAccountSource, /WALLPAPER_PREVIEW_ASSET_PREFIX/);
+  assert.match(wallpaperAccountSource, /WALLPAPER_OVERLAY_BACKGROUNDS = new Set\(\['antigravity', 'aero-shards'\]\)/);
+  assert.match(wallpaperAccountSource, /image.fetchPriority = index < 4 \? 'high' : 'low'/);
+  assert.match(wallpaperAccountSource, /image.dataset.originalFallback = 'true'/);
   assert.doesNotMatch(wallpaperAccountSource, /wallpaper-search|wallpaperSearch|Search wallpapers/i);
   assert.doesNotMatch(wallpaperAccountSource, /BACKGROUND_DESCRIPTIONS|hso-font-preview-specimen/);
   const serverSource = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
   assert.match(serverSource, /const wallpaperAssetPrefix = '\/assets\/web\/wallpaper\/'/);
+  assert.match(serverSource, /const wallpaperPreviewAssetPrefix = '\/assets\/web\/wallpaper-previews\/'/);
   for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence']) {
     assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
   }

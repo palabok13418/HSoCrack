@@ -1438,4 +1438,49 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--font .hso-select-options{m
 
 
 
+
+/* Wallpaper gallery and Account Center chrome follow the active design language. */
+body.dashboard-page[data-hso-theme] .wallpaper-modal{
+ border:1px solid var(--hso-theme-border);
+ border-radius:var(--hso-theme-radius);
+ background:var(--hso-theme-elevated);
+ color:var(--hso-theme-text);
+ box-shadow:var(--hso-theme-shadow);
+ -webkit-backdrop-filter:var(--hso-theme-glass);
+ backdrop-filter:var(--hso-theme-glass);
+}
+body.dashboard-page[data-hso-theme] .wallpaper-modal-close,
+body.dashboard-page[data-hso-theme] .account-modal-close{
+ min-width:42px!important;min-height:42px!important;
+ border:1px solid var(--hso-theme-border)!important;
+ border-radius:var(--hso-theme-control-radius)!important;
+ background:var(--hso-theme-control-bg)!important;
+ color:var(--hso-theme-control-text)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 16px rgba(0,0,0,.15)!important;
+}
+body.dashboard-page[data-hso-theme] .wallpaper-modal-close:hover,
+body.dashboard-page[data-hso-theme] .account-modal-close:hover{
+ border-color:var(--hso-theme-accent)!important;
+ background:color-mix(in srgb,var(--hso-theme-control-bg) 76%,var(--hso-theme-accent) 24%)!important;
+ transform:translateY(-1px) scale(1.035)!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-close{
+ width:46px!important;height:46px!important;flex:0 0 46px!important;
+}
+body.dashboard-page[data-hso-theme] .wallpaper-choice{
+ border-color:var(--hso-theme-border);
+ border-radius:min(var(--hso-theme-control-radius),18px);
+ background:var(--hso-theme-control-bg);
+}
+body.dashboard-page[data-hso-theme] .wallpaper-choice[aria-pressed="true"]{
+ border-color:var(--hso-theme-accent-strong);
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent) 36%,transparent),0 10px 25px rgba(0,0,0,.24);
+}
+body.dashboard-page[data-hso-theme] .account-modal-topline{
+ border:0;background:transparent;box-shadow:none;
+}
+body.dashboard-page[data-hso-theme] .account-modal-title{
+ color:var(--hso-theme-text);letter-spacing:-.04em;
+}
+
 `;
