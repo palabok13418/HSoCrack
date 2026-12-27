@@ -10,7 +10,8 @@
     "build:assets": "node build-assets.mjs"
   },
   "dependencies": {
-    "@noble/post-quantum": "0.8.1"
+    "@noble/post-quantum": "0.8.1",
+    "@simplewebauthn/server": "14.2.1"
   },
   "devDependencies": {
     "@icons-d2/svg": "0.1.0",
