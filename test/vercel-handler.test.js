@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
+import { createVercelApiHandler } from '../src/web/vercel-api-handler.js';
 import { createSessionFunction } from '../api/session.js';
 import singleSegmentRoute from '../api/[first].js';
 import twoSegmentRoute from '../api/[first]/[second].js';
@@ -126,6 +127,52 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
   assert.equal(serverCalls, 1);
 });
 
+
+test('exact Vercel API functions preserve the application /api prefix', async () => {
+  const seen = [];
+  const fakeServer = {
+    emit(_event, request, response) {
+      seen.push(request.url);
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end('{"ok":true}');
+      return true;
+    },
+  };
+  const handler = createVercelApiHandler({
+    createHandler: () => createVercelHandler({
+      env: {},
+      createStore: async () => ({}),
+      createAppServer: () => fakeServer,
+      logger: { error() {} },
+    }),
+  });
+  for (const url of [
+    '/api/dashboard/greeting?source=pages',
+    '/api/dashboard/grades',
+    '/api/jupiter/connection',
+    '/api/jupiter/check',
+    '/api/account/avatar',
+    '/api/activity/token',
+    '/api/activity/now-playing',
+    '/api/activity/media/static?trackId=one',
+    '/api/activity/media/motion?trackId=two',
+  ]) {
+    const response = responseDouble();
+    await handler({ url, method: 'GET' }, response);
+    assert.equal(response.statusCode, 200);
+  }
+  assert.deepEqual(seen, [
+    '/api/dashboard/greeting?source=pages',
+    '/api/dashboard/grades',
+    '/api/jupiter/connection',
+    '/api/jupiter/check',
+    '/api/account/avatar',
+    '/api/activity/token',
+    '/api/activity/now-playing',
+    '/api/activity/media/static?trackId=one',
+    '/api/activity/media/motion?trackId=two',
+  ]);
+});
 
 test('Vercel builds function entrypoints for one-, two-, three-, and four-segment routes', () => {
   assert.equal(typeof singleSegmentRoute, 'function');
