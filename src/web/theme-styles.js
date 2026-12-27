@@ -1428,6 +1428,14 @@ body.dashboard-page[data-hso-theme] .hso-select-option-sample{font-size:14px}
  body.dashboard-page[data-hso-theme] .hso-select-menu{animation:none!important;transition:none!important;translate:none!important;scale:1!important}
 }
 @media(prefers-reduced-transparency:reduce){body.dashboard-page[data-hso-theme] .hso-select-menu{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+/* The actual scene is the preview; typography stays in its per-option font samples. */
+body.dashboard-page[data-hso-theme] .hso-select-menu--background{grid-template-rows:176px minmax(0,1fr)}
+body.dashboard-page[data-hso-theme] .hso-select-menu--font{grid-template-rows:minmax(0,1fr)}
+body.dashboard-page[data-hso-theme] .hso-select-preview-stage{width:100%;height:176px;min-height:176px;border-radius:calc(var(--hso-theme-control-radius) + 3px);background:var(--hso-background-color,#0e1729)}
+body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-option{min-height:43px;padding:8px 11px}
+body.dashboard-page[data-hso-theme] .hso-select-menu--font .hso-select-options{min-height:0}
+@media(max-width:560px){body.dashboard-page[data-hso-theme] .hso-select-menu--background{grid-template-rows:148px minmax(0,1fr)}body.dashboard-page[data-hso-theme] .hso-select-preview-stage{height:148px;min-height:148px}}
+
 
 
 `;

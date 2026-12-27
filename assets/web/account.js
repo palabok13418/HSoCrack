@@ -15,11 +15,19 @@ const backgroundEffectSelect = document.getElementById('hso-background-effect');
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
 const appearanceStatus = document.getElementById('hso-customization-status');
+const wallpaperButton = document.getElementById('hso-wallpaper-open');
+const wallpaperOverlay = document.getElementById('hso-wallpaper-overlay');
+const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
+const wallpaperGrid = document.getElementById('hso-wallpaper-grid');
+const wallpaperCount = document.getElementById('hso-wallpaper-count');
+const wallpaperCloseButton = document.getElementById('hso-wallpaper-close');
+const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
 const DEFAULT_APPEARANCE = Object.freeze({
   theme: 'liquid-glass',
   backgroundColor: '#0e1729',
   backgroundEffect: 'heatwave',
+  wallpaper: '',
   siteFont: 'system',
 });
 const FONT_CDN_ORIGIN = 'https://font-cdn-hoster-mus-api.vercel.app';
@@ -35,15 +43,9 @@ const ALLOWED_THEMES = new Set([
 const ALLOWED_BACKGROUNDS = new Set([
   'heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence',
 ]);
-const BACKGROUND_DESCRIPTIONS = Object.freeze({
-  heatwave: 'A warm, flowing field of color that gives the page a little energy.',
-  antigravity: 'A playful field of floating forms that responds to your pointer.',
-  'aero-shards': 'Layered glass and chrome shapes with a little depth and sparkle.',
-  'crt-warp': 'An analog-inspired screen treatment with a soft, shifting distortion.',
-  'gradient-waves': 'Slow, layered swells of color with a calm sense of movement.',
-  'faulty-terminal': 'A character-filled terminal look with occasional glitch and degauss effects.',
-  iridescence: 'A pearlescent surface with shifting color, light, and soft movement.',
-});
+const WALLPAPER_FILES = Object.freeze(["acer_1.jpg","acer_8.jpg","asadal_stock_220.jpg","asadal_stock_7.jpg","Bloom-wallpaper-OLED.jpg","hp_15.jpg","hp_3.jpg","hp_6.jpg","lenovo_39.jpg","mac_os_10.jpg","mac_os_14.jpg","mac_os_15.jpg","mac_os_2.jpg","mac_os_23.jpg","mac_os_36.jpg","mac_os_38.jpg","mac_os_39.jpg","mac_os_40.jpg","mac_os_43.jpg","mac_os_45.jpg","miscellaneous_12.jpg","miscellaneous_29.jpg","miscellaneous_31.jpg","perfect_hue_11.jpg","perfect_hue_23.jpg","perfect_hue_3.jpg","perfect_hue_5.jpg","windows_7_2.jpg","windows_stock_photos_22.jpg","windows_stock_photos_4.jpg","windows_stock_photos_63.jpg","windows_xp_14.jpg"]);
+const ALLOWED_WALLPAPERS = new Set(WALLPAPER_FILES);
+const WALLPAPER_ASSET_PREFIX = '/assets/web/wallpaper/';
 let appearance = { ...DEFAULT_APPEARANCE };
 let themeAnimationTimer = null;
 
@@ -238,7 +240,8 @@ async function ensureSiteFontLoaded(siteFont) {
 }
 
 function updateDropdownPreview(state, value) {
-  const { select, previewStage, previewTitle, previewCopy, wrapper } = state;
+  if (state.selectType !== 'background' || !state.previewStage) return;
+  const { previewStage, wrapper } = state;
   state.previewValue = value;
   if (state.previewFrame) {
     window.cancelAnimationFrame?.(state.previewFrame);
@@ -246,84 +249,30 @@ function updateDropdownPreview(state, value) {
   }
   if (state.previewCleanup) state.previewCleanup();
   state.previewCleanup = null;
-
-  if (select.id === 'hso-background-effect') {
-    const option = [...select.options].find((item) => item.value === value);
-    if (!option || !previewStage) return;
-    previewStage.replaceChildren();
-    previewTitle.textContent = option.textContent;
-    previewCopy.textContent = BACKGROUND_DESCRIPTIONS[value] || 'A live look at this background as it moves.';
-    previewStage.dataset.previewBackground = value;
-
-    const mountLivePreview = () => {
-      try {
-        const cleanup = window.HSoBackgroundPreviews.mount(previewStage, value);
-        state.previewCleanup = typeof cleanup === 'function' ? cleanup : null;
-      } catch {
-        previewCopy.textContent = 'This live preview could not be started. You can still choose the background below.';
+  previewStage.replaceChildren();
+  previewStage.dataset.previewBackground = value;
+  const mountLivePreview = () => {
+    try {
+      const cleanup = window.HSoBackgroundPreviews.mount(previewStage, value);
+      state.previewCleanup = typeof cleanup === 'function' ? cleanup : null;
+    } catch { previewStage.dataset.previewError = 'true'; }
+  };
+  if (window.HSoBackgroundPreviews?.mount) mountLivePreview();
+  else {
+    previewStage.dataset.previewLoading = 'true';
+    let attempts = 0;
+    const retryMount = () => {
+      if (!wrapper.classList.contains('is-open') || state.previewValue !== value) {
+        state.previewFrame = 0; return;
       }
+      if (window.HSoBackgroundPreviews?.mount) {
+        delete previewStage.dataset.previewLoading;
+        mountLivePreview(); state.previewFrame = 0; return;
+      }
+      if (attempts++ < 90) state.previewFrame = window.requestAnimationFrame(retryMount);
+      else { state.previewFrame = 0; previewStage.dataset.previewError = 'true'; }
     };
-
-    if (window.HSoBackgroundPreviews?.mount) mountLivePreview();
-    else {
-      previewCopy.textContent = 'Getting the live scene ready…';
-      let attempts = 0;
-      const retryMount = () => {
-        if (!wrapper.classList.contains('is-open') || state.previewValue !== value) {
-          state.previewFrame = 0;
-          return;
-        }
-        if (window.HSoBackgroundPreviews?.mount) {
-          mountLivePreview();
-          state.previewFrame = 0;
-          return;
-        }
-        if (attempts++ < 90) state.previewFrame = window.requestAnimationFrame(retryMount);
-        else {
-          state.previewFrame = 0;
-          previewCopy.textContent = 'The live preview is taking a little longer. Reopen the menu to try again.';
-        }
-      };
-      state.previewFrame = window.requestAnimationFrame(retryMount);
-    }
-    return;
-  }
-
-  if (select.id === 'hso-site-font' && previewStage) {
-    const option = [...select.options].find((item) => item.value === value);
-    if (!option) return;
-    previewTitle.textContent = value === 'system' ? 'System default' : option.textContent;
-    previewCopy.textContent = value === 'system'
-      ? 'A familiar system typeface, chosen by your device.'
-      : 'A closer look at the actual typeface, in display and reading sizes.';
-
-    const specimen = document.createElement('div');
-    specimen.className = 'hso-font-preview-specimen';
-    specimen.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
-    const largeSample = document.createElement('span');
-    largeSample.className = 'hso-font-preview-large';
-    largeSample.textContent = 'Aa';
-    const readingSample = document.createElement('span');
-    readingSample.className = 'hso-font-preview-reading';
-    readingSample.textContent = 'The quick brown fox jumps over the lazy dog.';
-    specimen.append(largeSample, readingSample);
-    previewStage.replaceChildren(specimen);
-
-    if (value !== 'system') {
-      void ensureSiteFontLoaded(value).then((loaded) => {
-        if (!specimen.isConnected || state.previewValue !== value || !wrapper.classList.contains('is-open')) return;
-        if (!loaded) {
-          previewCopy.textContent = 'This typeface is unavailable right now, so the system font is shown instead.';
-          return;
-        }
-        specimen.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
-        previewCopy.textContent = option.textContent + ' is shown in its actual typeface.';
-      }).catch(() => {
-        if (!specimen.isConnected || state.previewValue !== value) return;
-        specimen.style.setProperty('--hso-preview-font', SITE_FONT_FALLBACK);
-        previewCopy.textContent = 'This typeface could not be loaded just now. The system sample is shown instead.';
-      });
-    }
+    state.previewFrame = window.requestAnimationFrame(retryMount);
   }
 }
 
@@ -333,7 +282,6 @@ function refreshCustomDropdown(state) {
   state.trigger.setAttribute('aria-label', state.label + ', current value ' + selectedOptionLabel(select));
   options.replaceChildren();
   state.fontPreviewObserver?.disconnect();
-
   for (const option of [...select.options]) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -341,28 +289,20 @@ function refreshCustomDropdown(state) {
     button.setAttribute('role', 'option');
     button.dataset.value = option.value;
     button.setAttribute('aria-selected', String(option.value === select.value));
-
     const copy = document.createElement('span');
     copy.className = 'hso-select-option-copy';
     const title = document.createElement('span');
     title.className = 'hso-select-option-title';
     title.textContent = option.textContent;
     copy.append(title);
-
     let sample = null;
-    if (selectType === 'background') {
-      const description = document.createElement('span');
-      description.className = 'hso-select-option-description';
-      description.textContent = BACKGROUND_DESCRIPTIONS[option.value] || 'Preview this background before choosing it.';
-      copy.append(description);
-    } else if (selectType === 'font') {
+    if (selectType === 'font') {
       sample = document.createElement('span');
       sample.className = 'hso-select-option-sample';
       sample.textContent = 'Aa 123';
       sample.dataset.fontFamily = option.value;
       sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(option.value));
     }
-
     const trailing = document.createElement('span');
     trailing.className = 'hso-select-option-trailing';
     if (sample) trailing.append(sample);
@@ -371,10 +311,9 @@ function refreshCustomDropdown(state) {
     check.setAttribute('aria-hidden', 'true');
     check.textContent = '✓';
     trailing.append(check);
-
     button.append(copy, trailing);
     const previewOption = () => {
-      updateDropdownPreview(state, option.value);
+      if (selectType === 'background') updateDropdownPreview(state, option.value);
       if (sample && option.value !== 'system') {
         void ensureSiteFontLoaded(option.value).then((loaded) => {
           if (loaded && sample.isConnected) {
@@ -396,10 +335,7 @@ function refreshCustomDropdown(state) {
     if (sample && option.value === 'system') sample.dataset.fontLoaded = 'true';
     if (sample && state.fontPreviewObserver) state.fontPreviewObserver.observe(sample);
   }
-
-  if (previewStage && state.wrapper.classList.contains('is-open')) {
-    updateDropdownPreview(state, select.value);
-  }
+  if (previewStage && state.wrapper.classList.contains('is-open')) updateDropdownPreview(state, select.value);
 }
 
 function initializeCustomDropdown(select) {
@@ -407,7 +343,6 @@ function initializeCustomDropdown(select) {
   const label = getSelectLabel(select);
   const selectType = select.id === 'hso-background-effect' ? 'background'
     : select.id === 'hso-site-font' ? 'font' : 'generic';
-
   const wrapper = document.createElement('div');
   wrapper.className = 'hso-select-wrap';
   wrapper.dataset.selectId = select.id || 'hso-select-' + (++customDropdownId);
@@ -438,48 +373,13 @@ function initializeCustomDropdown(select) {
   menu.className = 'hso-select-menu hso-select-menu--' + selectType;
   menu.setAttribute('role', 'presentation');
   menu.hidden = true;
-
-  if (selectType !== 'generic') {
-    const menuIntro = document.createElement('div');
-    menuIntro.className = 'hso-select-menu-intro';
-    const introKicker = document.createElement('span');
-    introKicker.className = 'hso-select-menu-kicker';
-    introKicker.textContent = selectType === 'font' ? 'TYPOGRAPHY' : 'APPEARANCE';
-    const introTitle = document.createElement('strong');
-    introTitle.className = 'hso-select-menu-title';
-    introTitle.textContent = selectType === 'font' ? 'Find your typeface' : 'Choose a background';
-    const introCopy = document.createElement('span');
-    introCopy.className = 'hso-select-menu-copy';
-    introCopy.textContent = selectType === 'font'
-      ? 'Each sample is set in the typeface it names.'
-      : 'Move through the list to see each real background in motion.';
-    menuIntro.append(introKicker, introTitle, introCopy);
-    menu.append(menuIntro);
-  }
-
   let previewStage = null;
-  let previewTitle = null;
-  let previewCopy = null;
-  if (selectType !== 'generic') {
-    const preview = document.createElement('div');
-    preview.className = 'hso-select-preview hso-select-preview--' + selectType;
-    const previewHeader = document.createElement('div');
-    previewHeader.className = 'hso-select-preview-header';
-    const previewEyebrow = document.createElement('span');
-    previewEyebrow.className = 'hso-select-preview-eyebrow';
-    previewEyebrow.textContent = selectType === 'font' ? 'TYPE SPECIMEN' : 'LIVE SCENE';
-    previewTitle = document.createElement('strong');
-    previewTitle.className = 'hso-select-preview-title';
-    previewHeader.append(previewEyebrow, previewTitle);
+  if (selectType === 'background') {
     previewStage = document.createElement('div');
     previewStage.className = 'hso-select-preview-stage';
     previewStage.setAttribute('aria-hidden', 'true');
-    previewCopy = document.createElement('span');
-    previewCopy.className = 'hso-select-preview-copy';
-    preview.append(previewHeader, previewStage, previewCopy);
-    menu.append(preview);
+    menu.append(previewStage);
   }
-
   const options = document.createElement('div');
   options.className = 'hso-select-options';
   options.id = listboxId;
@@ -489,10 +389,9 @@ function initializeCustomDropdown(select) {
   menu.dataset.selectId = wrapper.dataset.selectId;
   wrapper.append(trigger);
   document.body.append(menu);
-
   const state = {
     select, label, wrapper, trigger, triggerValue, menu, options,
-    previewStage, previewTitle, previewCopy, selectType,
+    previewStage, selectType,
     previewCleanup: null, previewFrame: 0, previewValue: select.value,
     fontPreviewObserver: null,
   };
@@ -512,10 +411,8 @@ function initializeCustomDropdown(select) {
       }
     }, { root: options, rootMargin: '44px 0px', threshold: 0.05 });
   }
-
   customDropdowns.set(select, state);
   refreshCustomDropdown(state);
-
   trigger.addEventListener('click', () => {
     if (wrapper.classList.contains('is-open')) { closeCustomDropdown(state); return; }
     closeOtherCustomDropdowns(state);
@@ -645,6 +542,7 @@ function openAccountOverlay() {
 
 function closeAccountOverlay() {
   if (!overlay || overlay.hidden || overlay.classList.contains('is-closing')) return;
+  closeWallpaperOverlay({ immediate: true });
   overlay.classList.remove('is-open');
   overlay.classList.add('is-closing');
   trigger?.setAttribute('aria-expanded', 'false');
@@ -684,7 +582,11 @@ for (const tab of tabs) {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
-    if (overlay && !overlay.hidden) {
+    if (wallpaperOverlay && !wallpaperOverlay.hidden) {
+      event.preventDefault();
+      closeWallpaperOverlay();
+      wallpaperButton?.focus();
+    } else if (overlay && !overlay.hidden) {
       event.preventDefault();
       closeAccountOverlay();
     } else if (avatarAccount?.dataset.open === 'true') {
@@ -719,6 +621,7 @@ function readAppearance() {
       next.backgroundColor = stored.backgroundColor;
     }
     if (ALLOWED_BACKGROUNDS.has(stored.backgroundEffect)) next.backgroundEffect = stored.backgroundEffect;
+    if (typeof stored.wallpaper === 'string' && ALLOWED_WALLPAPERS.has(stored.wallpaper)) next.wallpaper = stored.wallpaper;
     if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
     return next;
   } catch {
@@ -753,6 +656,12 @@ function applyAppearance({ animate = false } = {}) {
     detail: { background: appearance.backgroundEffect },
   }));
   document.body.style.setProperty('--hso-background-color', appearance.backgroundColor);
+  const hasWallpaper = ALLOWED_WALLPAPERS.has(appearance.wallpaper);
+  document.body.dataset.hsoWallpaper = String(hasWallpaper);
+  if (wallpaperLayer) {
+    const wallpaperUrl = hasWallpaper ? WALLPAPER_ASSET_PREFIX + encodeURIComponent(appearance.wallpaper) : '';
+    wallpaperLayer.style.setProperty('--hso-wallpaper-image', wallpaperUrl ? 'url("' + wallpaperUrl + '")' : 'none');
+  }
   const selectedFont = availableSiteFonts.get(appearance.siteFont);
   document.documentElement.style.setProperty('--hso-site-font',
     selectedFont ? '"' + selectedFont.family.replace(/["\\]/g, '') + '", ' + SITE_FONT_FALLBACK : SITE_FONT_FALLBACK);
@@ -798,8 +707,91 @@ backgroundColorInput?.addEventListener('input', () => {
 
 backgroundEffectSelect?.addEventListener('change', () => {
   const backgroundEffect = backgroundEffectSelect.value;
-  if (ALLOWED_BACKGROUNDS.has(backgroundEffect)) updateAppearance({ backgroundEffect });
+  if (ALLOWED_BACKGROUNDS.has(backgroundEffect)) updateAppearance({ backgroundEffect, wallpaper: '' });
 });
+
+function populateWallpaperGallery() {
+  if (!wallpaperGrid || wallpaperGrid.dataset.populated === 'true') return;
+  wallpaperGrid.dataset.populated = 'true';
+  if (wallpaperCount) wallpaperCount.textContent = String(WALLPAPER_FILES.length);
+  if (wallpaperButton) {
+    wallpaperButton.setAttribute('aria-label', 'Open wallpapers, ' + WALLPAPER_FILES.length + ' available');
+    wallpaperButton.title = WALLPAPER_FILES.length + ' wallpapers';
+  }
+  WALLPAPER_FILES.forEach((fileName, index) => {
+    const choice = document.createElement('button');
+    choice.type = 'button';
+    choice.className = 'wallpaper-choice';
+    choice.dataset.wallpaper = fileName;
+    choice.setAttribute('aria-label', 'Select wallpaper ' + (index + 1));
+    choice.setAttribute('aria-pressed', String(appearance.wallpaper === fileName));
+    const image = document.createElement('img');
+    image.src = WALLPAPER_ASSET_PREFIX + encodeURIComponent(fileName);
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.draggable = false;
+    const selected = document.createElement('span');
+    selected.className = 'wallpaper-choice-selected';
+    selected.setAttribute('aria-hidden', 'true');
+    selected.textContent = '✓';
+    choice.append(image, selected);
+    choice.addEventListener('click', () => {
+      if (!ALLOWED_WALLPAPERS.has(fileName)) return;
+      updateAppearance({ wallpaper: fileName });
+      for (const item of wallpaperGrid.querySelectorAll('.wallpaper-choice')) {
+        item.setAttribute('aria-pressed', String(item.dataset.wallpaper === fileName));
+      }
+      closeWallpaperOverlay();
+      wallpaperButton?.focus();
+    });
+    wallpaperGrid.append(choice);
+  });
+}
+
+let wallpaperCloseTimer = null;
+function openWallpaperOverlay() {
+  if (!wallpaperOverlay || !wallpaperModal || overlay?.hidden || wallpaperOverlay.classList.contains('is-open')) return;
+  for (const state of customDropdowns.values()) closeCustomDropdown(state);
+  populateWallpaperGallery();
+  if (wallpaperCloseTimer !== null) { window.clearTimeout(wallpaperCloseTimer); wallpaperCloseTimer = null; }
+  const accountWidth = modal?.getBoundingClientRect().width || Math.min(1080, window.innerWidth - 56);
+  wallpaperModal.style.width = Math.max(280, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
+  wallpaperOverlay.hidden = false;
+  wallpaperOverlay.setAttribute('aria-hidden', 'false');
+  modal?.classList.add('is-wallpaper-open');
+  wallpaperButton?.setAttribute('aria-expanded', 'true');
+  const frame = window.requestAnimationFrame?.bind(window) || ((callback) => window.setTimeout(callback, 16));
+  frame(() => frame(() => { if (!wallpaperOverlay.hidden) wallpaperOverlay.classList.add('is-open'); }));
+  wallpaperCloseButton?.focus();
+}
+
+function closeWallpaperOverlay({ immediate = false } = {}) {
+  if (!wallpaperOverlay || wallpaperOverlay.hidden) return;
+  wallpaperOverlay.classList.remove('is-open');
+  wallpaperButton?.setAttribute('aria-expanded', 'false');
+  modal?.classList.remove('is-wallpaper-open');
+  if (wallpaperCloseTimer !== null) window.clearTimeout(wallpaperCloseTimer);
+  const finish = () => {
+    wallpaperOverlay.hidden = true;
+    wallpaperOverlay.setAttribute('aria-hidden', 'true');
+    wallpaperCloseTimer = null;
+  };
+  if (immediate || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) finish();
+  else wallpaperCloseTimer = window.setTimeout(finish, 240);
+}
+
+wallpaperButton?.addEventListener('click', openWallpaperOverlay);
+wallpaperCloseButton?.addEventListener('click', () => { closeWallpaperOverlay(); wallpaperButton?.focus(); });
+wallpaperOverlay?.addEventListener('click', (event) => {
+  if (event.target?.matches?.('[data-wallpaper-close]')) { closeWallpaperOverlay(); wallpaperButton?.focus(); }
+});
+window.addEventListener('resize', () => {
+  if (!wallpaperOverlay?.hidden && wallpaperModal) {
+    const accountWidth = modal?.getBoundingClientRect().width || Math.min(1080, window.innerWidth - 56);
+    wallpaperModal.style.width = Math.max(280, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
+  }
+}, { passive: true });
 
 async function selectSiteFont(siteFont) {
   if (siteFont === 'system') { updateAppearance({ siteFont }, { animate: true }); return; }
@@ -872,6 +864,7 @@ window.addEventListener('pagehide', () => {
     dashboardShell.removeAttribute('aria-hidden');
   }
   overlay?.classList.remove('is-open', 'is-closing');
+  closeWallpaperOverlay({ immediate: true });
   for (const state of customDropdowns.values()) closeCustomDropdown(state);
   setAvatarMenuOpen(false);
 }, { once: true });

@@ -781,6 +781,37 @@ body[data-hso-theme="material-3-glass"] .customization-theme-choice[aria-pressed
 @media(max-height:520px) and (orientation:landscape){.account-modal{max-height:calc(100dvh - 12px);overflow:auto}.account-modal-header{position:sticky;top:0;z-index:4}.dashboard-shell{padding-top:8px}.dashboard-main{padding-top:12px}}
 @media(hover:none){.customization-theme-choice:hover{transform:none}.customization-theme-choice:active{transform:scale(.985)}}
 @media(prefers-reduced-motion:reduce){body[data-hso-theme="material-3-glass"] button,body[data-hso-theme="material-3-glass"] a{transition:none!important}body[data-hso-theme="material-3-glass"] button:active,body[data-hso-theme="material-3-glass"] a:active{transform:none}}
+.customization-wallpaper-field{min-width:0;display:grid;align-content:start;gap:7px}
+.customization-color-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,.92fr);gap:8px;align-items:center}
+.customization-color-row input[type="color"]{width:100%;height:43px;min-width:0;padding:4px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:rgba(255,255,255,.075);cursor:pointer}
+.customization-wallpaper-button{min-width:0;min-height:43px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(231,242,255,.2);border-radius:12px;background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.045));color:#f8fbff;font-size:11px;font-weight:680;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+.customization-wallpaper-button:hover{transform:translateY(-1px);border-color:rgba(225,239,255,.44);background:rgba(255,255,255,.13)}
+.customization-wallpaper-button:focus-visible,.wallpaper-modal-close:focus-visible,.wallpaper-choice:focus-visible{outline:2px solid var(--hso-theme-accent-strong,#c5ddff);outline-offset:3px}
+.customization-wallpaper-count{min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(255,255,255,.1);font-size:10px;font-variant-numeric:tabular-nums}
+.account-modal{transition:opacity .3s ease,filter .3s ease,transform .5s cubic-bezier(.2,.82,.2,1),backdrop-filter .25s ease}
+.account-modal.is-wallpaper-open{filter:blur(9px) saturate(.78)!important;opacity:.58;transform:scale(.985);pointer-events:none}
+.wallpaper-overlay[hidden]{display:none!important}
+.wallpaper-overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:12px;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}
+.wallpaper-overlay.is-open{opacity:1;visibility:visible}
+.wallpaper-overlay-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:rgba(3,8,18,.18);cursor:default}
+.wallpaper-modal{position:relative;z-index:1;width:95%;height:50dvh;min-height:260px;max-height:560px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hso-theme-border,rgba(235,245,255,.3));border-radius:26px;background:var(--hso-theme-elevated,linear-gradient(145deg,rgba(33,48,70,.97),rgba(11,21,37,.98)));color:var(--hso-theme-text,#fff);box-shadow:0 32px 90px rgba(0,0,0,.52),inset 1px 1px 1px rgba(255,255,255,.24);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);opacity:0;transform:translateY(12px) scale(.985);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
+.wallpaper-overlay.is-open .wallpaper-modal{opacity:1;transform:translateY(0) scale(1)}
+.wallpaper-modal-header{min-height:64px;padding:12px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--hso-theme-border,rgba(255,255,255,.12));background:rgba(255,255,255,.035)}
+.wallpaper-modal-header>div{min-width:0;display:grid;gap:3px}
+.wallpaper-modal-header h3{margin:0;color:inherit;font-size:16px;font-weight:730;letter-spacing:-.025em}
+.wallpaper-modal-header span{color:var(--hso-theme-muted,rgba(230,239,253,.58));font-size:10px}
+.wallpaper-modal-close{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid var(--hso-theme-border,rgba(255,255,255,.18));border-radius:11px;background:rgba(255,255,255,.07);color:inherit;font-size:22px;line-height:1;cursor:pointer}
+.wallpaper-grid{min-height:0;flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-content:start;gap:11px;padding:14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hso-theme-border,rgba(255,255,255,.2)) transparent}
+.wallpaper-choice{position:relative;min-width:0;aspect-ratio:16/10;padding:0;overflow:hidden;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(255,255,255,.06);cursor:pointer;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.wallpaper-choice:hover{transform:translateY(-2px) scale(1.012);border-color:rgba(235,245,255,.62);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.wallpaper-choice img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.wallpaper-choice:hover img{transform:scale(1.045)}
+.wallpaper-choice[aria-pressed="true"]{border:2px solid var(--hso-theme-accent-strong,#c5ddff);box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent,#8fb8ee) 32%,transparent),0 10px 25px rgba(0,0,0,.24)}
+.wallpaper-choice-selected{position:absolute;right:8px;top:8px;width:24px;height:24px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.62);border-radius:50%;background:var(--hso-theme-accent,#8fb8ee);color:var(--hso-theme-on-accent,#13243a);font-size:12px;font-weight:850;opacity:0;transform:scale(.75);transition:opacity .16s ease,transform .16s ease}
+.wallpaper-choice[aria-pressed="true"] .wallpaper-choice-selected{opacity:1;transform:scale(1)}
+@media(max-width:560px){.customization-color-row{grid-template-columns:minmax(0,1fr) minmax(104px,.9fr)}.wallpaper-modal{min-height:230px;height:50dvh;border-radius:20px}.wallpaper-modal-header{min-height:56px;padding:10px 13px}.wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:10px}}
+@media(prefers-reduced-motion:reduce){.wallpaper-overlay,.wallpaper-modal,.wallpaper-choice,.wallpaper-choice img,.wallpaper-choice-selected,.customization-wallpaper-button,.account-modal{transition:none!important}.wallpaper-choice:hover,.wallpaper-choice:hover img{transform:none}}
+
 `;
 
 export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', jupiterStatus = { connected: false }) {
@@ -801,8 +832,10 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '.hso-background-effect{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}' +
     '.hso-background-effect>.antigravity,.hso-background-effect>.aero-shards,.hso-background-effect>.crt-warp-container,.hso-background-effect>.gradient-waves-container,.hso-background-effect>.faulty-terminal-container,.hso-background-effect>.iridescence-container{position:relative;width:100%;height:100%;min-height:100%;overflow:hidden}' +
     '.hso-background-effect canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}' +
+    '#hso-wallpaper-layer{position:fixed;inset:0;z-index:1;opacity:0;pointer-events:none;background-image:linear-gradient(180deg,rgba(5,10,20,.12),rgba(5,10,20,.22)),var(--hso-wallpaper-image,none);background-position:center;background-size:cover;background-repeat:no-repeat;transition:opacity .36s ease}' +
+    'body[data-hso-wallpaper="true"] #hso-wallpaper-layer{opacity:1}body[data-hso-wallpaper="true"] #heatwave-canvas,body[data-hso-wallpaper="true"] #hso-background-root{opacity:0!important}' +
     'svg.dashboard-effects{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}' +
-    '.dashboard-shell{position:relative;z-index:1;width:100%;height:auto;min-height:100vh;min-height:100dvh;margin:0 auto;padding:16px 0 20px;display:flex;flex-direction:column;justify-content:flex-start;overflow:visible}' +
+    '.dashboard-shell{position:relative;z-index:2;width:100%;height:auto;min-height:100vh;min-height:100dvh;margin:0 auto;padding:16px 0 20px;display:flex;flex-direction:column;justify-content:flex-start;overflow:visible}' +
     '.dashboard-topbar{--mouse-x:50%;--mouse-y:40%;position:relative;isolation:isolate;z-index:2;width:90.4762%;max-width:none;height:76px;flex:0 0 76px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 16px 0 19px;overflow:visible;border:1px solid rgba(235,244,255,.24);border-radius:28px;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.055) 43%,rgba(255,255,255,.105));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:0 22px 70px rgba(0,0,0,.24),inset 1.5px 1.5px 2px rgba(255,255,255,.7),inset 0 1px 18px rgba(255,255,255,.1),inset -1px -2px 5px rgba(5,12,26,.28)}' +
     '.dashboard-topbar:before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.2),transparent 27%,transparent 70%,rgba(255,255,255,.1));opacity:.72;z-index:0}' +
     '.dashboard-topbar:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(360px circle at var(--mouse-x) var(--mouse-y),rgba(255,255,255,.24),rgba(255,255,255,.075) 28%,transparent 68%);mix-blend-mode:screen;opacity:.86;z-index:0}' +
@@ -841,7 +874,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226"><title>HSoCrack</title>' +
     styles + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
-    '<canvas id="heatwave-canvas" aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
+    '<div id="hso-wallpaper-layer" aria-hidden="true"></div><canvas id="heatwave-canvas" aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
     '<div class="dashboard-brand"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></div>' +
@@ -927,15 +960,20 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="customization-group"><div class="customization-group-heading"><h4>Background and typography</h4></div>' +
     '<div class="customization-controls">' +
     '<label class="customization-field customization-background-field">Background<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option><option value="iridescence">Iridescence</option></select></label>' +
-    '<label class="customization-field">Background color<input class="customization-control" id="hso-background-color" type="color" value="#0e1729"></label>' +
+    '<div class="customization-wallpaper-field"><label class="customization-field" for="hso-background-color">Background color</label><div class="customization-color-row"><input class="customization-control" id="hso-background-color" type="color" value="#0e1729"><button class="customization-wallpaper-button" id="hso-wallpaper-open" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="hso-wallpaper-overlay"><span>Wallpapers</span><span class="customization-wallpaper-count" id="hso-wallpaper-count">32</span></button></div></div>' +
     '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select></label>' +
     '</div>' +
     '<div class="customization-actions"><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
     '<p class="customization-status" id="hso-customization-status" role="status" aria-live="polite" hidden></p></div>' +
     '</section>' +
     '</div></div>' +
-    '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=custom-human-dropdowns-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '</section>' +
+    '<section class="wallpaper-overlay" id="hso-wallpaper-overlay" role="dialog" aria-modal="true" aria-label="Choose a wallpaper" aria-hidden="true" hidden>' +
+    '<button class="wallpaper-overlay-backdrop" type="button" data-wallpaper-close aria-label="Close wallpapers"></button>' +
+    '<div class="wallpaper-modal"><header class="wallpaper-modal-header"><div><h3>Wallpapers</h3><span>32 images</span></div><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button></header>' +
+    '<div class="wallpaper-grid" id="hso-wallpaper-grid" aria-label="Available wallpapers"></div></div></section>' +
+    '</div>' +
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=wallpaper-gallery-live-preview-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -2395,6 +2433,40 @@ export function createWebServer({
       } catch {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'HSoCrack navbar logo not found');
+      }
+      return;
+    }
+
+    const wallpaperAssetPrefix = '/assets/web/wallpaper/';
+    if (pathname.startsWith(wallpaperAssetPrefix)) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Method not allowed'); return;
+      }
+      let wallpaperName = '';
+      try { wallpaperName = decodeURIComponent(pathname.slice(wallpaperAssetPrefix.length)); } catch { wallpaperName = ''; }
+      if (!/^[A-Za-z0-9_-]+\\.(?:jpe?g|png|webp)$/i.test(wallpaperName)) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Wallpaper not found'); return;
+      }
+      const wallpaperDirectory = path.resolve(process.cwd(), 'assets', 'web', 'wallpaper');
+      const wallpaperFile = path.resolve(wallpaperDirectory, wallpaperName);
+      try {
+        if (path.dirname(wallpaperFile) !== wallpaperDirectory || !fs.readdirSync(wallpaperDirectory).includes(wallpaperName)) throw new Error('Wallpaper is not in the catalogue.');
+        const stats = fs.statSync(wallpaperFile);
+        if (!stats.isFile() || stats.size > 32 * 1024 * 1024) throw new Error('Invalid wallpaper image.');
+        const extension = path.extname(wallpaperName).toLowerCase();
+        const contentType = extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg';
+        response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': stats.size, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+        if (request.method === 'HEAD') response.end();
+        else {
+          const stream = fs.createReadStream(wallpaperFile);
+          stream.on('error', () => { if (!response.headersSent) response.writeHead(404); response.end(); });
+          stream.pipe(response);
+        }
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Wallpaper not found');
       }
       return;
     }

@@ -91,6 +91,22 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme\] \.hso-select-menu/);
   assert.match(dashboard, /\.hso-select-preview-stage/);
   assert.match(dashboard, /\.hso-select-option-sample/);
+  assert.doesNotMatch(dashboard, /Choose a background|LIVE SCENE|Move through the list to see each real background in motion|A character-filled terminal look/);
+  assert.match(dashboard, /id="hso-wallpaper-layer"/);
+  assert.match(dashboard, /id="hso-wallpaper-open"/);
+  assert.match(dashboard, /id="hso-wallpaper-overlay"/);
+  assert.match(dashboard, /id="hso-wallpaper-count">32<\/span>/);
+  assert.match(dashboard, /wallpaper-modal\{[^}]*height:50dvh/);
+  assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
+  assert.match(dashboard, /wallpaper-gallery-live-preview-20261227/);
+  const accountScript = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
+  assert.match(accountScript, /const WALLPAPER_FILES = Object\.freeze\(\[/);
+  assert.match(accountScript, /populateWallpaperGallery/);
+  assert.match(accountScript, /WALLPAPER_ASSET_PREFIX/);
+  assert.doesNotMatch(accountScript, /wallpaper-search|wallpaperSearch|Search wallpapers/i);
+  assert.doesNotMatch(accountScript, /BACKGROUND_DESCRIPTIONS|hso-font-preview-specimen/);
+  const serverSource = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+  assert.match(serverSource, /const wallpaperAssetPrefix = '\/assets\/web\/wallpaper\/'/);
   for (const background of ['heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence']) {
     assert.ok(dashboard.includes('value="' + background + '"'), background + ' background option');
   }
