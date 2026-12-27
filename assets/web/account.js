@@ -76,7 +76,8 @@ const customDropdowns = new Map();
 let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&display=block';
+let materialSymbolsLoad = null;
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -86,6 +87,64 @@ function loadStyleOnce(id, href) {
   link.rel = 'stylesheet';
   link.href = href;
   document.head.append(link);
+}
+
+function ensureMaterialSymbols() {
+  if (materialSymbolsLoad) return materialSymbolsLoad;
+  const addPreconnect = (id, href, crossOrigin = false) => {
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'preconnect';
+    link.href = href;
+    if (crossOrigin) link.crossOrigin = 'anonymous';
+    document.head.append(link);
+  };
+  addPreconnect('hso-material-symbols-preconnect', 'https://fonts.googleapis.com');
+  addPreconnect('hso-material-symbols-font-preconnect', 'https://fonts.gstatic.com', true);
+
+  const link = document.getElementById('hso-material-symbols-font') || document.createElement('link');
+  materialSymbolsLoad = new Promise((resolve) => {
+    const fail = (error) => {
+      console.warn('[HSoCrack] Material Symbols unavailable:', error);
+      document.documentElement.dataset.hsoMaterialSymbols = 'unavailable';
+      link.remove();
+      materialSymbolsLoad = null;
+      resolve(false);
+    };
+    const verifyFont = async () => {
+      link.dataset.hsoLoaded = 'true';
+      try {
+        if (!document.fonts?.load) {
+          document.documentElement.dataset.hsoMaterialSymbols = 'ready';
+          resolve(true);
+          return;
+        }
+        const faces = await document.fonts.load(
+          '22px "Material Symbols Rounded"',
+          'settings logout account_circle link mail check_circle lock key verified_user'
+        );
+        if (!faces.length) throw new Error('The Material Symbols font face did not become available.');
+        document.documentElement.dataset.hsoMaterialSymbols = 'ready';
+        resolve(true);
+      } catch (error) {
+        fail(error);
+      }
+    };
+    if (link.dataset.hsoLoaded === 'true') {
+      void verifyFont();
+      return;
+    }
+    link.rel = 'stylesheet';
+    link.href = MATERIAL_SYMBOLS_URL;
+    link.onload = () => { void verifyFont(); };
+    link.onerror = () => fail(new Error('Google Fonts stylesheet request failed.'));
+    if (!link.isConnected) {
+      link.id = 'hso-material-symbols-font';
+      document.head.append(link);
+    }
+  });
+  return materialSymbolsLoad;
 }
 
 function ensureSfSymbols() {
@@ -118,7 +177,7 @@ function applyThemeIcons() {
   const frutiger = theme === 'frutiger-aero';
   const liquid = theme === 'liquid-glass';
 
-  if (material) loadStyleOnce('hso-material-symbols-font', MATERIAL_SYMBOLS_URL);
+  if (material) void ensureMaterialSymbols();
   if (liquid) void ensureSfSymbols().catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
 
   const candidates = [...document.querySelectorAll('img[src*="/icons/"],img[src^="icons/"]')];
@@ -139,7 +198,16 @@ function applyThemeIcons() {
       replacement = document.createElement('span');
       replacement.className = 'hso-theme-icon material-symbols-rounded';
       replacement.textContent = descriptor.material;
-      replacement.style.fontVariationSettings = '"FILL" 0, "wght" 450, "GRAD" 0, "opsz" 22';
+      replacement.setAttribute('aria-hidden', 'true');
+      Object.assign(replacement.style, {
+        fontFamily: '"Material Symbols Rounded"',
+        fontFeatureSettings: '"liga"',
+        fontVariantLigatures: 'common-ligatures',
+        fontVariationSettings: '"FILL" 0, "wght" 500, "GRAD" 0, "opsz" 22',
+        fontWeight: '500',
+        fontOpticalSizing: 'auto',
+        whiteSpace: 'nowrap',
+      });
     } else if (liquid) {
       replacement = document.createElement('sf-sym');
       replacement.setAttribute('name', descriptor.sf);

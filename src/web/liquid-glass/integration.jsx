@@ -8,9 +8,8 @@ const TARGETS = [
   { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.2 },
   { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
   { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
-  { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.22 },
+  { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.32, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
   { selector: '.account-modal', radius: 28, tintOpacity: 0.22 },
-  { selector: '.account-modal-nav', radius: 0, tintOpacity: 0.18 },
   { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.2 },
 ];
 
@@ -149,24 +148,24 @@ function render() {
 
   // Each canvas is anchored inside its own element, behind that element's content.
   // GlassSurface's module-level engine shares one WebGL2 stage across these sheets.
-  const portals = targets.map(({ target, slot, radius, tintOpacity, key }) =>
+  const portals = targets.map(({ slot, radius, tintOpacity, refraction = 1.1, depth = 24, zoom = 1.022, frost = 8.2, saturation = 1.12, brightness = 0.96, shine = 0.82, shadow = 0.38, key }) =>
     createPortal(
       <GlassSurface
         width="100%"
         height="100%"
         borderRadius={radius}
-        refraction={1.1}
-        depth={24}
-        zoom={1.022}
+        refraction={refraction}
+        depth={depth}
+        zoom={zoom}
         dispersion={0}
-        frost={8.2}
+        frost={frost}
         tint="auto"
         tintOpacity={tintOpacity}
-        saturation={1.12}
-        brightness={0.96}
-        shine={0.82}
+        saturation={saturation}
+        brightness={brightness}
+        shine={shine}
         lightAngle={0}
-        shadow={0.38}
+        shadow={shadow}
         interactive={false}
         followPointer={false}
         adaptive={false}
@@ -216,9 +215,9 @@ function start() {
     attributes: true,
     attributeFilter: ['hidden', 'class'],
   });
-  watch(document.getElementById('dashboard-account'), {
+  watch(document.getElementById('dashboard-account-details'), {
     attributes: true,
-    attributeFilter: ['class', 'data-open'],
+    attributeFilter: ['class', 'aria-hidden'],
   });
   watch(document.querySelector('.account-modal-body'), {
     subtree: true,

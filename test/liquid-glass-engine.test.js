@@ -61,27 +61,30 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(integration.includes('createPortal'));
   assert.ok(integration.includes("import GlassSurface from './GlassSurface.jsx'"));
   assert.ok(!integration.includes('GlassGroup'));
-  assert.ok(integration.includes('refraction={1.1}'));
+  assert.ok(integration.includes('refraction={refraction}'));
+  assert.ok(integration.includes('refraction: 1.32'));
+  assert.ok(integration.includes('tintOpacity: 0.32'));
   assert.ok(integration.includes('dispersion={0}'));
-  assert.ok(integration.includes('frost={8.2}'));
-  assert.ok(integration.includes('depth={24}'));
-  assert.ok(integration.includes('zoom={1.022}'));
-  assert.ok(integration.includes('saturation={1.12}'));
-  assert.ok(integration.includes('brightness={0.96}'));
-  assert.ok(integration.includes('shadow={0.38}'));
-  assert.ok(integration.includes('shine={0.82}'));
+  assert.ok(integration.includes('frost={frost}'));
+  assert.ok(integration.includes('depth={depth}'));
+  assert.ok(integration.includes('zoom={zoom}'));
+  assert.ok(integration.includes('saturation={saturation}'));
+  assert.ok(integration.includes('brightness={brightness}'));
+  assert.ok(integration.includes('shadow={shadow}'));
+  assert.ok(integration.includes('shine={shine}'));
   assert.ok(integration.includes('tintOpacity: 0.18'));
   assert.ok(integration.includes("target.closest('[hidden], [inert]')"));
   assert.ok(integration.includes("computed.position === 'static'"));
   assert.ok(integration.includes("target.style.setProperty('position', 'relative')"));
   assert.match(integration, /selector: '#dashboard-account-details', radius: 26/);
-  assert.match(integration, /selector: '\.account-modal-nav', radius: 0/);
+  assert.doesNotMatch(integration, /selector: '\.account-modal-nav'/);
+  assert.ok(integration.includes("watch(document.getElementById('dashboard-account-details')"));
   assert.ok(integration.includes("watch(document.getElementById('dashboard-account')"));
   assert.ok(integration.includes("attributeFilter: ['class', 'data-open']"));
   for (const innerPanel of ['#account-panel-details .account-detail-card', '#account-panel-connections .jupiter-connection', '#account-panel-customization .customization-group']) {
     assert.equal(integration.includes(innerPanel), false, innerPanel + ' must not receive a separate glass surface');
   }
-  assert.ok(glassCss.includes('.account-modal-nav {'));
+  assert.ok(glassCss.includes('.account-modal-sidebar,') && glassCss.includes('.account-modal-nav {'));
   assert.ok(glassCss.includes('border-radius: 0 !important'));
   assert.ok(glassCss.includes('.account-detail-card,') && glassCss.includes('.jupiter-connection,') && glassCss.includes('.customization-group {'));
   assert.ok(glassCss.includes('border: 0 !important'));
@@ -93,7 +96,6 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
     '#dashboard-account-trigger',
     '#dashboard-account-details',
     '.account-modal',
-    '.account-modal-nav',
   ]) assert.ok(integration.includes(target), target + ' glass target');
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
@@ -106,6 +108,7 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(glassCss.includes('z-index: -1 !important'));
   assert.ok(glass.includes('Math.min(window.devicePixelRatio || 1, 2)'));
   assert.ok(glassCss.includes('prefers-reduced-transparency: no-preference'));
+  assert.ok(glassCss.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
 });
 
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {

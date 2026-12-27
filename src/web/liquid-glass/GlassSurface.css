@@ -113,18 +113,18 @@
 }
 
 @media (prefers-reduced-transparency: no-preference) {
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-header,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .jupiter-connection,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .customization-group,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] {
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-card,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-sidebar,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-nav,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-content,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-detail-card,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .jupiter-connection,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .customization-group,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-tab[aria-selected="true"] {
     background: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
@@ -133,30 +133,31 @@
   }
 
   /* Remove the old CSS gloss where WebGL2 now supplies the glass highlights. */
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card::after {
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-topbar::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-topbar::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-card::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-card::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal::after,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-detail-card::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-detail-card::after {
     display: none !important;
     content: none !important;
   }
 
-  body.dashboard-page[data-hso-theme="liquid-glass"] .account-overlay.is-open .account-overlay-backdrop {
+  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-overlay.is-open .account-overlay-backdrop {
     background: rgba(8, 14, 25, .34);
     -webkit-backdrop-filter: blur(5px) saturate(112%) brightness(.88);
     backdrop-filter: blur(5px) saturate(112%) brightness(.88);
   }
 }
 
-/* The navigation rail is a square-edged pane; right-side content stays unboxed. */
+/* The sidebar is part of the same optical sheet as the content pane. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar,
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav {
   border-radius: 0 !important;
 }
