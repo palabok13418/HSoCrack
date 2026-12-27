@@ -218,7 +218,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Glass navigation over solid content/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.match(dashboard, /\.account-tab-selection-indicator/);
-  assert.match(dashboard, /transform 520ms cubic-bezier/);
+  assert.match(dashboard, /transition:none!important/);
+  assert.match(dashboard, /account-modal-sidebar\{[^}]*gap:12px!important;justify-content:flex-start!important/);
+  assert.match(dashboard, /account-modal-title\{[^}]*margin:0!important/);
+  assert.match(dashboard, /Frutiger Aero: subdued blue gel for account identity cards/);
+  assert.match(dashboard, /rgba\(105,185,208,\.76\)/);
+  assert.doesNotMatch(dashboard, /transform 520ms cubic-bezier/);
   assert.match(dashboard, /DORFic — daylight, orange, red, futurism, graphic/);
   assert.match(dashboard, /repeating-linear-gradient\(135deg/);
   assert.match(dashboard, /Frutiger Aero: no outer Jupiter panel border/);
@@ -379,6 +384,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(accountScript, /hso-font-preview-specimen/);
   assert.match(accountScript, /fontPreviewObserver/);
   assert.match(accountScript, /aria-haspopup/);
+  assert.match(accountScript, /ACCOUNT_TAB_SPRING = \{ response: 0\.4, damping: 0\.85 \}/);
+  assert.match(accountScript, /ACCOUNT_TAB_GROW = 16/);
+  assert.match(accountScript, /function chaseAccountTabSpring\(spring, target, dt\)/);
+  assert.doesNotMatch(accountScript, /520ms cubic-bezier/);
   const refreshStart = accountScript.indexOf('function refreshCustomDropdown(state)');
   const refreshEnd = accountScript.indexOf('function initializeCustomDropdown', refreshStart);
   const refreshSource = accountScript.slice(refreshStart, refreshEnd);

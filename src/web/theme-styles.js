@@ -1471,9 +1471,17 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content{
 }
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar{border-right:1px solid rgba(237,245,255,.12);box-shadow:none}
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{border:0;box-shadow:none}
-body.dashboard-page[data-hso-theme] .account-modal-sidebar{min-width:0;min-height:0;display:flex;flex-direction:column;background:transparent}
+body.dashboard-page[data-hso-theme] .account-modal-sidebar{
+ min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;
+ justify-content:flex-start!important;gap:12px!important;background:transparent
+}
 body.dashboard-page[data-hso-theme] .account-modal-title{
- position:relative;top:auto;left:auto;z-index:2;display:block;max-width:100%;margin:0 0 clamp(16px,2vh,26px);font-size:clamp(18px,1.5vw,22px);line-height:1.15;color:var(--hso-theme-text);letter-spacing:-.04em;pointer-events:none;
+ position:relative;top:auto;left:auto;z-index:2;display:block;flex:0 0 auto;max-width:100%;
+ margin:0!important;font-size:clamp(18px,1.5vw,22px);line-height:1.15;color:var(--hso-theme-text);
+ letter-spacing:-.04em;pointer-events:none;
+}
+body.dashboard-page[data-hso-theme] .account-modal-nav{
+ flex:0 0 auto;align-self:stretch;margin:0!important;
 }
 body.dashboard-page[data-hso-theme] .account-modal-close{
  position:absolute;top:17px;right:24px;z-index:3;width:46px!important;height:46px!important;flex:0 0 46px!important;
@@ -1672,17 +1680,15 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="t
  box-shadow:0 0 0 1px rgba(245,250,255,.12),0 10px 28px rgba(0,0,0,.16),inset 1px 1px 1px rgba(255,255,255,.42),inset 0 -2px 5px rgba(5,15,28,.12)!important;
  color:#fff!important
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-/* Liquid Glass: one shared outline travels between Account Center sections. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-/* Liquid Glass: the selected lens follows the reference tabs spring, including its 16px growth. */
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{isolation:isolate}
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indicator{
  position:absolute;left:0;top:0;z-index:0;display:block;pointer-events:none;
- width:0;height:0;border:1px solid rgba(244,250,255,.84);border-radius:15px;
+ width:0;height:0;border:1px solid rgba(244,250,255,.84);border-radius:17px;
  background:linear-gradient(135deg,rgba(255,255,255,.21),rgba(207,228,252,.09) 58%,rgba(255,255,255,.045));
  box-shadow:0 0 0 1px rgba(245,250,255,.12),0 10px 28px rgba(0,0,0,.16),
  inset 1px 1px 1px rgba(255,255,255,.42),inset 0 -2px 5px rgba(5,15,28,.12);
- will-change:transform,width,height;
- transition:transform 520ms cubic-bezier(.2,.82,.2,1),width 520ms cubic-bezier(.2,.82,.2,1),
- height 520ms cubic-bezier(.2,.82,.2,1),border-radius 220ms ease
+ transform-origin:center;will-change:transform,width,height;transition:none!important
 }
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab{
  z-index:1;border-color:transparent!important;background:transparent!important;box-shadow:none!important;
@@ -1708,17 +1714,18 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection{
  border:0!important;border-radius:0!important;padding:0!important;background:transparent!important;
  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
 }
+/* Frutiger Aero: subdued blue gel for account identity cards, with controlled specular highlights. */
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-card{
- border:1px solid rgba(229,251,255,.88)!important;border-radius:22px!important;
- background:radial-gradient(ellipse at 15% 0%,rgba(255,255,255,.98),transparent 55%),
- linear-gradient(145deg,rgba(246,254,255,.97),rgba(200,244,252,.9) 48%,rgba(111,208,232,.82))!important;
- color:#06486d;box-shadow:0 12px 28px rgba(0,61,105,.18),inset 1px 1px 2px #fff,
- inset 0 -2px 6px rgba(0,97,141,.13)!important;
- backdrop-filter:blur(18px) saturate(180%)!important;-webkit-backdrop-filter:blur(18px) saturate(180%)!important
+ border:1px solid rgba(196,239,250,.66)!important;border-radius:22px!important;
+ background:radial-gradient(ellipse at 15% 0%,rgba(225,250,255,.46),transparent 55%),
+ linear-gradient(145deg,rgba(105,185,208,.76),rgba(69,167,195,.72) 48%,rgba(37,129,173,.80))!important;
+ color:#06486d;box-shadow:0 12px 28px rgba(0,61,105,.2),inset 1px 1px 2px rgba(255,255,255,.58),
+ inset 0 -2px 6px rgba(0,97,141,.19)!important;
+ backdrop-filter:blur(18px) saturate(165%)!important;-webkit-backdrop-filter:blur(18px) saturate(165%)!important
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-card:before{
- border-radius:inherit;background:linear-gradient(115deg,rgba(255,255,255,.5),transparent 48%,rgba(81,205,233,.08))!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.84)
+ border-radius:inherit;background:linear-gradient(115deg,rgba(255,255,255,.27),transparent 48%,rgba(81,205,233,.06))!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.58)
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-title,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-value{
@@ -1727,8 +1734,8 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-note,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-feature-status{color:#236481!important}
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-feature-status{
- border-color:rgba(37,143,178,.3);background:linear-gradient(180deg,rgba(255,255,255,.8),rgba(129,216,237,.35));
- box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(0,76,118,.1)
+ border-color:rgba(37,143,178,.3);background:linear-gradient(180deg,rgba(224,250,255,.42),rgba(71,168,199,.28));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.58),0 2px 6px rgba(0,76,118,.12)
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-status{
  color:#286d3b;text-shadow:0 1px 0 rgba(255,255,255,.64)
