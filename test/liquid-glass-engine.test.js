@@ -77,6 +77,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(system.includes('aria-selected'));
   assert.ok(system.includes('createSpring('));
   assert.ok(system.includes('setDelta('));
+  assert.ok(system.includes('state.surface.root.remove()'));
   assert.ok(system.includes('prefers-reduced-transparency'));
   assert.ok(system.includes('visualViewport'));
   assert.ok(system.includes('pagehide'));

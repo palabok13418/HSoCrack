@@ -110,6 +110,7 @@ function detachSurface(target) {
   state.cleanups?.forEach((cleanup) => cleanup());
   try { state.surface.detach(); }
   catch (error) { console.warn('[HSoCrack] Liquid Glass surface cleanup failed:', error); }
+  finally { state.surface.root.remove(); }
   resizeObserver?.unobserve(target);
   restoreHost(target, state.previous);
 }
@@ -200,6 +201,7 @@ function detachNavigationLens(nav) {
   navStates.delete(nav);
   state.spring?.stop();
   state.surface.detach();
+  state.surface.root.remove();
   resizeObserver?.unobserve(nav);
   nav.removeEventListener('scroll', scheduleSync);
   restoreHost(nav, state.previous);
