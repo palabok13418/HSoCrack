@@ -1,7 +1,7 @@
 import { createVercelHandler } from './vercel-handler.js';
 
 function routeSegment(value) {
-  if (Array.isArray(value) || typeof value !== 'string' || !value || value === '.' || value === '..') {
+  if (Array.isArray(value) || typeof value !== 'string' || !value || value === '.' || value === '..' || /[\\/\\\\\\u0000-\\u001f]/.test(value)) {
     return '';
   }
   return encodeURIComponent(value);
