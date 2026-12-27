@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
+import { createSessionFunction } from '../api/session.js';
 
 function responseDouble() {
   const response = new EventEmitter();
@@ -62,6 +63,23 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
   assert.deepEqual(seen, ['/', '/api/activity/token?code=sample']);
   assert.equal(storeCalls, 1);
   assert.equal(serverCalls, 1);
+});
+
+
+test('exact /api/session function preserves the application API path', async () => {
+  let seenUrl = '';
+  const handler = createSessionFunction({
+    createHandler: () => async (request, response) => {
+      seenUrl = request.url;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end('{"ok":true}');
+    },
+  });
+  const response = responseDouble();
+  await handler({ url: '/api/session?source=pages', method: 'GET' }, response);
+  assert.equal(seenUrl, '/api/api/session?source=pages');
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), { ok: true });
 });
 
 test('Vercel handler hides app initialization details from public responses', async () => {

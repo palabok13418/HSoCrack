@@ -36,7 +36,7 @@ Keep the existing Vercel project linked to `palabok13418/HSoCrack` on `main`:
 - Output directory: leave unset; Vercel serves `public/**` alongside the API functions.
 - Function region: `sfo1`.
 
-Vercel continues to use `api/index.js` and `api/[...path].js`. The catch-all function normalizes `/api/**` routes and invokes the same Node.js request handler. Keep the existing Vercel rewrite rules; do not point GitHub Pages at Vercel's generated `public/` output.
+Vercel uses `api/index.js`, the exact `api/session.js` function for the dashboard session bootstrap, and `api/[...path].js` for the remaining catch-all routes. The exact session function preserves the internal `/api/session` application path before invoking the shared Node.js request handler. Keep the existing Vercel rewrite rules; do not point GitHub Pages at Vercel's generated `public/` output.
 
 The Pages frontend uses these public settings:
 
