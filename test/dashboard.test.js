@@ -219,7 +219,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.match(dashboard, /\.account-tab-selection-indicator/);
   assert.match(dashboard, /transition:none!important/);
-  assert.match(dashboard, /account-modal-sidebar\{[^}]*gap:12px!important;justify-content:flex-start!important/);
+  assert.match(dashboard, /account-modal-sidebar\{[^}]*justify-content:flex-start!important;gap:12px!important/);
   assert.match(dashboard, /account-modal-title\{[^}]*margin:0!important/);
   assert.match(dashboard, /Frutiger Aero: subdued blue gel for account identity cards/);
   assert.match(dashboard, /rgba\(105,185,208,\.76\)/);
