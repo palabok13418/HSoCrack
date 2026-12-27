@@ -125,7 +125,7 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.equal((markup.match(/data-money-jar-digit/g) || []).length, 3);
   assert.match(markup, /money-jar-currency/);
   assert.match(markup, /money-jar-contribute-button/);
-  assert.match(markup, /\.money-jar-name-initials\{[^}]*translateX\(3%\)/);
+  assert.match(markup, /\.money-jar-name-initials\{[^}]*translateX\(1%\)/);
   assert.match(markup, /\.money-jar-amount-shell\{[^}]*width:min\(100%,280px\)/);
   assert.match(markup, /\.money-jar-contribute-button\{[^}]*justify-self:center/);
   assert.match(markup, /grid-template-columns:minmax\(0,.68fr\)/);

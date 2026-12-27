@@ -66,7 +66,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
   assert.doesNotMatch(dashboard, /liquid-glass-ui\.js\?/);
-  assert.match(dashboard, /backgrounds\.bundle\.js\?v=reactbits-renderer-isolation-20261226/);
+  assert.match(dashboard, /backgrounds\.bundle\.js\?v=liquid-glass-single-shell-nav-lens-20261227/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
   const liquidGlassAssets = [
     ['/assets/web/liquid-glass.js', /export function createGlass/],
@@ -325,8 +325,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-stockton-palette-20261225"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"));
-  assert.ok(dashboard.includes("backgrounds.bundle.css?v=liquid-glass-account-shell-20261227"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=liquid-glass-single-shell-nav-lens-20261227"));
+  assert.ok(dashboard.includes("backgrounds.bundle.css?v=liquid-glass-unified-account-shell-20261227"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
