@@ -55,6 +55,13 @@ export class SupabaseWebStore {
         // requiring the security-factor migration before new sign-in methods.
         store.securityFeaturesReady = false;
       }
+      try {
+        await store.request('/hsocrack_money_jar_challenges?select=challenge_id&limit=0');
+        await store.request('/hsocrack_money_jar_entries?select=entry_id&limit=0');
+        store.moneyJarFeaturesReady = true;
+      } catch {
+        store.moneyJarFeaturesReady = false;
+      }
       return store;
     } catch (error) {
       store.destroy();
@@ -188,6 +195,100 @@ export class SupabaseWebStore {
       context: row.context || {},
       expiresAtMs: Number(row.expires_at_ms),
     } : null;
+  }
+
+
+  async createMoneyJarChallenge(challenge) {
+    const id = String(challenge?.challengeId || '');
+    const tokenHash = String(challenge?.tokenHash || '');
+    const discordId = String(challenge?.generatorDiscordId || '');
+    const amountCents = Number(challenge?.amountCents);
+    const createdAtMs = Number(challenge?.createdAtMs);
+    const expiresAtMs = Number(challenge?.expiresAtMs);
+    if (!/^[a-f0-9]{48}$/.test(id) || !/^[a-f0-9]{64}$/.test(tokenHash) ||
+        !/^\d{15,25}$/.test(discordId) ||
+        !Number.isSafeInteger(amountCents) || amountCents < 1 ||
+        !Number.isSafeInteger(createdAtMs) || !Number.isSafeInteger(expiresAtMs) ||
+        expiresAtMs <= createdAtMs || expiresAtMs > createdAtMs + 5 * 60_000) {
+      throw new Error('INVALID_MONEY_JAR_CHALLENGE');
+    }
+    await this.request('/hsocrack_money_jar_challenges?generator_discord_id=eq.' + encodeQuery(discordId), {
+      method: 'DELETE',
+    });
+    await this.request('/hsocrack_money_jar_challenges', {
+      method: 'POST',
+      body: [{
+        challenge_id: id,
+        token_hash: tokenHash,
+        generator_discord_id: discordId,
+        generator_username: String(challenge.generatorUsername || '').slice(0, 64),
+        generator_display_name: String(challenge.generatorDisplayName || '').slice(0, 96),
+        amount_cents: amountCents,
+        created_at_ms: createdAtMs,
+        expires_at_ms: expiresAtMs,
+      }],
+      prefer: 'return=minimal',
+    });
+  }
+
+  async previewMoneyJarChallenge(tokenHash, now = Date.now()) {
+    if (!/^[a-f0-9]{64}$/.test(String(tokenHash || ''))) return null;
+    const rows = await this.request('/hsocrack_money_jar_challenges?token_hash=eq.' + tokenHash +
+      '&expires_at_ms=gt.' + now +
+      '&select=amount_cents,generator_username,generator_display_name,expires_at_ms&limit=1');
+    const row = rows?.[0];
+    return row ? {
+      amountCents: Number(row.amount_cents),
+      generatorUsername: row.generator_username,
+      generatorDisplayName: row.generator_display_name,
+      expiresAtMs: Number(row.expires_at_ms),
+    } : null;
+  }
+
+  async approveMoneyJarChallenge({ tokenHash, approverDiscordId, approverUsername, approverDisplayName, now = Date.now() }) {
+    const result = await this.request('/rpc/hsocrack_approve_money_jar_challenge', {
+      method: 'POST',
+      body: {
+        p_token_hash: String(tokenHash || ''),
+        p_approver_discord_id: String(approverDiscordId || ''),
+        p_approver_username: String(approverUsername || '').slice(0, 64),
+        p_approver_display_name: String(approverDisplayName || '').slice(0, 96),
+        p_now_ms: now,
+      },
+    });
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row || typeof row !== 'object') throw new Error('MONEY_JAR_CHALLENGE_INVALID_OR_EXPIRED');
+    return {
+      entryId: row.entry_id,
+      amountCents: Number(row.amount_cents),
+      generatorUsername: row.generator_username,
+      generatorDisplayName: row.generator_display_name,
+      verifiedByUsername: row.verified_by_username,
+      verifiedByDisplayName: row.verified_by_display_name,
+      createdAtMs: Number(row.created_at_ms),
+    };
+  }
+
+  async getMoneyJarSummary() {
+    const result = await this.request('/rpc/hsocrack_get_money_jar_summary', {
+      method: 'POST',
+      body: {},
+    });
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row || typeof row !== 'object') throw new Error('MONEY_JAR_SUMMARY_UNAVAILABLE');
+    return {
+      balanceCents: Number(row.balance_cents || 0),
+      entryCount: Number(row.entry_count || 0),
+      entries: (Array.isArray(row.entries) ? row.entries : []).map((entry) => ({
+        entryId: entry.entry_id,
+        amountCents: Number(entry.amount_cents),
+        generatorUsername: entry.generator_username,
+        generatorDisplayName: entry.generator_display_name,
+        verifiedByUsername: entry.verified_by_username,
+        verifiedByDisplayName: entry.verified_by_display_name,
+        createdAtMs: Number(entry.created_at_ms),
+      })),
+    };
   }
 
   async request(path, { method = 'GET', body, prefer = '' } = {}) {

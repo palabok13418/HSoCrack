@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { WebStore, createWebServer } from '../src/web/server.js';
+import { createHash, randomBytes } from 'node:crypto';
+
+const CONTRIBUTOR_A = '11111111111111111';
+const CONTRIBUTOR_B = '22222222222222222';
+const QR_GENERATOR = '33333333333333333';
+const OUTSIDER = '44444444444444444';
+const ORIGIN = 'https://palabok13418.github.io';
+
+async function withServer(run) {
+  const directory = fs.mkdtempSync(path.join(tmpdir(), 'hso-money-jar-'));
+  const store = new WebStore(path.join(directory, 'web.json'));
+  const env = {
+    WEB_ALLOWED_DISCORD_USER_IDS: [CONTRIBUTOR_A, CONTRIBUTOR_B].join(','),
+    MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME: 'jarhelper',
+    WEB_FRONTEND_ORIGINS: ORIGIN,
+  };
+  const users = [
+    { discordId: CONTRIBUTOR_A, username: 'membera', globalName: 'Member A' },
+    { discordId: CONTRIBUTOR_B, username: 'memberb', globalName: 'Member B' },
+    { discordId: QR_GENERATOR, username: 'jarhelper', globalName: 'Jar Helper', moneyJarQrGenerator: true },
+    { discordId: OUTSIDER, username: 'outsider', globalName: 'Outsider' },
+  ];
+  const sessions = new Map();
+  for (const user of users) {
+    store.saveUser(user);
+    const token = randomBytes(32).toString('base64url');
+    store.createSession(token, user.discordId);
+    sessions.set(user.discordId, token);
+  }
+  const server = createWebServer({ env, store, logger: { info() {}, warn() {}, error() {} } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    await run({ store, sessions, base });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+async function call(base, token, pathname, method = 'GET', payload = undefined) {
+  const response = await fetch(base + pathname, {
+    method,
+    headers: {
+      Cookie: '__Host-hso_session=' + token,
+      Origin: ORIGIN,
+      ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+  });
+  const body = await response.json();
+  return { status: response.status, body };
+}
+
+test('Money Jar QR generator can create a short-lived request but cannot approve it', async () => {
+  await withServer(async ({ store, sessions, base }) => {
+    const created = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar/qr', 'POST', { amount: '12.50' });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.amountCents, 1250);
+    assert.match(created.body.manualCode, /^[A-Za-z0-9_-]{40,64}$/);
+    assert.match(created.body.qrSvg, /<svg/);
+    const forbidden = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar/approve', 'POST', { token: created.body.manualCode });
+    assert.equal(forbidden.status, 403);
+    assert.equal((await store.getMoneyJarSummary()).balanceCents, 0);
+  });
+});
+
+test('only a permanent allowlisted contributor can approve a QR request once', async () => {
+  await withServer(async ({ store, sessions, base }) => {
+    const created = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar/qr', 'POST', { amount: '7.25' });
+    assert.equal(created.status, 200);
+    const preview = await call(base, sessions.get(CONTRIBUTOR_A), '/api/money-jar/preview', 'POST', { token: created.body.manualCode });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.body.preview.amountCents, 725);
+    const confirmed = await call(base, sessions.get(CONTRIBUTOR_A), '/api/money-jar/approve', 'POST', { token: created.body.manualCode });
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.body.summary.balanceCents, 725);
+    const replay = await call(base, sessions.get(CONTRIBUTOR_B), '/api/money-jar/approve', 'POST', { token: created.body.manualCode });
+    assert.equal(replay.status, 404);
+    assert.equal((await store.getMoneyJarSummary()).entryCount, 1);
+  });
+});
+
+test('an ordinary site member cannot view Money Jar data or generate a QR request', async () => {
+  await withServer(async ({ sessions, base }) => {
+    const read = await call(base, sessions.get(OUTSIDER), '/api/money-jar');
+    assert.equal(read.status, 403);
+    const create = await call(base, sessions.get(CONTRIBUTOR_A), '/api/money-jar/qr', 'POST', { amount: '0' });
+    assert.equal(create.status, 403);
+  });
+});
+
+test('Money Jar QR tokens are stored as hashes rather than plaintext', async () => {
+  await withServer(async ({ store, sessions, base }) => {
+    const created = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar/qr', 'POST', { amount: '3.00' });
+    assert.equal(created.status, 200);
+    const hash = createHash('sha256').update(created.body.manualCode).digest('hex');
+    const serialized = fs.readFileSync(store.filePath, 'utf8');
+    assert.ok(serialized.includes(hash));
+    assert.ok(!serialized.includes(created.body.manualCode));
+  });
+});

@@ -322,7 +322,7 @@ export class WebStore {
     this.filePath = path.resolve(filePath);
     this.encryptionKey = encryptionKey ? deriveWebStoreKey(encryptionKey) : null;
     this.postQuantumVault = postQuantumSeed ? new PostQuantumVault(postQuantumSeed) : null;
-    this.state = { version: 1, users: {}, sessions: {}, securityBans: { ips: {}, devices: {} } };
+    this.state = { version: 1, users: {}, sessions: {}, securityBans: { ips: {}, devices: {} }, moneyJar: { challenges: {}, entries: [] } };
     this.authChallenges = new Map();
     this.securityFeaturesReady = true;
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
@@ -366,7 +366,7 @@ export class WebStore {
           (storedBans.devices !== undefined && (!storedBans.devices || typeof storedBans.devices !== 'object' || Array.isArray(storedBans.devices)))) {
         throw new Error('The web account database contains an invalid security-ban registry.');
       }
-      this.state = { ...parsed, securityBans: { ips: storedBans.ips || {}, devices: storedBans.devices || {} } };
+      this.state = { ...parsed, securityBans: { ips: storedBans.ips || {}, devices: storedBans.devices || {} }, moneyJar: { challenges: parsed.moneyJar?.challenges || {}, entries: Array.isArray(parsed.moneyJar?.entries) ? parsed.moneyJar.entries : [] } };
       try { fs.chmodSync(this.filePath, 0o600); } catch { /* Host filesystem may not support POSIX modes. */ }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -486,6 +486,84 @@ export class WebStore {
     }
     this.authChallenges.delete(id);
     return { ...item };
+  }
+
+  async createMoneyJarChallenge(challenge) {
+    const item = {
+      challengeId: String(challenge?.challengeId || ''),
+      tokenHash: String(challenge?.tokenHash || ''),
+      generatorDiscordId: String(challenge?.generatorDiscordId || ''),
+      generatorUsername: String(challenge?.generatorUsername || ''),
+      generatorDisplayName: String(challenge?.generatorDisplayName || ''),
+      amountCents: Number(challenge?.amountCents),
+      createdAtMs: Number(challenge?.createdAtMs),
+      expiresAtMs: Number(challenge?.expiresAtMs),
+    };
+    if (!/^[a-f0-9]{48}$/.test(item.challengeId) ||
+        !/^[a-f0-9]{64}$/.test(item.tokenHash) ||
+        !/^\d{15,25}$/.test(item.generatorDiscordId) ||
+        !item.generatorUsername || item.generatorUsername.length > 64 ||
+        !item.generatorDisplayName || item.generatorDisplayName.length > 96 ||
+        !Number.isSafeInteger(item.amountCents) || item.amountCents < 1 ||
+        !Number.isSafeInteger(item.createdAtMs) ||
+        !Number.isSafeInteger(item.expiresAtMs) ||
+        item.expiresAtMs <= item.createdAtMs ||
+        item.expiresAtMs > item.createdAtMs + 5 * 60_000) {
+      throw new Error('INVALID_MONEY_JAR_CHALLENGE');
+    }
+    const jar = this.state.moneyJar;
+    for (const [id, saved] of Object.entries(jar.challenges)) {
+      if (saved.generatorDiscordId === item.generatorDiscordId || saved.expiresAtMs <= Date.now()) {
+        delete jar.challenges[id];
+      }
+    }
+    jar.challenges[item.challengeId] = item;
+    this.save();
+  }
+
+  async previewMoneyJarChallenge(tokenHash, now = Date.now()) {
+    if (!/^[a-f0-9]{64}$/.test(String(tokenHash || ''))) return null;
+    const challenge = Object.values(this.state.moneyJar.challenges)
+      .find((item) => item.tokenHash === tokenHash && item.expiresAtMs > now);
+    if (!challenge) return null;
+    return {
+      amountCents: challenge.amountCents,
+      generatorUsername: challenge.generatorUsername,
+      generatorDisplayName: challenge.generatorDisplayName,
+      expiresAtMs: challenge.expiresAtMs,
+    };
+  }
+
+  async approveMoneyJarChallenge({ tokenHash, approverDiscordId, approverUsername, approverDisplayName, now = Date.now() }) {
+    const match = Object.entries(this.state.moneyJar.challenges)
+      .find(([, item]) => item.tokenHash === tokenHash && item.expiresAtMs > now);
+    if (!match) throw new Error('MONEY_JAR_CHALLENGE_INVALID_OR_EXPIRED');
+    const [challengeId, challenge] = match;
+    if (challenge.generatorDiscordId === String(approverDiscordId)) {
+      throw new Error('MONEY_JAR_SELF_APPROVAL_NOT_ALLOWED');
+    }
+    delete this.state.moneyJar.challenges[challengeId];
+    const entry = {
+      entryId: randomBytes(16).toString('hex'),
+      challengeId,
+      amountCents: challenge.amountCents,
+      generatorUsername: challenge.generatorUsername,
+      generatorDisplayName: challenge.generatorDisplayName,
+      verifiedByUsername: String(approverUsername || '').slice(0, 64),
+      verifiedByDisplayName: String(approverDisplayName || '').slice(0, 96),
+      createdAtMs: now,
+    };
+    this.state.moneyJar.entries.push(entry);
+    this.save();
+    return entry;
+  }
+
+  async getMoneyJarSummary() {
+    const entries = [...this.state.moneyJar.entries]
+      .sort((left, right) => right.createdAtMs - left.createdAtMs)
+      .slice(0, 100);
+    const balanceCents = this.state.moneyJar.entries.reduce((total, item) => total + item.amountCents, 0);
+    return { balanceCents, entryCount: this.state.moneyJar.entries.length, entries };
   }
 
   createSession(rawToken, discordId, now = Date.now()) {
@@ -1014,6 +1092,44 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div id="grades-results" class="grades-list" aria-live="polite"></div>' +
     '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
     '</section>' +
+
+    '<style>' +
+    '.money-jar-card{--jar-accent:var(--hso-theme-accent,#a8c8ff);position:relative;overflow:hidden}' +
+    '.money-jar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}' +
+    '.money-jar-balance{font-size:clamp(26px,4vw,38px);font-weight:760;letter-spacing:-.055em;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}' +
+    '.money-jar-meta{margin-top:7px;color:rgba(238,244,255,.66);font-size:12px}' +
+    '.money-jar-actions{display:grid;gap:12px;margin-top:18px}' +
+    '.money-jar-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}' +
+    '.money-jar-form label{display:grid;gap:7px;min-width:min(100%,180px);flex:1;color:rgba(238,244,255,.78);font-size:12px;font-weight:650}' +
+    '.money-jar-form input,.money-jar-code-input{width:100%;min-height:42px;padding:0 12px;border:1px solid rgba(235,244,255,.2);border-radius:12px;background:rgba(4,12,25,.42);color:#fff;font:600 14px inherit}' +
+    '.money-jar-form input:focus,.money-jar-code-input:focus{outline:2px solid color-mix(in srgb,var(--jar-accent) 70%,white);outline-offset:2px}' +
+    '.money-jar-button{min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(255,255,255,.1);color:#fff;font:650 13px inherit;cursor:pointer}' +
+    '.money-jar-button.primary{background:var(--jar-accent);color:#172338;border-color:transparent}' +
+    '.money-jar-button:disabled{opacity:.5;cursor:not-allowed}' +
+    '.money-jar-note,.money-jar-status{margin:8px 0 0;color:rgba(238,244,255,.66);font-size:12px;line-height:1.55}' +
+    '.money-jar-status[data-state="error"]{color:#ffb9bd}.money-jar-status[data-state="success"]{color:#b9f3d0}' +
+    '.money-jar-qr-panel{display:grid;justify-items:center;gap:10px;margin-top:14px;padding:17px;border:1px solid rgba(255,255,255,.15);border-radius:16px;background:rgba(255,255,255,.055)}' +
+    '.money-jar-qr{display:block;width:min(250px,100%);height:auto;padding:9px;border-radius:12px;background:#fff}' +
+    '.money-jar-token{max-width:100%;overflow-wrap:anywhere;color:rgba(238,244,255,.72);font-size:10px;text-align:center}' +
+    '.money-jar-ledger{display:grid;gap:0;margin:18px 0 0;padding:0;list-style:none}' +
+    '.money-jar-ledger li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;padding:12px 0;border-top:1px solid rgba(238,244,255,.1)}' +
+    '.money-jar-ledger li>span:first-child{display:grid;gap:4px;min-width:0}' +
+    '.money-jar-ledger strong{color:#fff;font-size:13px;font-weight:650;overflow-wrap:anywhere}' +
+    '.money-jar-ledger small{color:rgba(238,244,255,.58);font-size:10px;line-height:1.45}' +
+    '.money-jar-ledger .money-jar-entry-amount{align-self:center;color:#d9f6e4;font-size:15px;font-weight:720;font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '.money-jar-scanner{display:grid;gap:10px;margin-top:12px}' +
+    '.money-jar-video{width:min(100%,360px);aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#050a13}' +
+    '.money-jar-preview{display:grid;gap:8px;padding:13px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.06)}' +
+    '.money-jar-preview strong{font-size:21px;font-variant-numeric:tabular-nums}' +
+    '@media(max-width:520px){.money-jar-form{align-items:stretch;flex-direction:column}.money-jar-form .money-jar-button{width:100%}}' +
+    '</style>' +
+    '<section class="dashboard-card money-jar-card" id="dashboard-money-jar" aria-labelledby="dashboard-money-jar-title" hidden>' +
+    '<div class="money-jar-head"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Shared fund</span><h2 class="dashboard-card-title" id="dashboard-money-jar-title">Money Jar</h2><p class="money-jar-meta" id="money-jar-count">Loading shared ledger…</p></div><div><div class="money-jar-balance" id="money-jar-balance">$0.00</div><div class="money-jar-meta">Current jar balance</div></div></div>' +
+    '<div class="money-jar-actions">' +
+    '<section id="money-jar-generator" hidden><form class="money-jar-form" id="money-jar-generate-form"><label>Cash amount to verify<input id="money-jar-amount" type="number" inputmode="decimal" min="0.01" max="90071992547409.91" step="0.01" placeholder="0.00" required></label><button class="money-jar-button primary" id="money-jar-generate" type="submit">Generate QR code</button></form><p class="money-jar-note">The QR code is a short-lived request, not a payment. An approved member must scan it and confirm the cash was physically received.</p><div class="money-jar-qr-panel" id="money-jar-qr-panel" hidden><img class="money-jar-qr" id="money-jar-qr" alt="One-time Money Jar approval QR code"><strong id="money-jar-qr-amount"></strong><span class="money-jar-token" id="money-jar-qr-expiry"></span><button class="money-jar-button" id="money-jar-copy-code" type="button">Copy manual code</button></div></section>' +
+    '<section id="money-jar-verifier" hidden><h3 class="dashboard-card-title">Verify a cash contribution</h3><p class="money-jar-note">Scan the QR code presented by the jar QR generator. Confirm only after you have physically received the cash.</p><div class="money-jar-scanner"><div><button class="money-jar-button" id="money-jar-camera-start" type="button">Open camera scanner</button><button class="money-jar-button" id="money-jar-camera-stop" type="button" hidden>Stop camera</button></div><video class="money-jar-video" id="money-jar-camera" playsinline muted hidden></video><form class="money-jar-form" id="money-jar-code-form"><label>Or enter the one-time code<input class="money-jar-code-input" id="money-jar-code" name="code" type="text" maxlength="64" autocomplete="off" spellcheck="false" required></label><button class="money-jar-button" id="money-jar-review" type="submit">Review code</button></form><div class="money-jar-preview" id="money-jar-preview" hidden><span>Confirm cash received</span><strong id="money-jar-preview-amount"></strong><small id="money-jar-preview-generator"></small><button class="money-jar-button primary" id="money-jar-confirm" type="button">Confirm contribution</button></div></div></section>' +
+    '<p class="money-jar-status" id="money-jar-status" role="status" aria-live="polite"></p>' +
+    '</div><ul class="money-jar-ledger" id="money-jar-ledger" aria-label="Recent Money Jar contributions"></ul></section>' +
     '</div>' +
     '</main></div>' +
     '<div class="account-overlay" id="manage-account-overlay" hidden aria-hidden="true">' +
@@ -1076,6 +1192,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</div>' +
     (qrOnly ? '' : '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>') +
     '<script type="module" src="/assets/web/account.js?v=account-live-liquid-glass-webgl-refraction-shared-rhythm-v8-20261227"></script><script type="module" src="/assets/web/security.js?v=security-factors-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script>' +
+    '<script type="module" src="/assets/web/money-jar.js?v=money-jar-approval-20261227"></script>' +
     (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
     '</body></html>';
 }
@@ -1442,6 +1559,10 @@ export function createWebServer({
 
   function isMoneyJarQrGenerator(user) {
     return Boolean(user && user.moneyJarQrGenerator && !isOriginalApproved(user));
+  }
+
+  function isMoneyJarContributor(user) {
+    return isOriginalApproved(user);
   }
 
   function isSiteEntryApproved(user) {
@@ -2443,6 +2564,157 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/money-jar' ||
+        pathname === '/api/money-jar/qr' ||
+        pathname === '/api/money-jar/preview' ||
+        pathname === '/api/money-jar/approve') {
+      const isRead = pathname === '/api/money-jar';
+      const method = isRead ? 'GET' : 'POST';
+      if (request.method !== method) {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: method });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      const contributor = isMoneyJarContributor(user);
+      const qrGenerator = isMoneyJarQrGenerator(user);
+      if (!contributor && !qrGenerator) {
+        sendJson(response, 403, { ok: false, error: 'MONEY_JAR_ACCESS_DENIED' });
+        return;
+      }
+      if (store.moneyJarFeaturesReady === false ||
+          typeof store.getMoneyJarSummary !== 'function' ||
+          typeof store.createMoneyJarChallenge !== 'function' ||
+          typeof store.previewMoneyJarChallenge !== 'function' ||
+          typeof store.approveMoneyJarChallenge !== 'function') {
+        sendJson(response, 503, { ok: false, error: 'MONEY_JAR_NOT_READY' });
+        return;
+      }
+      if (isRead) {
+        const summary = await store.getMoneyJarSummary();
+        sendJson(response, 200, { ok: true, role: qrGenerator ? 'qr-generator' : 'contributor', summary });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      const rateKey = 'money-jar:' + user.discordId + ':' + ip;
+      const limit = pathname === '/api/money-jar/qr' ? 6 : 20;
+      if (!consumeRateLimit(rateKey, limit, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      let body;
+      try {
+        body = await readActivityJsonBody(request, 4096);
+      } catch {
+        sendJson(response, 400, { ok: false, error: 'INVALID_REQUEST' });
+        return;
+      }
+
+      if (pathname === '/api/money-jar/qr') {
+        if (!qrGenerator || contributor) {
+          sendJson(response, 403, { ok: false, error: 'QR_GENERATOR_ONLY' });
+          return;
+        }
+        const amountText = String(body.amount || '').trim();
+        if (!/^(?:0|[1-9]\d{0,13})(?:\.\d{1,2})?$/.test(amountText)) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_AMOUNT' });
+          return;
+        }
+        const amountNumber = Number(amountText);
+        const amountCents = Math.round(amountNumber * 100);
+        if (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > Number.MAX_SAFE_INTEGER) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_AMOUNT' });
+          return;
+        }
+        const token = randomBytes(32).toString('base64url');
+        const challengeId = randomBytes(24).toString('hex');
+        const createdAtMs = Date.now();
+        const expiresAtMs = createdAtMs + 5 * 60_000;
+        let qrSvg;
+        try {
+          const qrModule = await import('qrcode');
+          const qrCode = qrModule.default || qrModule;
+          qrSvg = await qrCode.toString(token, {
+            type: 'svg', errorCorrectionLevel: 'Q', margin: 2, width: 300,
+          });
+        } catch (error) {
+          logger.warn?.('[web] Money Jar QR renderer is unavailable.');
+          sendJson(response, 503, { ok: false, error: 'QR_RENDERER_UNAVAILABLE' });
+          return;
+        }
+        await store.createMoneyJarChallenge({
+          challengeId,
+          tokenHash: digest(token),
+          generatorDiscordId: String(user.discordId),
+          generatorUsername: String(user.username || '').slice(0, 64),
+          generatorDisplayName: String(user.globalName || user.username || 'Member').slice(0, 96),
+          amountCents,
+          createdAtMs,
+          expiresAtMs,
+        });
+        sendJson(response, 200, {
+          ok: true,
+          qrSvg,
+          manualCode: token,
+          amountCents,
+          expiresAtMs,
+        });
+        return;
+      }
+
+      const token = String(body.token || body.code || '').trim();
+      if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_QR_CODE' });
+        return;
+      }
+      const tokenHash = digest(token);
+      if (pathname === '/api/money-jar/preview') {
+        if (!contributor || qrGenerator) {
+          sendJson(response, 403, { ok: false, error: 'CONTRIBUTOR_CONFIRMATION_ONLY' });
+          return;
+        }
+        const preview = await store.previewMoneyJarChallenge(tokenHash);
+        if (!preview) {
+          sendJson(response, 404, { ok: false, error: 'MONEY_JAR_CODE_EXPIRED_OR_INVALID' });
+          return;
+        }
+        sendJson(response, 200, { ok: true, preview });
+        return;
+      }
+      if (!contributor || qrGenerator) {
+        sendJson(response, 403, { ok: false, error: 'CONTRIBUTOR_CONFIRMATION_ONLY' });
+        return;
+      }
+      try {
+        const entry = await store.approveMoneyJarChallenge({
+          tokenHash,
+          approverDiscordId: String(user.discordId),
+          approverUsername: String(user.username || '').slice(0, 64),
+          approverDisplayName: String(user.globalName || user.username || 'Member').slice(0, 96),
+          now: Date.now(),
+        });
+        const summary = await store.getMoneyJarSummary();
+        sendJson(response, 200, { ok: true, entry, summary });
+      } catch (error) {
+        const message = String(error?.message || '');
+        const invalid = message.includes('INVALID_OR_EXPIRED') ||
+          message.includes('invalid_or_expired') || message.includes('CHALLENGE_INVALID');
+        sendJson(response, invalid ? 404 : 400, {
+          ok: false,
+          error: invalid ? 'MONEY_JAR_CODE_EXPIRED_OR_INVALID'
+            : message.includes('SELF_APPROVAL') ? 'SELF_APPROVAL_NOT_ALLOWED' : 'CONTRIBUTION_NOT_CONFIRMED',
+        });
+      }
+      return;
+    }
+
     if (pathname === '/api/session') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -3260,6 +3532,25 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/assets/web/money-jar.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const moneyJarScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'money-jar.js');
+      try {
+        const stats = fs.statSync(moneyJarScriptFile);
+        if (!stats.isFile() || stats.size > 128 * 1024) throw new Error('Invalid Money Jar script.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-cache',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(moneyJarScriptFile).pipe(response);
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end(request.method === 'HEAD' ? undefined : 'Money Jar script not found');
+      }
+      return;
+    }
+
     if (pathname === '/assets/web/security.js' && (request.method === 'GET' || request.method === 'HEAD')) {
       const securityScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'security.js');
       try {
@@ -4018,6 +4309,7 @@ export function createCloudflareWebStore(namespace, { logger = console } = {}) {
   // The current Durable Object API does not implement the new security-factor
   // challenge and lookup tables. Fail closed for those flows until it does.
   store.securityFeaturesReady = false;
+  store.moneyJarFeaturesReady = false;
 
   // The Durable Object owns its encryption key in its own isolate. Closing an
   // HTTP adapter must not destroy the shared store or clear its in-memory key.
