@@ -1473,7 +1473,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar{border
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{border:0;box-shadow:none}
 body.dashboard-page[data-hso-theme] .account-modal-sidebar{
  min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;
- justify-content:flex-start!important;gap:12px!important;background:transparent
+ justify-content:flex-start!important;gap:8px!important;background:transparent
 }
 body.dashboard-page[data-hso-theme] .account-modal-title{
  position:relative;top:auto;left:auto;z-index:2;display:block;flex:0 0 auto;max-width:100%;
@@ -1673,14 +1673,7 @@ body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card::before{
  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(32,42,52,.018) 8px 9px)
 }
 
-/* Liquid Glass Account Center navigation: the whole active tab is the moving selection outline. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
- border:1px solid rgba(244,250,255,.82)!important;
- background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(207,228,252,.09) 58%,rgba(255,255,255,.045))!important;
- box-shadow:0 0 0 1px rgba(245,250,255,.12),0 10px 28px rgba(0,0,0,.16),inset 1px 1px 1px rgba(255,255,255,.42),inset 0 -2px 5px rgba(5,15,28,.12)!important;
- color:#fff!important
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-/* Liquid Glass: the selected lens follows the reference tabs spring, including its 16px growth. */
+/* Liquid Glass Account Center navigation: one spring-driven lens travels between tab centers. */
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{isolation:isolate}
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indicator{
  position:absolute;left:0;top:0;z-index:0;display:block;pointer-events:none;
@@ -1692,7 +1685,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indica
 }
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab{
  z-index:1;border-color:transparent!important;background:transparent!important;box-shadow:none!important;
- transition:color .22s ease,transform .22s ease!important
+ transition:color .22s ease!important
 }
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{color:#fff!important;font-weight:720}
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::before,

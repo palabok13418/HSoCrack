@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-live-liquid-glass-spring-tabs-frutiger-aero-v5-20261227/);
+  assert.match(dashboard, /account-live-liquid-glass-tabs-lift-settle-v6-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -219,7 +219,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.match(dashboard, /\.account-tab-selection-indicator/);
   assert.match(dashboard, /transition:none!important/);
-  assert.match(dashboard, /account-modal-sidebar\{[^}]*justify-content:flex-start!important;gap:12px!important/);
+  assert.match(dashboard, /account-modal-sidebar\{[^}]*justify-content:flex-start!important;gap:8px!important/);
   assert.match(dashboard, /account-modal-title\{[^}]*margin:0!important/);
   assert.match(dashboard, /Frutiger Aero: subdued blue gel for account identity cards/);
   assert.match(dashboard, /rgba\(105,185,208,\.76\)/);
@@ -384,9 +384,14 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(accountScript, /hso-font-preview-specimen/);
   assert.match(accountScript, /fontPreviewObserver/);
   assert.match(accountScript, /aria-haspopup/);
-  assert.match(accountScript, /ACCOUNT_TAB_SPRING = \{ response: 0\.4, damping: 0\.85 \}/);
-  assert.match(accountScript, /ACCOUNT_TAB_GROW = 16/);
-  assert.match(accountScript, /function chaseAccountTabSpring\(spring, target, dt\)/);
+  assert.ok(accountScript.includes("const ACCOUNT_TAB_MOTION = Object.freeze({"));
+  assert.ok(accountScript.includes("grow: 16,"));
+  assert.ok(accountScript.includes("magnify: 1.16,"));
+  assert.ok(accountScript.includes("settle: Object.freeze([0.4, 0.85]),"));
+  assert.ok(accountScript.includes("follow: Object.freeze([0.2, 0.85]),"));
+  assert.ok(accountScript.includes("function aimAccountTabSpring(spring, target, bounce, kick = 0)"));
+  assert.ok(accountScript.includes("function chaseAccountTabSpring(spring, target, bounce, dt)"));
+  assert.ok(accountScript.includes("}, ACCOUNT_TAB_MOTION.hang);"));
   assert.doesNotMatch(accountScript, /520ms cubic-bezier/);
   const refreshStart = accountScript.indexOf('function refreshCustomDropdown(state)');
   const refreshEnd = accountScript.indexOf('function initializeCustomDropdown', refreshStart);
