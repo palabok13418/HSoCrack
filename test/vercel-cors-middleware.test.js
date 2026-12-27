@@ -17,59 +17,66 @@ test('Vercel routing middleware answers Pages preflights before rewrites', async
       'Access-Control-Request-Headers': 'authorization,content-type',
     },
   });
-
   const response = await handleCorsRequest(request, env, () => {
     throw new Error('An approved preflight must be answered before the API route.');
   });
-
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('access-control-allow-origin'), frontendOrigin);
   assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
-  assert.equal(response.headers.get('access-control-allow-methods'),
-    'GET, HEAD, POST, PUT, DELETE, OPTIONS');
+  assert.equal(response.headers.get('access-control-allow-methods'), 'GET, HEAD, POST, PUT, DELETE, OPTIONS');
   assert.equal(response.headers.get('access-control-allow-headers'), 'authorization,content-type');
 });
 
-test('Vercel middleware adds credentialed CORS headers to actual API responses', async () => {
-  const original = new Response('{"ok":true}', {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json',
-      'Set-Cookie': 'hso_session=test; HttpOnly; Secure',
-      'Cache-Control': 'no-store',
-    },
-  });
+test('Vercel middleware attaches credentialed CORS headers to actual API responses through next()', async () => {
+  let nextOptions;
   const request = new Request('https://hsocrack.vercel.app/api/session', {
     method: 'GET',
     headers: { Origin: frontendOrigin },
   });
-
-  const response = await handleCorsRequest(request, env, async () => original);
+  const response = await handleCorsRequest(request, env, async (options) => {
+    nextOptions = options;
+    return new Response('{"ok":true}', {
+      status: 200,
+      headers: {
+        ...options.headers,
+        'Content-Type': 'application/json',
+        'Set-Cookie': 'hso_session=test; HttpOnly; Secure',
+        'Cache-Control': 'no-store',
+      },
+    });
+  });
+  assert.deepEqual(nextOptions.headers, {
+    'Access-Control-Allow-Origin': frontendOrigin,
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Cache-Control',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Vary': 'Origin',
+  });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('access-control-allow-origin'), frontendOrigin);
   assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
-  assert.equal(response.headers.get('access-control-expose-headers'), 'Content-Type, Content-Length, Cache-Control');
   assert.equal(response.headers.get('content-type'), 'application/json');
-  assert.match(response.headers.get('vary') || '', /Origin/i);
+  assert.equal(response.headers.get('set-cookie'), 'hso_session=test; HttpOnly; Secure');
   assert.equal(await response.text(), '{"ok":true}');
 });
 
-test('Vercel middleware preserves multiple Set-Cookie headers on actual responses', async () => {
-  const headers = new Headers();
-  headers.append('Set-Cookie', 'one=1; Path=/; HttpOnly');
-  headers.append('Set-Cookie', 'two=2; Path=/; Secure');
-  const original = new Response(null, { status: 302, headers });
+test('Vercel middleware preserves multiple Set-Cookie values on actual responses', async () => {
+  const cookies = ['one=1; Path=/; HttpOnly', 'two=2; Path=/; Secure'];
+  let nextOptions;
   const response = await handleCorsRequest(new Request('https://hsocrack.vercel.app/auth/discord/callback', {
     method: 'GET', headers: { Origin: frontendOrigin },
-  }), env, async () => original);
-
-  if (typeof response.headers.getSetCookie === 'function') {
-    assert.deepEqual(response.headers.getSetCookie(), [
-      'one=1; Path=/; HttpOnly',
-      'two=2; Path=/; Secure',
-    ]);
-  }
+  }), env, async (options) => {
+    nextOptions = options;
+    const headers = new Headers(options.headers);
+    for (const cookie of cookies) headers.append('Set-Cookie', cookie);
+    return new Response(null, { status: 302, headers });
+  });
+  assert.equal(response.status, 302);
   assert.equal(response.headers.get('access-control-allow-origin'), frontendOrigin);
+  if (typeof response.headers.getSetCookie === 'function') {
+    assert.deepEqual(response.headers.getSetCookie(), cookies);
+  }
+  assert.ok(nextOptions.headers);
 });
 
 test('Vercel routing middleware answers preflights for avatar and dashboard API routes', async () => {
@@ -105,11 +112,9 @@ test('Vercel routing middleware refuses unapproved preflight origins', async () 
       'Access-Control-Request-Headers': 'authorization',
     },
   });
-
   const response = await handleCorsRequest(request, env, () => {
     throw new Error('An unapproved preflight must not continue.');
   });
-
   assert.equal(response.status, 403);
   assert.equal(response.headers.get('access-control-allow-origin'), null);
 });
@@ -117,7 +122,6 @@ test('Vercel routing middleware refuses unapproved preflight origins', async () 
 test('Vercel routing middleware passes normal requests through unchanged without an Origin', async () => {
   const expected = new Response('continued', { status: 200 });
   const request = new Request('https://hsocrack.vercel.app/api/session', { method: 'GET' });
-
   const response = await handleCorsRequest(request, env, () => expected);
   assert.equal(response, expected);
 });
