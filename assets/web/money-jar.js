@@ -33,7 +33,12 @@
   let qrObjectUrl = '';
   let cameraStream = null;
   let barcodeDetector = null;
+  let jsQrDecoder = null;
+  let jsQrPromise = null;
   let scanTimer = null;
+  let scanningFrame = false;
+  const scanCanvas = document.createElement('canvas');
+  const scanCanvasContext = scanCanvas.getContext('2d', { willReadFrequently: true });
   let expiresAtMs = 0;
 
   const money = (cents) => new Intl.NumberFormat(undefined, {
@@ -236,14 +241,43 @@
     }
   });
 
+  function loadJsQR() {
+    if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+    if (jsQrPromise) return jsQrPromise;
+    jsQrPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => {
+        if (typeof window.jsQR === 'function') resolve(window.jsQR);
+        else reject(new Error('QR_DECODER_UNAVAILABLE'));
+      };
+      script.onerror = () => reject(new Error('QR_DECODER_UNAVAILABLE'));
+      document.head.append(script);
+    }).catch((error) => {
+      jsQrPromise = null;
+      throw error;
+    });
+    return jsQrPromise;
+  }
+
   cameraStart?.addEventListener('click', async () => {
     if (role !== 'contributor') return;
-    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-      setStatus('Camera QR scanning is not supported in this browser. Enter the manual code instead.', 'error');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus('Camera access is unavailable in this browser. Enter the one-time code instead.', 'error');
       return;
     }
     try {
-      barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+      barcodeDetector = null;
+      if ('BarcodeDetector' in window) {
+        try {
+          barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        } catch {
+          barcodeDetector = null;
+        }
+      }
+      if (!barcodeDetector) jsQrDecoder = await loadJsQR();
       cameraStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' } },
@@ -254,25 +288,51 @@
       cameraStop.hidden = false;
       await camera.play();
       scanTimer = window.setInterval(scanFrame, 250);
-      setStatus('Camera is active. Hold the QR code inside the frame.', 'info');
-    } catch {
+      setStatus(
+        barcodeDetector
+          ? 'Camera scanner active. Hold the QR code inside the frame.'
+          : 'Camera scanner active in compatibility mode. Hold the QR code inside the frame.',
+        'info'
+      );
+    } catch (error) {
       stopCamera();
-      setStatus('Could not open the camera. Check browser permission or enter the code manually.', 'error');
+      setStatus(error?.message === 'QR_DECODER_UNAVAILABLE'
+        ? 'The QR scanner could not load. Enter the one-time code manually.'
+        : 'Could not open the camera. Check browser permission or enter the code manually.', 'error');
     }
   });
 
   async function scanFrame() {
-    if (!barcodeDetector || camera.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || pendingToken) return;
+    if ((!barcodeDetector && !jsQrDecoder) ||
+        camera.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+        pendingToken || scanningFrame) return;
+    scanningFrame = true;
     try {
-      const codes = await barcodeDetector.detect(camera);
-      const code = codes?.[0]?.rawValue;
+      let code = '';
+      if (barcodeDetector) {
+        const codes = await barcodeDetector.detect(camera);
+        code = codes?.[0]?.rawValue || '';
+      } else if (jsQrDecoder && scanCanvasContext) {
+        const width = camera.videoWidth;
+        const height = camera.videoHeight;
+        if (width > 0 && height > 0) {
+          if (scanCanvas.width !== width) scanCanvas.width = width;
+          if (scanCanvas.height !== height) scanCanvas.height = height;
+          scanCanvasContext.drawImage(camera, 0, 0, width, height);
+          const frame = scanCanvasContext.getImageData(0, 0, width, height);
+          const decoded = jsQrDecoder(frame.data, width, height, { inversionAttempts: 'attemptBoth' });
+          code = decoded?.data || '';
+        }
+      }
       if (code) {
         stopCamera();
         codeInput.value = code;
         await reviewCode(code);
       }
     } catch {
-      // A blurred frame is normal while the camera is moving.
+      // A blurred or partially obscured frame is normal while the camera moves.
+    } finally {
+      scanningFrame = false;
     }
   }
 
@@ -293,6 +353,7 @@
     if (cameraStart) cameraStart.hidden = false;
     if (cameraStop) cameraStop.hidden = true;
     barcodeDetector = null;
+    jsQrDecoder = null;
   }
 
   cameraStop?.addEventListener('click', stopCamera);
@@ -302,65 +363,6 @@
   });
 
 
-  // A light, decorative Three.js point sphere. If WebGL or the CDN is unavailable,
-  // the jar balance and confirmation workflow continue to work normally.
-  async function initializeDotSphere() {
-    const canvas = document.getElementById('money-jar-sphere');
-    if (!canvas || !('WebGLRenderingContext' in window)) return;
-    let renderer;
-    let frame = 0;
-    try {
-      const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 10);
-      camera.position.z = 3.35;
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-      renderer.setSize(104, 104, false);
-      const count = 720;
-      const positions = new Float32Array(count * 3);
-      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-      for (let i = 0; i < count; i += 1) {
-        const y = 1 - (i / (count - 1)) * 2;
-        const ring = Math.sqrt(Math.max(0, 1 - y * y));
-        const theta = goldenAngle * i;
-        positions[i * 3] = Math.cos(theta) * ring * 0.94;
-        positions[i * 3 + 1] = y * 0.94;
-        positions[i * 3 + 2] = Math.sin(theta) * ring * 0.94;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const material = new THREE.PointsMaterial({
-        color: 0xb8d9ff,
-        size: 0.023,
-        sizeAttenuation: true,
-        transparent: true,
-        opacity: 0.84,
-        depthWrite: false,
-      });
-      const sphere = new THREE.Points(geometry, material);
-      scene.add(sphere);
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const draw = () => {
-        sphere.rotation.y += reducedMotion ? 0 : 0.0018;
-        sphere.rotation.x = Math.sin(Date.now() / 4800) * (reducedMotion ? 0 : 0.055);
-        renderer.render(scene, camera);
-        if (!reducedMotion) frame = window.requestAnimationFrame(draw);
-      };
-      draw();
-      window.addEventListener('pagehide', () => {
-        if (frame) window.cancelAnimationFrame(frame);
-        geometry.dispose();
-        material.dispose();
-        renderer.dispose();
-      }, { once: true });
-    } catch {
-      renderer?.dispose();
-      canvas.classList.add('money-jar-sphere-fallback');
-    }
-  }
-
-  void initializeDotSphere();
   void refresh().catch(() => setStatus('The shared Money Jar could not be loaded. Please try again.', 'error'));
   const syncTimer = window.setInterval(() => {
     if (!document.hidden) void refresh().catch(() => {});

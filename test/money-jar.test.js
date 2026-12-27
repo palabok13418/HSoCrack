@@ -109,12 +109,38 @@ test('Money Jar QR tokens are stored as hashes rather than plaintext', async () 
   });
 });
 
-test('Dashboard markup includes the shared Money Jar card and dot-sphere visual', () => {
+test('Dashboard markup uses the jar-focused Money Jar layout instead of a generic dot sphere', () => {
   const markup = dashboardPage({
     discordId: CONTRIBUTOR_A, globalName: 'Member A', username: 'membera',
     email: '', emailVerified: false,
   });
   assert.match(markup, /id="dashboard-money-jar"/);
-  assert.match(markup, /id="money-jar-sphere"/);
+  assert.match(markup, /id="money-jar-art"/);
+  assert.match(markup, /money-jar-showcase/);
+  assert.match(markup, /Recent contributions/);
+  assert.doesNotMatch(markup, /money-jar-sphere/);
   assert.match(markup, /money-jar\.js/);
+  const script = fs.readFileSync(path.join(process.cwd(), 'assets', 'web', 'money-jar.js'), 'utf8');
+  assert.match(script, /loadJsQR/);
+  assert.match(script, /BarcodeDetector/);
+  assert.match(script, /jsQR/);
+});
+
+
+test('Money Jar QR generator is blocked from Jupiter Ed and grade features', async () => {
+  await withServer(async ({ sessions, base }) => {
+    const connection = await call(base, sessions.get(QR_GENERATOR), '/api/jupiter/connection');
+    assert.equal(connection.status, 403);
+    assert.equal(connection.body.error, 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR');
+    const grades = await call(base, sessions.get(QR_GENERATOR), '/api/dashboard/grades');
+    assert.equal(grades.status, 403);
+  });
+});
+
+test('QR-only dashboard does not render Jupiter Ed account linking controls', () => {
+  const markup = dashboardPage({
+    discordId: QR_GENERATOR, globalName: 'Jar Helper', username: 'jarhelper',
+    email: '', emailVerified: false, moneyJarQrGenerator: true,
+  });
+  assert.doesNotMatch(markup, /account-tab-connections|jupiter-connection-form|Jupiter Ed/);
 });
