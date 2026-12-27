@@ -33,6 +33,11 @@
     const loginButton = document.querySelector('.discord-button');
     if (loginButton) loginButton.href = apiOrigin + '/auth/discord';
 
+    // Do not check the session until the OAuth handoff has been exchanged.
+    // The bridge also keeps a request-scoped in-memory bearer fallback when a
+    // browser declines partitioned cookies.
+    try { await (window.HSO_API_SESSION_READY || Promise.resolve(true)); } catch {}
+
     let response;
     try {
       response = await apiFetch('/api/session');
@@ -121,6 +126,20 @@
 
     for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
       form.action = apiOrigin + '/auth/logout';
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+          await fetch(form.action, {
+            method: 'POST',
+            cache: 'no-store',
+            credentials: 'include',
+            redirect: 'manual',
+          });
+        } catch {
+          // Return to the login page even if the logout request cannot be reached.
+        }
+        window.location.replace(new URL('index.html', window.location.href).href);
+      }, { once: true });
     }
   }
 
