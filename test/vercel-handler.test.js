@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
-import { createVercelApiHandler } from '../src/web/vercel-api-handler.js';
+import { createVercelPathHandler } from '../src/web/vercel-path-handler.js';
 import { createSessionFunction } from '../api/session.js';
 import singleSegmentRoute from '../api/[first].js';
 import twoSegmentRoute from '../api/[first]/[second].js';
@@ -128,50 +128,48 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
 });
 
 
-test('exact Vercel API functions preserve the application /api prefix', async () => {
+test('Vercel matched route parameters reconstruct the original application paths', async () => {
   const seen = [];
-  const fakeServer = {
-    emit(_event, request, response) {
-      seen.push(request.url);
-      response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end('{"ok":true}');
-      return true;
-    },
-  };
-  const handler = createVercelApiHandler({
-    createHandler: () => createVercelHandler({
-      env: {},
-      createStore: async () => ({}),
-      createAppServer: () => fakeServer,
-      logger: { error() {} },
-    }),
-  });
-  for (const url of [
-    '/api/dashboard/greeting?source=pages',
-    '/api/dashboard/grades',
-    '/api/jupiter/connection',
-    '/api/jupiter/check',
-    '/api/account/avatar',
-    '/api/activity/token',
-    '/api/activity/now-playing',
-    '/api/activity/media/static?trackId=one',
-    '/api/activity/media/motion?trackId=two',
-  ]) {
+  const cases = [
+    { names: ['first'], url: '/favicon.svg', query: { first: 'favicon.svg' }, expected: '/favicon.svg' },
+    { names: ['first', 'second'], url: '/auth/logout', query: { first: 'auth', second: 'logout' }, expected: '/auth/logout' },
+    { names: ['first', 'second', 'third'], url: '/api/dashboard/greeting?source=pages', query: { first: 'api', second: 'dashboard', third: 'greeting' }, expected: '/api/dashboard/greeting?source=pages' },
+    { names: ['first', 'second', 'third'], url: '/api/dashboard/grades', query: { first: 'api', second: 'dashboard', third: 'grades' }, expected: '/api/dashboard/grades' },
+    { names: ['first', 'second', 'third'], url: '/api/jupiter/connection', query: { first: 'api', second: 'jupiter', third: 'connection' }, expected: '/api/jupiter/connection' },
+    { names: ['first', 'second', 'third'], url: '/api/jupiter/check', query: { first: 'api', second: 'jupiter', third: 'check' }, expected: '/api/jupiter/check' },
+    { names: ['first', 'second', 'third'], url: '/api/account/avatar', query: { first: 'api', second: 'account', third: 'avatar' }, expected: '/api/account/avatar' },
+    { names: ['first', 'second', 'third'], url: '/auth/session/activate', query: { first: 'auth', second: 'session', third: 'activate' }, expected: '/auth/session/activate' },
+    { names: ['first', 'second', 'third'], url: '/assets/web/jupiter-icon', query: { first: 'assets', second: 'web', third: 'jupiter-icon' }, expected: '/assets/web/jupiter-icon' },
+    { names: ['first', 'second', 'third', 'fourth'], url: '/api/activity/media/static?trackId=one', query: { first: 'api', second: 'activity', third: 'media', fourth: 'static' }, expected: '/api/activity/media/static?trackId=one' },
+    { names: ['first', 'second', 'third', 'fourth'], url: '/api/activity/media/motion?trackId=two', query: { first: 'api', second: 'activity', third: 'media', fourth: 'motion' }, expected: '/api/activity/media/motion?trackId=two' },
+  ];
+
+  for (const entry of cases) {
+    const handler = createVercelPathHandler({
+      segmentNames: entry.names,
+      createHandler: () => async (request, response) => {
+        seen.push(request.url);
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end('{"ok":true}');
+      },
+    });
     const response = responseDouble();
-    await handler({ url, method: 'GET' }, response);
+    await handler({ url: entry.url, query: entry.query, method: 'GET' }, response);
     assert.equal(response.statusCode, 200);
   }
-  assert.deepEqual(seen, [
-    '/api/dashboard/greeting?source=pages',
-    '/api/dashboard/grades',
-    '/api/jupiter/connection',
-    '/api/jupiter/check',
-    '/api/account/avatar',
-    '/api/activity/token',
-    '/api/activity/now-playing',
-    '/api/activity/media/static?trackId=one',
-    '/api/activity/media/motion?trackId=two',
-  ]);
+
+  assert.deepEqual(seen, cases.map((entry) => '/api/' + entry.names.map((name) => encodeURIComponent(entry.query[name])).join('/') + (entry.url.includes('?') ? entry.url.slice(entry.url.indexOf('?')) : '')));
+});
+
+test('Vercel dynamic route handler rejects missing or unsafe path parameters', async () => {
+  const handler = createVercelPathHandler({
+    segmentNames: ['first', 'second'],
+    createHandler: () => { throw new Error('Invalid route parameters must not invoke the app.'); },
+  });
+  const response = responseDouble();
+  await handler({ url: '/auth/logout', query: { first: 'auth', second: '../logout' }, method: 'GET' }, response);
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body, /INVALID_ROUTE/);
 });
 
 test('Vercel builds function entrypoints for one-, two-, three-, and four-segment routes', () => {
