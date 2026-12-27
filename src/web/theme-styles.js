@@ -1270,7 +1270,7 @@ body.dashboard-page[data-hso-theme] .dashboard-brand-logo{
  border:0!important;outline:0!important;box-shadow:none!important;
 }
 body.dashboard-page[data-hso-theme] .dashboard-account-trigger{
- width:55px;height:55px;padding:0!important;border:0!important;outline-offset:4px;
+ width:50px;height:50px;padding:0!important;border:0!important;outline-offset:4px;
  background:transparent!important;box-shadow:none!important;
 }
 body.dashboard-page[data-hso-theme] .dashboard-account-trigger:before{
