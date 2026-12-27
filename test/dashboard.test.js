@@ -137,7 +137,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /hsoMaterialSymbols === 'ready'/);
   assert.match(wallpaperAccountSource, /keeping the local SVG icons visible/);
   assert.match(wallpaperAccountSource, /CP006\.ico/);
-  assert.match(wallpaperAccountSource, /Alert004\.ico/);
+  assert.match(wallpaperAccountSource, /Window005\.ico/);
   assert.match(wallpaperAccountSource, /User007\.ico/);
   assert.match(wallpaperAccountSource, /fontFeatureSettings: '\"liga\"'/);
   assert.match(wallpaperAccountSource, /document\.fonts\.load/);
