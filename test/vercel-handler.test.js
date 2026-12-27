@@ -27,6 +27,63 @@ function responseDouble() {
   return response;
 }
 
+test('Vercel handles GitHub Pages CORS preflights before starting the application', async () => {
+  let storeCalls = 0;
+  const handler = createVercelHandler({
+    env: {
+      WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+    },
+    createStore: async () => {
+      storeCalls += 1;
+      return {};
+    },
+    createAppServer: () => { throw new Error('Preflight must not start the app.'); },
+    logger: { error() {} },
+  });
+  const response = responseDouble();
+  await handler({
+    url: '/api/api/account/avatar',
+    method: 'OPTIONS',
+    headers: {
+      origin: 'https://palabok13418.github.io',
+      'access-control-request-method': 'GET',
+      'access-control-request-headers': 'authorization,accept',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 204);
+  assert.equal(response.headers['Access-Control-Allow-Origin'], 'https://palabok13418.github.io');
+  assert.equal(response.headers['Access-Control-Allow-Credentials'], 'true');
+  assert.match(response.headers['Access-Control-Allow-Headers'], /Authorization/i);
+  assert.equal(storeCalls, 0);
+});
+
+test('Vercel rejects CORS preflights from origins outside the frontend allowlist', async () => {
+  const handler = createVercelHandler({
+    env: {
+      WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+    },
+    createStore: async () => ({}),
+    createAppServer: () => { throw new Error('Rejected preflight must not start the app.'); },
+    logger: { error() {} },
+  });
+  const response = responseDouble();
+  await handler({
+    url: '/api/api/account/avatar',
+    method: 'OPTIONS',
+    headers: {
+      origin: 'https://attacker.example',
+      'access-control-request-method': 'GET',
+      'access-control-request-headers': 'authorization',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.headers['Access-Control-Allow-Origin'], undefined);
+});
+
 test('Vercel handler maps public rewrites back to the existing web-server paths', async () => {
   const seen = [];
   let storeCalls = 0;
