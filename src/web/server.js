@@ -1293,7 +1293,9 @@ export function createWebServer({
 
   async function currentUser(request) {
     const cookies = parseCookies(request.headers.cookie);
-    const sessionToken = cookies[SESSION_COOKIE];
+    const authorization = String(request.headers.authorization || '').trim();
+    const bearer = /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization);
+    const sessionToken = cookies[SESSION_COOKIE] || bearer?.[1] || '';
     return sessionToken ? store.getUserForSession(sessionToken) : null;
   }
 
@@ -2887,7 +2889,9 @@ export function createWebServer({
         return;
       }
       const cookies = parseCookies(request.headers.cookie);
-      await store.deleteSession(cookies[SESSION_COOKIE]);
+      const authorization = String(request.headers.authorization || '').trim();
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization);
+      await store.deleteSession(cookies[SESSION_COOKIE] || bearer?.[1] || '');
       response.writeHead(303, {
         Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
