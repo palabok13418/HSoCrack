@@ -3,6 +3,24 @@
   const apiOrigin = window.HSO_API_ORIGIN;
   if (!apiOrigin) return;
 
+  // GitHub Pages is deployed below /HSoCrack, so the build rewrites local
+  // asset URLs with that prefix. Backend endpoints live at the Vercel root;
+  // discover the actual Pages prefix from this script's URL and remove it
+  // only when a generated asset path is sent back to the backend.
+  const pagesBasePath = (() => {
+    const source = document.currentScript?.src;
+    if (!source) return '';
+    try {
+      const scriptPath = new URL(source, window.location.href).pathname;
+      const scriptSuffix = '/assets/web/pages-bootstrap.js';
+      return scriptPath.endsWith(scriptSuffix)
+        ? scriptPath.slice(0, -scriptSuffix.length)
+        : '';
+    } catch {
+      return '';
+    }
+  })();
+
   const apiFetch = (path) => fetch(path, {
     headers: { accept: 'application/json' },
     cache: 'no-store',
@@ -12,8 +30,11 @@
   async function loadBackendImage(path) {
     try {
       const resourcePath = String(path || '');
-      if (!resourcePath.startsWith('/')) return '';
-      const response = await fetch(apiOrigin + resourcePath, {
+      if (!resourcePath.startsWith('/') || resourcePath.startsWith('//')) return '';
+      const backendPath = pagesBasePath && resourcePath.startsWith(pagesBasePath + '/')
+        ? resourcePath.slice(pagesBasePath.length)
+        : resourcePath;
+      const response = await fetch(apiOrigin + backendPath, {
         headers: { accept: 'image/avif,image/webp,image/png,image/gif,image/jpeg' },
         cache: 'no-store',
         credentials: 'include',
