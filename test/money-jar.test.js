@@ -142,6 +142,6 @@ test('QR-only dashboard does not render Jupiter Ed account linking controls', ()
     discordId: QR_GENERATOR, globalName: 'Jar Helper', username: 'jarhelper',
     email: '', emailVerified: false, moneyJarQrGenerator: true,
   });
-  const renderedUi = markup.replace(/<script\\b[\\s\\S]*?<\\/script>/gi, '');
+  const renderedUi = markup.replace(/<script\b[\s\S]*?<\/script>/gi, '');
   assert.doesNotMatch(renderedUi, /id="account-tab-connections"|id="account-panel-connections"|id="jupiter-connection-form"/);
 });
