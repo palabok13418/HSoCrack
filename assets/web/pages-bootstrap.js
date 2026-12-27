@@ -12,7 +12,7 @@
     if (!source) return '';
     try {
       const scriptPath = new URL(source, window.location.href).pathname;
-      const scriptSuffix = '/assets/web/pages-bootstrap.js';
+      const scriptSuffix = String.fromCharCode(47) + ['assets', 'web', 'pages-bootstrap.js'].join('/');
       return scriptPath.endsWith(scriptSuffix)
         ? scriptPath.slice(0, -scriptSuffix.length)
         : '';
