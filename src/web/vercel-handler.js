@@ -12,6 +12,68 @@ function normalizeFunctionUrl(value) {
   return pathname + search;
 }
 
+function allowedFrontendOrigin(originValue, env) {
+  const origin = String(originValue || '').trim();
+  if (!origin) return '';
+  const allowed = new Set();
+
+  for (const value of String(env.WEB_FRONTEND_ORIGINS || '').split(',')) {
+    const candidate = value.trim();
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'https:' && parsed.origin === candidate &&
+          !parsed.username && !parsed.password) allowed.add(parsed.origin);
+    } catch {}
+  }
+
+  const frontendUrl = String(env.WEB_FRONTEND_URL || '').trim();
+  if (frontendUrl) {
+    try {
+      const parsed = new URL(frontendUrl);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+        allowed.add(parsed.origin);
+      }
+    } catch {}
+  }
+
+  return allowed.has(origin) ? origin : '';
+}
+
+function handleVercelCorsPreflight(request, response, env) {
+  if (String(request.method || '').toUpperCase() !== 'OPTIONS') return false;
+
+  const origin = allowedFrontendOrigin(request.headers?.origin, env);
+  const requestedMethod = String(request.headers?.['access-control-request-method'] || '')
+    .trim().toUpperCase();
+  const requestedHeaders = String(request.headers?.['access-control-request-headers'] || '')
+    .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
+  const allowedMethods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'DELETE']);
+  const allowedHeaders = new Set(['accept', 'content-type', 'authorization']);
+  const headersAllowed = requestedHeaders.every((header) => allowedHeaders.has(header));
+
+  if (!origin || !allowedMethods.has(requestedMethod) || !headersAllowed) {
+    response.writeHead(403, {
+      'Cache-Control': 'no-store',
+      'Vary': 'Origin',
+    });
+    response.end();
+    return true;
+  }
+
+  response.writeHead(204, {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Accept, Content-Type, Authorization',
+    'Access-Control-Max-Age': '600',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Vary': 'Origin',
+    'Cache-Control': 'no-store',
+  });
+  response.end();
+  return true;
+}
+
 function safeErrorDetails(error) {
   const name = String(error?.name || 'Error').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) || 'Error';
   const code = String(error?.code || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80);
@@ -95,6 +157,7 @@ export function createVercelHandler({
 
   return async function vercelHandler(request, response) {
     request.url = normalizeFunctionUrl(request.url);
+    if (handleVercelCorsPreflight(request, response, env)) return;
     try {
       const server = await getServer();
       await dispatch(server, request, response);
