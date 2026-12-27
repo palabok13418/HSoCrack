@@ -223,9 +223,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("box-shadow:none!important;outline:none;"));
   assert.ok(dashboard.includes("height:min(820px,calc(100dvh - 56px))!important;"));
   assert.ok(dashboard.includes("overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain"));
+  assert.ok(dashboard.includes("transform:translateY(5%)!important"));
   assert.match(dashboard, /transition:none!important/);
   assert.ok(dashboard.includes("row-gap:0!important;gap:0!important"));
-  assert.ok(dashboard.includes("margin:0 0 5px!important;padding:0!important"));
+  assert.ok(dashboard.includes("margin:0 0 2px!important;padding:0!important"));
   assert.match(dashboard, /Frutiger Aero: subdued blue gel for account identity cards/);
   assert.match(dashboard, /rgba\(105,185,208,\.76\)/);
   assert.doesNotMatch(dashboard, /transform 520ms cubic-bezier/);
