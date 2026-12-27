@@ -49,10 +49,33 @@ function validHeaderNames(value) {
   );
 }
 
-export function handleCorsRequest(request, env = process.env, continueRequest = next) {
+function withCorsHeaders(response, origin) {
+  const headers = new Headers(response.headers);
+  // Preserve multiple Set-Cookie values while cloning a streamed response.
+  const cookies = typeof response.headers.getSetCookie === 'function'
+    ? response.headers.getSetCookie()
+    : [];
+  if (cookies.length) {
+    headers.delete('set-cookie');
+    for (const cookie of cookies) headers.append('set-cookie', cookie);
+  }
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Allow-Credentials', 'true');
+  headers.set('Access-Control-Expose-Headers', 'Content-Type, Content-Length, Cache-Control');
+  headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  headers.append('Vary', 'Origin');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+export async function handleCorsRequest(request, env = process.env, continueRequest = next) {
   const origin = getAllowedOrigin(request.headers.get('origin'), env);
   if (request.method.toUpperCase() !== 'OPTIONS') {
-    return continueRequest();
+    const response = await continueRequest();
+    return origin ? withCorsHeaders(response, origin) : response;
   }
 
   const requestedMethod = String(
@@ -81,6 +104,7 @@ export function handleCorsRequest(request, env = process.env, continueRequest = 
       'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': requestedHeaders || 'Accept, Content-Type, Authorization',
       'Access-Control-Max-Age': '600',
+      'Access-Control-Expose-Headers': 'Content-Type, Content-Length, Cache-Control',
       'Cross-Origin-Resource-Policy': 'cross-origin',
       'Vary': 'Origin',
       'Cache-Control': 'no-store',
