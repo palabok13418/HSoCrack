@@ -36,7 +36,7 @@ const availableSiteFonts = new Map();
 const loadedSiteFonts = new Set();
 const pendingSiteFonts = new Map();
 const ALLOWED_THEMES = new Set([
-  'liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua',
+  'liquid-glass', 'material-3', 'frutiger-aero', 'dorfic', 'y2k', 'aqua',
   'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal',
 ]);
 const ALLOWED_BACKGROUNDS = new Set([
@@ -58,17 +58,17 @@ if (avatarMenu && avatarMenu.parentElement !== document.body) {
 }
 
 const THEME_ICON_MAP = Object.freeze({
-  // Frutiger uses verified indexed ICOs from the local icon pack; unmatched actions keep their Solar SVGs.
-  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP001.ico' },
-  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right' },
-  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle' },
-  'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle' },
-  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'C&M002.ico' },
-  'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M001.ico' },
-  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Cert001.ico' },
-  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Cert002.ico' },
-  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Cert003.ico' },
-  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Cert004.ico' },
+  // These Windows Vista-era icons were checked visually against each account action.
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP006.ico' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'App003.ico' },
+  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle', frutiger: 'Alert004.ico' },
+  'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User007.ico' },
+  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
+  'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Cert009.ico' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Cert008.ico' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Cert005.ico' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Cert001.ico' },
 });
 
 const customDropdowns = new Map();
@@ -76,7 +76,7 @@ let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 let materialSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap';
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL@20..48,100..700,0..1&display=swap';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -89,6 +89,7 @@ function loadStyleOnce(id, href) {
 }
 
 function ensureMaterialSymbols() {
+  if (document.documentElement.dataset.hsoMaterialSymbols === 'ready') return Promise.resolve(true);
   if (materialSymbolsLoad) return materialSymbolsLoad;
   const addPreconnect = (id, href, crossOrigin = false) => {
     if (document.getElementById(id)) return;
@@ -104,26 +105,24 @@ function ensureMaterialSymbols() {
 
   const link = document.getElementById('hso-material-symbols-font') || document.createElement('link');
   materialSymbolsLoad = new Promise((resolve) => {
+    const sample = 'settings logout cancel account_circle link mail check_circle lock key verified_user';
     const fail = (error) => {
-      console.warn('[HSoCrack] Material Symbols unavailable:', error);
+      console.warn('[HSoCrack] Material Symbols unavailable; keeping the local SVG icons visible:', error);
       document.documentElement.dataset.hsoMaterialSymbols = 'unavailable';
       link.remove();
       materialSymbolsLoad = null;
       resolve(false);
     };
     const verifyFont = async () => {
-      link.dataset.hsoLoaded = 'true';
       try {
-        if (!document.fonts?.load) {
-          document.documentElement.dataset.hsoMaterialSymbols = 'ready';
-          resolve(true);
-          return;
+        if (document.fonts?.load) {
+          const faces = await document.fonts.load('500 22px "Material Symbols Rounded"', sample);
+          await document.fonts.ready;
+          if (!faces.length || !document.fonts.check('500 22px "Material Symbols Rounded"', sample)) {
+            throw new Error('The Material Symbols font face did not become available.');
+          }
         }
-        const faces = await document.fonts.load(
-          '22px "Material Symbols Rounded"',
-          'settings logout account_circle link mail check_circle lock key verified_user'
-        );
-        if (!faces.length) throw new Error('The Material Symbols font face did not become available.');
+        link.dataset.hsoLoaded = 'true';
         document.documentElement.dataset.hsoMaterialSymbols = 'ready';
         resolve(true);
       } catch (error) {
@@ -175,8 +174,16 @@ function applyThemeIcons() {
   const material = theme === 'material-3' || theme === 'material-3-glass';
   const frutiger = theme === 'frutiger-aero';
   const liquid = theme === 'liquid-glass';
+  const materialReady = document.documentElement.dataset.hsoMaterialSymbols === 'ready';
 
-  if (material) void ensureMaterialSymbols();
+  if (material && !materialReady) {
+    void ensureMaterialSymbols().then((ready) => {
+      const activeTheme = document.body?.dataset.hsoTheme;
+      if (ready && (activeTheme === 'material-3' || activeTheme === 'material-3-glass')) {
+        applyThemeIcons();
+      }
+    });
+  }
   if (liquid) void ensureSfSymbols().catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
 
   const candidates = [...document.querySelectorAll('img[src*="/icons/"],img[src^="icons/"]')];
@@ -193,7 +200,7 @@ function applyThemeIcons() {
     const descriptor = THEME_ICON_MAP[key];
     if (!descriptor) continue;
     let replacement;
-    if (material) {
+    if (material && materialReady) {
       replacement = document.createElement('span');
       replacement.className = 'hso-theme-icon material-symbols-rounded';
       replacement.textContent = descriptor.material;
@@ -202,7 +209,7 @@ function applyThemeIcons() {
         fontFamily: '"Material Symbols Rounded"',
         fontFeatureSettings: '"liga"',
         fontVariantLigatures: 'common-ligatures',
-        fontVariationSettings: '"FILL" 0, "wght" 500, "GRAD" 0, "opsz" 22',
+        fontVariationSettings: '"FILL" 0, "wght" 500, "opsz" 22',
         fontWeight: '500',
         fontOpticalSizing: 'auto',
         whiteSpace: 'nowrap',
@@ -223,7 +230,9 @@ function applyThemeIcons() {
       replacement.className = 'hso-theme-icon';
     }
     Object.assign(replacement.style, {
-      width: '20px', height: '20px', flex: '0 0 20px',
+      width: frutiger ? '22px' : '20px',
+      height: frutiger ? '22px' : '20px',
+      flex: frutiger ? '0 0 22px' : '0 0 20px',
       display: replacement.tagName === 'IMG' ? 'block' : 'inline-flex',
       alignItems: 'center', justifyContent: 'center', objectFit: 'contain',
       fontSize: '20px', lineHeight: '1', verticalAlign: 'middle',

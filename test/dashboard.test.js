@@ -133,7 +133,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
   assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
   assert.match(wallpaperAccountSource, /function ensureMaterialSymbols\(\)/);
-  assert.match(wallpaperAccountSource, /Material\+Symbols\+Rounded:opsz,wght,FILL,GRAD@20\.\.48,100\.\.700,0\.\.1,-50\.\.200&display=swap/);
+  assert.match(wallpaperAccountSource, /Material\+Symbols\+Rounded:opsz,wght,FILL@20\.\.48,100\.\.700,0\.\.1&display=swap/);
+  assert.match(wallpaperAccountSource, /hsoMaterialSymbols === 'ready'/);
+  assert.match(wallpaperAccountSource, /keeping the local SVG icons visible/);
+  assert.match(wallpaperAccountSource, /CP006\.ico/);
+  assert.match(wallpaperAccountSource, /Alert004\.ico/);
+  assert.match(wallpaperAccountSource, /User007\.ico/);
   assert.match(wallpaperAccountSource, /fontFeatureSettings: '\"liga\"'/);
   assert.match(wallpaperAccountSource, /document\.fonts\.load/);
   assert.match(wallpaperAccountSource, /document\.body\.append\(avatarMenu\)/);
@@ -197,14 +202,16 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /Customization/);
   assert.match(dashboard, /id="account-tab-customization" data-account-tab="customization"/);
   assert.match(dashboard, /id="account-panel-customization" data-account-panel="customization"/);
-  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
+  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'dorfic', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
     assert.ok(dashboard.includes('data-hso-theme-choice="' + theme + '"'), theme);
   }
-  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
+  for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'dorfic', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
     assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' design system');
   }
   assert.match(dashboard, /Glass navigation over solid content/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
+  assert.match(dashboard, /DORFic/);
+  assert.match(dashboard, /preview-dorfic/);
   assert.match(dashboard, /Classic Mac blue gel controls and pinstripes/);
   assert.match(dashboard, /Frutiger Aero refinement — Web 2\.0 gloss, reflective gel/);
   assert.match(dashboard, /radial-gradient\(circle at 91% 14%/);

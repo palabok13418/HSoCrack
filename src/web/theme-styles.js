@@ -1,4 +1,4 @@
-export const HSO_THEME_REDESIGN_STYLES = String.raw`/* HSoCrack redesign: distinct style systems for all eleven appearance choices. */
+export const HSO_THEME_REDESIGN_STYLES = String.raw`/* HSoCrack redesign: distinct style systems for all twelve appearance choices. */
 body.dashboard-page[data-hso-theme]{
  --hso-theme-text:#f4f7fc;--hso-theme-muted:#b8c2d2;--hso-theme-surface:#111c2e;--hso-theme-elevated:#17243a;
  --hso-theme-border:rgba(220,232,250,.16);--hso-theme-accent:#9fc4ff;--hso-theme-accent-strong:#d5e7ff;
@@ -1549,5 +1549,207 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal-close:hover{
 @media(max-width:560px){
  body.dashboard-page[data-hso-theme] .wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr));grid-auto-flow:row;grid-auto-rows:max-content;gap:14px;padding:58px 16px 18px;}
 }
+/* DORFic — daylight, orange, red, futurism, graphic. Bright industrial optimism. */
+body.dashboard-page[data-hso-theme="dorfic"]{
+ --hso-theme-text:#202833;--hso-theme-muted:#63707c;--hso-theme-surface:linear-gradient(145deg,#ffffff,#f2f4f6);
+ --hso-theme-elevated:linear-gradient(145deg,#ffffff,#f1f3f5);--hso-theme-border:rgba(46,59,72,.2);
+ --hso-theme-accent:#ff6a00;--hso-theme-accent-strong:#e95400;--hso-theme-on-accent:#ffffff;
+ --hso-theme-shadow:0 16px 38px rgba(30,43,57,.1),inset 0 1px 0 rgba(255,255,255,.98);
+ --hso-theme-radius:12px;--hso-theme-control-radius:8px;--hso-theme-control-bg:#ffffff;
+ --hso-theme-control-text:#202833;--hso-theme-glass:blur(12px) saturate(112%);
+ --hso-theme-highlight:linear-gradient(112deg,rgba(255,255,255,.98),rgba(255,255,255,.18) 34%,rgba(255,106,0,.045))
+}
+body.dashboard-page[data-hso-theme="dorfic"]{
+ color:#202833;background:radial-gradient(ellipse at 12% 0%,#ffffff 0%,#f4f6f8 48%,#e9edf1 100%);
+}
+body.dashboard-page[data-hso-theme="dorfic"] #hso-background-root,
+body.dashboard-page[data-hso-theme="dorfic"] #heatwave-canvas{opacity:.1!important;filter:grayscale(.72) saturate(.42)}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card,
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal,
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="dorfic"] .account-detail-card,
+body.dashboard-page[data-hso-theme="dorfic"] .jupiter-connection{
+ border:1px solid rgba(69,82,96,.2);border-radius:12px;
+ background:linear-gradient(155deg,rgba(255,255,255,.98),rgba(246,248,250,.94) 56%,rgba(235,239,243,.98));
+ color:#202833;
+ box-shadow:0 18px 42px rgba(28,42,56,.1),inset 0 1px 0 rgba(255,255,255,.98);
+ -webkit-backdrop-filter:blur(12px) saturate(112%);backdrop-filter:blur(12px) saturate(112%)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-topbar{border-top:3px solid #ff6a00}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-topbar:before,
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card:before,
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal:before{
+ background:linear-gradient(112deg,rgba(255,255,255,.9),transparent 32%,rgba(255,106,0,.055) 74%,transparent);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-heading h1,
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card-title,
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal-title,
+body.dashboard-page[data-hso-theme="dorfic"] .account-section-heading,
+body.dashboard-page[data-hso-theme="dorfic"] .account-detail-title,
+body.dashboard-page[data-hso-theme="dorfic"] .account-detail-value{color:#202833;text-shadow:none}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card-kicker,
+body.dashboard-page[data-hso-theme="dorfic"] .account-section-description,
+body.dashboard-page[data-hso-theme="dorfic"] .account-detail-note,
+body.dashboard-page[data-hso-theme="dorfic"] .account-feature-status{color:#64717d}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card-kicker{color:#e95400;letter-spacing:.12em;font-weight:800}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-account-name{color:#202833;text-shadow:none}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-account-username{color:#66727e}
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal-sidebar{border-right:1px solid rgba(70,83,97,.16);background:linear-gradient(180deg,#fff,#f0f3f5)}
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal-title{color:#202833}
+body.dashboard-page[data-hso-theme="dorfic"] .account-modal-close,
+body.dashboard-page[data-hso-theme="dorfic"] .account-settings-trigger{
+ border:1px solid rgba(47,61,75,.2);border-radius:9px;background:linear-gradient(180deg,#fff,#edf1f4);
+ color:#26313b;box-shadow:0 3px 8px rgba(24,38,51,.1),inset 0 1px 0 #fff
+}
+body.dashboard-page[data-hso-theme="dorfic"] .account-tab{
+ border:1px solid transparent;border-radius:8px;background:transparent;color:#596572;
+ font-weight:650;box-shadow:none
+}
+body.dashboard-page[data-hso-theme="dorfic"] .account-tab:before{display:none}
+body.dashboard-page[data-hso-theme="dorfic"] .account-tab[aria-selected="true"]{
+ border-color:rgba(255,106,0,.58);background:linear-gradient(100deg,#ff6a00,#f45a00 76%,#e95400);
+ color:#fff;box-shadow:0 6px 14px rgba(232,87,0,.2),inset 0 1px 0 rgba(255,255,255,.28)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .account-tab img{filter:drop-shadow(0 1px 1px rgba(45,55,65,.18))}
+body.dashboard-page[data-hso-theme="dorfic"] .grades-button,
+body.dashboard-page[data-hso-theme="dorfic"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="dorfic"] .account-footer-button,
+body.dashboard-page[data-hso-theme="dorfic"] .customization-reset,
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-logout{
+ border:1px solid rgba(54,68,82,.2);border-radius:8px;background:linear-gradient(180deg,#fff,#edf1f4);
+ color:#26313b;box-shadow:0 4px 9px rgba(25,40,55,.08),inset 0 1px 0 #fff
+}
+body.dashboard-page[data-hso-theme="dorfic"] .grades-button.primary,
+body.dashboard-page[data-hso-theme="dorfic"] #grades-save,
+body.dashboard-page[data-hso-theme="dorfic"] #jupiter-save{
+ border-color:#e95400;background:linear-gradient(180deg,#ff8a36,#ff6a00 52%,#e95400);
+ color:#fff;box-shadow:0 6px 13px rgba(232,87,0,.22),inset 0 1px 0 rgba(255,255,255,.4)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-logout:hover,
+body.dashboard-page[data-hso-theme="dorfic"] .jupiter-disconnect:hover{border-color:#e52521;color:#ba1e1a;background:#fff1f0}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-control,
+body.dashboard-page[data-hso-theme="dorfic"] .jupiter-connection-form input,
+body.dashboard-page[data-hso-theme="dorfic"] .grade-edit-row input{
+ border:1px solid #cbd2d9;border-radius:8px;background:#fff;color:#202833;box-shadow:inset 0 1px 2px rgba(34,48,62,.055)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-field{color:#4b5864}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-theme-choice{
+ border:1px solid rgba(65,78,92,.16);border-radius:10px;background:linear-gradient(160deg,#fff,#f2f4f6);
+ box-shadow:0 4px 12px rgba(36,50,64,.055)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-theme-choice[aria-pressed="true"]{
+ border-color:#ff6a00;box-shadow:0 0 0 2px rgba(255,106,0,.14),0 8px 18px rgba(36,50,64,.1)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-theme-choice strong{color:#202833}
+body.dashboard-page[data-hso-theme="dorfic"] .customization-theme-choice small{color:#65727e}
+body.dashboard-page[data-hso-theme="dorfic"] .hso-select-menu{
+ border:1px solid rgba(43,57,70,.2);border-radius:10px;background:rgba(255,255,255,.98);
+ color:#202833;box-shadow:0 18px 42px rgba(32,46,60,.16)
+}
+body.dashboard-page[data-hso-theme="dorfic"] .hso-select-option{color:#202833}
+body.dashboard-page[data-hso-theme="dorfic"] .hso-select-option[aria-selected="true"]{
+ background:linear-gradient(90deg,rgba(255,106,0,.16),rgba(255,106,0,.04));color:#c94e00
+}
+body.dashboard-page[data-hso-theme="dorfic"] a{color:#006fc9}
+body.dashboard-page[data-hso-theme="dorfic"] button:focus-visible,
+body.dashboard-page[data-hso-theme="dorfic"] a:focus-visible,
+body.dashboard-page[data-hso-theme="dorfic"] input:focus-visible,
+body.dashboard-page[data-hso-theme="dorfic"] select:focus-visible{
+ outline:2px solid #ff6a00;outline-offset:3px
+}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card:hover{transform:translateY(-2px);box-shadow:0 22px 46px rgba(31,45,59,.13)}
+body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card::after{
+ content:"";position:absolute;top:0;right:0;width:56px;height:4px;background:linear-gradient(90deg,#ff6a00,#e52521);opacity:.92
+}
+body.dashboard-page[data-hso-theme="dorfic"] .account-detail-card{border-left:3px solid rgba(255,106,0,.55)}
+body.dashboard-page[data-hso-theme="dorfic"] .account-tab:focus-visible{outline:2px solid #ff6a00;outline-offset:2px}
+
+/* Liquid Glass Account Center navigation: the whole active tab is the moving selection outline. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
+ border:1px solid rgba(244,250,255,.82)!important;
+ background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(207,228,252,.09) 58%,rgba(255,255,255,.045))!important;
+ box-shadow:0 0 0 1px rgba(245,250,255,.12),0 10px 28px rgba(0,0,0,.16),inset 1px 1px 1px rgba(255,255,255,.42),inset 0 -2px 5px rgba(5,15,28,.12)!important;
+ color:#fff!important
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab::before{
+ display:none!important;content:none!important;opacity:0!important
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:not([aria-selected="true"]):hover{
+ border-color:rgba(238,247,255,.25);background:rgba(255,255,255,.07)
+}
+
+/* Frutiger Aero — brighten the water-glass material and restore its soft, optimistic depth. */
+body.dashboard-page[data-hso-theme="frutiger-aero"]{
+ --hso-theme-text:#f3fdff;--hso-theme-muted:#c7edf7;--hso-theme-surface:linear-gradient(145deg,rgba(232,253,255,.92),rgba(111,214,239,.56) 42%,rgba(10,102,166,.84));
+ --hso-theme-elevated:linear-gradient(145deg,rgba(217,250,255,.72),rgba(31,151,202,.62) 54%,rgba(7,76,136,.9));
+ --hso-theme-border:rgba(219,250,255,.72);--hso-theme-accent:#adf2ff;--hso-theme-accent-strong:#f1feff;--hso-theme-on-accent:#06466a;
+ --hso-theme-radius:28px;--hso-theme-control-radius:999px;--hso-theme-control-bg:linear-gradient(180deg,rgba(238,254,255,.94),rgba(100,207,239,.7) 48%,rgba(22,121,181,.9));
+ --hso-theme-control-text:#083c5c;--hso-theme-glass:blur(28px) saturate(205%);
+ --hso-theme-shadow:0 24px 58px rgba(0,59,110,.32),inset 1px 1px 2px rgba(255,255,255,.82),inset 0 -3px 8px rgba(0,70,122,.24);
+ --hso-theme-highlight:linear-gradient(115deg,rgba(255,255,255,.55),transparent 34%,rgba(99,221,255,.18) 72%,rgba(255,255,255,.16))
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-card,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection{
+ border:1px solid rgba(218,250,255,.68)!important;border-radius:28px!important;
+ background:radial-gradient(ellipse at 12% 0%,rgba(255,255,255,.75),transparent 53%),linear-gradient(145deg,rgba(214,249,255,.46),rgba(58,169,215,.42) 44%,rgba(5,74,130,.86))!important;
+ box-shadow:0 24px 56px rgba(0,53,106,.3),inset 1px 1px 2px rgba(255,255,255,.86),inset 0 -3px 9px rgba(0,61,117,.26)!important;
+ -webkit-backdrop-filter:blur(28px) saturate(205%)!important;backdrop-filter:blur(28px) saturate(205%)!important
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-topbar:before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card:before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal:before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-account-details:before{
+ background:linear-gradient(117deg,rgba(255,255,255,.6),transparent 35%,rgba(104,221,255,.12) 72%,rgba(255,255,255,.18))!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.68)
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-card-title,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-title,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-section-heading,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-detail-title{color:#f5fdff;text-shadow:0 2px 12px rgba(0,55,102,.3)}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab{
+ border:1px solid rgba(229,252,255,.22);border-radius:19px;background:rgba(2,61,105,.12);color:#def8ff
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab[aria-selected="true"]{
+ border-color:rgba(255,255,255,.86);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(160,234,250,.66) 46%,rgba(41,158,205,.82));
+ color:#06446b;box-shadow:0 8px 20px rgba(0,67,114,.2),inset 0 1px 0 #fff
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-settings-trigger,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close{
+ border:1px solid rgba(223,252,255,.72);border-radius:999px;
+ background:linear-gradient(180deg,#ffffff,rgba(192,244,255,.88) 42%,rgba(71,180,219,.8));
+ color:#06466b;box-shadow:0 8px 18px rgba(0,66,110,.18),inset 0 1px 1px #fff,inset 0 -2px 4px rgba(0,67,111,.12)
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-logout{
+ border:1px solid rgba(240,254,255,.7);border-radius:999px;
+ background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(142,221,242,.82));color:#06466b
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-control,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .jupiter-connection-form input{
+ border:1px solid rgba(216,249,255,.75);border-radius:15px;
+ background:linear-gradient(180deg,rgba(238,253,255,.92),rgba(123,215,240,.62));color:#073d5f;
+ box-shadow:inset 0 1px 3px rgba(255,255,255,.7),0 5px 12px rgba(0,56,96,.1)
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .hso-frutiger-icon{
+ filter:drop-shadow(0 2px 3px rgba(0,48,85,.26));object-fit:contain
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab img{opacity:1;filter:drop-shadow(0 2px 4px rgba(0,48,85,.24))}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .dashboard-app-icon{
+ border:1px solid rgba(237,255,255,.72);border-radius:24px;
+ background:linear-gradient(145deg,#fff,#c5f5ff 42%,#42bde8 68%,#0878b6);
+ box-shadow:0 0 24px rgba(93,221,255,.34),inset 1px 1px 2px #fff,inset 0 -3px 5px rgba(0,57,100,.18)
+}
+
+/* DORFic design basis: daylight, white structure, industrial geometry, orange/red accents. */
+body.dashboard-page[data-hso-theme="dorfic"] .dorfic-design-marker{display:none}
+
 
 `;
