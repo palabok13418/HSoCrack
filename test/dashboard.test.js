@@ -456,10 +456,15 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(contentSecurityPolicy, /font-src[^;]*https:\/\/fonts\.gstatic\.com/);
   assert.match(moduleSource, /sf-symbols@main\/icons\.js/);
   assert.doesNotMatch(moduleSource, /sf-symbols@main\/script\.js/);
-  assert.match(moduleSource, /CP001\.ico/);
-  assert.match(moduleSource, /C&M001\.ico/);
-  assert.match(moduleSource, /C&M002\.ico/);
-  assert.match(moduleSource, /Cert001\.ico/);
+  assert.match(moduleSource, /CP006\.ico/);
+  assert.match(moduleSource, /App003\.ico/);
+  assert.match(moduleSource, /Alert004\.ico/);
+  assert.match(moduleSource, /User007\.ico/);
+  assert.match(moduleSource, /Net003\.ico/);
+  assert.match(moduleSource, /C&M008\.ico/);
+  assert.match(moduleSource, /Cert009\.ico/);
+  assert.match(moduleSource, /Cert008\.ico/);
+  assert.match(moduleSource, /Cert005\.ico/);
   assert.doesNotMatch(moduleSource, /frutiger: '[^']+\.svg'/);
   assert.match(moduleSource, /manage-account-overlay/);
   assert.match(moduleSource, /APPEARANCE_STORAGE_KEY/);
@@ -483,14 +488,14 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
 
-  for (const filename of ['CP001.ico', 'C&M001.ico', 'C&M002.ico', 'Cert001.ico', 'Cert002.ico', 'Cert003.ico', 'Cert004.ico']) {
+  for (const filename of ['CP006.ico', 'App003.ico', 'Alert004.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Cert009.ico', 'Cert008.ico', 'Cert005.ico', 'Cert001.ico']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
     assert.ok((frutigerIcon.headers.get('content-type') || '').startsWith('image/x-icon'));
     assert.ok(Number(frutigerIcon.headers.get('content-length')) > 0);
   }
 
-  const iconHead = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/CP001.ico', { method: 'HEAD' });
+  const iconHead = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/CP006.ico', { method: 'HEAD' });
   assert.equal(iconHead.status, 200);
   assert.ok((iconHead.headers.get('content-type') || '').startsWith('image/x-icon'));
 
