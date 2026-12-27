@@ -71,6 +71,10 @@ function cookie(name, value, maxAge) {
     '; Path=/; Max-Age=' + maxAge + '; HttpOnly; Secure; SameSite=None';
 }
 
+function partitionedCookie(name, value, maxAge) {
+  return cookie(name, value, maxAge) + '; Partitioned';
+}
+
 function clearCookie(name) {
   return cookie(name, '', 0);
 }
@@ -2791,8 +2795,18 @@ export function createWebServer({
 
         const sessionToken = randomBytes(32).toString('base64url');
         await store.createSession(sessionToken, user.discordId);
+        const frontendDashboard = config.frontendUrl
+          ? new URL('dashboard.html', config.frontendUrl)
+          : null;
+        if (frontendDashboard) {
+          // The Pages frontend and Vercel API are on different sites. Carry the
+          // session only in the URL fragment so it is never sent in HTTP requests
+          // or referrers; the Pages bootstrap exchanges it for a partitioned
+          // HttpOnly cookie before checking the session.
+          frontendDashboard.hash = new URLSearchParams({ hso_session: sessionToken }).toString();
+        }
         response.writeHead(302, {
-          Location: config.frontendUrl ? new URL('dashboard.html', config.frontendUrl).href : '/',
+          Location: frontendDashboard ? frontendDashboard.href : '/',
           'Cache-Control': 'no-store',
           'Set-Cookie': [
             cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
@@ -2806,6 +2820,57 @@ export function createWebServer({
         logger.warn('[web] Discord sign-in failed: ' + String(error?.message || error).slice(0, 220));
         sendHtml(response, 502, page(null, config.ready, 'Discord sign-in could not be completed. Please try again.'), clearHeaders);
       }
+      return;
+    }
+
+    if (pathname === '/auth/session/activate') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST, OPTIONS' });
+        return;
+      }
+      if (!config.ready) {
+        sendJson(response, 503, { ok: false, error: 'AUTH_NOT_CONFIGURED' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!/^application\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let payload;
+      try {
+        payload = await readActivityJsonBody(request, 2048);
+      } catch {
+        sendJson(response, 400, { ok: false, error: 'INVALID_REQUEST' });
+        return;
+      }
+      const sessionToken = String(payload.sessionToken || '');
+      if (!/^[A-Za-z0-9_-]{40,64}$/.test(sessionToken)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_SESSION_HANDOFF' });
+        return;
+      }
+      const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
+      if (await store.isAccessBanned(accessKeys)) {
+        sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
+        return;
+      }
+      const sessionUser = await store.getUserForSession(sessionToken);
+      if (!sessionUser) {
+        sendJson(response, 401, { ok: false, error: 'INVALID_SESSION' });
+        return;
+      }
+      response.writeHead(204, {
+        'Cache-Control': 'no-store',
+        'Set-Cookie': partitionedCookie(
+          SESSION_COOKIE,
+          sessionToken,
+          Math.floor(SESSION_TTL_MS / 1000),
+        ),
+      });
+      response.end();
       return;
     }
 
@@ -2826,7 +2891,10 @@ export function createWebServer({
       response.writeHead(303, {
         Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
-        'Set-Cookie': clearCookie(SESSION_COOKIE),
+        'Set-Cookie': [
+          clearCookie(SESSION_COOKIE),
+          partitionedCookie(SESSION_COOKIE, '', 0),
+        ],
       });
       response.end();
       return;
@@ -2849,7 +2917,10 @@ export function createWebServer({
       response.writeHead(303, {
         Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
-        'Set-Cookie': clearCookie(SESSION_COOKIE),
+        'Set-Cookie': [
+          clearCookie(SESSION_COOKIE),
+          partitionedCookie(SESSION_COOKIE, '', 0),
+        ],
       });
       response.end();
       return;
