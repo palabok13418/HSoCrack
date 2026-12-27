@@ -20,6 +20,7 @@ const wallpaperOverlay = document.getElementById('hso-wallpaper-overlay');
 const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
 const wallpaperGrid = document.getElementById('hso-wallpaper-grid');
 const wallpaperCount = document.getElementById('hso-wallpaper-count');
+const wallpaperTotal = document.getElementById('hso-wallpaper-total');
 const wallpaperCloseButton = document.getElementById('hso-wallpaper-close');
 const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
@@ -714,6 +715,7 @@ function populateWallpaperGallery() {
   if (!wallpaperGrid || wallpaperGrid.dataset.populated === 'true') return;
   wallpaperGrid.dataset.populated = 'true';
   if (wallpaperCount) wallpaperCount.textContent = String(WALLPAPER_FILES.length);
+  if (wallpaperTotal) wallpaperTotal.textContent = WALLPAPER_FILES.length + ' wallpapers';
   if (wallpaperButton) {
     wallpaperButton.setAttribute('aria-label', 'Open wallpapers, ' + WALLPAPER_FILES.length + ' available');
     wallpaperButton.title = WALLPAPER_FILES.length + ' wallpapers';

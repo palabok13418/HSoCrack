@@ -794,7 +794,7 @@ body[data-hso-theme="material-3-glass"] .customization-theme-choice[aria-pressed
 .wallpaper-overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:12px;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}
 .wallpaper-overlay.is-open{opacity:1;visibility:visible}
 .wallpaper-overlay-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:rgba(3,8,18,.18);cursor:default}
-.wallpaper-modal{position:relative;z-index:1;width:95%;height:50dvh;min-height:260px;max-height:560px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hso-theme-border,rgba(235,245,255,.3));border-radius:26px;background:var(--hso-theme-elevated,linear-gradient(145deg,rgba(33,48,70,.97),rgba(11,21,37,.98)));color:var(--hso-theme-text,#fff);box-shadow:0 32px 90px rgba(0,0,0,.52),inset 1px 1px 1px rgba(255,255,255,.24);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);opacity:0;transform:translateY(12px) scale(.985);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
+.wallpaper-modal{position:relative;z-index:1;width:95%;height:50dvh;min-height:0;max-height:560px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--hso-theme-border,rgba(235,245,255,.3));border-radius:26px;background:var(--hso-theme-elevated,linear-gradient(145deg,rgba(33,48,70,.97),rgba(11,21,37,.98)));color:var(--hso-theme-text,#fff);box-shadow:0 32px 90px rgba(0,0,0,.52),inset 1px 1px 1px rgba(255,255,255,.24);backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);opacity:0;transform:translateY(12px) scale(.985);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
 .wallpaper-overlay.is-open .wallpaper-modal{opacity:1;transform:translateY(0) scale(1)}
 .wallpaper-modal-header{min-height:64px;padding:12px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--hso-theme-border,rgba(255,255,255,.12));background:rgba(255,255,255,.035)}
 .wallpaper-modal-header>div{min-width:0;display:grid;gap:3px}
@@ -809,7 +809,7 @@ body[data-hso-theme="material-3-glass"] .customization-theme-choice[aria-pressed
 .wallpaper-choice[aria-pressed="true"]{border:2px solid var(--hso-theme-accent-strong,#c5ddff);box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent,#8fb8ee) 32%,transparent),0 10px 25px rgba(0,0,0,.24)}
 .wallpaper-choice-selected{position:absolute;right:8px;top:8px;width:24px;height:24px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.62);border-radius:50%;background:var(--hso-theme-accent,#8fb8ee);color:var(--hso-theme-on-accent,#13243a);font-size:12px;font-weight:850;opacity:0;transform:scale(.75);transition:opacity .16s ease,transform .16s ease}
 .wallpaper-choice[aria-pressed="true"] .wallpaper-choice-selected{opacity:1;transform:scale(1)}
-@media(max-width:560px){.customization-color-row{grid-template-columns:minmax(0,1fr) minmax(104px,.9fr)}.wallpaper-modal{min-height:230px;height:50dvh;border-radius:20px}.wallpaper-modal-header{min-height:56px;padding:10px 13px}.wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:10px}}
+@media(max-width:560px){.customization-color-row{grid-template-columns:minmax(0,1fr) minmax(104px,.9fr)}.wallpaper-modal{min-height:0;height:50dvh;border-radius:20px}.wallpaper-modal-header{min-height:56px;padding:10px 13px}.wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:10px}}
 @media(prefers-reduced-motion:reduce){.wallpaper-overlay,.wallpaper-modal,.wallpaper-choice,.wallpaper-choice img,.wallpaper-choice-selected,.customization-wallpaper-button,.account-modal{transition:none!important}.wallpaper-choice:hover,.wallpaper-choice:hover img{transform:none}}
 
 `;
@@ -970,7 +970,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section>' +
     '<section class="wallpaper-overlay" id="hso-wallpaper-overlay" role="dialog" aria-modal="true" aria-label="Choose a wallpaper" aria-hidden="true" hidden>' +
     '<button class="wallpaper-overlay-backdrop" type="button" data-wallpaper-close aria-label="Close wallpapers"></button>' +
-    '<div class="wallpaper-modal"><header class="wallpaper-modal-header"><div><h3>Wallpapers</h3><span>32 images</span></div><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button></header>' +
+    '<div class="wallpaper-modal"><header class="wallpaper-modal-header"><div><h3>Wallpapers</h3><span id="hso-wallpaper-total">32 wallpapers</span></div><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button></header>' +
     '<div class="wallpaper-grid" id="hso-wallpaper-grid" aria-label="Available wallpapers"></div></div></section>' +
     '</div>' +
     '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=wallpaper-gallery-live-preview-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
@@ -2445,7 +2445,7 @@ export function createWebServer({
       }
       let wallpaperName = '';
       try { wallpaperName = decodeURIComponent(pathname.slice(wallpaperAssetPrefix.length)); } catch { wallpaperName = ''; }
-      if (!/^[A-Za-z0-9_-]+\\.(?:jpe?g|png|webp)$/i.test(wallpaperName)) {
+      if (!/^[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(wallpaperName)) {
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Wallpaper not found'); return;
       }
