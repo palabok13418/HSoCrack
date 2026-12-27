@@ -758,7 +758,7 @@ function openWallpaperOverlay() {
   populateWallpaperGallery();
   if (wallpaperCloseTimer !== null) { window.clearTimeout(wallpaperCloseTimer); wallpaperCloseTimer = null; }
   const accountWidth = modal?.getBoundingClientRect().width || Math.min(1080, window.innerWidth - 56);
-  wallpaperModal.style.width = Math.max(280, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
+  wallpaperModal.style.width = Math.max(0, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
   wallpaperOverlay.hidden = false;
   wallpaperOverlay.setAttribute('aria-hidden', 'false');
   modal?.classList.add('is-wallpaper-open');
@@ -791,7 +791,7 @@ wallpaperOverlay?.addEventListener('click', (event) => {
 window.addEventListener('resize', () => {
   if (!wallpaperOverlay?.hidden && wallpaperModal) {
     const accountWidth = modal?.getBoundingClientRect().width || Math.min(1080, window.innerWidth - 56);
-    wallpaperModal.style.width = Math.max(280, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
+    wallpaperModal.style.width = Math.max(0, Math.min(window.innerWidth - 24, accountWidth * .95)) + 'px';
   }
 }, { passive: true });
 
