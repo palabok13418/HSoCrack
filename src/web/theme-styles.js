@@ -1258,3 +1258,34 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
 }
 
 `;
+
+/* Shared chrome refinements: unframed brand/avatar imagery and a quiet close control. */
+body.dashboard-page[data-hso-theme] .dashboard-app-icon{
+ border:0!important;box-shadow:none!important;background:transparent!important;border-radius:22%!important;
+}
+body.dashboard-page[data-hso-theme] .dashboard-app-icon img{
+ border:0!important;border-radius:22%!important;box-shadow:none!important;
+}
+body.dashboard-page[data-hso-theme] .dashboard-brand-logo{
+ border:0!important;outline:0!important;box-shadow:none!important;
+}
+body.dashboard-page[data-hso-theme] .dashboard-account-trigger{
+ width:55px;height:55px;padding:0!important;border:0!important;outline-offset:4px;
+ background:transparent!important;box-shadow:none!important;
+}
+body.dashboard-page[data-hso-theme] .dashboard-account-trigger:before{
+ border:0!important;box-shadow:none!important;
+}
+body.dashboard-page[data-hso-theme] .dashboard-account-avatar,
+body.dashboard-page[data-hso-theme] .dashboard-account-avatar-fallback{
+ border:0!important;box-shadow:none!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-close{
+ width:46.2px!important;height:46.2px!important;flex:0 0 46.2px!important;
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ transform:none;transition:transform .22s ease,background-color .22s ease!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-close:hover{
+ border:0!important;background:rgba(255,255,255,.08)!important;transform:scale(1.05)!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-close img{width:20.9px;height:20.9px}
