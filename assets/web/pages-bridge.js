@@ -30,10 +30,17 @@
         cache: 'no-store',
         credentials: 'include',
         body: JSON.stringify({ sessionToken: handoffToken }),
-      }).then((response) => {
+      }).then(async (response) => {
         if (!response.ok) throw new Error('Session activation failed.');
-        fallbackSessionToken = '';
-        return true;
+        // Confirm that the browser actually accepted the partitioned cookie.
+        // If it did not, keep the token only in this page's memory as a fallback.
+        const cookieCheck = await nativeFetch(apiOrigin + '/api/session', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'include',
+        });
+        if (cookieCheck.ok) fallbackSessionToken = '';
+        return cookieCheck.ok;
       }).catch(() => false);
     } else {
       window.HSO_API_SESSION_READY = Promise.resolve(true);
