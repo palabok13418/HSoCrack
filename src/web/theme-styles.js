@@ -32,7 +32,7 @@ body.dashboard-page[data-hso-theme] .dashboard-card-kicker,body.dashboard-page[d
 body.dashboard-page[data-hso-theme] .account-section-description,body.dashboard-page[data-hso-theme] .account-detail-note,
 body.dashboard-page[data-hso-theme] .account-feature-status,body.dashboard-page[data-hso-theme] .grades-empty-note,
 body.dashboard-page[data-hso-theme] .grades-hint,body.dashboard-page[data-hso-theme] .grades-status-message,
-body.dashboard-page[data-hso-theme] .customization-group-note,body.dashboard-page[data-hso-theme] .customization-credit,
+body.dashboard-page[data-hso-theme] .customization-credit,
 body.dashboard-page[data-hso-theme] .customization-field,body.dashboard-page[data-hso-theme] .customization-status,
 body.dashboard-page[data-hso-theme] .jupiter-connection p,body.dashboard-page[data-hso-theme] .jupiter-connection-status,
 body.dashboard-page[data-hso-theme] .dashboard-account-username{color:var(--hso-theme-muted)}
