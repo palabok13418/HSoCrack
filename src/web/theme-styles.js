@@ -1736,3 +1736,4 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-title img,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-status img{filter:drop-shadow(0 2px 2px rgba(0,65,98,.25))}
 
+`;
