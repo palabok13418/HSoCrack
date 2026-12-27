@@ -120,7 +120,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-center-sidebar-glass-material-symbols-20261226/);
+  assert.match(dashboard, /account-center-full-wallpaper-thumbnails-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
