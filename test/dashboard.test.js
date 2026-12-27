@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-live-liquid-glass-tabs-lift-settle-v6-20261227/);
+  assert.match(dashboard, /account-live-liquid-glass-smooth-tabs-shared-spacing-v7-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -225,7 +225,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain"));
   assert.match(dashboard, /transition:none!important/);
   assert.match(dashboard, /account-modal-sidebar\\{[^}]*row-gap:0!important;gap:0!important/);
-  assert.match(dashboard, /account-modal-title\\{[^}]*margin:0 0 2px!important;padding:0!important/);
+  assert.match(dashboard, /account-modal-title\\{[^}]*margin:0 0 5px!important;padding:0!important/);
   assert.match(dashboard, /Frutiger Aero: subdued blue gel for account identity cards/);
   assert.match(dashboard, /rgba\(105,185,208,\.76\)/);
   assert.doesNotMatch(dashboard, /transform 520ms cubic-bezier/);
@@ -392,8 +392,12 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(accountScript.includes("const ACCOUNT_TAB_MOTION = Object.freeze({"));
   assert.ok(accountScript.includes("grow: 16,"));
   assert.ok(accountScript.includes("magnify: 1.16,"));
-  assert.ok(accountScript.includes("settle: Object.freeze([0.4, 0.85]),"));
-  assert.ok(accountScript.includes("follow: Object.freeze([0.2, 0.85]),"));
+  assert.ok(accountScript.includes("rise: Object.freeze([0.34, 0.92]),"));
+  assert.ok(accountScript.includes("fall: Object.freeze([0.46, 0.95]),"));
+  assert.ok(accountScript.includes("settle: Object.freeze([0.5, 0.92]),"));
+  assert.ok(accountScript.includes("follow: Object.freeze([0.3, 0.92]),"));
+  assert.ok(accountScript.includes("uneven: Object.freeze([0.65, 0.92]),"));
+  assert.ok(accountScript.includes("hang: 240,"));
   assert.ok(accountScript.includes("function aimAccountTabSpring(spring, target, bounce, kick = 0)"));
   assert.ok(accountScript.includes("function chaseAccountTabSpring(spring, target, bounce, dt)"));
   assert.ok(accountScript.includes("}, ACCOUNT_TAB_MOTION.hang);"));

@@ -563,12 +563,12 @@ function observeCustomDropdowns() {
 const ACCOUNT_TAB_MOTION = Object.freeze({
   grow: 16,
   magnify: 1.16,
-  rise: Object.freeze([0.25, 1]),
-  fall: Object.freeze([0.25, 1]),
-  settle: Object.freeze([0.4, 0.85]),
-  follow: Object.freeze([0.2, 0.85]),
-  uneven: Object.freeze([0.6, 0.85]),
-  hang: 220,
+  rise: Object.freeze([0.34, 0.92]),
+  fall: Object.freeze([0.46, 0.95]),
+  settle: Object.freeze([0.5, 0.92]),
+  follow: Object.freeze([0.3, 0.92]),
+  uneven: Object.freeze([0.65, 0.92]),
+  hang: 240,
 });
 let accountTabIndicator = null;
 let accountTabIndicatorPositioned = false;

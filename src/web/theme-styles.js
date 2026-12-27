@@ -1723,7 +1723,7 @@ body.dashboard-page[data-hso-theme] .account-modal-sidebar{
  row-gap:0!important;gap:0!important
 }
 body.dashboard-page[data-hso-theme] .account-modal-title{
- margin:0 0 2px!important;padding:0!important
+ margin:0 0 5px!important;padding:0!important
 }
 body.dashboard-page[data-hso-theme] .account-modal-nav{
  margin:0!important;padding:0!important
