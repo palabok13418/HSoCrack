@@ -16,6 +16,9 @@ async function withServer(run) {
     async getUserForSession(token) {
       return token === SESSION_TOKEN ? user : null;
     },
+    async getUser(discordId) {
+      return discordId === user.discordId ? user : null;
+    },
     async deleteSession() {},
     async revokeSessions() {},
   };
@@ -94,5 +97,21 @@ test('Pages session activation rejects origins outside the configured frontend a
 
     assert.equal(response.status, 403);
     assert.deepEqual(await response.json(), { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+  });
+});
+
+test('Pages API requests can use the in-memory bearer fallback when partitioned cookies are unavailable', async () => {
+  await withServer(async (origin) => {
+    const response = await fetch(origin + '/api/session', {
+      headers: {
+        Origin: FRONTEND_ORIGIN,
+        Authorization: 'Bearer ' + SESSION_TOKEN,
+      },
+    });
+
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.ok, true);
+    assert.equal(payload.user.username, 'approved-member');
   });
 });
