@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { WebStore, createWebServer } from '../src/web/server.js';
+import { WebStore, createWebServer, dashboardPage } from '../src/web/server.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 const CONTRIBUTOR_A = '11111111111111111';
@@ -107,4 +107,14 @@ test('Money Jar QR tokens are stored as hashes rather than plaintext', async () 
     assert.ok(serialized.includes(hash));
     assert.ok(!serialized.includes(created.body.manualCode));
   });
+});
+
+test('Dashboard markup includes the shared Money Jar card and dot-sphere visual', () => {
+  const markup = dashboardPage({
+    discordId: CONTRIBUTOR_A, globalName: 'Member A', username: 'membera',
+    email: '', emailVerified: false,
+  });
+  assert.match(markup, /id="dashboard-money-jar"/);
+  assert.match(markup, /id="money-jar-sphere"/);
+  assert.match(markup, /money-jar\.js/);
 });

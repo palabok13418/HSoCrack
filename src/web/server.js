@@ -1097,6 +1097,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '.money-jar-card{--jar-accent:var(--hso-theme-accent,#a8c8ff);position:relative;overflow:hidden}' +
     '.money-jar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}' +
     '.money-jar-balance{font-size:clamp(26px,4vw,38px);font-weight:760;letter-spacing:-.055em;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}' +
+    '.money-jar-total{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}.money-jar-sphere{display:block;width:104px;height:104px;flex:0 0 104px;filter:drop-shadow(0 8px 16px rgba(110,160,255,.18))}.money-jar-total>div{min-width:0}' +
     '.money-jar-meta{margin-top:7px;color:rgba(238,244,255,.66);font-size:12px}' +
     '.money-jar-actions{display:grid;gap:12px;margin-top:18px}' +
     '.money-jar-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}' +
@@ -1124,7 +1125,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '@media(max-width:520px){.money-jar-form{align-items:stretch;flex-direction:column}.money-jar-form .money-jar-button{width:100%}}' +
     '</style>' +
     '<section class="dashboard-card money-jar-card" id="dashboard-money-jar" aria-labelledby="dashboard-money-jar-title" hidden>' +
-    '<div class="money-jar-head"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Shared fund</span><h2 class="dashboard-card-title" id="dashboard-money-jar-title">Money Jar</h2><p class="money-jar-meta" id="money-jar-count">Loading shared ledger…</p></div><div><div class="money-jar-balance" id="money-jar-balance">$0.00</div><div class="money-jar-meta">Current jar balance</div></div></div>' +
+    '<div class="money-jar-head"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Shared fund</span><h2 class="dashboard-card-title" id="dashboard-money-jar-title">Money Jar</h2><p class="money-jar-meta" id="money-jar-count">Loading shared ledger…</p></div><div class="money-jar-total"><canvas class="money-jar-sphere" id="money-jar-sphere" aria-hidden="true"></canvas><div><div class="money-jar-balance" id="money-jar-balance">$0.00</div><div class="money-jar-meta">Current jar balance</div></div></div></div>' +
     '<div class="money-jar-actions">' +
     '<section id="money-jar-generator" hidden><form class="money-jar-form" id="money-jar-generate-form"><label>Cash amount to verify<input id="money-jar-amount" type="number" inputmode="decimal" min="0.01" max="90071992547409.91" step="0.01" placeholder="0.00" required></label><button class="money-jar-button primary" id="money-jar-generate" type="submit">Generate QR code</button></form><p class="money-jar-note">The QR code is a short-lived request, not a payment. An approved member must scan it and confirm the cash was physically received.</p><div class="money-jar-qr-panel" id="money-jar-qr-panel" hidden><img class="money-jar-qr" id="money-jar-qr" alt="One-time Money Jar approval QR code"><strong id="money-jar-qr-amount"></strong><span class="money-jar-token" id="money-jar-qr-expiry"></span><button class="money-jar-button" id="money-jar-copy-code" type="button">Copy manual code</button></div></section>' +
     '<section id="money-jar-verifier" hidden><h3 class="dashboard-card-title">Verify a cash contribution</h3><p class="money-jar-note">Scan the QR code presented by the jar QR generator. Confirm only after you have physically received the cash.</p><div class="money-jar-scanner"><div><button class="money-jar-button" id="money-jar-camera-start" type="button">Open camera scanner</button><button class="money-jar-button" id="money-jar-camera-stop" type="button" hidden>Stop camera</button></div><video class="money-jar-video" id="money-jar-camera" playsinline muted hidden></video><form class="money-jar-form" id="money-jar-code-form"><label>Or enter the one-time code<input class="money-jar-code-input" id="money-jar-code" name="code" type="text" maxlength="64" autocomplete="off" spellcheck="false" required></label><button class="money-jar-button" id="money-jar-review" type="submit">Review code</button></form><div class="money-jar-preview" id="money-jar-preview" hidden><span>Confirm cash received</span><strong id="money-jar-preview-amount"></strong><small id="money-jar-preview-generator"></small><button class="money-jar-button primary" id="money-jar-confirm" type="button">Confirm contribution</button></div></div></section>' +
@@ -2703,7 +2704,7 @@ export function createWebServer({
         const summary = await store.getMoneyJarSummary();
         sendJson(response, 200, { ok: true, entry, summary });
       } catch (error) {
-        const message = String(error?.message || '');
+        const message = String(error?.message || '') + ' ' + String(error?.details || '');
         const invalid = message.includes('INVALID_OR_EXPIRED') ||
           message.includes('invalid_or_expired') || message.includes('CHALLENGE_INVALID');
         sendJson(response, invalid ? 404 : 400, {

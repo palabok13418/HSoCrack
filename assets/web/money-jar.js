@@ -62,7 +62,11 @@
     return data;
   }
 
+  let refreshPending = false;
   async function refresh() {
+    if (refreshPending) return;
+    refreshPending = true;
+    try {
     const response = await fetch('/api/money-jar', {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -82,6 +86,9 @@
     card.hidden = false;
     renderSummary(data.summary || {});
     if (role !== 'contributor') stopCamera();
+    } finally {
+      refreshPending = false;
+    }
   }
 
   function renderSummary(summary) {
@@ -294,5 +301,73 @@
     if (qrObjectUrl) URL.revokeObjectURL(qrObjectUrl);
   });
 
-  void refresh();
+
+  // A light, decorative Three.js point sphere. If WebGL or the CDN is unavailable,
+  // the jar balance and confirmation workflow continue to work normally.
+  async function initializeDotSphere() {
+    const canvas = document.getElementById('money-jar-sphere');
+    if (!canvas || !('WebGLRenderingContext' in window)) return;
+    let renderer;
+    let frame = 0;
+    try {
+      const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 10);
+      camera.position.z = 3.35;
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setSize(104, 104, false);
+      const count = 720;
+      const positions = new Float32Array(count * 3);
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < count; i += 1) {
+        const y = 1 - (i / (count - 1)) * 2;
+        const ring = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = goldenAngle * i;
+        positions[i * 3] = Math.cos(theta) * ring * 0.94;
+        positions[i * 3 + 1] = y * 0.94;
+        positions[i * 3 + 2] = Math.sin(theta) * ring * 0.94;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const material = new THREE.PointsMaterial({
+        color: 0xb8d9ff,
+        size: 0.023,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+      });
+      const sphere = new THREE.Points(geometry, material);
+      scene.add(sphere);
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const draw = () => {
+        sphere.rotation.y += reducedMotion ? 0 : 0.0018;
+        sphere.rotation.x = Math.sin(Date.now() / 4800) * (reducedMotion ? 0 : 0.055);
+        renderer.render(scene, camera);
+        if (!reducedMotion) frame = window.requestAnimationFrame(draw);
+      };
+      draw();
+      window.addEventListener('pagehide', () => {
+        if (frame) window.cancelAnimationFrame(frame);
+        geometry.dispose();
+        material.dispose();
+        renderer.dispose();
+      }, { once: true });
+    } catch {
+      renderer?.dispose();
+      canvas.classList.add('money-jar-sphere-fallback');
+    }
+  }
+
+  void initializeDotSphere();
+  void refresh().catch(() => setStatus('The shared Money Jar could not be loaded. Please try again.', 'error'));
+  const syncTimer = window.setInterval(() => {
+    if (!document.hidden) void refresh().catch(() => {});
+  }, 15000);
+  window.addEventListener('focus', () => void refresh().catch(() => {}));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void refresh().catch(() => {});
+  });
+  window.addEventListener('pagehide', () => window.clearInterval(syncTimer), { once: true });
 })();

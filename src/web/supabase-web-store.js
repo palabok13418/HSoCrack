@@ -311,6 +311,7 @@ export class SupabaseWebStore {
       const error = new Error('Supabase web store request failed (' + response.status + ').');
       error.status = response.status;
       error.code = 'SUPABASE_WEB_STORE_REQUEST_FAILED';
+      error.details = raw.slice(0, 1200);
       throw error;
     }
     if (!raw) return null;
