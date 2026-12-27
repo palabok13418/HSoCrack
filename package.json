@@ -5,7 +5,7 @@
   "description": "A Discord music bot using the BitChord addon protocol and Listen Together party API.",
   "type": "module",
   "engines": {
-    "node": "^22.24.0 || ^24.24.0 || ^26.15.1"
+    "node": "^22.24.0 || ^24.24.0 || ^26.15.0"
   },
   "scripts": {
     "build": "node scripts/prepare-vercel-public.mjs",
