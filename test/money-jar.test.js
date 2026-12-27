@@ -109,21 +109,21 @@ test('Money Jar QR tokens are stored as hashes rather than plaintext', async () 
   });
 });
 
-test('Dashboard markup uses the jar-focused Money Jar layout instead of a generic dot sphere', () => {
+test('Dashboard markup uses the centered jar, three-digit input, and verification overlay', () => {
   const markup = dashboardPage({
     discordId: CONTRIBUTOR_A, globalName: 'Member A', username: 'membera',
     email: '', emailVerified: false,
   });
-  assert.match(markup, /id="dashboard-money-jar"/);
-  assert.match(markup, /id="money-jar-art"/);
-  assert.match(markup, /money-jar-showcase/);
-  assert.match(markup, /Recent contributions/);
-  assert.doesNotMatch(markup, /money-jar-sphere/);
-  assert.match(markup, /money-jar\.js/);
+  assert.match(markup, /money-jar-stage/);
+  assert.match(markup, /money-jar-total-value/);
+  assert.match(markup, /money-jar-members/);
+  assert.match(markup, /money-jar-illustration/);
+  assert.match(markup, /maxlength="3"/);
+  assert.match(markup, /money-jar-overlay/);
+  assert.doesNotMatch(markup, /Every contribution, accounted for|Contribution flow|Current jar balance|money-jar-sphere/);
   const script = fs.readFileSync(path.join(process.cwd(), 'assets', 'web', 'money-jar.js'), 'utf8');
-  assert.match(script, /loadJsQR/);
-  assert.match(script, /BarcodeDetector/);
-  assert.match(script, /jsQR/);
+  assert.match(script, /setJarFill/);
+  assert.match(script, /loadDecoder/);
 });
 
 
