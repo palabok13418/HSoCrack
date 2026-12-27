@@ -101,10 +101,15 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(account.includes("theme: 'liquid-glass'"));
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
   assert.ok(server.includes('backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226'));
-  assert.ok(server.includes('backgrounds.bundle.css?v=reactbits-renderer-isolation-20261226'));
+  assert.ok(server.includes('backgrounds.bundle.css?v=liquid-glass-account-shell-20261227'));
   assert.ok(glassCss.includes('background: transparent !important'));
   assert.ok(glassCss.includes('#dashboard-account-trigger::before'));
-  assert.ok(glassCss.includes('#dashboard-account-details::after'));
+  const glassRendererReset = glassCss.slice(
+    glassCss.indexOf('@media (prefers-reduced-transparency: no-preference)'),
+    glassCss.indexOf('/* The sidebar is part')
+  );
+  assert.doesNotMatch(glassRendererReset, /#dashboard-account-details/);
+  assert.ok(glassCss.includes('body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details,'));
   assert.ok(glassCss.includes('z-index: -1 !important'));
   assert.ok(glass.includes('Math.min(window.devicePixelRatio || 1, 2)'));
   assert.ok(glassCss.includes('prefers-reduced-transparency: no-preference'));

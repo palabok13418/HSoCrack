@@ -112,12 +112,12 @@
   pointer-events: none !important;
 }
 
+/* Keep the account shell CSS finish as a fallback and a surface layer beneath WebGL. */
 @media (prefers-reduced-transparency: no-preference) {
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-topbar,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-card,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger,
-  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details,
-  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal,
+    body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-sidebar,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-nav,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal-content,
@@ -139,9 +139,7 @@
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .dashboard-card::after,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger::before,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-trigger::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details::before,
-  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] #dashboard-account-details::after,
-  body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal::before,
+      body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal::before,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-modal::after,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-detail-card::before,
   body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-renderer="glasssurface-webgl2-shared-stage"] .account-detail-card::after {
