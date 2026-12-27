@@ -86,6 +86,8 @@ test('Vercel routing middleware answers preflights for avatar and dashboard API 
     '/api/dashboard/grades',
     '/api/jupiter/connection',
     '/HSoCrack/assets/web/jupiter-icon',
+    '/auth/session/activate',
+    '/assets/web/jupiter-icon',
   ]) {
     const request = new Request('https://hsocrack.vercel.app' + path, {
       method: 'OPTIONS',
