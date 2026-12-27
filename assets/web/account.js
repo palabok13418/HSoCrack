@@ -598,6 +598,21 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (!overlay || overlay.hidden || overlay.classList.contains('is-closing') || event.key !== 'Tab') return;
+  if (wallpaperOverlay && !wallpaperOverlay.hidden) {
+    const wallpaperFocusable = [...wallpaperOverlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')];
+    if (wallpaperFocusable.length) {
+      const firstWallpaperControl = wallpaperFocusable[0];
+      const lastWallpaperControl = wallpaperFocusable[wallpaperFocusable.length - 1];
+      if (event.shiftKey && document.activeElement === firstWallpaperControl) {
+        event.preventDefault();
+        lastWallpaperControl.focus();
+      } else if (!event.shiftKey && document.activeElement === lastWallpaperControl) {
+        event.preventDefault();
+        firstWallpaperControl.focus();
+      }
+    }
+    return;
+  }
   const focusable = [...overlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')]
     .filter((element) => !element.closest('[hidden]'));
   if (!focusable.length) return;
