@@ -38,7 +38,8 @@
     "enabled": true
   },
   "alias": {
-    "@noble/post-quantum/ml-kem.js": "./node_modules/@noble/post-quantum/ml-kem.js"
+    "@noble/post-quantum/ml-kem.js": "./node_modules/@noble/post-quantum/ml-kem.js",
+    "@simplewebauthn/server": "./node_modules/@simplewebauthn/server"
   },
   "durable_objects": {
     "bindings": [
