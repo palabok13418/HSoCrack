@@ -1,5 +1,3 @@
-import { createVercelHandler } from '../../src/web/vercel-handler.js';
+import { createVercelPathHandler } from '../../src/web/vercel-path-handler.js';
 
-// Plain Vercel Functions only support one dynamic segment per bracket pair.
-// This route receives rewrites with two path segments after /api/.
-export default createVercelHandler();
+export default createVercelPathHandler({ segmentNames: ['first', 'second'] });
