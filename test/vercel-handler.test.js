@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
 import { createSessionFunction } from '../api/session.js';
+import singleSegmentRoute from '../api/[path].js';
 import twoSegmentRoute from '../api/[first]/[second].js';
 import threeSegmentRoute from '../api/[first]/[second]/[third].js';
 import fourSegmentRoute from '../api/[first]/[second]/[third]/[fourth].js';
@@ -126,7 +127,8 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
 });
 
 
-test('Vercel builds function entrypoints for two-, three-, and four-segment routes', () => {
+test('Vercel builds function entrypoints for one-, two-, three-, and four-segment routes', () => {
+  assert.equal(typeof singleSegmentRoute, 'function');
   assert.equal(typeof twoSegmentRoute, 'function');
   assert.equal(typeof threeSegmentRoute, 'function');
   assert.equal(typeof fourSegmentRoute, 'function');
