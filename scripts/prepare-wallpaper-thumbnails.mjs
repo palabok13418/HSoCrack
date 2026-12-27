@@ -10,6 +10,7 @@ const sourceDirectory = path.join(root, 'assets', 'web', 'wallpaper');
 const outputDirectory = path.resolve(process.env.HSO_WALLPAPER_PREVIEW_OUTPUT ||
   path.join(root, 'assets', 'web', 'wallpaper-previews'));
 const sharpVersion = '0.35.6';
+const previewRenderVersion = 'full-frame-v2';
 
 function loadSharp() {
   const localRequire = createRequire(import.meta.url);
@@ -34,6 +35,9 @@ async function main() {
   if (!fs.existsSync(sourceDirectory)) throw new Error('Wallpaper source directory is missing.');
   const sharp = loadSharp();
   fs.mkdirSync(outputDirectory, { recursive: true });
+  const versionMarker = path.join(root, '.hsocrack-wallpaper-preview-version');
+  const regenerateAll = !fs.existsSync(versionMarker) ||
+    fs.readFileSync(versionMarker, 'utf8').trim() !== previewRenderVersion;
   const originals = fs.readdirSync(sourceDirectory, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(?:jpe?g|png|webp)$/i.test(entry.name))
     .map((entry) => entry.name)
@@ -49,7 +53,7 @@ async function main() {
     const destination = path.join(outputDirectory, previewName);
     const sourceStats = fs.statSync(source);
     const previewStats = fs.existsSync(destination) ? fs.statSync(destination) : null;
-    if (previewStats?.isFile() && previewStats.mtimeMs >= sourceStats.mtimeMs) {
+    if (!regenerateAll && previewStats?.isFile() && previewStats.mtimeMs >= sourceStats.mtimeMs) {
       skipped++;
       inputBytes += sourceStats.size;
       outputBytes += previewStats.size;
@@ -60,8 +64,7 @@ async function main() {
       .resize({
         width: 640,
         height: 400,
-        fit: 'cover',
-        position: 'attention',
+        fit: 'inside',
         withoutEnlargement: true,
       })
       .webp({ quality: 76, effort: 4, smartSubsample: true })
@@ -70,6 +73,7 @@ async function main() {
     inputBytes += sourceStats.size;
     outputBytes += result.size;
   }
+  fs.writeFileSync(versionMarker, previewRenderVersion, 'utf8');
   const reduction = inputBytes > 0 ? Math.round((1 - outputBytes / inputBytes) * 100) : 0;
   console.log('[wallpapers] ' + generated + ' previews generated, ' + skipped + ' reused.');
   console.log('[wallpapers] Originals untouched; gallery preview payload reduced by about ' + reduction + '%.');

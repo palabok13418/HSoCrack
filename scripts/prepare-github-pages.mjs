@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { page, dashboardPage } from '../src/web/server.js';
@@ -17,6 +18,12 @@ if (basePath && !/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/.test(basePath)) {
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
+const wallpaperPreviewBuild = spawnSync(process.execPath, [
+  path.join(root, 'scripts', 'prepare-wallpaper-thumbnails.mjs'),
+], { cwd: root, stdio: 'inherit' });
+if (wallpaperPreviewBuild.error || wallpaperPreviewBuild.status !== 0) {
+  throw new Error('Could not prepare the full-frame wallpaper gallery previews.');
+}
 
 function copyTree(source, destination) {
   if (!fs.existsSync(source)) throw new Error('Missing required frontend assets: ' + source);

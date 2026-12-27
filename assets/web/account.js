@@ -19,7 +19,6 @@ const wallpaperButton = document.getElementById('hso-wallpaper-open');
 const wallpaperOverlay = document.getElementById('hso-wallpaper-overlay');
 const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
 const wallpaperGrid = document.getElementById('hso-wallpaper-grid');
-const wallpaperCount = document.getElementById('hso-wallpaper-count');
 const wallpaperCloseButton = document.getElementById('hso-wallpaper-close');
 const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
@@ -415,6 +414,7 @@ function refreshCustomDropdown(state) {
 
 function initializeCustomDropdown(select) {
   if (!(select instanceof HTMLSelectElement) || select.dataset.hsoCustomDropdown === 'true') return;
+  const labelElement = select.closest('label');
   const label = getSelectLabel(select);
   const selectType = select.id === 'hso-background-effect' ? 'background'
     : select.id === 'hso-site-font' ? 'font' : 'generic';
@@ -463,6 +463,9 @@ function initializeCustomDropdown(select) {
   menu.append(options);
   menu.dataset.selectId = wrapper.dataset.selectId;
   wrapper.append(trigger);
+  labelElement?.addEventListener('click', (event) => {
+    if (!wrapper.contains(event.target)) event.preventDefault();
+  });
   document.body.append(menu);
   const state = {
     select, label, wrapper, trigger, triggerValue, menu, options,
@@ -834,10 +837,9 @@ backgroundEffectSelect?.addEventListener('change', () => {
 function populateWallpaperGallery() {
   if (!wallpaperGrid || wallpaperGrid.dataset.populated === 'true') return;
   wallpaperGrid.dataset.populated = 'true';
-  if (wallpaperCount) wallpaperCount.textContent = String(WALLPAPER_FILES.length);
   if (wallpaperButton) {
-    wallpaperButton.setAttribute('aria-label', 'Open wallpapers, ' + WALLPAPER_FILES.length + ' available');
-    wallpaperButton.title = WALLPAPER_FILES.length + ' wallpapers';
+    wallpaperButton.setAttribute('aria-label', 'Open wallpaper gallery');
+    wallpaperButton.title = 'Wallpapers';
   }
   WALLPAPER_FILES.forEach((fileName, index) => {
     const choice = document.createElement('button');
