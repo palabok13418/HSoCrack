@@ -101,9 +101,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-modal\{[^}]*height:50dvh/);
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\{position:fixed/);
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\.is-open/);
-  assert.match(dashboard, /dashboard-account-details\.hso-account-popover\\{[^}]*border:1px solid rgba\\(244,250,255,\\.72\\)!important/);
-  assert.match(dashboard, /dashboard-account-details\.hso-account-popover\\{[^}]*backdrop-filter:blur\\(42px\\) saturate\\(215%\\) contrast\\(1\\.08\\)!important/);
-  assert.match(dashboard, /dashboard-account-details\.hso-account-popover:after/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details\{[^}]*border:1px solid rgba\(244,250,255,\.72\)!important/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details\{[^}]*backdrop-filter:blur\(42px\) saturate\(215%\) contrast\(1\.08\)!important/);
+  assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details:after/);
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
   assert.match(dashboard, /<aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center<\/h2><nav class="account-modal-nav"/);
   assert.match(dashboard, /account-modal-title\{position:static/);

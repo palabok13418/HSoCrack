@@ -1425,7 +1425,7 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--font .hso-select-options{m
 
 
 /* Liquid Glass is applied to the account popover shell only; its controls remain independent. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover{
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details{
  isolation:isolate;
  border:1px solid rgba(244,250,255,.72)!important;
  border-radius:27px;
@@ -1443,7 +1443,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hs
   inset 0 1px 26px rgba(255,255,255,.15),
   inset -1px -2px 7px rgba(4,11,22,.28)!important;
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover:before{
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:before{
  content:"";position:absolute;inset:1px;z-index:0;pointer-events:none;
  border:1px solid rgba(255,255,255,.24);border-radius:26px;
  background:
@@ -1451,7 +1451,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hs
   linear-gradient(118deg,rgba(255,255,255,.2),transparent 34%,transparent 72%,rgba(255,255,255,.075));
  mix-blend-mode:screen;opacity:.94;
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover:after{
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:after{
  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
  padding:1px;
  background:linear-gradient(142deg,rgba(255,255,255,.92),rgba(235,246,255,.34) 24%,rgba(146,181,225,.2) 58%,rgba(255,255,255,.62));
