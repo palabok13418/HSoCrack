@@ -9,7 +9,7 @@ const TARGETS = [
   { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
   { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
   { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.32, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
-  { selector: '.account-modal', radius: 28, tintOpacity: 0.22 },
+  { selector: '.account-modal', kind: 'account-center-shell', radius: 28, tintOpacity: 0.24, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
 ];
 
 const ACCOUNT_NAV_TARGET = {
@@ -116,7 +116,7 @@ function collectTargets() {
   const seen = new Set();
   const theme = document.body?.dataset.hsoTheme;
   const specs = theme === 'liquid-glass'
-    ? [...TARGETS, ACCOUNT_NAV_TARGET]
+    ? TARGETS
     : theme
       ? [ACCOUNT_NAV_TARGET]
       : [];
@@ -146,10 +146,20 @@ function collectTargets() {
   return found;
 }
 
-function accountNavigationLens(nav) {
+function accountNavigationLens(nav, surfaceHost = nav) {
   const tabs = [...nav.querySelectorAll(':scope > .account-tab')];
   if (!tabs.length) return null;
-  const bounds = nav.getBoundingClientRect();
+
+  // getBoundingClientRect() includes ancestor transforms. Convert the tab boxes
+  // back into the surface host's untransformed CSS coordinate space before
+  // mirroring them into GlassSurface's content layer.
+  const bounds = surfaceHost.getBoundingClientRect();
+  const layoutWidth = Math.max(surfaceHost.offsetWidth || bounds.width, 1);
+  const layoutHeight = Math.max(surfaceHost.offsetHeight || bounds.height, 1);
+  const scaleX = bounds.width / layoutWidth || 1;
+  const scaleY = bounds.height / layoutHeight || 1;
+  const originX = bounds.left + (surfaceHost.clientLeft || 0) * scaleX;
+  const originY = bounds.top + (surfaceHost.clientTop || 0) * scaleY;
   const activeIndex = Math.max(0, tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
   const items = tabs.map((tab, index) => {
     const box = tab.getBoundingClientRect();
@@ -158,10 +168,10 @@ function accountNavigationLens(nav) {
       selected: tab.getAttribute('aria-selected') === 'true',
       html: tab.innerHTML,
       style: {
-        left: `${(box.left - bounds.left).toFixed(3)}px`,
-        top: `${(box.top - bounds.top).toFixed(3)}px`,
-        width: `${box.width.toFixed(3)}px`,
-        height: `${box.height.toFixed(3)}px`,
+        left: `${((box.left - originX) / scaleX).toFixed(3)}px`,
+        top: `${((box.top - originY) / scaleY).toFixed(3)}px`,
+        width: `${(box.width / scaleX).toFixed(3)}px`,
+        height: `${(box.height / scaleY).toFixed(3)}px`,
       },
     };
   });
@@ -208,7 +218,12 @@ function render() {
     shadow = 0.38,
     key,
   }) => {
-    const navigation = kind === 'account-navigation-lens' ? accountNavigationLens(target) : null;
+    const navigationTarget = kind === 'account-center-shell'
+      ? target.querySelector('.account-modal-nav')
+      : kind === 'account-navigation-lens'
+        ? target
+        : null;
+    const navigation = navigationTarget ? accountNavigationLens(navigationTarget, target) : null;
     return createPortal(
       <GlassSurface
         width="100%"
@@ -314,12 +329,23 @@ function start() {
   viewport?.addEventListener('resize', scheduleRender, { passive: true });
   viewport?.addEventListener('scroll', scheduleRender, { passive: true });
   const nav = document.querySelector('.account-modal-nav');
-  if (nav && typeof ResizeObserver !== 'undefined') {
-    const navGeometryObserver = new ResizeObserver(scheduleRender);
-    navGeometryObserver.observe(nav);
-    nav.querySelectorAll('.account-tab').forEach(tab => navGeometryObserver.observe(tab));
-    observers.push(navGeometryObserver);
+  const accountModal = document.querySelector('.account-modal');
+  if (typeof ResizeObserver !== 'undefined') {
+    const geometryObserver = new ResizeObserver(scheduleRender);
+    [accountModal, accountModal?.querySelector('.account-modal-body'), nav]
+      .filter(Boolean)
+      .forEach(element => geometryObserver.observe(element));
+    nav?.querySelectorAll('.account-tab').forEach(tab => geometryObserver.observe(tab));
+    observers.push(geometryObserver);
   }
+  const onNavScroll = () => scheduleRender();
+  nav?.addEventListener('scroll', onNavScroll, { passive: true });
+  const onModalTransitionEnd = event => {
+    if ((event.target === accountModal || event.target === nav) && event.propertyName === 'transform') {
+      scheduleRender();
+    }
+  };
+  accountModal?.addEventListener('transitionend', onModalTransitionEnd);
 
   if (typeof reducedTransparency.addEventListener === 'function') {
     reducedTransparency.addEventListener('change', scheduleRender);
@@ -333,6 +359,8 @@ function start() {
     reducedTransparency.removeEventListener?.('change', scheduleRender);
     reducedTransparency.removeListener?.(scheduleRender);
     window.removeEventListener('resize', scheduleRender);
+    nav?.removeEventListener('scroll', onNavScroll);
+    accountModal?.removeEventListener('transitionend', onModalTransitionEnd);
     viewport?.removeEventListener('resize', scheduleRender);
     viewport?.removeEventListener('scroll', scheduleRender);
     if (raf) window.cancelAnimationFrame(raf);

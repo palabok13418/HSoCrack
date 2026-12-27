@@ -85,6 +85,16 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(integration.includes("target.style.setProperty('position', 'relative')"));
   assert.match(integration, /selector: '#dashboard-account-details', radius: 26/);
   assert.ok(integration.includes("selector: '.account-modal-nav'"));
+  assert.ok(integration.includes("kind: 'account-center-shell'"));
+  assert.ok(integration.includes("? TARGETS"));
+  assert.doesNotMatch(integration, /\? \[\.\.\.TARGETS, ACCOUNT_NAV_TARGET\]/);
+  assert.ok(integration.includes("accountNavigationLens(navigationTarget, target)"));
+  assert.ok(integration.includes("surfaceHost.offsetWidth"));
+  assert.ok(integration.includes("surfaceHost.offsetHeight"));
+  assert.ok(integration.includes("surfaceHost.clientLeft"));
+  assert.ok(integration.includes("surfaceHost.clientTop"));
+  assert.ok(integration.includes("accountModal?.addEventListener('transitionend'"));
+  assert.ok(integration.includes("nav?.addEventListener('scroll'"));
   assert.ok(integration.includes('<GlassLens control="tabs" value={navigation.activeIndex} />'));
   assert.ok(integration.includes("kind: 'account-navigation-lens'"));
   assert.ok(integration.includes('refraction: 1.32'));
@@ -114,9 +124,11 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
-  assert.ok(server.includes('backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226'));
-  assert.ok(server.includes('backgrounds.bundle.css?v=liquid-glass-account-shell-20261227'));
+  assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-single-shell-nav-lens-20261227'));
+  assert.ok(server.includes('backgrounds.bundle.css?v=liquid-glass-unified-account-shell-20261227'));
   assert.ok(glassCss.includes('background: transparent !important'));
+  assert.ok(glassCss.includes('border-color: transparent !important'));
+  assert.ok(glassCss.includes('.account-tab:hover:not([aria-selected="true"])'));
   assert.ok(glassCss.includes('#dashboard-account-trigger::before'));
   const glassRendererReset = glassCss.slice(
     glassCss.indexOf('@media (prefers-reduced-transparency: no-preference)'),
