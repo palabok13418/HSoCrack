@@ -118,7 +118,7 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /data-jar-name-initial="S"/);
   assert.match(markup, /data-jar-name-initial="Z"/);
   assert.match(markup, /data-jar-name-initial="K"/);
-  assert.match(markup, /'s Money Jar/);
+  assert.match(markup, /'s Savings/);
   assert.match(markup, /money-jar-total-value/);
   assert.match(markup, /money-jar-members/);
   assert.match(markup, /money-jar-illustration/);
