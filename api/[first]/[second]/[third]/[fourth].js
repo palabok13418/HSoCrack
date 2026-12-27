@@ -1,5 +1,3 @@
-import { createVercelHandler } from '../../../../src/web/vercel-handler.js';
+import { createVercelPathHandler } from '../../../../src/web/vercel-path-handler.js';
 
-// Handles the Activity media endpoints, which have four route segments after
-// the function prefix once Vercel's public-path rewrite is applied.
-export default createVercelHandler();
+export default createVercelPathHandler({ segmentNames: ['first', 'second', 'third', 'fourth'] });
