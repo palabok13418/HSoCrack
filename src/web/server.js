@@ -1584,7 +1584,7 @@ export function createWebServer({
           emailVerified: Boolean(user.emailVerified && user.email),
           avatarUrl: (user.avatarUrl || user.discordAvatarHash) ? '/api/account/avatar' : '',
         },
-        approvedName: config.greetingNames.get(normalizeUsername(user.username)) || 'Member',
+        approvedName: config.greetingNames.get(normalizeUsername(user.username)) || user.globalName || user.username || 'Member',
         jupiterStatus: { connected: Boolean(jupiterStatus?.connected) },
         appIconUrl: '/favicon.svg',
       });
@@ -2242,13 +2242,24 @@ export function createWebServer({
         response.end(request.method === 'HEAD' ? undefined : 'Discord application icon unavailable');
         return;
       }
+      // Wrap the live Discord application icon in an Apple-style rounded-square
+      // SVG mask so the browser favicon has consistent corner geometry.
+      const faviconData = 'data:' + faviconImage.contentType + ';base64,' + faviconImage.bytes.toString('base64');
+      const faviconSvg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">' +
+        '<defs><clipPath id="icon-mask"><rect x="2" y="2" width="124" height="124" rx="28"/></clipPath></defs>' +
+        '<rect width="128" height="128" rx="30" fill="#171923"/>' +
+        '<image href="' + faviconData + '" x="2" y="2" width="124" height="124" preserveAspectRatio="xMidYMid slice" clip-path="url(#icon-mask)"/>' +
+        '</svg>',
+        'utf8',
+      );
       response.writeHead(200, {
-        'Content-Type': faviconImage.contentType,
-        'Content-Length': faviconImage.bytes.length,
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Content-Length': faviconSvg.length,
         'Cache-Control': 'public, max-age=300, stale-while-revalidate=60',
         'Cross-Origin-Resource-Policy': 'cross-origin',
       });
-      response.end(request.method === 'HEAD' ? undefined : faviconImage.bytes);
+      response.end(request.method === 'HEAD' ? undefined : faviconSvg);
       return;
     }
 
