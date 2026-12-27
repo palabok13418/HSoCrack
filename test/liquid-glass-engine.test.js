@@ -58,10 +58,10 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
 
   assert.ok(glass.includes('const QUAD = `#version 300 es'));
   assert.ok(glass.includes('const GLASS = `#version 300 es'));
-  assert.match(glass, /float sigma = max\\(uSigma, 0\\.3\\)/);
+  assert.ok(glass.includes('float sigma = max(uSigma, 0.3)'));
   assert.match(glass, /const GEOMETRY_MOTION_PROPERTIES = new Set/);
-  assert.match(glass, /requestAnimationFrame\\(inspect\\)/);
-  assert.match(glass, /window\\.visualViewport/);
+  assert.ok(glass.includes('requestAnimationFrame(inspect)'));
+  assert.ok(glass.includes('window.visualViewport'));
   assert.ok(glassCss.includes('.glass-surface__canvas'));
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
@@ -69,7 +69,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   // The legacy renderer remains for alternate themes, but is not layered over Liquid Glass.
   assert.ok(integration.includes("theme !== 'liquid-glass'"));
   assert.ok(integration.includes("dataset.hsoTheme === 'liquid-glass'"));
-  assert.doesNotMatch(integration, /const TARGETS = \\[/);
+  assert.ok(!integration.includes('const TARGETS = ['));
   assert.ok(integration.includes('ACCOUNT_NAV_TARGET'));
   assert.ok(system.includes("import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js'"));
   assert.ok(system.includes('new Surface('));
@@ -92,8 +92,8 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"]'));
   assert.ok(css.includes('.account-tab[aria-selected="true"]'));
   assert.ok(css.includes('transform: translate3d(0, 0, 0)'));
-  assert.doesNotMatch(css, /backdrop-filter:\\s*blur\\(34px\\)/);
-  assert.match(componentLibrary, /export \\{[\\s\\S]*Surface \\}/);
+  assert.ok(!css.includes('backdrop-filter: blur(34px)'));
+  assert.ok(componentLibrary.includes('Surface };'));
   assert.ok(server.includes('liquid-glass-system.css?v=docs-engine-whole-language-20261227'));
   assert.ok(server.includes('liquid-glass-system.js?v=docs-engine-whole-language-20261227'));
   assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-single-shell-nav-lens-20261227'));
