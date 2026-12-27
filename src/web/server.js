@@ -935,7 +935,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section>' +
     '</div></div>' +
     '</section></div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=custom-themed-dropdown-previews-fix-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=custom-human-dropdowns-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
 }
 
 function parseAvatarUrl(user) {

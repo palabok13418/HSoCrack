@@ -35,6 +35,15 @@ const ALLOWED_THEMES = new Set([
 const ALLOWED_BACKGROUNDS = new Set([
   'heatwave', 'antigravity', 'aero-shards', 'crt-warp', 'gradient-waves', 'faulty-terminal', 'iridescence',
 ]);
+const BACKGROUND_DESCRIPTIONS = Object.freeze({
+  heatwave: 'A warm, flowing field of color that gives the page a little energy.',
+  antigravity: 'A playful field of floating forms that responds to your pointer.',
+  'aero-shards': 'Layered glass and chrome shapes with a little depth and sparkle.',
+  'crt-warp': 'An analog-inspired screen treatment with a soft, shifting distortion.',
+  'gradient-waves': 'Slow, layered swells of color with a calm sense of movement.',
+  'faulty-terminal': 'A character-filled terminal look with occasional glitch and degauss effects.',
+  iridescence: 'A pearlescent surface with shifting color, light, and soft movement.',
+});
 let appearance = { ...DEFAULT_APPEARANCE };
 let themeAnimationTimer = null;
 
@@ -166,6 +175,10 @@ function closeCustomDropdown(state) {
   state.menu.classList.remove('is-open');
   state.trigger.setAttribute('aria-expanded', 'false');
   state.menu.hidden = true;
+  if (state.previewFrame) {
+    window.cancelAnimationFrame?.(state.previewFrame);
+    state.previewFrame = 0;
+  }
   if (state.previewCleanup) state.previewCleanup();
   state.previewCleanup = null;
 }
@@ -179,18 +192,20 @@ function positionCustomDropdown(state) {
   const rect = state.trigger.getBoundingClientRect();
   if (rect.bottom < 0 || rect.top > window.innerHeight) { closeCustomDropdown(state); return; }
   const maxWidth = Math.max(180, window.innerWidth - 16);
-  const width = Math.min(Math.max(rect.width, 260), maxWidth);
+  const preferredWidth = state.selectType === 'background' ? 392 : state.selectType === 'font' ? 376 : 320;
+  const width = Math.min(Math.max(rect.width, preferredWidth), maxWidth, 440);
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
   state.menu.style.width = width + 'px';
   state.menu.style.left = left + 'px';
-  const naturalHeight = Math.min(Math.max(state.menu.scrollHeight, 160), 520);
+  const naturalHeight = Math.min(Math.max(state.menu.scrollHeight, 220), 620);
   const spaceAbove = Math.max(0, rect.top - 12);
   const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12);
-  const openAbove = spaceBelow < Math.min(naturalHeight, 300) && spaceAbove > spaceBelow;
+  const openAbove = spaceBelow < Math.min(naturalHeight, 360) && spaceAbove > spaceBelow;
   const availableSpace = openAbove ? spaceAbove : spaceBelow;
-  const maxHeight = Math.max(120, Math.min(520, availableSpace || naturalHeight));
-  state.menu.style.maxHeight = maxHeight + 'px';
+  const maxHeight = Math.max(140, Math.min(620, availableSpace || naturalHeight));
   const menuHeight = Math.min(naturalHeight, maxHeight);
+  state.menu.dataset.side = openAbove ? 'above' : 'below';
+  state.menu.style.maxHeight = maxHeight + 'px';
   state.menu.style.top = openAbove
     ? Math.max(8, rect.top - menuHeight - 8) + 'px'
     : Math.max(8, Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 8)) + 'px';
@@ -224,48 +239,101 @@ async function ensureSiteFontLoaded(siteFont) {
 
 function updateDropdownPreview(state, value) {
   const { select, previewStage, previewTitle, previewCopy, wrapper } = state;
+  state.previewValue = value;
+  if (state.previewFrame) {
+    window.cancelAnimationFrame?.(state.previewFrame);
+    state.previewFrame = 0;
+  }
+  if (state.previewCleanup) state.previewCleanup();
+  state.previewCleanup = null;
+
   if (select.id === 'hso-background-effect') {
     const option = [...select.options].find((item) => item.value === value);
     if (!option || !previewStage) return;
-    if (state.previewCleanup) state.previewCleanup();
     previewStage.replaceChildren();
     previewTitle.textContent = option.textContent;
-    previewCopy.textContent = 'Live preview using the actual background renderer.';
-    const previewAPI = window.HSoBackgroundPreviews;
-    if (previewAPI?.mount) state.previewCleanup = previewAPI.mount(previewStage, value);
-    else previewCopy.textContent = 'The live background preview is initializing…';
+    previewCopy.textContent = BACKGROUND_DESCRIPTIONS[value] || 'A live look at this background as it moves.';
+    previewStage.dataset.previewBackground = value;
+
+    const mountLivePreview = () => {
+      try {
+        const cleanup = window.HSoBackgroundPreviews.mount(previewStage, value);
+        state.previewCleanup = typeof cleanup === 'function' ? cleanup : null;
+      } catch {
+        previewCopy.textContent = 'This live preview could not be started. You can still choose the background below.';
+      }
+    };
+
+    if (window.HSoBackgroundPreviews?.mount) mountLivePreview();
+    else {
+      previewCopy.textContent = 'Getting the live scene ready…';
+      let attempts = 0;
+      const retryMount = () => {
+        if (!wrapper.classList.contains('is-open') || state.previewValue !== value) {
+          state.previewFrame = 0;
+          return;
+        }
+        if (window.HSoBackgroundPreviews?.mount) {
+          mountLivePreview();
+          state.previewFrame = 0;
+          return;
+        }
+        if (attempts++ < 90) state.previewFrame = window.requestAnimationFrame(retryMount);
+        else {
+          state.previewFrame = 0;
+          previewCopy.textContent = 'The live preview is taking a little longer. Reopen the menu to try again.';
+        }
+      };
+      state.previewFrame = window.requestAnimationFrame(retryMount);
+    }
     return;
   }
 
   if (select.id === 'hso-site-font' && previewStage) {
     const option = [...select.options].find((item) => item.value === value);
     if (!option) return;
-    if (state.previewCleanup) state.previewCleanup();
-    state.previewCleanup = null;
     previewTitle.textContent = value === 'system' ? 'System default' : option.textContent;
-    previewCopy.textContent = 'The sample below uses the actual font face.';
-    const sample = document.createElement('div');
-    sample.className = 'hso-font-preview-sample';
-    sample.textContent = 'Aa Bb Cc 123';
-    sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
-    previewStage.replaceChildren(sample);
+    previewCopy.textContent = value === 'system'
+      ? 'A familiar system typeface, chosen by your device.'
+      : 'A closer look at the actual typeface, in display and reading sizes.';
+
+    const specimen = document.createElement('div');
+    specimen.className = 'hso-font-preview-specimen';
+    specimen.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
+    const largeSample = document.createElement('span');
+    largeSample.className = 'hso-font-preview-large';
+    largeSample.textContent = 'Aa';
+    const readingSample = document.createElement('span');
+    readingSample.className = 'hso-font-preview-reading';
+    readingSample.textContent = 'The quick brown fox jumps over the lazy dog.';
+    specimen.append(largeSample, readingSample);
+    previewStage.replaceChildren(specimen);
+
     if (value !== 'system') {
-      void ensureSiteFontLoaded(value).then(() => {
-        if (wrapper.classList.contains('is-open') && previewTitle.textContent === option.textContent) {
-          sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
+      void ensureSiteFontLoaded(value).then((loaded) => {
+        if (!specimen.isConnected || state.previewValue !== value || !wrapper.classList.contains('is-open')) return;
+        if (!loaded) {
+          previewCopy.textContent = 'This typeface is unavailable right now, so the system font is shown instead.';
+          return;
         }
+        specimen.style.setProperty('--hso-preview-font', fontFamilyForPreview(value));
+        previewCopy.textContent = option.textContent + ' is shown in its actual typeface.';
       }).catch(() => {
-        sample.style.setProperty('--hso-preview-font', SITE_FONT_FALLBACK);
-        previewCopy.textContent = 'This font preview could not be loaded.';
+        if (!specimen.isConnected || state.previewValue !== value) return;
+        specimen.style.setProperty('--hso-preview-font', SITE_FONT_FALLBACK);
+        previewCopy.textContent = 'This typeface could not be loaded just now. The system sample is shown instead.';
       });
     }
   }
 }
 
 function refreshCustomDropdown(state) {
-  const { select, triggerValue, options, previewStage, previewTitle, previewCopy, selectType } = state;
+  const { select, triggerValue, options, previewStage, selectType } = state;
   triggerValue.textContent = selectedOptionLabel(select);
+  state.trigger.setAttribute('aria-label', state.label + ', current value ' + selectedOptionLabel(select));
   options.replaceChildren();
+  state.fontPreviewObserver?.disconnect();
+
   for (const option of [...select.options]) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -273,24 +341,51 @@ function refreshCustomDropdown(state) {
     button.setAttribute('role', 'option');
     button.dataset.value = option.value;
     button.setAttribute('aria-selected', String(option.value === select.value));
+
+    const copy = document.createElement('span');
+    copy.className = 'hso-select-option-copy';
     const title = document.createElement('span');
     title.className = 'hso-select-option-title';
     title.textContent = option.textContent;
-    button.append(title);
-    if (selectType === 'font') {
-      const sample = document.createElement('span');
+    copy.append(title);
+
+    let sample = null;
+    if (selectType === 'background') {
+      const description = document.createElement('span');
+      description.className = 'hso-select-option-description';
+      description.textContent = BACKGROUND_DESCRIPTIONS[option.value] || 'Preview this background before choosing it.';
+      copy.append(description);
+    } else if (selectType === 'font') {
+      sample = document.createElement('span');
       sample.className = 'hso-select-option-sample';
       sample.textContent = 'Aa 123';
+      sample.dataset.fontFamily = option.value;
       sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(option.value));
-      button.append(sample);
-    } else {
-      const hint = document.createElement('span');
-      hint.className = 'hso-select-option-hint';
-      hint.textContent = 'Live preview';
-      button.append(hint);
     }
-    button.addEventListener('pointerenter', () => updateDropdownPreview(state, option.value));
-    button.addEventListener('focus', () => updateDropdownPreview(state, option.value));
+
+    const trailing = document.createElement('span');
+    trailing.className = 'hso-select-option-trailing';
+    if (sample) trailing.append(sample);
+    const check = document.createElement('span');
+    check.className = 'hso-select-option-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = '✓';
+    trailing.append(check);
+
+    button.append(copy, trailing);
+    const previewOption = () => {
+      updateDropdownPreview(state, option.value);
+      if (sample && option.value !== 'system') {
+        void ensureSiteFontLoaded(option.value).then((loaded) => {
+          if (loaded && sample.isConnected) {
+            sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(option.value));
+            sample.dataset.fontLoaded = 'true';
+          }
+        }).catch(() => { sample.dataset.fontError = 'true'; });
+      }
+    };
+    button.addEventListener('pointerenter', previewOption);
+    button.addEventListener('focus', previewOption);
     button.addEventListener('click', () => {
       select.value = option.value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -298,7 +393,10 @@ function refreshCustomDropdown(state) {
       state.trigger.focus();
     });
     options.append(button);
+    if (sample && option.value === 'system') sample.dataset.fontLoaded = 'true';
+    if (sample && state.fontPreviewObserver) state.fontPreviewObserver.observe(sample);
   }
+
   if (previewStage && state.wrapper.classList.contains('is-open')) {
     updateDropdownPreview(state, select.value);
   }
@@ -307,6 +405,9 @@ function refreshCustomDropdown(state) {
 function initializeCustomDropdown(select) {
   if (!(select instanceof HTMLSelectElement) || select.dataset.hsoCustomDropdown === 'true') return;
   const label = getSelectLabel(select);
+  const selectType = select.id === 'hso-background-effect' ? 'background'
+    : select.id === 'hso-site-font' ? 'font' : 'generic';
+
   const wrapper = document.createElement('div');
   wrapper.className = 'hso-select-wrap';
   wrapper.dataset.selectId = select.id || 'hso-select-' + (++customDropdownId);
@@ -324,7 +425,8 @@ function initializeCustomDropdown(select) {
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-label', label);
-  trigger.setAttribute('aria-controls', 'hso-listbox-' + (++customDropdownId));
+  const listboxId = 'hso-listbox-' + (++customDropdownId);
+  trigger.setAttribute('aria-controls', listboxId);
   const triggerValue = document.createElement('span');
   triggerValue.className = 'hso-select-trigger-value';
   const arrow = document.createElement('span');
@@ -333,37 +435,84 @@ function initializeCustomDropdown(select) {
   trigger.append(triggerValue, arrow);
 
   const menu = document.createElement('div');
-  menu.className = 'hso-select-menu';
-  menu.id = trigger.getAttribute('aria-controls');
-  menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', label);
+  menu.className = 'hso-select-menu hso-select-menu--' + selectType;
+  menu.setAttribute('role', 'presentation');
   menu.hidden = true;
+
+  if (selectType !== 'generic') {
+    const menuIntro = document.createElement('div');
+    menuIntro.className = 'hso-select-menu-intro';
+    const introKicker = document.createElement('span');
+    introKicker.className = 'hso-select-menu-kicker';
+    introKicker.textContent = selectType === 'font' ? 'TYPOGRAPHY' : 'APPEARANCE';
+    const introTitle = document.createElement('strong');
+    introTitle.className = 'hso-select-menu-title';
+    introTitle.textContent = selectType === 'font' ? 'Find your typeface' : 'Choose a background';
+    const introCopy = document.createElement('span');
+    introCopy.className = 'hso-select-menu-copy';
+    introCopy.textContent = selectType === 'font'
+      ? 'Each sample is set in the typeface it names.'
+      : 'Move through the list to see each real background in motion.';
+    menuIntro.append(introKicker, introTitle, introCopy);
+    menu.append(menuIntro);
+  }
 
   let previewStage = null;
   let previewTitle = null;
   let previewCopy = null;
-  const selectType = select.id === 'hso-background-effect' ? 'background'
-    : select.id === 'hso-site-font' ? 'font' : 'generic';
   if (selectType !== 'generic') {
     const preview = document.createElement('div');
-    preview.className = 'hso-select-preview';
+    preview.className = 'hso-select-preview hso-select-preview--' + selectType;
+    const previewHeader = document.createElement('div');
+    previewHeader.className = 'hso-select-preview-header';
+    const previewEyebrow = document.createElement('span');
+    previewEyebrow.className = 'hso-select-preview-eyebrow';
+    previewEyebrow.textContent = selectType === 'font' ? 'TYPE SPECIMEN' : 'LIVE SCENE';
     previewTitle = document.createElement('strong');
     previewTitle.className = 'hso-select-preview-title';
-    previewCopy = document.createElement('span');
-    previewCopy.className = 'hso-select-preview-copy';
+    previewHeader.append(previewEyebrow, previewTitle);
     previewStage = document.createElement('div');
     previewStage.className = 'hso-select-preview-stage';
-    preview.append(previewTitle, previewStage, previewCopy);
+    previewStage.setAttribute('aria-hidden', 'true');
+    previewCopy = document.createElement('span');
+    previewCopy.className = 'hso-select-preview-copy';
+    preview.append(previewHeader, previewStage, previewCopy);
     menu.append(preview);
   }
+
   const options = document.createElement('div');
   options.className = 'hso-select-options';
+  options.id = listboxId;
+  options.setAttribute('role', 'listbox');
+  options.setAttribute('aria-label', label);
   menu.append(options);
   menu.dataset.selectId = wrapper.dataset.selectId;
   wrapper.append(trigger);
   document.body.append(menu);
 
-  const state = { select, wrapper, trigger, triggerValue, menu, options, previewStage, previewTitle, previewCopy, selectType, previewCleanup: null };
+  const state = {
+    select, label, wrapper, trigger, triggerValue, menu, options,
+    previewStage, previewTitle, previewCopy, selectType,
+    previewCleanup: null, previewFrame: 0, previewValue: select.value,
+    fontPreviewObserver: null,
+  };
+  if (selectType === 'font' && 'IntersectionObserver' in window) {
+    state.fontPreviewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const sample = entry.target;
+        state.fontPreviewObserver.unobserve(sample);
+        const family = sample.dataset.fontFamily;
+        if (!family || family === 'system') continue;
+        void ensureSiteFontLoaded(family).then((loaded) => {
+          if (!loaded || !sample.isConnected) return;
+          sample.style.setProperty('--hso-preview-font', fontFamilyForPreview(family));
+          sample.dataset.fontLoaded = 'true';
+        }).catch(() => { sample.dataset.fontError = 'true'; });
+      }
+    }, { root: options, rootMargin: '44px 0px', threshold: 0.05 });
+  }
+
   customDropdowns.set(select, state);
   refreshCustomDropdown(state);
 
