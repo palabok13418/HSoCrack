@@ -117,7 +117,7 @@
     if (jupiterIcon && jupiterIconUrl) jupiterIcon.src = jupiterIconUrl;
 
     const greeting = document.getElementById('dashboard-greeting');
-    if (greeting) greeting.dataset.name = String(payload.approvedName || 'Member');
+    if (greeting) greeting.dataset.name = String(payload.approvedName || user.globalName || user.username || 'Member');
 
     const connected = Boolean(payload.jupiterStatus?.connected);
     const grades = document.getElementById('dashboard-grades');
