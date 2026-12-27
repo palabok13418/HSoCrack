@@ -4,13 +4,14 @@ HSoCrack uses layered controls for the private member website. These controls re
 
 ## Runtime security floor
 
-- The supported Node.js ranges are pinned in `package.json` to patched release lines: Node.js 22.24.0+, 24.24.0+, or 26.15.1+ (within the corresponding major line). Do not deploy an earlier patch release.
-- Node.js 26.15.1 fixes CVE-2026-143945, a critical `JSON.parse()` memory-corruption vulnerability that can permit unauthenticated remote code execution under specific conditions. Node.js 26.15.0 and earlier 26.x releases are affected. Update the Render Docker base image and redeploy the bot and web server after changing it.
-- Node.js 22.24.0 and 24.24.0 include the December 9, 2026 security release fixes for those lines. Re-check the official Node.js security releases before future deployments.
+- The supported Node.js ranges are pinned in `package.json` to the December 9, 2026 patched release floors: Node.js 22.24.0+, 24.24.0+, or 26.15.0+ (within the corresponding major line).
+- The official December 9, 2026 Node.js security release fixed multiple high- and medium-severity issues affecting the 22.x, 24.x, and 26.x lines, including HTTP/2 resource-lifetime handling, TLS certificate authorization/hostname verification, and networking authorization. See the [official Node.js security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) for the complete CVE list and affected configurations.
+- Do not rely on the previously documented CVE-2026-143945 / Node.js 26.15.1 claim. That claim was not present in the official December 9 advisory; the published release versions are 22.24.0, 24.24.0, and 26.15.0.
+- The Dockerfile uses the Node.js 24 Bookworm slim image tag. Rebuild with `--pull` and redeploy regularly so the image receives current Node.js and OS security updates. Verify the actual deployed runtime with `node --version`; the `engines` field does not itself upgrade a hosting runtime.
 
 ## Required deployment secrets
 
-Configure these only in Render's private Environment settings (or another host's private secret manager):
+Configure these only in the hosting provider's private Environment settings or another private secret manager:
 
 - `DISCORD_OAUTH_CLIENT_SECRET`
 - `DISCORD_TOKEN`
@@ -24,14 +25,14 @@ openssl rand -hex 32
 openssl rand -hex 64
 ```
 
-Keep both values private, stable across deployments, and outside the repository and data directory. Never paste them into issues or logs. Losing the Jupiter key makes saved Jupiter credentials unrecoverable. Losing the post-quantum seed makes the encrypted member database unrecoverable. Back up both through Render's secure secret-management process.
+Keep both values private, stable across deployments, and outside the repository and data directory. Never paste them into issues or logs. Losing the Jupiter key makes saved Jupiter credentials unrecoverable. Losing the post-quantum seed makes the encrypted member database unrecoverable. Back up both through the host's secure secret-management process.
 
 ## Account and session protections
 
-- Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts. The direct-host redirect uses Render's `RENDER_EXTERNAL_URL` (or an explicit `WEB_DISCORD_REDIRECT_URI` override); register that URL in Discord Developer Portal when direct-host login is enabled. The Cloudflare callback remains `https://hsocrack.palabokmagtiis.workers.dev/` with its trailing slash. Prefer `WEB_ALLOWED_DISCORD_USER_IDS`; the legacy username allowlist is used only when the immutable ID list is empty.
+- Discord OAuth uses one-time state, PKCE, server-side guild membership verification, and an enrollment allowlist for first-time accounts. The direct-host redirect uses the host's external URL (or an explicit `WEB_DISCORD_REDIRECT_URI` override); register that URL in Discord Developer Portal when direct-host login is enabled. The Cloudflare callback remains `https://hsocrack.palabokmagtiis.workers.dev/` with its trailing slash. Prefer `WEB_ALLOWED_DISCORD_USER_IDS`; the legacy username allowlist is used only when the immutable ID list is empty.
 - Browser sessions use cryptographically random tokens; only SHA-256 token digests are persisted.
 - Each Discord account can hold at most eight active web sessions; creating a ninth evicts the least-recently-used session. The account menu's **Sign out all web sessions** action revokes every web session for that Discord ID.
-- Session cookies are HttpOnly, Secure, host-only, and SameSite=Lax (required for the Discord OAuth top-level callback). Short-lived OAuth state cookies remain SameSite=Lax so the provider callback can complete.
+- Session and OAuth cookies are HttpOnly, Secure, host-only, and SameSite=None to support the separately hosted Pages frontend/API deployment and embedded Discord Activity contexts. Because SameSite=None permits cross-site cookie sending, all authenticated state-changing endpoints must retain strict Origin/Fetch Metadata validation and appropriate request-method/content-type checks. Do not move session tokens into browser storage.
 - Logout is POST-only and validates the request Origin or same-origin Fetch Metadata.
 - Authenticated state-changing JSON APIs require a same-origin Origin check, JSON content type, and bounded request body. Declared oversized bodies are rejected before buffering; JSON must be valid UTF-8 and a JSON object. Request targets are capped at 8 KiB.
 - Grade and Jupiter endpoints scope data to the Discord ID resolved from the active server-side session. A caller cannot choose another account ID.
@@ -69,10 +70,10 @@ Keep both values private, stable across deployments, and outside the repository 
 
 ## Operational notes
 
-- Production startup now fails closed unless `WEB_POST_QUANTUM_ENCRYPTION_SEED` is configured; this prevents a production deployment from silently using plaintext or legacy-only account-store protection. Local development and explicitly injected test stores may still use the compatibility path. Configure the independent seed in Render before deploying. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
+- Production startup now fails closed unless `WEB_POST_QUANTUM_ENCRYPTION_SEED` is configured; this prevents a production deployment from silently using plaintext or legacy-only account-store protection. Local development and explicitly injected test stores may still use the compatibility path. Configure the independent seed in the host's secure secret manager. If `WEB_CREDENTIAL_ENCRYPTION_KEY` is missing, Jupiter credential storage is unavailable.
 - The current rate-limit maps and Discord Activity sessions are process-local. Web session records are persisted in the encrypted account store, while Activity request windows are per-process. If HSoCrack is ever scaled to multiple web instances, move rate-limit state and Activity session-ticket validation to a shared atomic store before relying on it across instances.
 - Activity media tickets remain bearer capabilities for up to two minutes and are scoped to one currently playing track; keep HTTPS enabled.
-- Keep Render, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
+- Keep the hosting image, Node.js, and dependencies patched. Dependabot checks npm dependencies and GitHub Actions weekly; CodeQL analyzes JavaScript/TypeScript on pushes to `main`.
 - CI runs `npm audit --omit=dev --audit-level=high` against the installed dependency tree. The repository does not currently commit a dependency lockfile, so review dependency changes carefully.
 - Do not log request bodies, cookies, authorization headers, OAuth tokens, Jupiter passwords, or encryption keys.
 - If a secret is exposed, rotate it in the hosting control panel and invalidate affected sessions/credentials as appropriate.
