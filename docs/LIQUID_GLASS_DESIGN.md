@@ -1,34 +1,30 @@
-# HSoCrack Liquid Glass — visual and performance tuning
+# HSoCrack Liquid Glass design system
 
-The dashboard uses the supplied React GlassSurface WebGL2 shader renderer. Each glass layer is anchored inside its own existing dashboard element, while the supplied module-level renderer shares one WebGL2 stage across the visible surfaces.
+## Documentation-aligned renderer
 
-## Screenshot-driven corrections
+The Liquid Glass theme uses the locally vendored liquidglass.dev v1 engine (assets/web/liquid-glass.js and assets/web/liquid-glass-components.js) as its sole active material renderer. The dashboard GlassSurface/WebGL2 integration remains available to alternate themes that use its selected-navigation treatment, but is disabled for Liquid Glass so two renderers never paint the same surface.
 
-- Preserve each target's original layout position. Only static targets temporarily become relative positioning anchors; absolute and fixed elements such as the account popover keep their original placement. Original inline styles are restored when a target leaves the scene, the theme changes, or the page unloads.
-- Do not mount surfaces inside hidden or inert UI. Hidden tabs and the closed account popover do not consume WebGL work. When the Account Center is open, inert dashboard surfaces leave the scene.
-- Paint the optical layer inside each element behind its real text and controls. This avoids a fixed full-screen glass canvas drawing over page content.
-- Remove duplicate CSS gradients, pseudo-element gloss, and backdrop filters from the surfaces now rendered by WebGL2. Preserve separate control styling and focus states.
-- Keep chromatic dispersion disabled, but retain enough refraction, frost, tint, and rim lighting for a recognizably frosted liquid-glass material rather than clear plastic.
-- Cap the renderer's working device-pixel ratio at 2. The existing 8.4-million-pixel canvas budget remains in place.
-- Version both generated background bundle URLs so browsers fetch the current renderer CSS and JavaScript together.
+The official engine bends a host's own rendered pixels with an SVG feDisplacementMap filter. For arbitrary page backdrops it uses the Chromium backdrop-filter URL path where supported and the configured frosted-glass fallback in WebKit and Gecko. When a stable image or CSS background exists, hosts specify its selector through the backdrop attribute so the engine refracts an aligned copy consistently across engines.
 
-## Rendering settings
+## Material hierarchy
 
-The dashboard preset uses refraction 1.1, depth 24, zoom 1.022, dispersion 0, frost 8.2, saturation 1.12, brightness 0.96, shine 0.82, and shadow 0.38. Surface tint opacity ranges from 0.18 to 0.22 depending on the element.
+- Chrome: the top navigation is a floating, medium-strength curved glass surface.
+- Primary panels: dashboard cards and the Account Center use one broad material layer with a low-opacity blue-neutral tint, readable frost, one optical rim and a soft shadow.
+- Inner surfaces: account detail cards sit one level quieter than the shell; they do not repeat the outer panel's bright border or strong gloss.
+- Controls: native buttons, links, inputs, selects and textareas remain interactive. Optical surfaces are decorative and pointer-inert; pressed controls use small spring-driven compression.
+- Navigation: Account Center uses one lens moved to the tab whose aria-selected state is true. Hover never creates another selected lens. A spring moves it in either the vertical desktop layout or horizontal mobile layout.
+- Overlays: Account Center, account popover, wallpaper chooser and the wallpaper chooser and custom font/background menus use the same tokens with different tint strengths by depth.
 
-These settings retain visible curvature and rim highlights without allowing edge gleam or multi-tap chromatic sampling to overwhelm the page content. `dispersion=0` selects the shader's single-sample refraction path instead of its seven-tap chromatic path.
+## Optical tokens
 
-## Performance and accessibility
+The system uses light from above, 18px refraction for large surfaces, 9px for controls, a 1.5px specular rim, low chromatic fringe and 1.6px frost. The values are restrained so labels and icons stay crisp rather than looking like colored plastic.
 
-- One module-level WebGL2 stage serves the individually positioned glass sheets; the integration does not create a separate WebGL context per panel.
-- Hidden and inert targets are removed from the scene. The Account Center therefore does not keep the background dashboard's glass cards rendering beneath its modal.
-- `prefers-reduced-transparency: reduce` continues to disable the WebGL renderer and use the existing opaque CSS theme.
-- Each ReactBits background is lazy-loaded only when selected, so Aero Shards' optional VGPU/WebGPU stack cannot prevent the other effects from mounting.
-- Renderer failures are isolated to the selected background and reported through document status attributes and a console diagnostic.
-- The background root, effect wrappers, and canvases have layout fallbacks so a missing generated stylesheet does not collapse the six alternatives.
-- Node CI builds and commits the standalone ReactBits bundle so hosts using static file serving receive it without a local React build toolchain.
-- All seven backgrounds continue to share Heatwave's Stockton-time and weather color palette.
+Shared CSS tokens follow the docs API: --lg-accent, --lg-on, --lg-surface, --lg-track, --lg-track-off, --lg-text, --lg-on-glass, --lg-tint, --lg-tint-strong, --lg-indicator, --lg-shadow-1, --lg-shadow-2, --lg-fallback and --lg-focus.
 
-## Build
+## Accessibility and lifecycle
 
-The existing `src/web/backgrounds/manager.jsx` entry bundles this integration with the supplied component. The existing Docker and GitHub Pages asset builds generate the browser bundle; no new production dependency is added.
+Native semantics, keyboard navigation and form submission are unchanged. Decorative surfaces are pointer-inert and hidden from accessibility APIs. prefers-reduced-motion removes spring movement; prefers-reduced-transparency removes the optical layer and uses an opaque material. Hidden and inert elements do not consume renderer work. Resize, scroll, visual viewport changes, selected-tab changes and page teardown are observed and cleaned up.
+
+## Responsive behavior
+
+Existing layout breakpoints and safe-area handling remain intact. The navigation lens reads the selected tab's rectangle so it follows the same single selected control in desktop and horizontal mobile layouts. Glass is attached only to individual UI elements, never to a page-sized canvas or screenshot of the full dashboard.

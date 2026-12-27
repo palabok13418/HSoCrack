@@ -4,14 +4,6 @@ import { createRoot } from 'react-dom/client';
 import GlassSurface, { GlassLens } from './GlassSurface.jsx';
 import './GlassSurface.css';
 
-const TARGETS = [
-  { selector: '#dashboard-topbar', radius: 26, tintOpacity: 0.2 },
-  { selector: '.dashboard-card', radius: 25, tintOpacity: 0.18 },
-  { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
-  { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.32, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
-  { selector: '.account-modal', kind: 'account-center-shell', radius: 28, tintOpacity: 0.24, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
-];
-
 const ACCOUNT_NAV_TARGET = {
   selector: '.account-modal-nav',
   kind: 'account-navigation-lens',
@@ -115,11 +107,8 @@ function collectTargets() {
   const found = [];
   const seen = new Set();
   const theme = document.body?.dataset.hsoTheme;
-  const specs = theme === 'liquid-glass'
-    ? TARGETS
-    : theme
-      ? [ACCOUNT_NAV_TARGET]
-      : [];
+  // Liquid Glass uses the docs-aligned SVG Surface system; retain the old nav lens only for alternate themes.
+  const specs = theme && theme !== 'liquid-glass' ? [ACCOUNT_NAV_TARGET] : [];
 
   for (const spec of specs) {
     const matches = [...document.querySelectorAll(spec.selector)];
@@ -188,6 +177,14 @@ function render() {
     } else {
       delete document.body.dataset.hsoGlassStatus;
     }
+    delete document.body.dataset.hsoGlassRenderer;
+    return;
+  }
+
+  // The documentation-aligned theme module owns all Liquid Glass surfaces.
+  if (document.body.dataset.hsoTheme === 'liquid-glass') {
+    reactRoot.render(null);
+    clearSlots();
     delete document.body.dataset.hsoGlassRenderer;
     return;
   }

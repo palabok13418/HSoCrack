@@ -43,7 +43,7 @@ test('ybouane TypeScript WebGL engine is ported and built locally', () => {
   assert.match(build, /format: 'esm'/);
 });
 
-test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', () => {
+test('the documented Liquid Glass system owns the full dashboard theme', () => {
   const glass = read('src/web/liquid-glass/GlassSurface.jsx');
   const glassCss = read('src/web/liquid-glass/GlassSurface.css');
   const integration = read('src/web/liquid-glass/integration.jsx');
@@ -51,102 +51,61 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   const server = read('src/web/server.js');
   const account = read('assets/web/account.js');
   const responsive = read('src/web/theme-styles.js');
+  const system = read('assets/web/liquid-glass-system.js');
+  const css = read('assets/web/liquid-glass-system.css');
+  const componentLibrary = read('assets/web/liquid-glass-components.js');
+  const designDoc = read('docs/LIQUID_GLASS_DESIGN.md');
 
   assert.ok(glass.includes('const QUAD = `#version 300 es'));
   assert.ok(glass.includes('const GLASS = `#version 300 es'));
-  assert.match(glass, /float sigma = max\(uSigma, 0\.3\)/);
+  assert.match(glass, /float sigma = max\\(uSigma, 0\\.3\\)/);
   assert.match(glass, /const GEOMETRY_MOTION_PROPERTIES = new Set/);
-  assert.match(glass, /requestAnimationFrame\(inspect\)/);
-  assert.match(glass, /window\.visualViewport/);
-  assert.ok(glass.includes('uniform sampler2D uPlate'));
-  assert.ok(glass.includes('export const GlassGroup'));
-  assert.ok(glass.includes('export const GlassLens'));
-  assert.ok(glass.includes('export default GlassSurface'));
+  assert.match(glass, /requestAnimationFrame\\(inspect\\)/);
+  assert.match(glass, /window\\.visualViewport/);
   assert.ok(glassCss.includes('.glass-surface__canvas'));
-  assert.ok(glassCss.includes('.hso-liquid-glass-nav-mirror .account-tab'));
-  assert.ok(!account.includes('accountTabIndicator'));
-  assert.ok(integration.includes('createPortal'));
-  assert.ok(integration.includes("import GlassSurface, { GlassLens } from './GlassSurface.jsx'"));
-  assert.ok(!integration.includes('GlassGroup'));
-  assert.ok(integration.includes('refraction={refraction}'));
-  assert.ok(integration.includes('refraction: 1.32'));
-  assert.ok(integration.includes('tintOpacity: 0.32'));
-  assert.ok(integration.includes('dispersion={0}'));
-  assert.ok(integration.includes('frost={frost}'));
-  assert.ok(integration.includes('depth={depth}'));
-  assert.ok(integration.includes('zoom={zoom}'));
-  assert.ok(integration.includes('saturation={saturation}'));
-  assert.ok(integration.includes('brightness={brightness}'));
-  assert.ok(integration.includes('shadow={shadow}'));
-  assert.ok(integration.includes('shine={shine}'));
-  assert.ok(integration.includes('tintOpacity: 0.18'));
-  assert.ok(integration.includes("target.closest('[hidden], [inert]')"));
-  assert.ok(integration.includes("computed.position === 'static'"));
-  assert.ok(integration.includes("target.style.setProperty('position', 'relative')"));
-  assert.match(integration, /selector: '#dashboard-account-details', radius: 26/);
-  assert.ok(integration.includes("selector: '.account-modal-nav'"));
-  assert.ok(integration.includes("kind: 'account-center-shell'"));
-  assert.ok(integration.includes("? TARGETS"));
-  assert.doesNotMatch(integration, /\? \[\.\.\.TARGETS, ACCOUNT_NAV_TARGET\]/);
-  assert.ok(integration.includes("accountNavigationLens(navigationTarget, target)"));
-  assert.ok(integration.includes("surfaceHost.offsetWidth"));
-  assert.ok(integration.includes("surfaceHost.offsetHeight"));
-  assert.ok(integration.includes("surfaceHost.clientLeft"));
-  assert.ok(integration.includes("surfaceHost.clientTop"));
-  assert.ok(integration.includes("accountModal?.addEventListener('transitionend'"));
-  assert.ok(integration.includes("nav?.addEventListener('scroll'"));
-  assert.ok(integration.includes('<GlassLens control="tabs" value={navigation.activeIndex} />'));
-  assert.ok(integration.includes("kind: 'account-navigation-lens'"));
-  assert.ok(integration.includes('refraction: 1.32'));
-  assert.doesNotMatch(integration, /selector: '\.account-tab\[aria-selected/);
-  assert.ok(integration.includes("watch(document.getElementById('dashboard-account-details')"));
-  assert.ok(integration.includes("new ResizeObserver(scheduleRender)"));
-  assert.ok(integration.includes("watch(document.getElementById('dashboard-account')"));
-  assert.ok(integration.includes("watch(document.querySelector('.dashboard-widgets')"));
-  assert.ok(integration.includes('window.visualViewport'));
-  assert.ok(integration.includes("attributeFilter: ['class', 'data-open']"));
-  for (const innerPanel of ['#account-panel-details .account-detail-card', '#account-panel-connections .jupiter-connection', '#account-panel-customization .customization-group']) {
-    assert.equal(integration.includes(innerPanel), false, innerPanel + ' must not receive a separate glass surface');
-  }
-  assert.ok(glassCss.includes('.account-modal-sidebar,') && glassCss.includes('.account-modal-nav {'));
-  assert.ok(glassCss.includes('border-radius: 0 !important'));
-  assert.ok(glassCss.includes('.account-detail-card,') && glassCss.includes('.jupiter-connection,') && glassCss.includes('.customization-group {'));
-  assert.ok(glassCss.includes('border: 0 !important'));
-  assert.ok(integration.includes('zIndex: -1'));
-  assert.ok(integration.includes('prefers-reduced-transparency'));
-  for (const target of [
-    '#dashboard-topbar',
-    '.dashboard-card',
-    '#dashboard-account-trigger',
-    '#dashboard-account-details',
-    '.account-modal',
-  ]) assert.ok(integration.includes(target), target + ' glass target');
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
-  assert.ok(!server.includes('liquid-glass-ui.js?v='));
+
+  // The legacy renderer remains for alternate themes, but is not layered over Liquid Glass.
+  assert.ok(integration.includes("theme !== 'liquid-glass'"));
+  assert.ok(integration.includes("dataset.hsoTheme === 'liquid-glass'"));
+  assert.doesNotMatch(integration, /const TARGETS = \\[/);
+  assert.ok(integration.includes('ACCOUNT_NAV_TARGET'));
+  assert.ok(system.includes("import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js'"));
+  assert.ok(system.includes('new Surface('));
+  assert.ok(system.includes('data-hso-lg-kind'));
+  assert.ok(system.includes('aria-selected'));
+  assert.ok(system.includes('createSpring('));
+  assert.ok(system.includes('setDelta('));
+  assert.ok(system.includes('prefers-reduced-transparency'));
+  assert.ok(system.includes('visualViewport'));
+  assert.ok(system.includes('pagehide'));
+  assert.ok(system.includes('data-hso-wallpaper'));
+  assert.ok(system.includes('.hso-select-menu'));
+  assert.ok(system.includes('MutationObserver'));
+  assert.ok(system.includes('ResizeObserver'));
+  assert.ok(css.includes('--lg-accent:'));
+  assert.ok(css.includes('--lg-tint:'));
+  assert.ok(css.includes('.lg-surface__glass--fallback'));
+  assert.ok(css.includes('.hso-select-menu'));
+  assert.ok(css.includes('prefers-reduced-transparency: reduce'));
+  assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"]'));
+  assert.ok(css.includes('.account-tab[aria-selected="true"]'));
+  assert.ok(css.includes('transform: translate3d(0, 0, 0)'));
+  assert.doesNotMatch(css, /backdrop-filter:\\s*blur\\(34px\\)/);
+  assert.match(componentLibrary, /export \\{[\\s\\S]*Surface \\}/);
+  assert.ok(server.includes('liquid-glass-system.css?v=docs-engine-whole-language-20261227'));
+  assert.ok(server.includes('liquid-glass-system.js?v=docs-engine-whole-language-20261227'));
   assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-single-shell-nav-lens-20261227'));
-  assert.ok(server.includes('backgrounds.bundle.css?v=liquid-glass-unified-account-shell-20261227'));
-  assert.ok(glassCss.includes('background: transparent !important'));
-  assert.ok(glassCss.includes('border-color: transparent !important'));
-  assert.ok(glassCss.includes('.account-tab:hover:not([aria-selected="true"])'));
-  assert.ok(glassCss.includes('#dashboard-account-trigger::before'));
-  const glassRendererReset = glassCss.slice(
-    glassCss.indexOf('@media (prefers-reduced-transparency: no-preference)'),
-    glassCss.indexOf('/* The sidebar is part')
-  );
-  assert.doesNotMatch(glassRendererReset, /#dashboard-account-details/);
-  assert.ok(glassCss.includes('body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details,'));
-  assert.ok(glassCss.includes('z-index: -1 !important'));
-  assert.ok(glass.includes('Math.min(window.devicePixelRatio || 1, 2)'));
-  assert.ok(glassCss.includes('prefers-reduced-transparency: no-preference'));
-  assert.ok(glassCss.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
+  assert.ok(!server.includes('liquid-glass-ui.js?v='));
+  assert.ok(designDoc.includes('Documentation-aligned renderer'));
+  assert.ok(designDoc.includes('reduced-transparency'));
   for (const breakpoint of ['900px', '680px', '480px', '360px']) {
     assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
   }
   assert.ok(responsive.includes('100svh'));
   assert.ok(responsive.includes('env(safe-area-inset-left)'));
 });
-
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {
   const spring = createSpring(0, () => {});
   spring.stop();

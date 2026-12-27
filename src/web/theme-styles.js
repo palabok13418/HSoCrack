@@ -78,27 +78,7 @@ body.dashboard-page[data-hso-theme] input:focus-visible,body.dashboard-page[data
  outline:3px solid var(--hso-theme-accent-strong);outline-offset:3px
 }
 
-/* 01 / Liquid Glass — functional controls float above an opaque content layer. */
-body.dashboard-page[data-hso-theme="liquid-glass"]{
- --hso-theme-text:#f5f7fc;--hso-theme-muted:#b6c1d2;--hso-theme-surface:linear-gradient(145deg,rgba(48,61,82,.68),rgba(14,24,42,.76));
- --hso-theme-elevated:rgba(13,23,40,.96);--hso-theme-border:rgba(230,240,255,.2);--hso-theme-accent:#a9caff;
- --hso-theme-accent-strong:#d7e7ff;--hso-theme-on-accent:#10213b;--hso-theme-radius:25px;--hso-theme-control-radius:14px;
- --hso-theme-control-bg:rgba(255,255,255,.075);--hso-theme-control-text:#f5f7fc;--hso-theme-glass:blur(28px) saturate(180%)
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details{
- border-color:rgba(240,246,255,.28);background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.045) 45%,rgba(10,20,38,.46));
- box-shadow:0 18px 52px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.3)
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,body.dashboard-page[data-hso-theme="liquid-glass"] .jupiter-connection{background:rgba(13,23,40,.96)}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab{border-color:rgba(227,238,255,.14);background:rgba(255,255,255,.055);color:#e6edf8}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
- border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.18);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.18)
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger{
- border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.12);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%)
-}
+/* Liquid Glass visuals and material tokens live in assets/web/liquid-glass-system.css. */
 
 /* 02 / Material 3 — tonal elevation, expressive shapes, and one clear primary action. */
 body.dashboard-page[data-hso-theme="material-3"]{

@@ -1,0 +1,223 @@
+/* HSoCrack / Liquid Glass: official SVG displacement surfaces, no stacked faux-glass layers. */
+body.dashboard-page[data-hso-theme="liquid-glass"] {
+  --lg-accent: #a9caff;
+  --lg-on: #d8eaff;
+  --lg-surface: rgba(29, 45, 68, .56);
+  --lg-track: rgba(205, 224, 249, .2);
+  --lg-track-off: rgba(8, 17, 31, .52);
+  --lg-text: #f5f8ff;
+  --lg-text-muted: #b9c7dc;
+  --lg-on-glass: #f7faff;
+  --lg-tint: rgba(194, 219, 250, .105);
+  --lg-tint-strong: rgba(215, 232, 255, .19);
+  --lg-indicator: rgba(218, 237, 255, .16);
+  --lg-shadow-1: 0 2px 8px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .2);
+  --lg-shadow-2: 0 18px 48px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .16);
+  --lg-radius-sm: 10px;
+  --lg-radius: 16px;
+  --lg-radius-lg: 22px;
+  --lg-radius-xl: 30px;
+  --lg-fallback: blur(15px) saturate(1.55) brightness(1.06);
+  --lg-focus: #c5e3ff;
+  --hso-lg-ink: #f7faff;
+  --hso-lg-muted: rgba(229, 239, 255, .7);
+  --hso-lg-panel-fill: rgba(20, 34, 54, .42);
+  --hso-lg-control-fill: rgba(219, 235, 255, .055);
+  color: var(--lg-text);
+}
+.hso-lg-host { position: relative; isolation: isolate; --lg-tint: var(--hso-lg-control-fill); --lg-shadow-2: var(--lg-shadow-1); }
+.hso-lg-host[data-hso-lg-kind="chrome"],
+.hso-lg-host[data-hso-lg-kind="panel"],
+.hso-lg-host[data-hso-lg-kind="popover"],
+.hso-lg-host[data-hso-lg-kind="modal"] {
+  --lg-tint: rgba(206, 226, 252, .105);
+  --lg-shadow-2: 0 22px 62px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
+}
+.hso-lg-host[data-hso-lg-kind="inner"] { --lg-tint: rgba(206, 226, 252, .065); }
+.hso-lg-host[data-hso-lg-kind="navigation"] {
+  --lg-tint: rgba(218, 235, 255, .17);
+  --lg-shadow-2: 0 7px 20px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+.lg-surface {
+  position: absolute;
+  inset: calc(var(--lg-edge-t, 0px) - var(--lg-bleed, 16px)) calc(var(--lg-edge-r, 0px) - var(--lg-bleed, 16px)) calc(var(--lg-edge-b, 0px) - var(--lg-bleed, 16px)) calc(var(--lg-edge-l, 0px) - var(--lg-bleed, 16px));
+  z-index: -1; overflow: visible; pointer-events: none;
+}
+.lg-surface__glass {
+  position: absolute;
+  inset: calc(-1 * var(--lg-edge-t, 0px)) calc(-1 * var(--lg-edge-r, 0px)) calc(-1 * var(--lg-edge-b, 0px)) calc(-1 * var(--lg-edge-l, 0px));
+  overflow: hidden; border-radius: inherit;
+}
+.lg-surface__glass--fallback {
+  inset: auto; left: calc(-1 * var(--lg-edge-l, 0px)); top: calc(-1 * var(--lg-edge-t, 0px));
+  overflow: visible; backdrop-filter: var(--lg-fallback); -webkit-backdrop-filter: var(--lg-fallback);
+}
+.lg-surface__copy { position: absolute; left: 0; top: 0; display: block; max-width: none; max-height: none; margin: 0; }
+.lg-surface__shadow, .lg-surface__tint {
+  position: absolute; left: calc(-1 * var(--lg-edge-l, 0px)); top: calc(-1 * var(--lg-edge-t, 0px));
+  border-radius: inherit; pointer-events: none;
+}
+.lg-surface__shadow { box-shadow: var(--lg-shadow-2); }
+.lg-surface__tint { background: var(--lg-tint); }
+
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+  color: var(--hso-lg-ink); border: 1px solid rgba(226, 239, 255, .075);
+  background: var(--hso-lg-panel-fill); backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, .22);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar {
+  border-radius: 28px; background: rgba(24, 39, 61, .34);
+  box-shadow: 0 14px 42px rgba(0, 0, 0, .22);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card {
+  border-radius: 26px; background: rgba(20, 35, 56, .38); box-shadow: 0 18px 48px rgba(0, 0, 0, .2);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal {
+  border-radius: 30px; background: rgba(20, 34, 54, .46); box-shadow: 0 30px 86px rgba(0, 0, 0, .35);
+  filter: none !important; transform: translate3d(0, 20px, 0);
+  transition: opacity .3s ease, transform .42s cubic-bezier(.2, .82, .2, 1);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-overlay.is-open .account-modal { transform: translate3d(0, 0, 0); }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-overlay.is-closing .account-modal { transform: translate3d(0, 12px, 0); }
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details {
+  border-radius: 25px; background: rgba(23, 39, 61, .58); box-shadow: 0 20px 56px rgba(0, 0, 0, .32);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card {
+  border-radius: 19px; background: rgba(28, 45, 68, .24); box-shadow: 0 10px 28px rgba(0, 0, 0, .14);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal { background: rgba(21, 36, 57, .58); }
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+  background: rgba(25, 42, 65, .66); border-color: rgba(226, 239, 255, .12);
+  color: var(--lg-text); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .32);
+}
+
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar::after,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details::after,
+body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger::after {
+  content: none !important; display: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav {
+  position: relative; isolation: isolate; overflow: visible; background: transparent; border: 0;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:hover,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] {
+  position: relative; z-index: 1; border: 1px solid transparent; background: transparent !important;
+  box-shadow: none !important; color: rgba(228, 239, 255, .72); transition: color .2s ease, opacity .2s ease;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:hover { color: #fff; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] { color: #fff; font-weight: 720; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab::before { content: none !important; display: none !important; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab img { opacity: .78; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] img { opacity: 1; filter: none; transform: none; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 3px; }
+
+body.dashboard-page[data-hso-theme="liquid-glass"] button:not(.account-tab),
+body.dashboard-page[data-hso-theme="liquid-glass"] .grades-upload-label,
+body.dashboard-page[data-hso-theme="liquid-glass"] a.dashboard-grade-open,
+body.dashboard-page[data-hso-theme="liquid-glass"] a.account-footer-button,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-theme-choice,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-wallpaper-button,
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-choice,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-control,
+body.dashboard-page[data-hso-theme="liquid-glass"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body.dashboard-page[data-hso-theme="liquid-glass"] select,
+body.dashboard-page[data-hso-theme="liquid-glass"] textarea {
+  border-color: rgba(220, 236, 255, .15); background: rgba(213, 232, 255, .045);
+  color: var(--lg-on-glass); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] button:not(.account-tab):hover,
+body.dashboard-page[data-hso-theme="liquid-glass"] .grades-upload-label:hover,
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-choice:hover,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-theme-choice:hover {
+  border-color: rgba(222, 239, 255, .32); background: rgba(219, 236, 255, .09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 8px 22px rgba(0, 0, 0, .13);
+  transform: translateY(-1px);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-trigger {
+  border: 1px solid rgba(225, 239, 255, .22); border-radius: 50%; padding: 3px;
+  overflow: visible; background: rgba(222, 237, 255, .08);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .24); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-avatar { position: relative; z-index: 1; border-radius: 50%; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-close { border-radius: 15px; background: rgba(220, 237, 255, .075); }
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-control:focus,
+body.dashboard-page[data-hso-theme="liquid-glass"] input:focus,
+body.dashboard-page[data-hso-theme="liquid-glass"] select:focus,
+body.dashboard-page[data-hso-theme="liquid-glass"] textarea:focus {
+  outline: 2px solid rgba(169, 202, 255, .68); outline-offset: 2px; border-color: rgba(210, 231, 255, .46);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card-title,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-title,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-section-heading,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-title,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-heading h1 {
+  color: #f5f8ff; text-shadow: 0 1px 18px rgba(0, 0, 0, .16);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card-kicker,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card-status,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-section-description,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-note,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-username,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-credit,
+body.dashboard-page[data-hso-theme="liquid-glass"] .customization-field {
+  color: var(--hso-lg-muted);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar { background: transparent; box-shadow: none; border-right-color: rgba(224, 238, 255, .1); }
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content { background: transparent; }
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"] .custom-dropdown-menu,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-popover-menu {
+  border-color: rgba(226, 239, 255, .16); color: var(--lg-text); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .custom-dropdown-menu,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-popover-menu {
+  background: rgba(25, 42, 65, .88); box-shadow: 0 20px 60px rgba(0, 0, 0, .34);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card {
+    background: #17253a !important; border-color: rgba(224, 238, 255, .2) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .24) !important;
+  }
+  .hso-lg-host > .lg-surface { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] *,
+  body.dashboard-page[data-hso-theme="liquid-glass"] *::before,
+  body.dashboard-page[data-hso-theme="liquid-glass"] *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+  .hso-lg-host > .lg-surface { transition: none !important; }
+}
+@media (max-width: 680px) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar { border-radius: 23px; }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal { border-radius: 24px; }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab { border-radius: 14px; }
+}
