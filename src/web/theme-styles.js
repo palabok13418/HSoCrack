@@ -1770,4 +1770,74 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-title img,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-panel[data-account-panel="details"] .account-detail-status img{filter:drop-shadow(0 2px 2px rgba(0,65,98,.25))}
 
+
+
+/* Cross-device layout pass: preserve theme visuals while preventing cramped and overflowing layouts. */
+body.dashboard-page{width:100%;min-width:0;min-height:100svh;overflow-x:clip}
+body.dashboard-page .dashboard-shell{width:100%;max-width:100%;min-width:0;margin-inline:auto;padding-left:max(env(safe-area-inset-left),clamp(10px,2.2vw,28px));padding-right:max(env(safe-area-inset-right),clamp(10px,2.2vw,28px))}
+body.dashboard-page .dashboard-main,body.dashboard-page .dashboard-widgets,body.dashboard-page .dashboard-card,body.dashboard-page .account-modal,body.dashboard-page .account-modal-body,body.dashboard-page .account-modal-sidebar,body.dashboard-page .account-modal-content,body.dashboard-page .account-panel{min-width:0;max-width:100%}
+body.dashboard-page .dashboard-main{margin-inline:auto}
+body.dashboard-page .dashboard-card{overflow-wrap:anywhere}
+body.dashboard-page :is(img,svg,video,canvas){max-width:100%}
+body.dashboard-page :is(input,select,textarea,button){max-width:100%}
+body.dashboard-page .account-modal-content{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.dashboard-page .account-overlay{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+@media(max-width:900px){
+ body.dashboard-page .dashboard-main{width:100%;padding-inline:0}
+ body.dashboard-page .dashboard-topbar{gap:12px;min-width:0}
+ body.dashboard-page .dashboard-heading h1{max-width:100%;overflow-wrap:anywhere}
+ body.dashboard-page .account-modal{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+ body.dashboard-page .account-modal-body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0}
+ body.dashboard-page .account-modal-sidebar{min-width:0;max-width:100%}
+ body.dashboard-page .account-modal-nav{display:flex;flex-direction:row;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ body.dashboard-page .account-modal-nav::-webkit-scrollbar{display:none}
+ body.dashboard-page .account-modal-nav .account-tab{flex:0 0 auto;min-width:max-content}
+}
+@media(max-width:680px){
+ body.dashboard-page .dashboard-shell{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ body.dashboard-page .dashboard-topbar{width:100%;min-height:58px;height:auto;flex-basis:auto;gap:8px;padding-inline:10px}
+ body.dashboard-page .dashboard-brand{min-width:0;max-width:calc(100% - 54px);gap:8px}
+ body.dashboard-page .dashboard-brand-logo{width:auto;max-width:min(190px,calc(100vw - 142px));height:auto;max-height:24px;object-fit:contain}
+ body.dashboard-page .dashboard-account,body.dashboard-page .dashboard-account-trigger{width:44px;height:44px;flex:0 0 44px}
+ body.dashboard-page .dashboard-main{padding-top:clamp(18px,3.5vh,30px)}
+ body.dashboard-page .dashboard-widgets{gap:12px}
+ body.dashboard-page .dashboard-card{padding:clamp(13px,3.5vw,20px);border-radius:20px}
+ body.dashboard-page .account-overlay{align-items:stretch;overflow-y:auto;place-items:stretch}
+ body.dashboard-page .account-modal{width:100%;height:100%;max-height:100%;min-height:0;margin:auto 0;padding:clamp(12px,3vw,18px);border-radius:20px;display:flex;flex-direction:column}
+ body.dashboard-page .account-modal-body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;min-height:0;overflow:hidden}
+ body.dashboard-page .account-modal-sidebar{min-width:0;padding:12px 4px 10px}
+ body.dashboard-page .account-modal-nav{gap:6px!important;padding:0 0 3px!important;transform:none!important}
+ body.dashboard-page .account-modal-nav .account-tab{min-height:46px!important;height:auto;min-width:max-content;padding:8px 12px!important;font-size:12px}
+ body.dashboard-page .account-modal-content{min-height:0;overflow-x:hidden;overflow-y:auto;padding:10px 2px 4px;-webkit-overflow-scrolling:touch}
+ body.dashboard-page .account-panel{width:100%;min-width:0}
+ body.dashboard-page .customization-controls,body.dashboard-page .customization-theme-grid{grid-template-columns:minmax(0,1fr)}
+ body.dashboard-page .customization-theme-choice{grid-template-columns:76px minmax(0,1fr)}
+ body.dashboard-page :is(input,select,textarea){font-size:16px}
+}
+@media(max-width:480px){
+ body.dashboard-page .dashboard-topbar{min-height:54px;padding-inline:8px}
+ body.dashboard-page .dashboard-brand-logo{max-width:calc(100vw - 132px);max-height:22px}
+ body.dashboard-page .dashboard-heading h1{font-size:clamp(28px,8vw,40px);line-height:1.08}
+ body.dashboard-page .dashboard-card-title{font-size:clamp(17px,5vw,21px)}
+ body.dashboard-page .account-modal-title{max-width:calc(100% - 50px);font-size:18px}
+ body.dashboard-page .account-modal-close{top:10px;right:10px}
+ body.dashboard-page .account-modal-nav .account-tab{padding-inline:10px!important;font-size:11px}
+ body.dashboard-page .account-detail-card,body.dashboard-page .jupiter-connection,body.dashboard-page .customization-group{min-width:0;max-width:100%}
+ body.dashboard-page .account-footer-button,body.dashboard-page .grades-button,body.dashboard-page .customization-reset{max-width:100%;white-space:normal}
+}
+@media(max-width:360px){
+ body.dashboard-page .dashboard-shell{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+ body.dashboard-page .dashboard-brand-logo{max-width:calc(100vw - 118px)}
+ body.dashboard-page .account-modal-nav .account-tab{padding-inline:8px!important;font-size:10px}
+ body.dashboard-page .account-modal-sidebar{padding-inline:0}
+}
+@media(max-height:560px) and (orientation:landscape){
+ body.dashboard-page .account-overlay{padding:6px}
+ body.dashboard-page .account-modal{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);overflow:hidden}
+ body.dashboard-page .account-modal-body{min-height:0}
+ body.dashboard-page .account-modal-content{min-height:0;overflow-y:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ body.dashboard-page .account-modal-content{scroll-behavior:auto}
+}
 `;

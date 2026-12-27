@@ -133,8 +133,9 @@ void main() {
   float size = dot(vec2(textureSize(uSource, int(uLod))), uAxis);
   float at = dot(vPos, uAxis) * size - 0.5;
   float first = floor(at);
-  float ease = -0.5 / (uSigma * uSigma);
-  int reach = int(ceil(uSigma * 1.6));
+  float sigma = max(uSigma, 0.3);
+  float ease = -0.5 / (sigma * sigma);
+  int reach = int(ceil(sigma * 1.6));
   float off = first - at - float(reach * 2);
   float a = exp(ease * off * off);
   float rise = exp(ease * (2.0 * off + 1.0));
@@ -997,7 +998,8 @@ const keepFrame = (node, stage) => {
     Object.assign(film, { known: true, lasting: isLasting(node) });
   } catch {
     film.lasting = true;
-  }  if (film.lasting) [film.kept, film.fresh].forEach(({ canvas }) => resizeCanvas(canvas, 1, 1));
+  }
+  if (film.lasting) [film.kept, film.fresh].forEach(({ canvas }) => resizeCanvas(canvas, 1, 1));
 };
 
 const lastFrame = node => {
@@ -1996,7 +1998,8 @@ const readPage = (page, areas, glasses) => {
     const past = reaches.get(node);
     const known = past && isSameBox(past.home, home) ? past.span : null;
     const outer = span;
-    const before = hits;    if (restless) {
+    const before = hits;
+    if (restless) {
       run();
       return;
     }
@@ -2995,7 +2998,8 @@ const createStage = () => {
     const top = Math.max(0, Math.floor((stale.y - y) * toY));
     const wide = Math.min(w, Math.ceil((stale.x + stale.w - x) * toX)) - left;
     const tall = Math.min(h, Math.ceil((stale.y + stale.h - y) * toY)) - top;
-    if (wide < 1 || tall < 1 || wide * tall > w * h * 0.8) return null;    const near = { x: x + left / toX, y: y + top / toY, w: wide / toX, h: tall / toY };
+    if (wide < 1 || tall < 1 || wide * tall > w * h * 0.8) return null;
+    const near = { x: x + left / toX, y: y + top / toY, w: wide / toX, h: tall / toY };
     return { at: { x: left, y: top }, wide, tall, near };
   };
 
@@ -3722,10 +3726,36 @@ const notice = (page, nodes, { hover = false, light = false } = {}) => {
 
 const motionsOf = ({ root }) => root.getAnimations?.({ subtree: true }) || [];
 
+const GEOMETRY_MOTION_PROPERTIES = new Set([
+  'transform', 'translate', 'rotate', 'scale',
+  'top', 'right', 'bottom', 'left', 'inset',
+  'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight',
+  'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+  'padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+  'gap', 'rowGap', 'columnGap', 'gridTemplateColumns', 'gridTemplateRows',
+  'flexBasis', 'fontSize', 'letterSpacing', 'lineHeight',
+  'offsetPath', 'offsetDistance', 'offsetRotate', 'offsetAnchor'
+]);
+
+const hasGeometryMotion = effect => {
+  try {
+    return (effect?.getKeyframes?.() || []).some(frame =>
+      Object.keys(frame).some(property =>
+        GEOMETRY_MOTION_PROPERTIES.has(property) ||
+        /^(?:inset|margin|padding|gridTemplate|flexBasis|fontSize|letterSpacing|lineHeight|offset)/.test(property)
+      )
+    );
+  } catch {
+    return true;
+  }
+};
+
 const animated = page =>
   motionsOf(page).flatMap(({ playState, effect, timeline }) => {
     const target = effect instanceof KeyframeEffect ? effect.target : null;
-    return playState === 'running' && target && timeline === document.timeline ? [target] : [];
+    return playState === 'running' && target && timeline === document.timeline && hasGeometryMotion(effect)
+      ? [target]
+      : [];
   });
 
 const openPage = root => {
@@ -3994,7 +4024,8 @@ const placePieces = (sheet, host, shift, dt) => {
   const back = inverse(host.m);
   let busy = false;
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-  sheet.bodies = [];  for (const piece of sheet.pieces) {
+  sheet.bodies = [];
+  for (const piece of sheet.pieces) {
     const frame = piece.host === sheet.host ? host : frameOf(piece.host);
     const { w, h } = frame;
     const extra = sheet.bodies.length === MAX_PIECES;
@@ -4578,7 +4609,7 @@ const update = (stage, now) => {
   let busy = false;
   if (engine.steady) tunePace(now, now - engine.time);
   engine.time = now;
-  engine.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  engine.dpr = Math.min(window.devicePixelRatio || 1, 3);
   engine.turns.clear();
   engine.resting = performance.now() < engine.due;
   engine.spent = 0;
@@ -4704,30 +4735,86 @@ const watchDrift = () => {
       face => typeof face === 'number' || face.status === 'loaded'
     );
   let known = [stateOf().length, window.devicePixelRatio].join();
-  const beat = setInterval(() => {
+  let frame = 0;
+  let beat = 0;
+  let stopped = false;
+
+  const inspect = () => {
+    frame = 0;
+    if (stopped) return;
     const state = [stateOf().length, window.devicePixelRatio].join();
     if (state !== known) renewAll(true);
     known = state;
-    if (engine.frame || document.hidden) return;
     let due = false;
-    for (const page of engine.pages.values()) {
-      const shown = [...page.sheets].filter(sheet => sheet.visible);
-      if (shown.some(sheet => sheet.body)) {
-        page.moving = true;
-        const movers = animated(page);
-        forget(page, movers);
-        due ||= page.doubt || movers.some(node => matters(page, node));
-      }
-      for (const sheet of shown) {
-        const { left, top, width, height } = sheet.host.getBoundingClientRect();
-        const place = [left, top, width, height].join();
-        due ||= place !== sheet.place;
-        sheet.place = place;
+    let moving = false;
+
+    if (!document.hidden) {
+      for (const page of engine.pages.values()) {
+        const shown = [...page.sheets].filter(sheet => sheet.visible);
+        if (shown.some(sheet => sheet.body)) {
+          page.moving = true;
+          const movers = animated(page).filter(node => matters(page, node));
+          if (movers.length) {
+            moving = true;
+            forget(page, movers);
+            due = true;
+          }
+          due ||= page.doubt;
+        }
+        for (const sheet of shown) {
+          const { left, top, width, height } = sheet.host.getBoundingClientRect();
+          const place = [left, top, width, height].join();
+          if (place !== sheet.place) {
+            due = true;
+            moving = true;
+          }
+          sheet.place = place;
+        }
       }
     }
+
     if (due) wake();
-  }, 240);
-  return () => clearInterval(beat);
+    if (beat) {
+      clearTimeout(beat);
+      beat = 0;
+    }
+    if (moving && !document.hidden) {
+      if (!frame) frame = requestAnimationFrame(inspect);
+    } else {
+      beat = setTimeout(inspect, 240);
+    }
+  };
+
+  const schedule = () => {
+    if (stopped) return;
+    if (beat) {
+      clearTimeout(beat);
+      beat = 0;
+    }
+    if (!frame) frame = requestAnimationFrame(inspect);
+  };
+  const viewport = window.visualViewport;
+  const events = [
+    [window, 'scroll', schedule, true],
+    [window, 'resize', schedule, false],
+    [document, 'transitionrun', schedule, true],
+    [document, 'transitionend', schedule, true],
+    [document, 'animationstart', schedule, true],
+    [document, 'animationend', schedule, true],
+    [document, 'visibilitychange', schedule, false],
+    ...(viewport ? [[viewport, 'scroll', schedule, false], [viewport, 'resize', schedule, false]] : [])
+  ];
+  events.forEach(([target, name, run, capture]) =>
+    target.addEventListener(name, run, { capture, passive: true })
+  );
+  inspect();
+
+  return () => {
+    stopped = true;
+    if (frame) cancelAnimationFrame(frame);
+    if (beat) clearTimeout(beat);
+    events.forEach(([target, name, run, capture]) => target.removeEventListener(name, run, capture));
+  };
 };
 
 const start = () => {
@@ -4993,7 +5080,8 @@ const holdPointer = (event, move, drop, quiet = false) => {
     }
     if (next.type.startsWith('pointer') && next.pointerId !== pointerId) return;
     release();
-    drop(next.type !== 'pointerup', next.timeStamp / 1000);  };
+    drop(next.type !== 'pointerup', next.timeStamp / 1000);
+  };
   const release = () => {
     window.removeEventListener('pointermove', onMove);
     ends.forEach(name => window.removeEventListener(name, onEnd));
@@ -5992,7 +6080,8 @@ const GlassCanvas = ({ hostRef, pieces, look, backdrop, shape, showFps }) => {
     image.onerror = () => finish(null);
     image.src = shape;
     const sizes = new ResizeObserver(trace);
-    sizes.observe(host);    return () => {
+    sizes.observe(host);
+    return () => {
       image.onload = null;
       image.onerror = null;
       sizes.disconnect();

@@ -294,6 +294,12 @@ function start() {
     attributes: true,
     attributeFilter: ['hidden', 'class'],
   });
+  watch(document.querySelector('.dashboard-widgets'), {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'class', 'aria-hidden'],
+  });
   watch(document.getElementById('dashboard-account-details'), {
     attributes: true,
     attributeFilter: ['class', 'aria-hidden'],
@@ -304,6 +310,9 @@ function start() {
     attributeFilter: ['hidden', 'aria-selected'],
   });
   window.addEventListener('resize', scheduleRender, { passive: true });
+  const viewport = window.visualViewport;
+  viewport?.addEventListener('resize', scheduleRender, { passive: true });
+  viewport?.addEventListener('scroll', scheduleRender, { passive: true });
   const nav = document.querySelector('.account-modal-nav');
   if (nav && typeof ResizeObserver !== 'undefined') {
     const navGeometryObserver = new ResizeObserver(scheduleRender);
@@ -324,6 +333,8 @@ function start() {
     reducedTransparency.removeEventListener?.('change', scheduleRender);
     reducedTransparency.removeListener?.(scheduleRender);
     window.removeEventListener('resize', scheduleRender);
+    viewport?.removeEventListener('resize', scheduleRender);
+    viewport?.removeEventListener('scroll', scheduleRender);
     if (raf) window.cancelAnimationFrame(raf);
     reactRoot?.unmount();
     reactRoot = null;

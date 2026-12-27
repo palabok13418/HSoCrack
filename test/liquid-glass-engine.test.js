@@ -50,9 +50,14 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   const manager = read('src/web/backgrounds/manager.jsx');
   const server = read('src/web/server.js');
   const account = read('assets/web/account.js');
+  const responsive = read('src/web/theme-styles.js');
 
   assert.ok(glass.includes('const QUAD = `#version 300 es'));
   assert.ok(glass.includes('const GLASS = `#version 300 es'));
+  assert.match(glass, /float sigma = max\(uSigma, 0\.3\)/);
+  assert.match(glass, /const GEOMETRY_MOTION_PROPERTIES = new Set/);
+  assert.match(glass, /requestAnimationFrame\(inspect\)/);
+  assert.match(glass, /window\.visualViewport/);
   assert.ok(glass.includes('uniform sampler2D uPlate'));
   assert.ok(glass.includes('export const GlassGroup'));
   assert.ok(glass.includes('export const GlassLens'));
@@ -87,6 +92,8 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(integration.includes("watch(document.getElementById('dashboard-account-details')"));
   assert.ok(integration.includes("new ResizeObserver(scheduleRender)"));
   assert.ok(integration.includes("watch(document.getElementById('dashboard-account')"));
+  assert.ok(integration.includes("watch(document.querySelector('.dashboard-widgets')"));
+  assert.ok(integration.includes('window.visualViewport'));
   assert.ok(integration.includes("attributeFilter: ['class', 'data-open']"));
   for (const innerPanel of ['#account-panel-details .account-detail-card', '#account-panel-connections .jupiter-connection', '#account-panel-customization .customization-group']) {
     assert.equal(integration.includes(innerPanel), false, innerPanel + ' must not receive a separate glass surface');
@@ -121,6 +128,11 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(glass.includes('Math.min(window.devicePixelRatio || 1, 2)'));
   assert.ok(glassCss.includes('prefers-reduced-transparency: no-preference'));
   assert.ok(glassCss.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
+  for (const breakpoint of ['900px', '680px', '480px', '360px']) {
+    assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
+  }
+  assert.ok(responsive.includes('100svh'));
+  assert.ok(responsive.includes('env(safe-area-inset-left)'));
 });
 
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {
