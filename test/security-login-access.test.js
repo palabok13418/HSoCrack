@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createPasswordCredential } from '../src/web/security-auth.js';
+import { createWebServer, WebStore } from '../src/web/server.js';
+
+const ROLE_ID = '1585749786731225138';
+const ROLELESS_ID = '123456789012345678';
+const ROLE_MEMBER_ID = '223456789012345678';
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+test('password sign-in rechecks the configured Discord role for non-original members', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-password-access-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const password = 'HSoCrack password login test 2026!';
+  const passwordCredential = await createPasswordCredential(password);
+  store.saveUser({
+    discordId: ROLELESS_ID,
+    username: 'roleless-member',
+    passwordCredential,
+  });
+  store.saveUser({
+    discordId: ROLE_MEMBER_ID,
+    username: 'role-approved-member',
+    passwordCredential,
+  });
+
+  const server = createWebServer({
+    store,
+    env: {
+      DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-secret',
+      DISCORD_GUILD_ID: '12345678901234567',
+      DISCORD_TOKEN: 'test-bot-token',
+      WEB_ACCESS_ROLE_ID: ROLE_ID,
+      WEB_ALLOWED_DISCORD_USER_IDS: '987654321098765432',
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+      WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+    },
+    fetchImpl: async (url) => {
+      const id = String(url).split('/').pop();
+      return jsonResponse({
+        user: { id },
+        roles: id === ROLE_MEMBER_ID ? [ROLE_ID] : [],
+        pending: false,
+      });
+    },
+    logger: { info() {}, warn() {}, error() {} },
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const headers = {
+    Origin: 'https://palabok13418.github.io',
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  try {
+    const denied = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'roleless-member', password }),
+    });
+    assert.equal(denied.status, 401);
+    assert.equal((await denied.json()).error, 'INVALID_CREDENTIALS');
+
+    const allowed = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'role-approved-member', password }),
+    });
+    assert.equal(allowed.status, 200);
+    const session = await allowed.json();
+    assert.equal(session.ok, true);
+    assert.ok(session.sessionToken);
+    assert.match(session.redirect, /dashboard\.html$/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

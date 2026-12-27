@@ -90,6 +90,17 @@
 
     const payload = await response.json();
     const user = payload.user || {};
+    const qrGenerator = Boolean(user.moneyJarQrGenerator);
+    if (qrGenerator) {
+      document.body.dataset.hsoQrGenerator = 'true';
+      document.querySelector('[data-account-tab="connections"]')?.remove();
+      document.getElementById('account-panel-connections')?.remove();
+      const gradeCard = document.getElementById('dashboard-grades');
+      if (gradeCard) gradeCard.hidden = true;
+    }
+    window.dispatchEvent(new CustomEvent('hso:session-role', {
+      detail: { moneyJarQrGenerator: qrGenerator },
+    }));
     const displayName = String(user.globalName || user.username || 'Member');
     const username = String(user.username || '');
     setText('dashboard-account-name', displayName);
@@ -140,7 +151,7 @@
     const greeting = document.getElementById('dashboard-greeting');
     if (greeting) greeting.dataset.name = String(payload.approvedName || user.globalName || user.username || 'Member');
 
-    const connected = Boolean(payload.jupiterStatus?.connected);
+    const connected = !qrGenerator && Boolean(payload.jupiterStatus?.connected);
     const grades = document.getElementById('dashboard-grades');
     if (grades) grades.hidden = !connected;
     window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));

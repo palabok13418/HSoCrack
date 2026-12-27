@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -9,6 +9,21 @@ import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
+import {
+  createPasswordCredential,
+  verifyPasswordCredential,
+  generateTotpSecret,
+  verifyTotpCode,
+  makeRecoveryCodes,
+  consumeRecoveryCode,
+  securitySummary,
+} from './security-auth.js';
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+} from '@simplewebauthn/server';
 import { HSO_THEME_REDESIGN_STYLES } from './theme-styles.js';
 import {
   buildDashboardGreeting,
@@ -264,6 +279,7 @@ function authConfiguration(env) {
   const usernames = allowedUsernames(env);
   const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
+  const moneyJarQrGeneratorUsername = normalizeUsername(env.MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME);
   const frontendOrigins = new Set(String(env.WEB_FRONTEND_ORIGINS || '')
     .split(',').map((value) => value.trim()).filter(Boolean).map((value) => {
       const parsed = new URL(value);
@@ -286,7 +302,7 @@ function authConfiguration(env) {
   }
   return {
     clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
-    cloudflareProxySecret, usernames, userIds, greetingNames, frontendOrigins, frontendUrl,
+    cloudflareProxySecret, usernames, userIds, greetingNames, moneyJarQrGeneratorUsername, frontendOrigins, frontendUrl,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
@@ -307,6 +323,8 @@ export class WebStore {
     this.encryptionKey = encryptionKey ? deriveWebStoreKey(encryptionKey) : null;
     this.postQuantumVault = postQuantumSeed ? new PostQuantumVault(postQuantumSeed) : null;
     this.state = { version: 1, users: {}, sessions: {}, securityBans: { ips: {}, devices: {} } };
+    this.authChallenges = new Map();
+    this.securityFeaturesReady = true;
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
     try { fs.chmodSync(path.dirname(this.filePath), 0o700); } catch { /* Host filesystem may not support POSIX modes. */ }
     let migrateStore = false;
@@ -424,6 +442,50 @@ export class WebStore {
     };
     this.save();
     return this.state.users[user.discordId];
+  }
+
+  async updateUser(discordId, updater) {
+    const id = String(discordId || '');
+    const existing = this.getUser(id) || { discordId: id };
+    const patch = await updater({ ...existing });
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('A user update must return an account patch.');
+    return this.saveUser({ ...patch, discordId: id });
+  }
+
+  getUserByLoginIdentifier(identifier) {
+    const value = String(identifier || '').trim().toLowerCase().replace(/^@/, '');
+    if (!value || value.length > 254) return null;
+    const matches = Object.values(this.state.users).filter((user) =>
+      String(user.username || '').toLowerCase() === value ||
+      (user.emailVerified && String(user.email || '').toLowerCase() === value)
+    );
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  async createAuthChallenge({ challengeId, challenge, discordId, purpose, context = {}, expiresAtMs }) {
+    const id = String(challengeId || '');
+    const accountId = String(discordId || '');
+    const value = String(challenge || '');
+    if (!/^[a-f0-9]{48}$/.test(id) || !/^\d{15,25}$/.test(accountId) ||
+        !/^[a-z_]{3,40}$/.test(String(purpose || '')) || value.length < 16 ||
+        !Number.isSafeInteger(Number(expiresAtMs)) || Number(expiresAtMs) <= Date.now() ||
+        Number(expiresAtMs) > Date.now() + 10 * 60_000) throw new Error('INVALID_AUTH_CHALLENGE');
+    this.authChallenges.set(id, {
+      challengeHash: digest(value), discordId: accountId, purpose: String(purpose),
+      context, expiresAtMs: Number(expiresAtMs),
+    });
+    for (const [key, item] of this.authChallenges) if (item.expiresAtMs <= Date.now()) this.authChallenges.delete(key);
+  }
+
+  async takeAuthChallenge(challengeId, purpose, now = Date.now()) {
+    const id = String(challengeId || '');
+    const item = this.authChallenges.get(id);
+    if (!item || item.purpose !== purpose || item.expiresAtMs <= now) {
+      this.authChallenges.delete(id);
+      return null;
+    }
+    this.authChallenges.delete(id);
+    return { ...item };
   }
 
   createSession(rawToken, discordId, now = Date.now()) {
@@ -638,7 +700,14 @@ export function page(user, canLogin = true, message = '') {
   const loginMarkup = canLogin
     ? '<a class="button discord-button" href="/auth/discord">' +
       '<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg" alt="" aria-hidden="true">' +
-      '<span>Log In with Discord</span></a>'
+      '<span>Log In with Discord</span></a>' +
+      '<form id="hso-login-form" class="hso-login-form">' +
+      '<label>Discord username or verified email<input id="hso-login-identifier" type="text" autocomplete="username" maxlength="254" required></label>' +
+      '<label>Password<input id="hso-login-password" type="password" autocomplete="current-password" maxlength="128" required></label>' +
+      '<button class="button hso-password-login" type="submit">Sign in with password</button>' +
+      '<button class="button hso-passkey-login" id="hso-passkey-login" type="button">Sign in with passkey</button>' +
+      '<div id="hso-login-totp" hidden><label>Authenticator or recovery code<input id="hso-login-totp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="24"></label><button class="button hso-password-login" id="hso-login-totp-submit" type="button">Verify</button></div>' +
+      '<p id="hso-login-status" class="login-status" role="status" aria-live="polite"></p></form>'
     : '<p class="login-unavailable" role="status">' +
       escapeHtml(statusMessage || 'Discord sign-in is temporarily unavailable. Please try again later.') +
       '</p>';
@@ -664,11 +733,27 @@ export function page(user, canLogin = true, message = '') {
     '.secondary{background:rgba(255,255,255,.12)}.secondary:hover{background:rgba(255,255,255,.2)}' +
     '.login-container{display:grid;justify-items:center;gap:16px;padding:24px}.login-status,.login-unavailable{max-width:min(520px,calc(100vw - 48px));margin:0;color:#d7d7df;text-align:center;font-size:13px;line-height:1.6}.login-unavailable{color:#b9b9c6}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
-    '</style></head><body><main>' + content + '</main></body></html>';
+    '.hso-login-form{width:min(360px,calc(100vw - 36px));display:grid;gap:10px;margin:0;padding:18px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(8,12,22,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.hso-login-form label,.hso-security-form label{display:grid;gap:6px;color:rgba(240,244,255,.8);font-size:11px;font-weight:650}.hso-login-form input,.hso-security-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-login-form button{width:100%;min-height:42px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}.hso-login-form button:disabled{opacity:.5}.hso-login-form .hso-password-login{background:#5865f2}.hso-login-form .hso-passkey-login{background:rgba(255,255,255,.1)}' +
+    '</style></head><body><main>' + content + '<script src="/assets/web/security.js?v=security-factors-20261227"></script></main></body></html>';
 }
 
 
 const ACCOUNT_CUSTOMIZATION_STYLES = String.raw`/* Account Center appearance customization */
+.hso-security-form{display:grid;gap:10px;margin:14px 0 0}
+.hso-security-form label,.hso-security-name-field{display:grid;gap:6px;color:rgba(235,243,255,.78);font-size:11px;font-weight:650}
+.hso-security-form input,.hso-security-name-field input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:1px solid rgba(231,242,255,.2);border-radius:10px;background:rgba(3,10,22,.42);color:#fff;font:500 13px inherit}
+.hso-security-form input:focus,.hso-security-name-field input:focus{outline:2px solid rgba(181,215,255,.62);outline-offset:2px}
+.hso-security-form button{justify-self:start}
+.hso-security-name-field{margin:13px 0}
+.hso-passkey-list{display:grid;gap:8px;margin:13px 0;padding:0;list-style:none}
+.hso-passkey-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 11px;border:1px solid rgba(231,242,255,.12);border-radius:11px;background:rgba(255,255,255,.035)}
+.hso-passkey-list li>span{display:grid;gap:3px;min-width:0}
+.hso-passkey-list strong{overflow:hidden;color:rgba(248,251,255,.92);font-size:12px;text-overflow:ellipsis}
+.hso-passkey-list small{color:rgba(224,236,252,.56);font-size:10px}
+.hso-totp-qr{display:block;width:min(220px,100%);height:auto;margin:14px auto;padding:8px;border-radius:13px;background:#fff}
+.hso-totp-secret{display:block;max-width:100%;margin:10px 0;padding:10px;border:1px solid rgba(231,242,255,.16);border-radius:9px;background:rgba(3,10,22,.45);color:#fff;overflow-wrap:anywhere;white-space:normal}
+#hso-totp-recovery pre{max-height:220px;overflow:auto;padding:12px;border-radius:10px;background:rgba(3,10,22,.56);color:#fff;font-size:12px;line-height:1.8;white-space:pre-wrap;user-select:all}
+`;
 body.dashboard-page{background-color:var(--hso-background-color,#0e1729);background-attachment:fixed;font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);transition:background-color .42s ease}
 body.dashboard-page.heatwave-fallback[data-hso-background="heatwave"]{background-color:var(--hso-background-color,#0b1220);}
 body.dashboard-page *{font-family:var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)!important}
@@ -821,6 +906,31 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
   const accountEmail = escapeHtml(user.email || '');
   const emailVerified = Boolean(user.emailVerified && user.email);
   const gradesVisible = Boolean(jupiterStatus?.connected);
+  const qrOnly = Boolean(user.moneyJarQrGenerator);
+  const securityState = securitySummary(user);
+  const passkeyRowsMarkup = '<ul id="hso-passkey-list" class="hso-passkey-list">' +
+    (securityState.passkeys.length ? securityState.passkeys.map((item) =>
+      '<li><span><strong>' + escapeHtml(item.name) + '</strong><small>' +
+      (item.deviceType === 'multiDevice' ? 'Synced passkey' : 'Device passkey') +
+      '</small></span><button type="button" class="grades-button" data-remove-passkey="' +
+      escapeHtml(item.id) + '">Remove</button></li>').join('') :
+      '<li class="account-detail-note">No passkeys registered yet.</li>') + '</ul>';
+  const connectionsTabMarkup = qrOnly ? '' :
+    '<button class="account-tab" type="button" id="account-tab-connections" data-account-tab="connections" role="tab" aria-selected="false" aria-controls="account-panel-connections" tabindex="-1"><img src="icons/link-linear.svg" alt=""><span>Connections</span></button>';
+  const connectionsPanelMarkup = qrOnly ? '' :
+    '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
+    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img id="jupiter-brand-icon" class="jupiter-brand-icon" src="/assets/web/jupiter-icon" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
+    '<p><a class="account-footer-button" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p>' +
+    '<p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p>' +
+    '<div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-disconnect" type="button" hidden>Disconnect Jupiter</button></div>' +
+    '<form class="jupiter-connection-form" id="jupiter-connection-form">' +
+    '<label>Jupiter username or student ID<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label>' +
+    '<label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label>' +
+    '<label>School name<input id="jupiter-school" name="school" type="text" maxlength="128" value="Edison High School" autocomplete="organization" required></label>' +
+    '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
+    '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
+    '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
+    '</section>';
   const appIconMarkup = appIconUrl
     ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
     : '<span aria-hidden="true">HS</span>';
@@ -913,7 +1023,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<button class="account-modal-close" id="account-overlay-close" type="button" aria-label="Close account center"><img src="icons/close-circle-linear.svg" alt=""></button>' +
     '<div class="account-modal-body"><aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center</h2><nav class="account-modal-nav" role="tablist" aria-label="Account settings sections">' +
     '<button class="account-tab" type="button" id="account-tab-details" data-account-tab="details" role="tab" aria-selected="true" aria-controls="account-panel-details"><img src="icons/user-circle-linear.svg" alt=""><span>Account Details</span></button>' +
-    '<button class="account-tab" type="button" id="account-tab-connections" data-account-tab="connections" role="tab" aria-selected="false" aria-controls="account-panel-connections" tabindex="-1"><img src="icons/link-linear.svg" alt=""><span>Connections</span></button>' +
+    connectionsTabMarkup +
     '<button class="account-tab" type="button" id="account-tab-customization" data-account-tab="customization" role="tab" aria-selected="false" aria-controls="account-panel-customization" tabindex="-1"><img src="icons/settings-linear.svg" alt=""><span>Customization</span></button>' +
     '</nav></aside><div class="account-modal-content">' +
     '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
@@ -923,23 +1033,14 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     (accountEmail ? '<p id="hso-account-email" class="account-detail-value">' + accountEmail + '</p>' + '<span id="hso-account-email-verified" class="account-detail-status"' + (emailVerified ? '' : ' hidden') + '><img src="icons/check-circle-linear.svg" alt="">' + (emailVerified ? 'Verified by Discord' : '') + '</span>' + '<p id="hso-account-email-note" class="account-detail-note">Email address associated with this account.</p>' : '<p id="hso-account-email" class="account-detail-value">No email available from Discord</p><span id="hso-account-email-verified" class="account-detail-status" hidden><img src="icons/check-circle-linear.svg" alt=""></span><p id="hso-account-email-note" class="account-detail-note">Discord did not return an email address for this account.</p>') +
     '</div>' +
     '<div class="account-security-grid">' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/lock-password-linear.svg" alt="">Password</h4><p class="account-detail-note">Password sign-in is not available yet. Discord remains your active sign-in method.</p><span class="account-feature-status">Not available yet</span></div>' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/key-linear.svg" alt="">Passkeys</h4><p class="account-detail-note">Add up to five passkeys to use your device&#39;s built-in security or a hardware key.</p><span class="account-feature-status">0 of 5 · Not available yet</span></div>' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Authenticator app verification is planned as an additional sign-in security option.</p><span class="account-feature-status">Not set up</span></div>' +
+    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/lock-password-linear.svg" alt="">Password</h4><p class="account-detail-note">Use a strong password with at least 12 characters. Discord sign-in remains available for account recovery.</p>' +
+    '<form id="hso-password-form" class="hso-security-form"><label' + (securityState.passwordEnabled ? '' : ' hidden') + '>Current password<input id="hso-current-password" type="password" autocomplete="current-password" maxlength="128"></label><label id="hso-password-totp-row"' + (securityState.authenticatorEnabled ? '' : ' hidden') + '>Authenticator app code<input id="hso-password-totp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><label>New password<input id="hso-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Confirm new password<input id="hso-confirm-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button class="grades-button primary" type="submit">' + (securityState.passwordEnabled ? 'Update password' : 'Set password') + '</button></form><p class="account-detail-note" id="hso-password-status" role="status" aria-live="polite">' + (securityState.passwordEnabled ? 'Password sign-in is enabled.' : 'Set up your password soon after signing in with Discord.') + '</p></div>' +
+    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/key-linear.svg" alt="">Passkeys</h4><p class="account-detail-note">Register up to five passkeys using your device or a hardware security key. Biometric or PIN verification is required.</p><span class="account-feature-status" id="hso-passkey-count">' + securityState.passkeys.length + ' of 5 registered</span><label class="hso-security-name-field">Passkey name<input id="hso-passkey-name" type="text" maxlength="40" placeholder="My device" autocomplete="off"></label>' + passkeyRowsMarkup + '<button class="grades-button primary" id="hso-passkey-add" type="button"' + (securityState.passkeys.length >= 5 ? ' disabled' : '') + '>Add a passkey</button><p class="account-detail-note" id="hso-passkey-status" role="status" aria-live="polite"></p></div>' +
+    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/shield-check-linear.svg" alt="">Authenticator app</h4><p class="account-detail-note">Use an authenticator app that supports time-based one-time passwords (TOTP). It will be required after password sign-in.</p><span class="account-feature-status" id="hso-totp-status">' + (securityState.authenticatorEnabled ? 'Enabled' : 'Not set up') + '</span>' +
+    '<button class="grades-button primary" id="hso-totp-start" type="button"' + (securityState.authenticatorEnabled ? ' hidden' : '') + '>Set up authenticator app</button><div id="hso-totp-setup" hidden><img id="hso-totp-qr" class="hso-totp-qr" alt="Authenticator setup QR code" hidden><p class="account-detail-note">Scan this QR code or enter the secret key manually.</p><code id="hso-totp-secret" class="hso-totp-secret"></code><form id="hso-totp-confirm-form" class="hso-security-form"><label>6-digit verification code<input id="hso-totp-confirm-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label><button class="grades-button primary" type="submit">Verify and enable</button></form></div>' +
+    '<button class="grades-button" id="hso-totp-disable" type="button"' + (securityState.authenticatorEnabled ? '' : ' hidden') + '>Disable authenticator app</button><div id="hso-totp-recovery" hidden><p class="account-detail-note">Save these recovery codes somewhere safe. Each code can be used once.</p><pre id="hso-totp-recovery-codes"></pre></div><p class="account-detail-note" id="hso-totp-message" role="status" aria-live="polite"></p></div>' +
     '</div></section>' +
-    '<section class="account-panel" id="account-panel-connections" data-account-panel="connections" role="tabpanel" tabindex="0" aria-labelledby="account-tab-connections" hidden>' +
-    '<section class="jupiter-connection" aria-labelledby="jupiter-connection-title"><div class="jupiter-connection-heading"><img id="jupiter-brand-icon" class="jupiter-brand-icon" src="/assets/web/jupiter-icon" alt=""><h3 id="jupiter-connection-title">Jupiter Ed</h3></div><p>Connect your school account to show your grades on the dashboard. Your login is encrypted for your HSoCrack account and is only used when you request a grade check. Verification challenges are never bypassed.</p>' +
-    '<p><a class="account-footer-button" href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p>' +
-    '<p class="jupiter-connection-status" id="jupiter-connection-status" role="status" aria-live="polite">Checking secure connection…</p>' +
-    '<div class="grades-actions"><button class="grades-button primary" id="jupiter-check" type="button" hidden>Check grades now</button><button class="grades-button" id="jupiter-disconnect" type="button" hidden>Disconnect Jupiter</button></div>' +
-    '<form class="jupiter-connection-form" id="jupiter-connection-form">' +
-    '<label>Jupiter username or student ID<input id="jupiter-username" name="username" type="text" maxlength="128" autocomplete="username" required></label>' +
-    '<label>Jupiter password<input id="jupiter-password" name="password" type="password" maxlength="512" autocomplete="current-password" required></label>' +
-    '<label>School name<input id="jupiter-school" name="school" type="text" maxlength="128" value="Edison High School" autocomplete="organization" required></label>' +
-    '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
-    '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
-    '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
-    '</section>' +
+    connectionsPanelMarkup +
     '<section class="account-panel" id="account-panel-customization" data-account-panel="customization" role="tabpanel" tabindex="0" aria-labelledby="account-tab-customization" hidden>' +
     '<h3 class="account-section-heading">Customization</h3><p class="account-section-description">Shape the HSoCrack interface to match your style. Changes preview instantly.</p>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Interface style</h4></div>' +
@@ -974,7 +1075,10 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="wallpaper-modal"><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button>' +
     '<div class="wallpaper-grid" id="hso-wallpaper-grid" aria-label="Available wallpapers"></div></div></section>' +
     '</div>' +
-    '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script type="module" src="/assets/web/account.js?v=account-live-liquid-glass-webgl-refraction-shared-rhythm-v8-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script><script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script></body></html>';
+    (qrOnly ? '' : '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>') +
+    '<script type="module" src="/assets/web/account.js?v=account-live-liquid-glass-webgl-refraction-shared-rhythm-v8-20261227"></script><script type="module" src="/assets/web/security.js?v=security-factors-20261227"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=reactbits-renderer-isolation-20261226"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script>' +
+    (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
+    '</body></html>';
 }
 
 function parseAvatarUrl(user) {
@@ -1330,19 +1434,98 @@ export function createWebServer({
     return entry.count <= limit;
   }
 
-  async function currentUser(request) {
-    const cookies = parseCookies(request.headers.cookie);
-    const authorization = String(request.headers.authorization || '').trim();
-    const bearer = /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization);
-    const sessionToken = cookies[SESSION_COOKIE] || bearer?.[1] || '';
-    return sessionToken ? store.getUserForSession(sessionToken) : null;
-  }
-
   function isOriginalApproved(user) {
     if (!user) return false;
     return config.userIds.size
       ? config.userIds.has(String(user.discordId))
       : config.usernames.has(normalizeUsername(user.username));
+  }
+
+  function isMoneyJarQrGenerator(user) {
+    return Boolean(user && user.moneyJarQrGenerator && !isOriginalApproved(user));
+  }
+
+  function isSiteEntryApproved(user) {
+    return isOriginalApproved(user) || isMoneyJarQrGenerator(user);
+  }
+
+  async function isLoginAllowed(user) {
+    if (!user) return false;
+    if (isSiteEntryApproved(user)) return true;
+    const membership = await getGuildMember(user.discordId);
+    return Boolean(membership.ok && membership.member && membership.member.pending !== true &&
+      Array.isArray(membership.member.roles) && membership.member.roles.includes(config.accessRoleId));
+  }
+
+  function hasRecentStrongAuth(user, now = Date.now()) {
+    const latest = Math.max(
+      Number(user?.lastOAuthLoginAt || 0),
+      Number(user?.lastPasswordLoginAt || 0),
+      Number(user?.lastPasskeyLoginAt || 0),
+    );
+    return latest > 0 && now - latest >= 0 && now - latest <= 10 * 60_000;
+  }
+
+  function getWebAuthnContext(request) {
+    const origin = String(request.headers.origin || '').trim();
+    if (!origin || !config.frontendOrigins.has(origin)) return null;
+    try {
+      const parsed = new URL(origin);
+      if (parsed.protocol !== 'https:' || parsed.origin !== origin || parsed.username || parsed.password) return null;
+      return { origin: parsed.origin, rpId: parsed.hostname };
+    } catch { return null; }
+  }
+
+  async function readSecurityJson(request, maxBytes = 24 * 1024) {
+    if (!/^application\/json(?:\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+      throw new Error('JSON_REQUIRED');
+    }
+    return readActivityJsonBody(request, maxBytes);
+  }
+
+  function securityFeaturesAvailable(response) {
+    if (store.securityFeaturesReady === false) {
+      sendJson(response, 503, { ok: false, error: 'SECURITY_FEATURES_NOT_READY' });
+      return false;
+    }
+    return true;
+  }
+
+  async function sendSecurityLogin(user, response) {
+    const sessionToken = randomBytes(32).toString('base64url');
+    await store.createSession(sessionToken, user.discordId);
+    const dashboard = config.frontendUrl ? new URL('dashboard.html', config.frontendUrl) : null;
+    sendJson(response, 200, {
+      ok: true,
+      redirect: dashboard ? dashboard.href : '/',
+      sessionToken: dashboard ? sessionToken : '',
+    }, dashboard ? {} : {
+      'Set-Cookie': cookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
+    });
+  }
+
+  async function currentUser(request) {
+    const cookies = parseCookies(request.headers.cookie);
+    const authorization = String(request.headers.authorization || '').trim();
+    const bearer = /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization);
+    const sessionToken = cookies[SESSION_COOKIE] || bearer?.[1] || '';
+    if (!sessionToken) return null;
+    const user = await store.getUserForSession(sessionToken);
+    if (!user) return null;
+    const matchesConfiguredGenerator = config.moneyJarQrGeneratorUsername &&
+      normalizeUsername(user.username) === config.moneyJarQrGeneratorUsername &&
+      !isOriginalApproved(user);
+    if (matchesConfiguredGenerator && !user.moneyJarQrGenerator) {
+      return store.saveUser({
+        discordId: user.discordId,
+        moneyJarQrGenerator: true,
+        jupiterCredentials: null,
+        jupiterConnectedAt: null,
+        grades: [],
+        gradesUpdatedAt: null,
+      });
+    }
+    return user;
   }
 
   async function getGuildMember(discordId) {
@@ -1580,7 +1763,7 @@ export function createWebServer({
           'Access from this browser or network is blocked. Approved members can verify their Discord access below.'));
         return;
       }
-      if (config.ready && sessionUser && !isOriginalApproved(sessionUser)) {
+      if (config.ready && sessionUser && !isSiteEntryApproved(sessionUser)) {
         const membership = await getGuildMember(sessionUser.discordId);
         if (!membership.ok) {
           const message = 'Discord role verification is temporarily unavailable. Please try again.';
@@ -1603,6 +1786,664 @@ export function createWebServer({
       }
     }
 
+
+    const securityFactorRoutes = new Set([
+      '/auth/password',
+      '/auth/password/totp',
+      '/auth/passkey/options',
+      '/auth/passkey/verify',
+      '/api/security/password',
+      '/api/security/passkeys/register/options',
+      '/api/security/passkeys/register/verify',
+      '/api/security/passkeys',
+      '/api/security/totp/setup',
+      '/api/security/totp/confirm',
+      '/api/security/totp/disable',
+    ]);
+    if (securityFactorRoutes.has(pathname) && !securityFeaturesAvailable(response)) return;
+
+    if (pathname === '/auth/password') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      const limitKey = 'password-login:' + ip;
+      if (!consumeRateLimit(limitKey, 6, 15 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '900' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 4096);
+        const user = await store.getUserByLoginIdentifier(body.identifier);
+        const verified = user?.passwordCredential
+          ? await verifyPasswordCredential(body.password, user.passwordCredential)
+          : false;
+        if (!verified || !user || !(await isLoginAllowed(user))) {
+          recordFailedAttempt(ip);
+          sendJson(response, 401, { ok: false, error: 'INVALID_CREDENTIALS' });
+          return;
+        }
+        failedAttempts.delete(ip);
+        if (user.totp?.enabled) {
+          const challengeId = randomBytes(24).toString('hex');
+          await store.createAuthChallenge({
+            challengeId,
+            challenge: randomBytes(32).toString('base64url'),
+            discordId: user.discordId,
+            purpose: 'password_totp',
+            context: {},
+            expiresAtMs: Date.now() + 5 * 60_000,
+          });
+          sendJson(response, 200, { ok: true, requiresTotp: true, challengeId });
+          return;
+        }
+        const updated = await store.updateUser(user.discordId, (current) => ({
+          ...current,
+          lastPasswordLoginAt: Date.now(),
+          lastLoginAt: Date.now(),
+        }));
+        await sendSecurityLogin(updated, response);
+      } catch (error) {
+        if (error?.message === 'JSON_REQUIRED') {
+          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        } else if (error?.message === 'SUPABASE_WEB_STORE_REQUEST_FAILED' || error?.status >= 500) {
+          sendJson(response, 503, { ok: false, error: 'SECURITY_STORAGE_UNAVAILABLE' });
+        } else {
+          logger.warn('[web] Password sign-in failed: ' + String(error?.name || 'Error').slice(0, 80));
+          sendJson(response, 401, { ok: false, error: 'INVALID_CREDENTIALS' });
+        }
+      }
+      return;
+    }
+
+    if (pathname === '/auth/password/totp') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit('password-totp:' + ip, 6, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 2048);
+        const challenge = await store.takeAuthChallenge(body.challengeId, 'password_totp');
+        if (!challenge) {
+          sendJson(response, 400, { ok: false, error: 'AUTH_CHALLENGE_EXPIRED' });
+          return;
+        }
+        const challengeUser = await store.getUser(challenge.discordId);
+        if (!challengeUser || !(await isLoginAllowed(challengeUser))) {
+          sendJson(response, 401, { ok: false, error: 'INVALID_TOTP' });
+          return;
+        }
+        const code = String(body.code || '');
+        let updated;
+        try {
+          updated = await store.updateUser(challenge.discordId, (current) => {
+            if (!current.totp?.enabled) throw new Error('INVALID_TOTP');
+            const acceptedStep = verifyTotpCode(
+              current.totp.secret, code, Number(current.totp.lastAcceptedStep ?? -1),
+            );
+            if (acceptedStep !== null) {
+              return {
+                ...current,
+                totp: { ...current.totp, lastAcceptedStep: acceptedStep },
+                lastPasswordLoginAt: Date.now(),
+                lastLoginAt: Date.now(),
+              };
+            }
+            const remainingCodes = consumeRecoveryCode(current.recoveryCodeHashes, code);
+            if (!remainingCodes) throw new Error('INVALID_TOTP');
+            return {
+              ...current,
+              recoveryCodeHashes: remainingCodes,
+              lastPasswordLoginAt: Date.now(),
+              lastLoginAt: Date.now(),
+            };
+          });
+        } catch {
+          recordFailedAttempt(ip);
+          sendJson(response, 401, { ok: false, error: 'INVALID_TOTP' });
+          return;
+        }
+        failedAttempts.delete(ip);
+        await sendSecurityLogin(updated, response);
+      } catch (error) {
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 400, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'INVALID_REQUEST',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/auth/passkey/options') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const context = getWebAuthnContext(request);
+      if (!context) {
+        sendJson(response, 403, { ok: false, error: 'WEBAUTHN_ORIGIN_NOT_ALLOWED' });
+        return;
+      }
+      const passkeyOptionsIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit('passkey-options:' + passkeyOptionsIp, 10, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 4096);
+        const user = await store.getUserByLoginIdentifier(body.identifier);
+        const passkeys = Array.isArray(user?.passkeys) ? user.passkeys : [];
+        if (!user || !passkeys.length || !(await isLoginAllowed(user))) {
+          sendJson(response, 404, { ok: false, error: 'PASSKEY_SIGN_IN_UNAVAILABLE' });
+          return;
+        }
+        const options = await generateAuthenticationOptions({
+          rpID: context.rpId,
+          allowCredentials: passkeys.map((item) => ({ id: item.id, transports: item.transports || [] })),
+          userVerification: 'required',
+          timeout: 60_000,
+        });
+        const challengeId = randomBytes(24).toString('hex');
+        await store.createAuthChallenge({
+          challengeId,
+          challenge: options.challenge,
+          discordId: user.discordId,
+          purpose: 'passkey_authentication',
+          context,
+          expiresAtMs: Date.now() + 5 * 60_000,
+        });
+        sendJson(response, 200, { ok: true, challengeId, options });
+      } catch (error) {
+        logger.warn('[web] Passkey authentication options failed: ' + String(error?.name || 'Error').slice(0, 80));
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 503, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'PASSKEY_SERVICE_UNAVAILABLE',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/auth/passkey/verify') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const passkeyVerifyIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit('passkey-verify:' + passkeyVerifyIp, 10, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 16 * 1024);
+        const challenge = await store.takeAuthChallenge(body.challengeId, 'passkey_authentication');
+        if (!challenge) {
+          sendJson(response, 400, { ok: false, error: 'AUTH_CHALLENGE_EXPIRED' });
+          return;
+        }
+        const responseBody = body.response || {};
+        const user = await store.getUser(challenge.discordId);
+        const passkey = Array.isArray(user?.passkeys)
+          ? user.passkeys.find((item) => item.id === String(responseBody.id || ''))
+          : null;
+        if (!user || !passkey || !(await isLoginAllowed(user))) {
+          sendJson(response, 401, { ok: false, error: 'PASSKEY_NOT_FOUND' });
+          return;
+        }
+        let verification;
+        try {
+          verification = await verifyAuthenticationResponse({
+            response: responseBody,
+            expectedChallenge: (received) => digest(received) === challenge.challengeHash,
+            expectedOrigin: challenge.context.origin,
+            expectedRPID: challenge.context.rpId,
+            requireUserVerification: true,
+            credential: {
+              id: passkey.id,
+              publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')),
+              counter: Number(passkey.counter || 0),
+              transports: passkey.transports || [],
+            },
+          });
+        } catch {
+          sendJson(response, 401, { ok: false, error: 'PASSKEY_VERIFICATION_FAILED' });
+          return;
+        }
+        if (!verification?.verified) {
+          sendJson(response, 401, { ok: false, error: 'PASSKEY_VERIFICATION_FAILED' });
+          return;
+        }
+        const updated = await store.updateUser(user.discordId, (current) => ({
+          ...current,
+          passkeys: (Array.isArray(current.passkeys) ? current.passkeys : []).map((item) =>
+            item.id === passkey.id
+              ? { ...item, counter: Number(verification.authenticationInfo.newCounter || 0) }
+              : item
+          ),
+          lastPasskeyLoginAt: Date.now(),
+          lastLoginAt: Date.now(),
+        }));
+        await sendSecurityLogin(updated, response);
+      } catch (error) {
+        logger.warn('[web] Passkey verification failed: ' + String(error?.name || 'Error').slice(0, 80));
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 400, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'INVALID_REQUEST',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/password') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'PUT' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const passwordRateKey = 'security-password:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(passwordRateKey, 5, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 4096);
+        const newCredential = await createPasswordCredential(body.password);
+        const result = await store.updateUser(user.discordId, async (current) => {
+          const recentStrongAuth = hasRecentStrongAuth(current);
+          if (current.passwordCredential?.hash) {
+            const currentValid = await verifyPasswordCredential(body.currentPassword, current.passwordCredential);
+            if (!currentValid && !recentStrongAuth) {
+              throw new Error('CURRENT_PASSWORD_INVALID');
+            }
+          } else if (!recentStrongAuth) {
+            throw new Error('RECENT_AUTH_REQUIRED');
+          }
+          let totp = current.totp;
+          if (current.totp?.enabled && !recentStrongAuth) {
+            const acceptedStep = verifyTotpCode(
+              current.totp.secret,
+              body.totpCode,
+              Number(current.totp.lastAcceptedStep ?? -1),
+            );
+            if (acceptedStep === null) throw new Error('TOTP_REQUIRED');
+            totp = { ...current.totp, lastAcceptedStep: acceptedStep };
+          }
+          return { ...current, passwordCredential: newCredential, ...(totp ? { totp } : {}) };
+        });
+        sendJson(response, 200, {
+          ok: true, message: 'Password saved. Discord sign-in remains available for account recovery.',
+          security: securitySummary(result),
+        });
+      } catch (error) {
+        const status = error?.message === 'PASSWORD_POLICY' ? 400
+          : error?.message === 'CURRENT_PASSWORD_INVALID' || error?.message === 'RECENT_AUTH_REQUIRED' ||
+            error?.message === 'TOTP_REQUIRED' ? 403
+            : error?.message === 'JSON_REQUIRED' ? 415 : 503;
+        const code = error?.message === 'PASSWORD_POLICY' ? 'PASSWORD_POLICY'
+          : error?.message === 'CURRENT_PASSWORD_INVALID' ? 'CURRENT_PASSWORD_INVALID'
+            : error?.message === 'RECENT_AUTH_REQUIRED' ? 'RECENT_AUTH_REQUIRED'
+              : error?.message === 'TOTP_REQUIRED' ? 'TOTP_REQUIRED'
+                : error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'SECURITY_STORAGE_UNAVAILABLE';
+        sendJson(response, status, { ok: false, error: code });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/passkeys/register/options') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const context = getWebAuthnContext(request);
+      if (!context) {
+        sendJson(response, 403, { ok: false, error: 'WEBAUTHN_ORIGIN_NOT_ALLOWED' });
+        return;
+      }
+      if (!hasRecentStrongAuth(user)) {
+        sendJson(response, 403, { ok: false, error: 'RECENT_AUTH_REQUIRED' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 2048);
+        const passkeys = Array.isArray(user.passkeys) ? user.passkeys : [];
+        if (passkeys.length >= 5) {
+          sendJson(response, 409, { ok: false, error: 'PASSKEY_LIMIT_REACHED' });
+          return;
+        }
+        const options = await generateRegistrationOptions({
+          rpName: 'HSoCrack',
+          rpID: context.rpId,
+          userName: String(user.username || 'member'),
+          userDisplayName: String(user.globalName || user.username || 'HSoCrack member'),
+          userID: Buffer.from(String(user.discordId), 'utf8'),
+          attestationType: 'none',
+          timeout: 60_000,
+          authenticatorSelection: {
+            residentKey: 'preferred',
+            userVerification: 'required',
+          },
+          excludeCredentials: passkeys.map((item) => ({ id: item.id, transports: item.transports || [] })),
+        });
+        const challengeId = randomBytes(24).toString('hex');
+        await store.createAuthChallenge({
+          challengeId,
+          challenge: options.challenge,
+          discordId: user.discordId,
+          purpose: 'passkey_registration',
+          context,
+          expiresAtMs: Date.now() + 5 * 60_000,
+        });
+        sendJson(response, 200, { ok: true, challengeId, options, maxPasskeys: 5 });
+      } catch (error) {
+        logger.warn('[web] Passkey registration options failed: ' + String(error?.name || 'Error').slice(0, 80));
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 503, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'PASSKEY_SERVICE_UNAVAILABLE',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/passkeys/register/verify') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 16 * 1024);
+        const challenge = await store.takeAuthChallenge(body.challengeId, 'passkey_registration');
+        if (!challenge || challenge.discordId !== user.discordId) {
+          sendJson(response, 400, { ok: false, error: 'AUTH_CHALLENGE_EXPIRED' });
+          return;
+        }
+        const context = getWebAuthnContext(request);
+        if (!context || context.origin !== challenge.context.origin || context.rpId !== challenge.context.rpId) {
+          sendJson(response, 403, { ok: false, error: 'WEBAUTHN_ORIGIN_NOT_ALLOWED' });
+          return;
+        }
+        let verification;
+        try {
+          verification = await verifyRegistrationResponse({
+            response: body.response,
+            expectedChallenge: (received) => digest(received) === challenge.challengeHash,
+            expectedOrigin: challenge.context.origin,
+            expectedRPID: challenge.context.rpId,
+            requireUserVerification: true,
+          });
+        } catch {
+          sendJson(response, 400, { ok: false, error: 'PASSKEY_VERIFICATION_FAILED' });
+          return;
+        }
+        if (!verification?.verified || !verification.registrationInfo?.credential) {
+          sendJson(response, 400, { ok: false, error: 'PASSKEY_VERIFICATION_FAILED' });
+          return;
+        }
+        const info = verification.registrationInfo;
+        const credential = info.credential;
+        const name = String(body.name || 'My passkey').trim().slice(0, 40) || 'My passkey';
+        try {
+          const updated = await store.updateUser(user.discordId, (current) => {
+            const currentPasskeys = Array.isArray(current.passkeys) ? current.passkeys : [];
+            if (currentPasskeys.length >= 5) throw new Error('PASSKEY_LIMIT_REACHED');
+            if (currentPasskeys.some((item) => item.id === credential.id)) throw new Error('PASSKEY_ALREADY_REGISTERED');
+            return {
+              ...current,
+              passkeys: [...currentPasskeys, {
+                id: credential.id,
+                publicKey: Buffer.from(credential.publicKey).toString('base64url'),
+                counter: Number(credential.counter || 0),
+                transports: credential.transports || [],
+                deviceType: info.credentialDeviceType || 'singleDevice',
+                backedUp: Boolean(info.credentialBackedUp),
+                name,
+                createdAt: Date.now(),
+              }],
+            };
+          });
+          sendJson(response, 200, { ok: true, security: securitySummary(updated) });
+        } catch (error) {
+          sendJson(response, error?.message === 'PASSKEY_LIMIT_REACHED' ? 409 : 400, {
+            ok: false,
+            error: error?.message === 'PASSKEY_LIMIT_REACHED' ? 'PASSKEY_LIMIT_REACHED' : 'PASSKEY_ALREADY_REGISTERED',
+          });
+        }
+      } catch (error) {
+        logger.warn('[web] Passkey registration verification failed: ' + String(error?.name || 'Error').slice(0, 80));
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 400, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'INVALID_REQUEST',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/passkeys') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'DELETE') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'DELETE' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!hasRecentStrongAuth(user)) {
+        sendJson(response, 403, { ok: false, error: 'RECENT_AUTH_REQUIRED' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 2048);
+        const id = String(body.id || '');
+        if (!id || id.length > 1024) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_PASSKEY_ID' });
+          return;
+        }
+        const updated = await store.updateUser(user.discordId, (current) => ({
+          ...current,
+          passkeys: (Array.isArray(current.passkeys) ? current.passkeys : []).filter((item) => item.id !== id),
+        }));
+        sendJson(response, 200, { ok: true, security: securitySummary(updated) });
+      } catch (error) {
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 503, {
+          ok: false, error: error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED' : 'SECURITY_STORAGE_UNAVAILABLE',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/totp/setup') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!hasRecentStrongAuth(user)) {
+        sendJson(response, 403, { ok: false, error: 'RECENT_AUTH_REQUIRED' });
+        return;
+      }
+      const totpSetupIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit('totp-setup:' + user.discordId + ':' + totpSetupIp, 3, 10 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '600' });
+        return;
+      }
+      if (user.totp?.enabled) {
+        sendJson(response, 409, { ok: false, error: 'TOTP_ALREADY_ENABLED' });
+        return;
+      }
+      const secret = generateTotpSecret();
+      const expiresAt = Date.now() + 10 * 60_000;
+      await store.saveUser({
+        discordId: user.discordId,
+        pendingTotp: { secret, createdAt: Date.now(), expiresAt },
+      });
+      const label = encodeURIComponent('HSoCrack:' + String(user.username || user.discordId));
+      const issuer = encodeURIComponent('HSoCrack');
+      const otpauthUrl = 'otpauth://totp/' + label +
+        '?secret=' + encodeURIComponent(secret) + '&issuer=' + issuer +
+        '&algorithm=SHA1&digits=6&period=30';
+      let qrDataUrl = '';
+      try {
+        const module = await import('qrcode');
+        const qrcode = module.default || module;
+        qrDataUrl = await qrcode.toDataURL(otpauthUrl, { errorCorrectionLevel: 'M', margin: 2, width: 220 });
+      } catch {
+        // Manual secret entry remains available when the optional QR renderer is unavailable.
+      }
+      sendJson(response, 200, { ok: true, secret, otpauthUrl, qrDataUrl, expiresAt });
+      return;
+    }
+
+    if (pathname === '/api/security/totp/confirm') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const totpConfirmRateKey = 'totp-confirm:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(totpConfirmRateKey, 8, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 2048);
+        const recovery = makeRecoveryCodes(10);
+        let acceptedStep = null;
+        const updated = await store.updateUser(user.discordId, (current) => {
+          const pending = current.pendingTotp;
+          if (!pending?.secret || Number(pending.expiresAt) <= Date.now()) throw new Error('TOTP_SETUP_EXPIRED');
+          acceptedStep = verifyTotpCode(pending.secret, body.code, -1);
+          if (acceptedStep === null) throw new Error('INVALID_TOTP');
+          return {
+            ...current,
+            pendingTotp: null,
+            totp: { secret: pending.secret, enabled: true, enabledAt: Date.now(), lastAcceptedStep: acceptedStep },
+            recoveryCodeHashes: recovery.hashes,
+          };
+        });
+        sendJson(response, 200, {
+          ok: true,
+          recoveryCodes: recovery.codes,
+          security: securitySummary(updated),
+        });
+      } catch (error) {
+        const status = error?.message === 'JSON_REQUIRED' ? 415
+          : error?.message === 'INVALID_TOTP' ? 400
+            : error?.message === 'TOTP_SETUP_EXPIRED' ? 410 : 503;
+        const code = error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED'
+          : error?.message === 'INVALID_TOTP' ? 'INVALID_TOTP'
+            : error?.message === 'TOTP_SETUP_EXPIRED' ? 'TOTP_SETUP_EXPIRED' : 'SECURITY_STORAGE_UNAVAILABLE';
+        sendJson(response, status, { ok: false, error: code });
+      }
+      return;
+    }
+
+    if (pathname === '/api/security/totp/disable') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const totpDisableRateKey = 'totp-disable:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(totpDisableRateKey, 8, 5 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
+        return;
+      }
+      try {
+        const body = await readSecurityJson(request, 2048);
+        const updated = await store.updateUser(user.discordId, (current) => {
+          if (!current.totp?.enabled) throw new Error('TOTP_NOT_ENABLED');
+          const acceptedStep = verifyTotpCode(
+            current.totp.secret, body.code, Number(current.totp.lastAcceptedStep ?? -1),
+          );
+          if (acceptedStep !== null) {
+            return { ...current, totp: null, recoveryCodeHashes: [], pendingTotp: null };
+          }
+          const remainingCodes = consumeRecoveryCode(current.recoveryCodeHashes, body.code);
+          if (!remainingCodes) throw new Error('INVALID_TOTP');
+          return { ...current, totp: null, recoveryCodeHashes: [], pendingTotp: null };
+        });
+        sendJson(response, 200, { ok: true, security: securitySummary(updated) });
+      } catch (error) {
+        const code = error?.message === 'JSON_REQUIRED' ? 'JSON_REQUIRED'
+          : error?.message === 'TOTP_NOT_ENABLED' ? 'TOTP_NOT_ENABLED' : 'INVALID_TOTP';
+        sendJson(response, error?.message === 'JSON_REQUIRED' ? 415 : 403, { ok: false, error: code });
+      }
+      return;
+    }
+
     if (pathname === '/api/session') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -1613,7 +2454,8 @@ export function createWebServer({
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
-      const jupiterStatus = await getJupiterAutomation().status(user.discordId);
+      const qrGenerator = isMoneyJarQrGenerator(user);
+      const jupiterStatus = qrGenerator ? { connected: false } : await getJupiterAutomation().status(user.discordId);
       sendJson(response, 200, {
         ok: true,
         user: {
@@ -1622,9 +2464,11 @@ export function createWebServer({
           email: String(user.email || ''),
           emailVerified: Boolean(user.emailVerified && user.email),
           avatarUrl: (user.avatarUrl || user.discordAvatarHash) ? '/api/account/avatar' : '',
+          moneyJarQrGenerator: qrGenerator,
         },
         approvedName: config.greetingNames.get(normalizeUsername(user.username)) || user.globalName || user.username || 'Member',
         jupiterStatus: { connected: Boolean(jupiterStatus?.connected) },
+        security: { ...securitySummary(user), featuresReady: store.securityFeaturesReady !== false },
         appIconUrl: '/favicon.svg',
       });
       return;
@@ -1721,6 +2565,10 @@ export function createWebServer({
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
       const rateKey = 'jupiter:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (request.method === 'GET' || request.method === 'HEAD') {
         const status = await getJupiterAutomation().status(user.discordId);
@@ -1797,6 +2645,10 @@ export function createWebServer({
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
       }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
       if (request.method !== 'POST') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
         return;
@@ -1830,6 +2682,10 @@ export function createWebServer({
       const user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
         return;
       }
       if (request.method === 'GET' || request.method === 'HEAD') {
@@ -2405,6 +3261,25 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/assets/web/security.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const securityScriptFile = path.resolve(process.cwd(), 'assets', 'web', 'security.js');
+      try {
+        const stats = fs.statSync(securityScriptFile);
+        if (!stats.isFile() || stats.size > 256 * 1024) throw new Error('Invalid security script.');
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-cache',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(securityScriptFile).pipe(response);
+      } catch {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end(request.method === 'HEAD' ? undefined : 'Security script not found');
+      }
+      return;
+    }
+
     if (pathname === '/assets/web/hsocrack_logo.png') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
@@ -2737,7 +3612,8 @@ export function createWebServer({
       const authUnavailableMessage = String(env.WEB_AUTH_UNAVAILABLE_MESSAGE || '').trim() ||
         'Discord sign-in is not configured yet. Please check the private Discord settings on the server.';
       const markup = user
-        ? dashboardPage(user, appIconUrl, approvedName, await getJupiterAutomation().status(user.discordId))
+        ? dashboardPage(user, appIconUrl, approvedName,
+          isMoneyJarQrGenerator(user) ? { connected: false } : await getJupiterAutomation().status(user.discordId))
         : page(null, config.ready, config.ready ? '' : authUnavailableMessage);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
@@ -2873,7 +3749,12 @@ export function createWebServer({
         }
         const guildRoles = Array.isArray(guildMember.roles) ? guildMember.roles : [];
         const roleApproved = guildRoles.includes(config.accessRoleId);
-        if (!originalApproved && !roleApproved) {
+        const qrGeneratorApproved = Boolean(!originalApproved && (
+          existing?.moneyJarQrGenerator ||
+          (config.moneyJarQrGeneratorUsername &&
+            normalizeUsername(discordUser.username) === config.moneyJarQrGeneratorUsername)
+        ));
+        if (!originalApproved && !qrGeneratorApproved && !roleApproved) {
           await store.addAccessBan({
             ...accessKeys,
             discordId: discordUser.id,
@@ -2904,8 +3785,15 @@ export function createWebServer({
           email,
           emailVerified,
           isOwner,
+          moneyJarQrGenerator: Boolean(!originalApproved &&
+            (qrGeneratorApproved || existing?.moneyJarQrGenerator)),
+          jupiterCredentials: qrGeneratorApproved ? null : existing?.jupiterCredentials,
+          jupiterConnectedAt: qrGeneratorApproved ? null : existing?.jupiterConnectedAt,
+          grades: qrGeneratorApproved ? [] : existing?.grades,
+          gradesUpdatedAt: qrGeneratorApproved ? null : existing?.gradesUpdatedAt,
           linkedAt: existing?.linkedAt || Date.now(),
           lastLoginAt: Date.now(),
+          lastOAuthLoginAt: Date.now(),
         };
         await store.saveUser(user);
         failedAttempts.delete(ip);
@@ -3127,6 +4015,10 @@ export function createCloudflareWebStore(namespace, { logger = console } = {}) {
       }
     },
   ]));
+
+  // The current Durable Object API does not implement the new security-factor
+  // challenge and lookup tables. Fail closed for those flows until it does.
+  store.securityFeaturesReady = false;
 
   // The Durable Object owns its encryption key in its own isolate. Closing an
   // HTTP adapter must not destroy the shared store or clear its in-memory key.

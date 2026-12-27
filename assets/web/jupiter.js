@@ -171,5 +171,14 @@ disconnectButton.addEventListener('click', async () => {
   }
 });
 
-loadConnection();
+if (document.body.dataset.hsoQrGenerator !== 'true') {
+  loadConnection();
+}
+window.addEventListener('hso:session-role', (event) => {
+  if (!event.detail?.moneyJarQrGenerator) return;
+  if (form) form.hidden = true;
+  if (checkButton) checkButton.hidden = true;
+  if (disconnectButton) disconnectButton.hidden = true;
+  setStatus('Jupiter Ed is not available for this account.', 'warning');
+});
 }

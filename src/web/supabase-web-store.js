@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { PostQuantumVault } from './post-quantum-vault.js';
 
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -46,6 +46,15 @@ export class SupabaseWebStore {
     });
     try {
       await store.request('/hsocrack_web_users?select=discord_id&limit=0');
+      try {
+        await store.request('/hsocrack_web_users?select=username_lookup_hash,email_lookup_hash&limit=0');
+        await store.request('/hsocrack_web_auth_challenges?select=challenge_id&limit=0');
+        store.securityFeaturesReady = true;
+      } catch {
+        // Keep Discord OAuth and the existing account store available while
+        // requiring the security-factor migration before new sign-in methods.
+        store.securityFeaturesReady = false;
+      }
       return store;
     } catch (error) {
       store.destroy();
@@ -58,6 +67,127 @@ export class SupabaseWebStore {
     this.serviceRoleKey = serviceRoleKey;
     this.fetchImpl = fetchImpl;
     this.postQuantumVault = new PostQuantumVault(postQuantumSeed);
+    this.loginLookupKey = createHmac('sha256', String(postQuantumSeed))
+      .update('hsocrack:web-login-index:v1\0', 'utf8').digest();
+    this.securityFeaturesReady = false;
+  }
+
+  loginHash(kind, value) {
+    const normalized = String(value || '').trim().toLowerCase().replace(/^@/, '');
+    if (!normalized || normalized.length > 254) return '';
+    return createHmac('sha256', this.loginLookupKey)
+      .update(kind + '\0' + normalized, 'utf8').digest('hex');
+  }
+
+  async getUserByLoginIdentifier(identifier) {
+    const normalized = String(identifier || '').trim().toLowerCase().replace(/^@/, '');
+    if (!normalized || normalized.length > 254) return null;
+    const usernameHash = this.loginHash('username', normalized);
+    const emailHash = this.loginHash('email', normalized);
+    try {
+      const rows = await this.request('/hsocrack_web_users?or=(username_lookup_hash.eq.' +
+        usernameHash + ',email_lookup_hash.eq.' + emailHash + ')&select=discord_id&limit=2');
+      if (!Array.isArray(rows) || rows.length !== 1) return null;
+      return this.getUser(rows[0].discord_id);
+    } catch (error) {
+      if (error?.status === 400 || error?.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async updateUser(discordId, updater) {
+    const id = String(discordId || '');
+    if (!/^\d{15,25}$/.test(id) || typeof updater !== 'function') {
+      throw new Error('A valid account and update function are required.');
+    }
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const rows = await this.request('/hsocrack_web_users?discord_id=eq.' + encodeQuery(id) +
+        '&select=encrypted_payload,revision&limit=1');
+      let existing = null;
+      let expectedRevision = 0;
+      if (rows?.length) {
+        expectedRevision = Number(rows[0].revision);
+        try {
+          existing = JSON.parse(this.postQuantumVault.open(rows[0].encrypted_payload).toString('utf8'));
+        } catch {
+          throw new Error('SUPABASE_WEB_USER_DECRYPTION_FAILED');
+        }
+      }
+      const patch = await updater({ ...(existing || {}), discordId: id });
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        throw new Error('A user update must return an account patch.');
+      }
+      const merged = { ...(existing || {}), ...patch, discordId: id };
+      const usernameHash = merged.username ? this.loginHash('username', merged.username) : null;
+      const emailHash = merged.emailVerified && merged.email ? this.loginHash('email', merged.email) : null;
+      const encrypted_payload = this.postQuantumVault.seal(Buffer.from(JSON.stringify(merged), 'utf8'));
+      let result;
+      try {
+        result = await this.request('/rpc/hsocrack_upsert_web_user_payload_v2', {
+          method: 'POST',
+          body: {
+            p_discord_id: id,
+            p_encrypted_payload: encrypted_payload,
+            p_username_lookup_hash: usernameHash,
+            p_email_lookup_hash: emailHash,
+            p_expected_revision: expectedRevision,
+          },
+        });
+      } catch (error) {
+        if (error?.status !== 404) throw error;
+        result = await this.request('/rpc/hsocrack_upsert_web_user_payload', {
+          method: 'POST',
+          body: { p_discord_id: id, p_encrypted_payload: encrypted_payload, p_expected_revision: expectedRevision },
+        });
+      }
+      if (Number.isSafeInteger(Number(result)) && Number(result) > 0) return merged;
+    }
+    throw new Error('SUPABASE_WEB_USER_UPDATE_CONFLICT');
+  }
+
+  async createAuthChallenge({ challengeId, challenge, discordId, purpose, context = {}, expiresAtMs }) {
+    const id = String(challengeId || '');
+    const accountId = String(discordId || '');
+    const challengeValue = String(challenge || '');
+    if (!/^[a-f0-9]{48}$/.test(id) || !/^\d{15,25}$/.test(accountId) ||
+        !/^[a-z_]{3,40}$/.test(String(purpose || '')) ||
+        challengeValue.length < 16 || challengeValue.length > 512 ||
+        !Number.isSafeInteger(Number(expiresAtMs)) || Number(expiresAtMs) <= Date.now() ||
+        Number(expiresAtMs) > Date.now() + 10 * 60_000) {
+      throw new Error('INVALID_AUTH_CHALLENGE');
+    }
+    await this.request('/hsocrack_web_auth_challenges', {
+      method: 'POST',
+      body: [{
+        challenge_id: id,
+        challenge_hash: digest(challengeValue),
+        discord_id: accountId,
+        purpose: String(purpose),
+        context,
+        created_at_ms: Date.now(),
+        expires_at_ms: Number(expiresAtMs),
+      }],
+      prefer: 'return=minimal',
+    });
+  }
+
+  async takeAuthChallenge(challengeId, purpose, now = Date.now()) {
+    const id = String(challengeId || '');
+    if (!/^[a-f0-9]{48}$/.test(id)) return null;
+    const rows = await this.request('/hsocrack_web_auth_challenges?challenge_id=eq.' + id +
+      '&purpose=eq.' + encodeQuery(purpose) + '&expires_at_ms=gt.' + now +
+      '&select=challenge_hash,discord_id,purpose,context,expires_at_ms', {
+      method: 'DELETE',
+      prefer: 'return=representation',
+    });
+    const row = rows?.[0];
+    return row ? {
+      challengeHash: row.challenge_hash,
+      discordId: String(row.discord_id),
+      purpose: row.purpose,
+      context: row.context || {},
+      expiresAtMs: Number(row.expires_at_ms),
+    } : null;
   }
 
   async request(path, { method = 'GET', body, prefer = '' } = {}) {
@@ -105,28 +235,7 @@ export class SupabaseWebStore {
   async saveUser(user) {
     const id = String(user?.discordId || '');
     if (!/^\d{15,25}$/.test(id)) throw new Error('A valid Discord account ID is required.');
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const rows = await this.request('/hsocrack_web_users?discord_id=eq.' + encodeQuery(id) +
-        '&select=encrypted_payload,revision&limit=1');
-      let existing = null;
-      let expectedRevision = 0;
-      if (rows?.length) {
-        expectedRevision = Number(rows[0].revision);
-        try {
-          existing = JSON.parse(this.postQuantumVault.open(rows[0].encrypted_payload).toString('utf8'));
-        } catch {
-          throw new Error('SUPABASE_WEB_USER_DECRYPTION_FAILED');
-        }
-      }
-      const merged = { ...existing, ...user, discordId: id };
-      const encrypted_payload = this.postQuantumVault.seal(Buffer.from(JSON.stringify(merged), 'utf8'));
-      const result = await this.request('/rpc/hsocrack_upsert_web_user_payload', {
-        method: 'POST',
-        body: { p_discord_id: id, p_encrypted_payload: encrypted_payload, p_expected_revision: expectedRevision },
-      });
-      if (Number.isSafeInteger(Number(result)) && Number(result) > 0) return merged;
-    }
-    throw new Error('SUPABASE_WEB_USER_UPDATE_CONFLICT');
+    return this.updateUser(id, (existing) => ({ ...user, discordId: id }));
   }
 
   async createSession(rawToken, discordId, now = Date.now()) {
@@ -210,6 +319,7 @@ export class SupabaseWebStore {
 
   destroy() {
     this.postQuantumVault?.destroy();
+    this.loginLookupKey?.fill(0);
     this.serviceRoleKey = '';
   }
 }

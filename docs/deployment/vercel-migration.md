@@ -62,7 +62,9 @@ The following migrations are already applied:
 
 The schema contains `hsocrack_web_users`, `hsocrack_web_sessions`, and `hsocrack_web_access_bans`. All three tables have Row Level Security enabled; `anon` and `authenticated` have no table access. User data remains ML-KEM-768 hybrid-encrypted before it reaches Postgres, while session tokens and IP/device identifiers are stored only as SHA-256 digests.
 
-Do not reset or recreate the database during this frontend migration. Keep the exact existing `WEB_POST_QUANTUM_ENCRYPTION_SEED`; rotating it casually can make existing encrypted account payloads unreadable.
+**New migration required for password, passkeys, and authenticator sign-in:** apply `supabase/migrations/20261227000000_web_security_factors.sql` to the existing project before enabling these methods. It adds keyed username/verified-email lookup hashes, the atomic encrypted-account update RPC, and the RLS-protected one-time authentication challenge table. Apply it with the project's normal Supabase migration workflow (for example, `supabase db push`) or the Supabase SQL editor. Do not reset or recreate the database. The Vercel store probes for the new columns and challenge table at startup; until they exist, it reports `security.featuresReady: false` and returns `503 SECURITY_FEATURES_NOT_READY` for the new security-factor routes. Existing Discord OAuth and account storage remain available.
+
+Do not reset or recreate the database during this frontend migration. Keep the exact existing `WEB_POST_QUANTUM_ENCRYPTION_SEED`; it also keys the private lookup hashes. Rotating it casually can make existing encrypted account payloads and login lookups unreadable.
 
 ## Vercel environment variables
 
@@ -83,6 +85,7 @@ Keep the existing server-only variables configured in Vercel. Never commit them 
 | `WEB_ALLOWED_DISCORD_USER_IDS` | Recommended | Comma-separated immutable Discord user IDs for initial enrollment |
 | `WEB_ALLOWED_DISCORD_USERNAMES` | Legacy fallback | Use only while migrating to immutable IDs |
 | `WEB_ACCESS_ROLE_ID` | Optional | Defaults to `1585749786731225138` |
+| `MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME` | Optional | One additional Discord username for the restricted Money Jar QR-generator role; case-insensitive. It cannot contribute or use Jupiter Ed/Grades. Set only in Vercel. |
 | `WEB_TRUST_PROXY` | Yes | Set to `true` for Vercel forwarded client IP handling |
 | `WEB_CREDENTIAL_ENCRYPTION_KEY` | Optional | Required only for encrypted Jupiter credentials |
 | `WEB_OWNER_DISCORD_USERNAME` / `WEB_OWNER_EMAIL_OVERRIDE` | Optional | Owner-only email override; keep private and verify before enabling |
@@ -96,6 +99,16 @@ The `SUPABASE_SECRET_KEY`, legacy service role key, Discord OAuth client secret,
 The OAuth flow starts at `https://hsocrack.vercel.app/auth/discord`. Discord returns to the existing registered callback `https://hsocrack.vercel.app`. After a successful authorization and member/role check, Vercel creates the HttpOnly session and redirects the browser to the GitHub Pages dashboard.
 
 The Pages dashboard requests `/api/session` to confirm the active session and populate the existing dashboard shell. Subsequent browser API calls use the Vercel origin with credentialed CORS. API writes and logout continue to enforce the configured front-end origin; do not change these to wildcard CORS or wildcard origins.
+
+### Password, passkeys, and authenticator app
+
+- Discord OAuth remains the first enrollment and recovery path. A signed-in member can set a password after a recent Discord sign-in; subsequent password changes require the current password or a fresh Discord sign-in.
+- Passwords are stored as scrypt hashes in the encrypted account payload. Password sign-in accepts the Discord username or a verified Discord email.
+- Members can register up to five WebAuthn passkeys. Registration and sign-in require user verification and validate the browser origin and RP ID against the configured HTTPS frontend origin.
+- The authenticator app uses six-digit, 30-second TOTP codes. A valid code is required to finish enrollment; when enabled, it is required after password sign-in. Ten single-use recovery codes are shown once and only their hashes are stored.
+- Password/passkey/authenticator routes stay unavailable until the new Supabase migration above is present. Keep `WEB_FRONTEND_ORIGINS` set to the exact HTTPS Pages origin; WebAuthn will reject unlisted origins.
+
+The QR-generator username receives a separate, restricted site role after Discord sign-in. Its account has no Jupiter Ed Connections UI, cannot call the Jupiter or Grades APIs, and existing Jupiter credentials/grade entries are cleared when that role is first assigned. It is not one of the four contributor accounts.
 
 For browser environments that block third-party cookies, the Pages-to-Vercel session may not persist. Use a same-site custom-domain arrangement before treating cross-browser sign-in as fully production-ready. The original Vercel-rendered root remains available as a rollback path until the Pages frontend has been tested.
 
