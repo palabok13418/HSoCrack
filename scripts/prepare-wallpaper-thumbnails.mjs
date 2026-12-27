@@ -22,7 +22,7 @@ function loadSharp() {
     try { return toolsRequire('sharp'); } catch {}
     const install = spawnSync('npm', [
       'install', '--prefix', toolsDirectory, '--no-save', '--no-package-lock',
-      '--no-audit', '--no-fund', 'sharp@' + sharpVersion,
+      '--no-audit', '--no-fund', '--include=optional', 'sharp@' + sharpVersion,
     ], { cwd: root, encoding: 'utf8', stdio: 'inherit' });
     if (install.error || install.status !== 0) {
       throw new Error('Could not install the isolated wallpaper thumbnail encoder.');
@@ -33,7 +33,18 @@ function loadSharp() {
 
 async function main() {
   if (!fs.existsSync(sourceDirectory)) throw new Error('Wallpaper source directory is missing.');
-  const sharp = loadSharp();
+  let sharp;
+  try {
+    sharp = loadSharp();
+  } catch (error) {
+    // Vercel's deployment install intentionally omits the bot's optional
+    // dependencies. Do not let the wallpaper preview encoder block the site;
+    // account.js falls back to the original, untouched wallpaper image.
+    console.warn('[wallpapers] Preview encoder unavailable; the gallery will use original images: ' +
+      String(error?.message || error));
+    fs.mkdirSync(outputDirectory, { recursive: true });
+    return;
+  }
   fs.mkdirSync(outputDirectory, { recursive: true });
   const versionMarker = path.join(root, '.hsocrack-wallpaper-preview-version');
   const regenerateAll = !fs.existsSync(versionMarker) ||
