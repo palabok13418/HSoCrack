@@ -284,9 +284,14 @@ export class SupabaseWebStore {
         amountCents: Number(entry.amount_cents),
         generatorUsername: entry.generator_username,
         generatorDisplayName: entry.generator_display_name,
+        verifiedByDiscordId: entry.verified_by_discord_id,
         verifiedByUsername: entry.verified_by_username,
         verifiedByDisplayName: entry.verified_by_display_name,
         createdAtMs: Number(entry.created_at_ms),
+      })),
+      memberTotals: (Array.isArray(row.member_totals) ? row.member_totals : []).map((entry) => ({
+        discordId: String(entry.discord_id),
+        amountCents: Number(entry.amount_cents || 0),
       })),
     };
   }
@@ -333,6 +338,24 @@ export class SupabaseWebStore {
     }
     return user;
   }
+
+  async getUserByUsername(username) {
+    const normalized = String(username || '').trim().toLowerCase().replace(/^@/, '');
+    if (!normalized || normalized.length > 64) return null;
+    const usernameHash = this.loginHash('username', normalized);
+    const rows = await this.request('/hsocrack_web_users?username_lookup_hash=eq.' +
+      usernameHash + '&select=discord_id,encrypted_payload&limit=2');
+    if (!Array.isArray(rows) || rows.length !== 1) return null;
+    const id = String(rows[0].discord_id || '');
+    let user;
+    try {
+      user = JSON.parse(this.postQuantumVault.open(rows[0].encrypted_payload).toString('utf8'));
+    } catch {
+      throw new Error('SUPABASE_WEB_USER_DECRYPTION_FAILED');
+    }
+    return user && typeof user === 'object' && String(user.discordId) === id ? user : null;
+  }
+
 
   async saveUser(user) {
     const id = String(user?.discordId || '');
