@@ -195,16 +195,19 @@ test('serves the original HSoCrack Discord application icon bytes as the site fa
 
   const response = await fetch(baseUrl + '/favicon.svg');
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(response.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
   assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin');
-  const favicon = Buffer.from(await response.arrayBuffer());
-  assert.deepEqual(favicon, iconBytes);
+  const favicon = await response.text();
+  assert.match(favicon, /<svg[^>]+viewBox="0 0 128 128"/);
+  assert.match(favicon, /<rect x="2" y="2" width="124" height="124" rx="28"/);
+  assert.match(favicon, /<rect width="128" height="128" rx="30"/);
+  assert.ok(favicon.includes('data:image/png;base64,' + iconBytes.toString('base64')));
   assert.equal(response.headers.get('cache-control'), 'public, max-age=300, stale-while-revalidate=60');
 
   const head = await fetch(baseUrl + '/favicon.svg', { method: 'HEAD' });
   assert.equal(head.status, 200);
-  assert.equal(head.headers.get('content-type'), 'image/png');
-  assert.equal(head.headers.get('content-length'), String(iconBytes.length));
+  assert.equal(head.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+  assert.ok(Number(head.headers.get('content-length')) > iconBytes.length);
 });
 
 test('does not invent a favicon when the Discord application has no icon', async (context) => {
