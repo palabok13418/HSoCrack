@@ -1673,38 +1673,18 @@ body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card::before{
  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(32,42,52,.018) 8px 9px)
 }
 
-/* Liquid Glass Account Center: the indicator is the only visible tab border. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{isolation:isolate}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indicator{
- position:absolute;left:0;top:0;z-index:2;display:block;pointer-events:none;
- width:0;height:0;border:1px solid rgba(244,250,255,.88);border-radius:17px;
- background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(207,228,252,.055) 58%,rgba(255,255,255,.025));
- box-shadow:0 0 0 1px rgba(245,250,255,.12),0 10px 28px rgba(0,0,0,.16),
- inset 1px 1px 1px rgba(255,255,255,.42),inset 0 -2px 5px rgba(5,15,28,.12);
- transform-origin:center;will-change:transform,width,height;transition:none!important
+/* Account Center selection: the shared WebGL GlassLens is the only selected surface. */
+body.dashboard-page[data-hso-theme] .account-modal-nav{isolation:isolate}
+body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]{
+ border:0!important;background:transparent!important;box-shadow:none!important
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
- z-index:1;border:1px solid transparent!important;background:transparent!important;
- box-shadow:none!important;outline:none;
- transition:color .22s ease!important
+body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]:hover,
+body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]:active{
+ border:0!important;background:transparent!important;box-shadow:none!important
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{color:#fff!important;font-weight:720}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::before,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab::before{
+body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]::before,
+body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]::after{
  display:none!important;content:none!important;opacity:0!important
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:not([aria-selected="true"]):hover{
- background:rgba(255,255,255,.07)!important;border-color:transparent!important
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab:focus-visible{
- outline:2px solid rgba(207,229,255,.95);outline-offset:3px
-}
-@media(max-width:720px){
- body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indicator{border-radius:15px}
-}
-@media(prefers-reduced-motion:reduce){
- body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab-selection-indicator{transition:none!important}
 }
 
 /* Keep the Account Center shell fixed; long section content scrolls inside its pane. */
@@ -1720,13 +1700,24 @@ body.dashboard-page[data-hso-theme] .account-modal-content{
  min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain
 }
 body.dashboard-page[data-hso-theme] .account-modal-sidebar{
- row-gap:0!important;gap:0!important
+ min-width:0;min-height:0;display:flex!important;flex-direction:column!important;
+ align-items:stretch!important;justify-content:flex-start!important;row-gap:0!important;gap:0!important
 }
 body.dashboard-page[data-hso-theme] .account-modal-title{
+ position:relative!important;top:auto!important;left:auto!important;
  margin:0 0 2px!important;padding:0!important
 }
 body.dashboard-page[data-hso-theme] .account-modal-nav{
- margin:0!important;padding:0!important;transform:translateY(5%)!important
+ position:relative!important;display:flex!important;flex-direction:column!important;
+ align-items:stretch!important;flex:0 0 auto!important;align-self:stretch!important;
+ gap:8px!important;margin:0!important;padding:0!important;transform:translateY(5%)!important
+}
+body.dashboard-page[data-hso-theme] .account-tab{
+ min-height:44px!important;margin:0!important;box-sizing:border-box!important
+}
+@media(max-width:720px){
+ body.dashboard-page[data-hso-theme] .account-modal-nav{flex-direction:row!important;gap:8px!important}
+ body.dashboard-page[data-hso-theme] .account-tab{min-height:72px!important}
 }
 @media(max-width:720px){
  body.dashboard-page[data-hso-theme] .account-modal{

@@ -58,8 +58,10 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(glass.includes('export const GlassLens'));
   assert.ok(glass.includes('export default GlassSurface'));
   assert.ok(glassCss.includes('.glass-surface__canvas'));
+  assert.ok(glassCss.includes('.hso-liquid-glass-nav-mirror .account-tab'));
+  assert.ok(!account.includes('accountTabIndicator'));
   assert.ok(integration.includes('createPortal'));
-  assert.ok(integration.includes("import GlassSurface from './GlassSurface.jsx'"));
+  assert.ok(integration.includes("import GlassSurface, { GlassLens } from './GlassSurface.jsx'"));
   assert.ok(!integration.includes('GlassGroup'));
   assert.ok(integration.includes('refraction={refraction}'));
   assert.ok(integration.includes('refraction: 1.32'));
@@ -77,8 +79,13 @@ test('the supplied GlassSurface WebGL2 engine powers dashboard Liquid Glass', ()
   assert.ok(integration.includes("computed.position === 'static'"));
   assert.ok(integration.includes("target.style.setProperty('position', 'relative')"));
   assert.match(integration, /selector: '#dashboard-account-details', radius: 26/);
-  assert.doesNotMatch(integration, /selector: '\.account-modal-nav'/);
+  assert.ok(integration.includes("selector: '.account-modal-nav'"));
+  assert.ok(integration.includes('<GlassLens control="tabs" value={navigation.activeIndex} />'));
+  assert.ok(integration.includes("kind: 'account-navigation-lens'"));
+  assert.ok(integration.includes('refraction: 1.32'));
+  assert.doesNotMatch(integration, /selector: '\.account-tab\[aria-selected/);
   assert.ok(integration.includes("watch(document.getElementById('dashboard-account-details')"));
+  assert.ok(integration.includes("new ResizeObserver(scheduleRender)"));
   assert.ok(integration.includes("watch(document.getElementById('dashboard-account')"));
   assert.ok(integration.includes("attributeFilter: ['class', 'data-open']"));
   for (const innerPanel of ['#account-panel-details .account-detail-card', '#account-panel-connections .jupiter-connection', '#account-panel-customization .customization-group']) {

@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-live-liquid-glass-smooth-tabs-shared-spacing-v7-20261227/);
+  assert.match(dashboard, /account-live-liquid-glass-webgl-refraction-shared-rhythm-v8-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -217,10 +217,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   }
   assert.match(dashboard, /Glass navigation over solid content/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
-  assert.match(dashboard, /\.account-tab-selection-indicator/);
-  assert.ok(dashboard.includes("z-index:2;display:block;pointer-events:none;"));
-  assert.ok(dashboard.includes("border:1px solid transparent!important;background:transparent!important;"));
-  assert.ok(dashboard.includes("box-shadow:none!important;outline:none;"));
+  assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]'));
+  assert.ok(dashboard.includes('border:0!important;background:transparent!important;box-shadow:none!important'));
+  assert.doesNotMatch(dashboard, /account-tab-selection-indicator/);
   assert.ok(dashboard.includes("height:min(820px,calc(100dvh - 56px))!important;"));
   assert.ok(dashboard.includes("overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain"));
   assert.ok(dashboard.includes("transform:translateY(5%)!important"));

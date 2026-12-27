@@ -6,7 +6,6 @@ const overlay = document.getElementById('manage-account-overlay');
 const modal = overlay?.querySelector('.account-modal');
 const closeButton = document.getElementById('account-overlay-close');
 const tabs = [...document.querySelectorAll('[data-account-tab]')];
-const accountNav = document.querySelector('.account-modal-nav');
 const panels = [...document.querySelectorAll('[data-account-panel]')];
 const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
@@ -559,181 +558,6 @@ function observeCustomDropdowns() {
 }
 
 
-// The Liquid Glass tabs preset: spring-follow, spring-settle, 16px lift and 1.16x magnification.
-const ACCOUNT_TAB_MOTION = Object.freeze({
-  grow: 16,
-  magnify: 1.16,
-  rise: Object.freeze([0.34, 0.92]),
-  fall: Object.freeze([0.46, 0.95]),
-  settle: Object.freeze([0.5, 0.92]),
-  follow: Object.freeze([0.3, 0.92]),
-  uneven: Object.freeze([0.65, 0.92]),
-  hang: 240,
-});
-let accountTabIndicator = null;
-let accountTabIndicatorPositioned = false;
-let accountTabIndicatorMotion = null;
-let accountTabIndicatorFrame = 0;
-let accountTabIndicatorLastFrame = 0;
-let accountTabIndicatorSettleTimer = 0;
-let accountTabIndicatorBaseSize = null;
-
-if (accountNav) {
-  accountTabIndicator = document.createElement('span');
-  accountTabIndicator.className = 'account-tab-selection-indicator';
-  accountTabIndicator.setAttribute('aria-hidden', 'true');
-  accountNav.prepend(accountTabIndicator);
-}
-
-function createAccountTabSpring(value = 0) {
-  return { value, speed: 0, target: value, bounce: ACCOUNT_TAB_MOTION.settle };
-}
-
-function aimAccountTabSpring(spring, target, bounce, kick = 0) {
-  spring.speed += kick * (target - spring.target);
-  Object.assign(spring, { target, bounce });
-}
-
-function chaseAccountTabSpring(spring, target, bounce, dt) {
-  const [response, damping] = bounce;
-  const rate = (2 * Math.PI) / response;
-  const away = spring.value - target;
-  const firm = Math.exp(-rate * damping * dt);
-  spring.target = target;
-  if (damping >= 1) {
-    const push = spring.speed + rate * away;
-    const left = firm * (away + push * dt);
-    spring.value = target + left;
-    spring.speed = firm * push - rate * left;
-    return;
-  }
-  const swing = rate * Math.sqrt(1 - damping * damping);
-  const push = (spring.speed + damping * rate * away) / swing;
-  const cosine = Math.cos(swing * dt);
-  const sine = Math.sin(swing * dt);
-  const left = firm * (away * cosine + push * sine);
-  spring.value = target + left;
-  spring.speed = firm * swing * (push * cosine - away * sine) - damping * rate * left;
-}
-
-function renderAccountTabIndicator() {
-  if (!accountTabIndicatorMotion || !accountTabIndicator) return;
-  const { x, y, width, height, scale } = accountTabIndicatorMotion;
-  const left = x.value - width.value / 2;
-  const top = y.value - height.value / 2;
-  accountTabIndicator.style.width = width.value.toFixed(3) + 'px';
-  accountTabIndicator.style.height = height.value.toFixed(3) + 'px';
-  accountTabIndicator.style.transform =
-    'translate3d(' + left.toFixed(3) + 'px,' + top.toFixed(3) + 'px,0) scale(' + scale.value.toFixed(4) + ')';
-}
-
-function requestAccountTabIndicatorFrame() {
-  if (!accountTabIndicatorFrame) {
-    accountTabIndicatorLastFrame = 0;
-    accountTabIndicatorFrame = window.requestAnimationFrame(animateAccountTabIndicator);
-  }
-}
-
-function animateAccountTabIndicator(now) {
-  accountTabIndicatorFrame = 0;
-  if (!accountTabIndicatorMotion || !accountTabIndicator) return;
-  const dt = accountTabIndicatorLastFrame
-    ? Math.min(Math.max((now - accountTabIndicatorLastFrame) / 1000, 0.001), 0.05)
-    : 1 / 60;
-  accountTabIndicatorLastFrame = now;
-  let moving = false;
-  for (const [key, spring] of Object.entries(accountTabIndicatorMotion)) {
-    const bounce = spring.bounce || ACCOUNT_TAB_MOTION.settle;
-    chaseAccountTabSpring(spring, spring.target, bounce, dt);
-    const tolerance = key === 'scale' ? 0.001 : 0.01;
-    if (Math.abs(spring.value - spring.target) < tolerance && Math.abs(spring.speed) < tolerance * 10) {
-      spring.value = spring.target;
-      spring.speed = 0;
-    } else {
-      moving = true;
-    }
-  }
-  renderAccountTabIndicator();
-  if (moving) requestAccountTabIndicatorFrame();
-  else accountTabIndicatorLastFrame = 0;
-}
-
-function placeAccountTabIndicator(targets) {
-  if (accountTabIndicatorFrame) window.cancelAnimationFrame(accountTabIndicatorFrame);
-  if (accountTabIndicatorSettleTimer) window.clearTimeout(accountTabIndicatorSettleTimer);
-  accountTabIndicatorFrame = 0;
-  accountTabIndicatorSettleTimer = 0;
-  accountTabIndicatorLastFrame = 0;
-  accountTabIndicatorBaseSize = { width: targets.width, height: targets.height };
-  accountTabIndicatorMotion = {
-    x: createAccountTabSpring(targets.x),
-    y: createAccountTabSpring(targets.y),
-    width: createAccountTabSpring(targets.width),
-    height: createAccountTabSpring(targets.height),
-    scale: createAccountTabSpring(1),
-  };
-  renderAccountTabIndicator();
-}
-
-function updateAccountTabIndicator({ animate = true } = {}) {
-  if (!accountNav || !accountTabIndicator || !tabs.length) return;
-  const selected = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
-  if (!selected) return;
-  const tabBounds = selected.getBoundingClientRect();
-  const navBounds = accountNav.getBoundingClientRect();
-  if (!tabBounds.width || !tabBounds.height || !navBounds.width || !navBounds.height) return;
-
-  // The Liquid Glass tabs lens follows the selected tab by its center.
-  const targets = {
-    x: tabBounds.left - navBounds.left + accountNav.scrollLeft + tabBounds.width / 2,
-    y: tabBounds.top - navBounds.top + accountNav.scrollTop + tabBounds.height / 2,
-    width: tabBounds.width,
-    height: tabBounds.height,
-  };
-  const firstPlacement = !accountTabIndicatorPositioned;
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  if (firstPlacement || !animate || reducedMotion) {
-    placeAccountTabIndicator(targets);
-  } else if (!accountTabIndicatorMotion) {
-    placeAccountTabIndicator(targets);
-  } else {
-    const previousSize = accountTabIndicatorBaseSize || targets;
-    const sizeChanged =
-      Math.abs(previousSize.width - targets.width) > 0.01 ||
-      Math.abs(previousSize.height - targets.height) > 0.01;
-    accountTabIndicatorBaseSize = { width: targets.width, height: targets.height };
-
-    // The source tabs profile follows quickly while moving, then settles after its short lift.
-    aimAccountTabSpring(accountTabIndicatorMotion.x, targets.x, ACCOUNT_TAB_MOTION.follow);
-    aimAccountTabSpring(accountTabIndicatorMotion.y, targets.y, ACCOUNT_TAB_MOTION.follow);
-    const growth = sizeChanged ? ACCOUNT_TAB_MOTION.uneven : ACCOUNT_TAB_MOTION.rise;
-    aimAccountTabSpring(accountTabIndicatorMotion.width, targets.width + ACCOUNT_TAB_MOTION.grow, growth);
-    aimAccountTabSpring(accountTabIndicatorMotion.height, targets.height + ACCOUNT_TAB_MOTION.grow, growth);
-    aimAccountTabSpring(accountTabIndicatorMotion.scale, ACCOUNT_TAB_MOTION.magnify, ACCOUNT_TAB_MOTION.rise);
-
-    if (accountTabIndicatorSettleTimer) window.clearTimeout(accountTabIndicatorSettleTimer);
-    accountTabIndicatorSettleTimer = window.setTimeout(() => {
-      accountTabIndicatorSettleTimer = 0;
-      const motion = accountTabIndicatorMotion;
-      const baseSize = accountTabIndicatorBaseSize;
-      if (!motion || !baseSize) return;
-      aimAccountTabSpring(motion.x, motion.x.target, ACCOUNT_TAB_MOTION.settle);
-      aimAccountTabSpring(motion.y, motion.y.target, ACCOUNT_TAB_MOTION.settle);
-      aimAccountTabSpring(motion.width, baseSize.width, ACCOUNT_TAB_MOTION.fall);
-      aimAccountTabSpring(motion.height, baseSize.height, ACCOUNT_TAB_MOTION.fall);
-      aimAccountTabSpring(motion.scale, 1, ACCOUNT_TAB_MOTION.fall);
-      requestAccountTabIndicatorFrame();
-    }, ACCOUNT_TAB_MOTION.hang);
-    requestAccountTabIndicatorFrame();
-  }
-  accountTabIndicator.dataset.positioned = 'true';
-  accountTabIndicatorPositioned = true;
-}
-if (accountNav && typeof ResizeObserver !== 'undefined') {
-  const indicatorResizeObserver = new ResizeObserver(() => updateAccountTabIndicator({ animate: false }));
-  indicatorResizeObserver.observe(accountNav);
-}
-
 function selectAccountSection(name, moveFocus = false) {
   for (const tab of tabs) {
     const selected = tab.dataset.accountTab === name;
@@ -741,7 +565,7 @@ function selectAccountSection(name, moveFocus = false) {
     tab.tabIndex = selected ? 0 : -1;
   }
   for (const panel of panels) panel.hidden = panel.dataset.accountPanel !== name;
-  updateAccountTabIndicator();
+
   if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
 }
 
@@ -846,7 +670,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 window.addEventListener('resize', () => {
   if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
-  if (overlay && !overlay.hidden) updateAccountTabIndicator({ animate: false });
+
 }, { passive: true });
 document.addEventListener('scroll', () => {
   if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
@@ -956,7 +780,7 @@ function applyAppearance({ animate = false } = {}) {
   document.body.dataset.hsoTheme = appearance.theme;
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
   applyThemeIcons();
-  if (!overlay?.hidden) updateAccountTabIndicator({ animate: false });
+
   document.dispatchEvent(new CustomEvent('hso:background-change', {
     detail: { background: appearance.backgroundEffect },
   }));

@@ -183,3 +183,25 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .customization-group,
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] {
   isolation: isolate;
 }
+
+
+/* Invisible tab geometry lets the upstream GlassLens track the live nav buttons. */
+.hso-liquid-glass-nav-mirror {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+.hso-liquid-glass-nav-mirror .account-tab {
+  position: absolute !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

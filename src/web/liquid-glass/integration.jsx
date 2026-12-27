@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import GlassSurface from './GlassSurface.jsx';
+import GlassSurface, { GlassLens } from './GlassSurface.jsx';
 import './GlassSurface.css';
 
 const TARGETS = [
@@ -10,8 +10,22 @@ const TARGETS = [
   { selector: '#dashboard-account-trigger', radius: 999, tintOpacity: 0.2 },
   { selector: '#dashboard-account-details', radius: 26, tintOpacity: 0.32, refraction: 1.32, depth: 30, zoom: 1.045, frost: 6.8, saturation: 1.2, brightness: 1, shine: 0.96, shadow: 0.46 },
   { selector: '.account-modal', radius: 28, tintOpacity: 0.22 },
-  { selector: '.account-tab[aria-selected="true"]', radius: 13, tintOpacity: 0.2 },
 ];
+
+const ACCOUNT_NAV_TARGET = {
+  selector: '.account-modal-nav',
+  kind: 'account-navigation-lens',
+  radius: 13,
+  tintOpacity: 0.2,
+  refraction: 1.32,
+  depth: 30,
+  zoom: 1.045,
+  frost: 6.8,
+  saturation: 1.2,
+  brightness: 1,
+  shine: 0.96,
+  shadow: 0.46,
+};
 
 const SLOT_CLASS = 'hso-liquid-glass-slot';
 const ROOT_CLASS = 'hso-liquid-glass-react-root';
@@ -25,7 +39,8 @@ let raf = 0;
 let observers = [];
 
 function enabled() {
-  return document.body?.dataset.hsoTheme === 'liquid-glass' && !reducedTransparency.matches;
+  return Boolean(document.body?.classList.contains('dashboard-page') && document.body.dataset.hsoTheme) &&
+    !reducedTransparency.matches;
 }
 
 function rememberStyle(target, property) {
@@ -99,14 +114,21 @@ function clearSlots() {
 function collectTargets() {
   const found = [];
   const seen = new Set();
+  const theme = document.body?.dataset.hsoTheme;
+  const specs = theme === 'liquid-glass'
+    ? [...TARGETS, ACCOUNT_NAV_TARGET]
+    : theme
+      ? [ACCOUNT_NAV_TARGET]
+      : [];
 
-  for (const spec of TARGETS) {
+  for (const spec of specs) {
     const matches = [...document.querySelectorAll(spec.selector)];
     matches.forEach((target, index) => {
       if (seen.has(target) || !canHostSurface(target)) return;
       seen.add(target);
       found.push({
         ...spec,
+        target,
         slot: getSlot(target),
         key: target.id || spec.selector + ':' + index,
       });
@@ -122,6 +144,28 @@ function collectTargets() {
   }
 
   return found;
+}
+
+function accountNavigationLens(nav) {
+  const tabs = [...nav.querySelectorAll(':scope > .account-tab')];
+  if (!tabs.length) return null;
+  const bounds = nav.getBoundingClientRect();
+  const activeIndex = Math.max(0, tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
+  const items = tabs.map((tab, index) => {
+    const box = tab.getBoundingClientRect();
+    return {
+      key: tab.dataset.accountTab || String(index),
+      selected: tab.getAttribute('aria-selected') === 'true',
+      html: tab.innerHTML,
+      style: {
+        left: `${(box.left - bounds.left).toFixed(3)}px`,
+        top: `${(box.top - bounds.top).toFixed(3)}px`,
+        width: `${box.width.toFixed(3)}px`,
+        height: `${box.height.toFixed(3)}px`,
+      },
+    };
+  });
+  return { activeIndex, items };
 }
 
 function render() {
@@ -148,8 +192,24 @@ function render() {
 
   // Each canvas is anchored inside its own element, behind that element's content.
   // GlassSurface's module-level engine shares one WebGL2 stage across these sheets.
-  const portals = targets.map(({ slot, radius, tintOpacity, refraction = 1.1, depth = 24, zoom = 1.022, frost = 8.2, saturation = 1.12, brightness = 0.96, shine = 0.82, shadow = 0.38, key }) =>
-    createPortal(
+  const portals = targets.map(({
+    slot,
+    target,
+    kind,
+    radius,
+    tintOpacity,
+    refraction = 1.1,
+    depth = 24,
+    zoom = 1.022,
+    frost = 8.2,
+    saturation = 1.12,
+    brightness = 0.96,
+    shine = 0.82,
+    shadow = 0.38,
+    key,
+  }) => {
+    const navigation = kind === 'account-navigation-lens' ? accountNavigationLens(target) : null;
+    return createPortal(
       <GlassSurface
         width="100%"
         height="100%"
@@ -172,11 +232,30 @@ function render() {
         intro={false}
         className="hso-liquid-glass-surface"
         style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}
-      />,
+      >
+        {navigation && (
+          <>
+            <GlassLens control="tabs" value={navigation.activeIndex} />
+            <div className="hso-liquid-glass-nav-mirror" aria-hidden="true">
+              {navigation.items.map(item => (
+                <button
+                  key={item.key}
+                  className="account-tab"
+                  type="button"
+                  aria-selected={String(item.selected)}
+                  tabIndex={-1}
+                  style={item.style}
+                  dangerouslySetInnerHTML={{ __html: item.html }}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </GlassSurface>,
       slot,
       key
-    )
-  );
+    );
+  });
 
   reactRoot.render(<>{portals}</>);
   document.body.dataset.hsoGlassRenderer = 'glasssurface-webgl2-shared-stage';
@@ -224,6 +303,14 @@ function start() {
     attributes: true,
     attributeFilter: ['hidden', 'aria-selected'],
   });
+  window.addEventListener('resize', scheduleRender, { passive: true });
+  const nav = document.querySelector('.account-modal-nav');
+  if (nav && typeof ResizeObserver !== 'undefined') {
+    const navGeometryObserver = new ResizeObserver(scheduleRender);
+    navGeometryObserver.observe(nav);
+    nav.querySelectorAll('.account-tab').forEach(tab => navGeometryObserver.observe(tab));
+    observers.push(navGeometryObserver);
+  }
 
   if (typeof reducedTransparency.addEventListener === 'function') {
     reducedTransparency.addEventListener('change', scheduleRender);
@@ -236,6 +323,7 @@ function start() {
     observers = [];
     reducedTransparency.removeEventListener?.('change', scheduleRender);
     reducedTransparency.removeListener?.(scheduleRender);
+    window.removeEventListener('resize', scheduleRender);
     if (raf) window.cancelAnimationFrame(raf);
     reactRoot?.unmount();
     reactRoot = null;
