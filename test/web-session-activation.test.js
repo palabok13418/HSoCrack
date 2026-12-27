@@ -28,6 +28,7 @@ async function withServer(run) {
       DISCORD_TOKEN: 'test-bot-token',
       DISCORD_GUILD_ID: '123456789012345678',
       WEB_ACCESS_ROLE_ID: '1585749786731225138',
+      WEB_ALLOWED_DISCORD_USER_IDS: user.discordId,
       WEB_FRONTEND_URL: FRONTEND_ORIGIN + '/HSoCrack/',
       WEB_FRONTEND_ORIGINS: FRONTEND_ORIGIN,
     },
