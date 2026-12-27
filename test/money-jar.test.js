@@ -131,6 +131,7 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(script, /setJarFill/);
   assert.match(script, /renderJarNames/);
   assert.match(script, /data-money-jar-digit/);
+  assert.match(script, /function readAmount\(\).*join\(''\)/);
   assert.match(script, /loadDecoder/);
 });
 

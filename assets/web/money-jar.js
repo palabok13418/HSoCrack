@@ -10,7 +10,7 @@
   let expiresAt=0,lastBalance=0,hasLoadedSummary=false,refreshing=false,expiryTimer=null;
   const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(cents||0)/100);
   function parseAmount(value){const text=String(value||'').trim();if(!/^\d{1,3}$/.test(text))return null;const n=Number(text);return Number.isInteger(n)&&n>=1&&n<=999?n*100:null;}
-  function readAmount(){return digitInputs.map(input=>input.value||'0').join('');}
+  function readAmount(){return digitInputs.map(input=>input.value).join('');}
   function message(text,state='info',inModal=false){const el=inModal?modalStatus:status;el.textContent=text;el.dataset.state=state;}
   digitInputs.forEach((input,index)=>{
     input.addEventListener('input',()=>{
