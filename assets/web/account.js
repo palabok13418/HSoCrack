@@ -299,7 +299,7 @@ function refreshCustomDropdown(state) {
     });
     options.append(button);
   }
-  if (previewStage && wrapper.classList.contains('is-open')) {
+  if (previewStage && state.wrapper.classList.contains('is-open')) {
     updateDropdownPreview(state, select.value);
   }
 }

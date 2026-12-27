@@ -288,6 +288,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal(accountScriptResponse.status, 200);
   const accountScript = await accountScriptResponse.text();
   assert.match(accountScript, /function positionCustomDropdown/);
+  const refreshStart = accountScript.indexOf('function refreshCustomDropdown(state)');
+  const refreshEnd = accountScript.indexOf('function initializeCustomDropdown', refreshStart);
+  const refreshSource = accountScript.slice(refreshStart, refreshEnd);
+  assert.match(refreshSource, /state\.wrapper\.classList\.contains\('is-open'\)/);
+  assert.doesNotMatch(refreshSource, /[^.]wrapper\.classList/);
   assert.match(accountScript, /document\.body\.append\(menu\)/);
   assert.match(accountScript, /window\.HSoBackgroundPreviews/);
   assert.match(accountScript, /--hso-preview-font/);
