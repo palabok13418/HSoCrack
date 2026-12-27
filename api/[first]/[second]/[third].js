@@ -1,5 +1,3 @@
-import { createVercelHandler } from '../../../src/web/vercel-handler.js';
+import { createVercelPathHandler } from '../../../src/web/vercel-path-handler.js';
 
-// Handles three-segment routes, including /api/api/{namespace}/{resource}
-// after the public-path rewrite has added Vercel's function prefix.
-export default createVercelHandler();
+export default createVercelPathHandler({ segmentNames: ['first', 'second', 'third'] });
