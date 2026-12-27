@@ -25,7 +25,7 @@ export function createVercelPathHandler({
     throw new TypeError('Vercel route segment names must contain one to four valid parameter names.');
   }
 
-  const handler = createHandler();
+  let handler = null;
   return function vercelPathHandler(request, response) {
     const segments = segmentNames.map((name) => routeSegment(request.query?.[name]));
     if (segments.some((segment) => !segment)) {
@@ -44,6 +44,7 @@ export function createVercelPathHandler({
     // Rebuild the rewritten function path from Vercel's matched route params.
     // This works whether Vercel exposes the original URL or the rewrite target.
     request.url = '/api/' + segments.join('/') + search;
+    handler ||= createHandler();
     return handler(request, response);
   };
 }
