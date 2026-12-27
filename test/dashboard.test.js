@@ -101,13 +101,17 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-modal\{[^}]*height:50dvh/);
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\{position:fixed/);
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\.is-open/);
+  assert.match(dashboard, /dashboard-account-details\.hso-account-popover\\{[^}]*border:1px solid rgba\\(244,250,255,\\.72\\)!important/);
+  assert.match(dashboard, /dashboard-account-details\.hso-account-popover\\{[^}]*backdrop-filter:blur\\(42px\\) saturate\\(215%\\) contrast\\(1\\.08\\)!important/);
+  assert.match(dashboard, /dashboard-account-details\.hso-account-popover:after/);
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
   assert.match(dashboard, /<aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center<\/h2><nav class="account-modal-nav"/);
   assert.match(dashboard, /account-modal-title\{position:static/);
   assert.match(dashboard, /account-modal-body\{display:grid;grid-template-columns:minmax\(220px,\.95fr\) minmax\(0,3\.05fr\)[^}]*padding-top:0/);
   assert.doesNotMatch(dashboard, /account-modal-body\{[^}]*background:linear-gradient/);
   assert.match(dashboard, /wallpaper-grid\{[^}]*gap:20px;padding:60px 28px 28px/);
-  assert.match(dashboard, /\.wallpaper-choice img\{[^}]*object-fit:contain/);
+  assert.match(dashboard, /\.wallpaper-choice\{[^}]*display:block;width:100%;height:auto;min-width:0;min-height:0/);
+  assert.match(dashboard, /\.wallpaper-choice img\{[^}]*position:absolute;inset:0[^}]*object-fit:contain/);
   assert.match(dashboard, /\.wallpaper-choice:hover img\{transform:none\}/);
   assert.match(dashboard, /wallpaper-modal\{[^}]*background:var\(--hso-theme-surface\)/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.wallpaper-modal\{[^}]*backdrop-filter:blur\(44px\) saturate\(220%\)/);
