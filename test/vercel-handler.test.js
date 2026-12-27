@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
 import { createSessionFunction } from '../api/session.js';
+import twoSegmentRoute from '../api/[first]/[second].js';
+import threeSegmentRoute from '../api/[first]/[second]/[third].js';
+import fourSegmentRoute from '../api/[first]/[second]/[third]/[fourth].js';
 
 function responseDouble() {
   const response = new EventEmitter();
@@ -122,6 +125,48 @@ test('Vercel handler maps public rewrites back to the existing web-server paths'
   assert.equal(serverCalls, 1);
 });
 
+
+test('Vercel builds function entrypoints for two-, three-, and four-segment routes', () => {
+  assert.equal(typeof twoSegmentRoute, 'function');
+  assert.equal(typeof threeSegmentRoute, 'function');
+  assert.equal(typeof fourSegmentRoute, 'function');
+});
+
+test('Vercel rewrites reach every nested application route without losing its prefix', async () => {
+  const seen = [];
+  const fakeServer = {
+    emit(_event, request, response) {
+      seen.push(request.url);
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end('{"ok":true}');
+      return true;
+    },
+  };
+  const handler = createVercelHandler({
+    env: {},
+    createStore: async () => ({}),
+    createAppServer: () => fakeServer,
+    logger: { error() {} },
+  });
+
+  const rewrittenRequests = [
+    ['/api/api/dashboard/greeting?source=pages', '/api/dashboard/greeting?source=pages'],
+    ['/api/api/dashboard/grades', '/api/dashboard/grades'],
+    ['/api/api/jupiter/connection', '/api/jupiter/connection'],
+    ['/api/api/account/avatar', '/api/account/avatar'],
+    ['/api/auth/session/activate', '/auth/session/activate'],
+    ['/api/assets/web/jupiter-icon', '/assets/web/jupiter-icon'],
+    ['/api/api/activity/media/static?trackId=track-1', '/api/activity/media/static?trackId=track-1'],
+    ['/api/api/activity/media/motion?trackId=track-1', '/api/activity/media/motion?trackId=track-1'],
+  ];
+
+  for (const [url] of rewrittenRequests) {
+    const response = responseDouble();
+    await handler({ url, method: 'GET' }, response);
+    assert.equal(response.statusCode, 200);
+  }
+  assert.deepEqual(seen, rewrittenRequests.map(([, expected]) => expected));
+});
 
 test('exact /api/session function preserves the application API path', async () => {
   let seenUrl = '';
