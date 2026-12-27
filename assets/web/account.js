@@ -53,6 +53,11 @@ let themeAnimationTimer = null;
 
 let closeTimer = null;
 
+if (avatarMenu && avatarMenu.parentElement !== document.body) {
+  avatarMenu.classList.add('hso-account-popover');
+  document.body.append(avatarMenu);
+}
+
 const THEME_ICON_MAP = Object.freeze({
   // Frutiger uses verified indexed ICOs from the local icon pack; unmatched actions keep their Solar SVGs.
   'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP001.ico' },
@@ -487,12 +492,32 @@ function selectAccountSection(name, moveFocus = false) {
   if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
 }
 
+function positionAvatarMenu() {
+  if (!avatarMenu || !avatarTrigger || !avatarMenu.classList.contains('hso-account-popover')) return;
+  const anchor = avatarTrigger.getBoundingClientRect();
+  const gutter = 16;
+  const width = Math.max(240, Math.min(360, window.innerWidth - gutter * 2));
+  avatarMenu.style.width = width + 'px';
+  const left = Math.max(gutter, Math.min(anchor.right - width, window.innerWidth - width - gutter));
+  avatarMenu.style.left = left + 'px';
+  const height = Math.min(avatarMenu.scrollHeight || 320, window.innerHeight - gutter * 2);
+  const below = window.innerHeight - anchor.bottom - gutter;
+  avatarMenu.style.top = below >= Math.min(height, 240)
+    ? anchor.bottom + 12 + 'px'
+    : Math.max(gutter, anchor.top - height - 12) + 'px';
+}
+
 function setAvatarMenuOpen(open) {
   if (!avatarAccount || !avatarTrigger || !avatarMenu) return;
   avatarAccount.classList.toggle('is-open', open);
   avatarAccount.dataset.open = String(open);
   avatarTrigger.setAttribute('aria-expanded', String(open));
+  avatarMenu.classList.toggle('is-open', open);
   avatarMenu.setAttribute('aria-hidden', String(!open));
+  if (open) {
+    positionAvatarMenu();
+    window.requestAnimationFrame?.(positionAvatarMenu);
+  }
 }
 
 function restoreDashboardAfterOverlay() {
@@ -562,8 +587,16 @@ avatarTrigger?.addEventListener('click', (event) => {
 });
 
 document.addEventListener('pointerdown', (event) => {
-  if (avatarAccount && !avatarAccount.contains(event.target)) setAvatarMenuOpen(false);
+  if (avatarAccount && !avatarAccount.contains(event.target) && !avatarMenu?.contains(event.target)) {
+    setAvatarMenuOpen(false);
+  }
 });
+window.addEventListener('resize', () => {
+  if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
+}, { passive: true });
+document.addEventListener('scroll', () => {
+  if (avatarMenu?.classList.contains('is-open')) positionAvatarMenu();
+}, { capture: true, passive: true });
 
 overlay?.addEventListener('click', (event) => {
   if (event.target?.matches?.('[data-account-close]')) closeAccountOverlay();

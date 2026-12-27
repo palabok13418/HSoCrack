@@ -191,9 +191,6 @@ body.dashboard-page[data-hso-theme="aqua"] .account-detail-card{
  border-radius:18px;background:linear-gradient(180deg,rgba(173,220,248,.22),rgba(29,80,122,.94) 28%,rgba(8,43,78,.98));
  box-shadow:0 14px 34px rgba(0,24,59,.38),inset 0 1px 1px rgba(255,255,255,.52),inset 0 -2px 4px rgba(0,20,54,.48)
 }
-body.dashboard-page[data-hso-theme="aqua"] .account-modal-header{
- background:repeating-linear-gradient(180deg,rgba(255,255,255,.075) 0 1px,transparent 1px 3px)
-}
 body.dashboard-page[data-hso-theme="aqua"] .account-tab[aria-selected="true"],
 body.dashboard-page[data-hso-theme="aqua"] .grades-button.primary{
  border-color:#effbff;background:linear-gradient(180deg,#fff 0%,#d9f4ff 18%,#91d7f7 46%,#3d9bd7 51%,#1572b4 100%);color:#07365e;
@@ -646,9 +643,6 @@ body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details,
 body.dashboard-page[data-hso-theme="fluent"] .account-detail-card{
  border-radius:8px!important;
 }
-body.dashboard-page[data-hso-theme="fluent"] .account-modal-header{
- border-radius:7px 7px 0 0;
-}
 body.dashboard-page[data-hso-theme="fluent"] .account-modal-nav{
  border-radius:0;
 }
@@ -789,175 +783,6 @@ body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details,
 body.dashboard-page[data-hso-theme="fluent"] .account-detail-card,
 body.dashboard-page[data-hso-theme="fluent"] .customization-theme-choice,
 body.dashboard-page[data-hso-theme="fluent"] .customization-theme-preview{border-radius:8px!important}
-body.dashboard-page[data-hso-theme="fluent"] .account-modal-header{border-radius:8px 8px 0 0!important}
-body.dashboard-page[data-hso-theme="fluent"] .account-modal-nav,
-body.dashboard-page[data-hso-theme="fluent"] .account-tab:before{border-radius:0!important}
-body.dashboard-page[data-hso-theme="fluent"] .account-tab,
-body.dashboard-page[data-hso-theme="fluent"] .grades-button,
-body.dashboard-page[data-hso-theme="fluent"] .grades-upload-label,
-body.dashboard-page[data-hso-theme="fluent"] .account-footer-button,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-logout,
-body.dashboard-page[data-hso-theme="fluent"] .customization-reset,
-body.dashboard-page[data-hso-theme="fluent"] .account-settings-trigger,
-body.dashboard-page[data-hso-theme="fluent"] .account-modal-close,
-body.dashboard-page[data-hso-theme="fluent"] .customization-control,
-body.dashboard-page[data-hso-theme="fluent"] .jupiter-connection-form input,
-body.dashboard-page[data-hso-theme="fluent"] .grade-edit-row input,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-card-status,
-body.dashboard-page[data-hso-theme="fluent"] .account-feature-status{border-radius:4px!important}
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-app-icon,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-card:before,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-card:after,
-body.dashboard-page[data-hso-theme="fluent"] .account-detail-card:before,
-body.dashboard-page[data-hso-theme="fluent"] .account-detail-card:after{border-radius:8px!important}
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-trigger,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar-fallback,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-trigger img,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-avatar img{border-radius:50%!important}
-
-/* Cyberpunk and Retro Terminal: strict rectangles, including nested controls and swatches. */
-body.dashboard-page[data-hso-theme="cyberpunk"] *,
-body.dashboard-page[data-hso-theme="cyberpunk"] *::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] *::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] *,
-body.dashboard-page[data-hso-theme="retro-terminal"] *::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] *::after{border-radius:0!important}
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-trigger,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar-fallback,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-trigger img,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-avatar img,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-trigger,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar-fallback,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-trigger img,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-avatar img{border-radius:50%!important}
-
-/* Aqua: 18px window surfaces, capsule actions, and 8px recessed text fields. */
-body.dashboard-page[data-hso-theme="aqua"]{--hso-theme-radius:18px;--hso-theme-control-radius:999px}
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-topbar,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-card,
-body.dashboard-page[data-hso-theme="aqua"] .account-modal,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-details,
-body.dashboard-page[data-hso-theme="aqua"] .account-detail-card{border-radius:18px!important}
-body.dashboard-page[data-hso-theme="aqua"] .account-modal-header{border-radius:18px 18px 0 0!important}
-body.dashboard-page[data-hso-theme="aqua"] .account-modal-nav,
-body.dashboard-page[data-hso-theme="aqua"] .account-tab:before{border-radius:0!important}
-body.dashboard-page[data-hso-theme="aqua"] .account-tab,
-body.dashboard-page[data-hso-theme="aqua"] .grades-button,
-body.dashboard-page[data-hso-theme="aqua"] .grades-upload-label,
-body.dashboard-page[data-hso-theme="aqua"] .account-footer-button,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-logout,
-body.dashboard-page[data-hso-theme="aqua"] .customization-reset,
-body.dashboard-page[data-hso-theme="aqua"] .account-settings-trigger,
-body.dashboard-page[data-hso-theme="aqua"] .account-modal-close,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-card-status,
-body.dashboard-page[data-hso-theme="aqua"] .account-feature-status{border-radius:999px!important}
-body.dashboard-page[data-hso-theme="aqua"] .customization-control,
-body.dashboard-page[data-hso-theme="aqua"] .jupiter-connection-form input,
-body.dashboard-page[data-hso-theme="aqua"] .grade-edit-row input{border-radius:8px!important}
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-app-icon,
-body.dashboard-page[data-hso-theme="aqua"] .jupiter-connection-heading .jupiter-brand-icon{border-radius:12px!important}
-body.dashboard-page[data-hso-theme="aqua"] .customization-theme-choice{border-radius:16px!important}
-body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview{border-radius:12px!important}
-body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview:before,
-body.dashboard-page[data-hso-theme="aqua"] .customization-theme-preview:after{border-radius:6px!important}
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-trigger,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar-fallback,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-trigger img,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-avatar img{border-radius:50%!important}
-
-/* Y2K: 20px chrome/plastic panels, capsule actions, and 12px inset fields. */
-body.dashboard-page[data-hso-theme="y2k"]{--hso-theme-radius:20px;--hso-theme-control-radius:999px}
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-topbar,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-card,
-body.dashboard-page[data-hso-theme="y2k"] .account-modal,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-details,
-body.dashboard-page[data-hso-theme="y2k"] .account-detail-card{border-radius:20px!important}
-body.dashboard-page[data-hso-theme="y2k"] .account-modal-header{border-radius:20px 20px 0 0!important}
-body.dashboard-page[data-hso-theme="y2k"] .account-modal-nav,
-body.dashboard-page[data-hso-theme="y2k"] .account-tab:before{border-radius:0!important}
-body.dashboard-page[data-hso-theme="y2k"] .account-tab,
-body.dashboard-page[data-hso-theme="y2k"] .grades-button,
-body.dashboard-page[data-hso-theme="y2k"] .grades-upload-label,
-body.dashboard-page[data-hso-theme="y2k"] .account-footer-button,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-logout,
-body.dashboard-page[data-hso-theme="y2k"] .customization-reset,
-body.dashboard-page[data-hso-theme="y2k"] .account-settings-trigger,
-body.dashboard-page[data-hso-theme="y2k"] .account-modal-close,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-card-status,
-body.dashboard-page[data-hso-theme="y2k"] .account-feature-status{border-radius:999px!important}
-body.dashboard-page[data-hso-theme="y2k"] .customization-control,
-body.dashboard-page[data-hso-theme="y2k"] .jupiter-connection-form input,
-body.dashboard-page[data-hso-theme="y2k"] .grade-edit-row input,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-app-icon{border-radius:12px!important}
-body.dashboard-page[data-hso-theme="y2k"] .customization-theme-choice{border-radius:16px!important}
-body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview{border-radius:12px!important}
-body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview:before,
-body.dashboard-page[data-hso-theme="y2k"] .customization-theme-preview:after{border-radius:6px!important}
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-trigger,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar-fallback,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-trigger img,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-avatar img{border-radius:50%!important}
-
-/* Keep inset highlights on the exact same corner curve as their parent panel.
-   The legacy account-detail-card highlight had a hard-coded 18px radius, which
-   creates a second, visibly different curve on square and 8px themes. */
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-topbar::before,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-topbar::after,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-card::before,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-card::after,
-body.dashboard-page[data-hso-theme="fluent"] .account-modal::before,
-body.dashboard-page[data-hso-theme="fluent"] .account-modal::after,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details::before,
-body.dashboard-page[data-hso-theme="fluent"] .dashboard-account-details::after,
-body.dashboard-page[data-hso-theme="fluent"] .account-detail-card::before,
-body.dashboard-page[data-hso-theme="fluent"] .account-detail-card::after,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-topbar::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-topbar::after,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-card::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-card::after,
-body.dashboard-page[data-hso-theme="cyberpunk"] .account-modal::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] .account-modal::after,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-details::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] .dashboard-account-details::after,
-body.dashboard-page[data-hso-theme="cyberpunk"] .account-detail-card::before,
-body.dashboard-page[data-hso-theme="cyberpunk"] .account-detail-card::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-topbar::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-topbar::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-card::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-card::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] .account-modal::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] .account-modal::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-details::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] .dashboard-account-details::after,
-body.dashboard-page[data-hso-theme="retro-terminal"] .account-detail-card::before,
-body.dashboard-page[data-hso-theme="retro-terminal"] .account-detail-card::after,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-topbar::before,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-topbar::after,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-card::before,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-card::after,
-body.dashboard-page[data-hso-theme="aqua"] .account-modal::before,
-body.dashboard-page[data-hso-theme="aqua"] .account-modal::after,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-details::before,
-body.dashboard-page[data-hso-theme="aqua"] .dashboard-account-details::after,
-body.dashboard-page[data-hso-theme="aqua"] .account-detail-card::before,
-body.dashboard-page[data-hso-theme="aqua"] .account-detail-card::after,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-topbar::before,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-topbar::after,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-card::before,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-card::after,
-body.dashboard-page[data-hso-theme="y2k"] .account-modal::before,
-body.dashboard-page[data-hso-theme="y2k"] .account-modal::after,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-details::before,
-body.dashboard-page[data-hso-theme="y2k"] .dashboard-account-details::after,
-body.dashboard-page[data-hso-theme="y2k"] .account-detail-card::before,
-body.dashboard-page[data-hso-theme="y2k"] .account-detail-card::after{
- border-radius:inherit!important;
-}
 
 
 
@@ -1087,13 +912,6 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal:after{
   border-radius:inherit;
   pointer-events:none;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-header{
-  position:sticky;
-  top:0;
-  z-index:4;
-  border-bottom:1px solid rgba(237,245,255,.14);
-  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
 }
 body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{
   background:rgba(8,17,30,.16);
@@ -1439,48 +1257,91 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--font .hso-select-options{m
 
 
 
-/* Wallpaper gallery and Account Center chrome follow the active design language. */
-body.dashboard-page[data-hso-theme] .wallpaper-modal{
- border:1px solid var(--hso-theme-border);
- border-radius:var(--hso-theme-radius);
- background:var(--hso-theme-elevated);
- color:var(--hso-theme-text);
- box-shadow:var(--hso-theme-shadow);
- -webkit-backdrop-filter:var(--hso-theme-glass);
- backdrop-filter:var(--hso-theme-glass);
+/* Unified Liquid Glass account menu and uninterrupted Account Center surface. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover{
+ border:1px solid rgba(238,247,255,.38);border-radius:26px;
+ background:radial-gradient(340px circle at var(--hso-glass-pointer-x,50%) var(--hso-glass-pointer-y,35%),rgba(255,255,255,.24),transparent 70%),linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.085) 38%,rgba(7,17,32,.22)),rgba(20,34,55,.38);
+ -webkit-backdrop-filter:blur(34px) saturate(205%);backdrop-filter:blur(34px) saturate(205%);
+ box-shadow:0 26px 74px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.46),inset 0 -1px 0 rgba(4,10,20,.22);
 }
-body.dashboard-page[data-hso-theme] .wallpaper-modal-close,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover:before{
+ inset:1px;border:1px solid rgba(255,255,255,.16);border-radius:inherit;
+ background:linear-gradient(118deg,rgba(255,255,255,.22),transparent 34%,transparent 72%,rgba(255,255,255,.07));mix-blend-mode:screen;opacity:.9;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover:after{
+ inset:1px;border-color:rgba(255,255,255,.14);border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.26);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
+ background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.045) 42%,rgba(5,14,27,.2)),rgba(15,25,42,.66);
+ -webkit-backdrop-filter:blur(32px) saturate(190%);backdrop-filter:blur(32px) saturate(190%);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-body{
+ background:linear-gradient(105deg,rgba(255,255,255,.042),rgba(255,255,255,.018) 52%,rgba(255,255,255,.042));
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content{
+ background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{border-right:1px solid rgba(237,245,255,.12);box-shadow:none}
+body.dashboard-page[data-hso-theme] .account-modal-title{
+ position:absolute;top:25px;left:30px;z-index:3;color:var(--hso-theme-text);letter-spacing:-.04em;pointer-events:none;
+}
 body.dashboard-page[data-hso-theme] .account-modal-close{
- min-width:42px!important;min-height:42px!important;
- border:1px solid var(--hso-theme-border)!important;
- border-radius:var(--hso-theme-control-radius)!important;
- background:var(--hso-theme-control-bg)!important;
- color:var(--hso-theme-control-text)!important;
+ position:absolute;top:17px;right:24px;z-index:3;width:46px!important;height:46px!important;flex:0 0 46px!important;
+ min-width:42px!important;min-height:42px!important;border:1px solid var(--hso-theme-border)!important;
+ border-radius:var(--hso-theme-control-radius)!important;background:var(--hso-theme-control-bg)!important;
+ color:var(--hso-theme-control-text)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 16px rgba(0,0,0,.15)!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-close:hover{
+ border-color:var(--hso-theme-accent)!important;background:color-mix(in srgb,var(--hso-theme-control-bg) 76%,var(--hso-theme-accent) 24%)!important;transform:translateY(-1px) scale(1.035)!important;
+}
+@media(max-width:680px){
+ body.dashboard-page[data-hso-theme] .account-modal-title{top:18px;left:18px}
+ body.dashboard-page[data-hso-theme] .account-modal-close{top:12px;right:14px}
+}
+@media(max-width:320px){
+ body.dashboard-page[data-hso-theme] .account-modal-title{top:14px;left:12px;font-size:18px}
+ body.dashboard-page[data-hso-theme] .account-modal-close{top:9px;right:10px;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important}
+}
+body.dashboard-page[data-hso-theme] .wallpaper-modal{
+ position:relative;isolation:isolate;border:1px solid var(--hso-theme-border);border-radius:var(--hso-theme-radius);
+ background:var(--hso-theme-surface);color:var(--hso-theme-text);box-shadow:var(--hso-theme-shadow);
+ -webkit-backdrop-filter:var(--hso-theme-glass);backdrop-filter:var(--hso-theme-glass);overflow:hidden;
+}
+body.dashboard-page[data-hso-theme] .wallpaper-modal:before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(118deg,rgba(255,255,255,.16),transparent 32%,transparent 72%,rgba(255,255,255,.055));
+}
+body.dashboard-page[data-hso-theme] .wallpaper-grid{position:relative;z-index:1;}
+body.dashboard-page[data-hso-theme] .wallpaper-modal-close{
+ z-index:2;border:1px solid var(--hso-theme-border)!important;border-radius:var(--hso-theme-control-radius)!important;
+ background:var(--hso-theme-control-bg)!important;color:var(--hso-theme-control-text)!important;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 16px rgba(0,0,0,.15)!important;
 }
-body.dashboard-page[data-hso-theme] .wallpaper-modal-close:hover,
-body.dashboard-page[data-hso-theme] .account-modal-close:hover{
- border-color:var(--hso-theme-accent)!important;
- background:color-mix(in srgb,var(--hso-theme-control-bg) 76%,var(--hso-theme-accent) 24%)!important;
- transform:translateY(-1px) scale(1.035)!important;
+body.dashboard-page[data-hso-theme] .wallpaper-modal-close:hover{
+ border-color:var(--hso-theme-accent)!important;background:color-mix(in srgb,var(--hso-theme-control-bg) 76%,var(--hso-theme-accent) 24%)!important;transform:translateY(-1px) scale(1.035)!important;
 }
-body.dashboard-page[data-hso-theme] .account-modal-close{
- width:46px!important;height:46px!important;flex:0 0 46px!important;
+body.dashboard-page[data-hso-theme] .wallpaper-grid{
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));align-content:start;align-items:start;justify-content:space-evenly;
+ gap:24px;padding:72px 30px 30px;
 }
 body.dashboard-page[data-hso-theme] .wallpaper-choice{
- border-color:var(--hso-theme-border);
- border-radius:min(var(--hso-theme-control-radius),18px);
- background:var(--hso-theme-control-bg);
+ border:1px solid var(--hso-theme-border);border-radius:min(var(--hso-theme-control-radius),18px);background:var(--hso-theme-control-bg);
 }
 body.dashboard-page[data-hso-theme] .wallpaper-choice[aria-pressed="true"]{
- border-color:var(--hso-theme-accent-strong);
- box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent) 36%,transparent),0 10px 25px rgba(0,0,0,.24);
+ border-color:var(--hso-theme-accent-strong);box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent) 36%,transparent),0 10px 25px rgba(0,0,0,.24);
 }
-body.dashboard-page[data-hso-theme] .account-modal-topline{
- border:0;background:transparent;box-shadow:none;
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal{
+ border-color:rgba(238,247,255,.34);
+ background:radial-gradient(720px circle at 8% 0%,rgba(255,255,255,.2),transparent 56%),linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.065) 38%,rgba(5,13,25,.3)),rgba(15,27,46,.58);
+ -webkit-backdrop-filter:blur(36px) saturate(200%);backdrop-filter:blur(36px) saturate(200%);
+ box-shadow:0 32px 90px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.2);
 }
-body.dashboard-page[data-hso-theme] .account-modal-title{
- color:var(--hso-theme-text);letter-spacing:-.04em;
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal:before{
+ background:linear-gradient(115deg,rgba(255,255,255,.24),transparent 35%,transparent 72%,rgba(255,255,255,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,.24);
+}
+@media(max-width:560px){
+ body.dashboard-page[data-hso-theme] .wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr));gap:15px;padding:62px 18px 20px;}
 }
 
 `;
