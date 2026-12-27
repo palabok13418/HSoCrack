@@ -70,7 +70,13 @@
       init = { ...init, headers };
     }
 
-    const credentials = init.credentials === 'omit' ? 'omit' : 'include';
-    return nativeFetch(input, { ...init, credentials });
+    // Only send cross-site credentials to HSoCrack's own backend. External
+    // CDNs must retain the browser's default credentials mode, or wildcard
+    // CORS responses (such as the SF Symbols assets) are rejected.
+    if (backendRequest) {
+      const credentials = init.credentials === 'omit' ? 'omit' : 'include';
+      return nativeFetch(input, { ...init, credentials });
+    }
+    return nativeFetch(input, init);
   };
 })();
