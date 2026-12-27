@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createVercelHandler } from '../src/web/vercel-handler.js';
 import { createSessionFunction } from '../api/session.js';
-import singleSegmentRoute from '../api/[path].js';
+import singleSegmentRoute from '../api/[first].js';
 import twoSegmentRoute from '../api/[first]/[second].js';
 import threeSegmentRoute from '../api/[first]/[second]/[third].js';
 import fourSegmentRoute from '../api/[first]/[second]/[third]/[fourth].js';
