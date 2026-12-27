@@ -103,7 +103,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\.is-open/);
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"/);
   assert.match(dashboard, /account-modal-title\{position:absolute;top:25px;left:30px/);
-  assert.match(dashboard, /account-modal-body\{background:linear-gradient\(105deg/);
+  assert.match(dashboard, /\.account-modal-body\{\s*background:linear-gradient\(105deg/);
   assert.match(dashboard, /wallpaper-grid\{[^}]*gap:24px;padding:72px 30px 30px/);
   assert.match(dashboard, /wallpaper-modal\{[^}]*background:var\(--hso-theme-surface\)/);
   assert.doesNotMatch(dashboard, /<h3>Wallpapers<\/h3>|id="hso-wallpaper-total"|32 wallpapers/);
