@@ -1257,8 +1257,6 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
   background:linear-gradient(145deg,rgba(238,246,255,.18),rgba(160,188,226,.08) 44%,rgba(14,26,45,.43));
 }
 
-`;
-
 /* Shared chrome refinements: unframed brand/avatar imagery and a quiet close control. */
 body.dashboard-page[data-hso-theme] .dashboard-app-icon{
  border:0!important;box-shadow:none!important;background:transparent!important;border-radius:22%!important;
@@ -1289,3 +1287,6 @@ body.dashboard-page[data-hso-theme] .account-modal-close:hover{
  border:0!important;background:rgba(255,255,255,.08)!important;transform:scale(1.05)!important;
 }
 body.dashboard-page[data-hso-theme] .account-modal-close img{width:20.9px;height:20.9px}
+
+
+`;
