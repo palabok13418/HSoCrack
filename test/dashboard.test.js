@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-design-language-icons-material-dorfic-20261227/);
+  assert.match(dashboard, /account-dorfic-frutiger-icons-v2-20261227/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -458,11 +458,11 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.doesNotMatch(moduleSource, /sf-symbols@main\/script\.js/);
   assert.match(moduleSource, /CP006\.ico/);
   assert.match(moduleSource, /App003\.ico/);
-  assert.match(moduleSource, /Alert004\.ico/);
+  assert.match(moduleSource, /Window005\.ico/);
   assert.match(moduleSource, /User007\.ico/);
   assert.match(moduleSource, /Net003\.ico/);
   assert.match(moduleSource, /C&M008\.ico/);
-  assert.match(moduleSource, /Cert009\.ico/);
+  assert.match(moduleSource, /Window006\.ico/);
   assert.match(moduleSource, /Cert008\.ico/);
   assert.match(moduleSource, /Cert005\.ico/);
   assert.doesNotMatch(moduleSource, /frutiger: '[^']+\.svg'/);
@@ -488,7 +488,7 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
 
-  for (const filename of ['CP006.ico', 'App003.ico', 'Alert004.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Cert009.ico', 'Cert008.ico', 'Cert005.ico', 'Cert001.ico']) {
+  for (const filename of ['CP006.ico', 'App003.ico', 'Window005.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Window006.ico', 'Cert008.ico', 'Cert005.ico', 'Cert001.ico']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
     assert.ok((frutigerIcon.headers.get('content-type') || '').startsWith('image/x-icon'));

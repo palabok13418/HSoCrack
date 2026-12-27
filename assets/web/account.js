@@ -61,11 +61,11 @@ const THEME_ICON_MAP = Object.freeze({
   // These Windows Vista-era icons were checked visually against each account action.
   'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'CP006.ico' },
   'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'App003.ico' },
-  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle', frutiger: 'Alert004.ico' },
+  'close-circle-linear.svg': { material: 'cancel', sf: 'xmark-circle', frutiger: 'Window005.ico' },
   'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User007.ico' },
   'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
   'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
-  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Cert009.ico' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Window006.ico' },
   'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Cert008.ico' },
   'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Cert005.ico' },
   'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Cert001.ico' },
