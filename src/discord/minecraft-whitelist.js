@@ -265,6 +265,13 @@ export class MinecraftWhitelistService {
           };
           continue;
         }
+        if (previous?.managed === true && previous.floodgateUuid) {
+          const removed = await this.rcon.command('fwhitelist remove ' + previous.floodgateUuid);
+          if (isCommandFailure(removed)) {
+            console.warn('[mc-whitelist] Could not replace a changed Floodgate identity: ' + removed);
+            continue;
+          }
+        }
         const response = await this.rcon.command('fwhitelist add ' + identity.uuid);
         if (isCommandFailure(response) && !isAlreadyWhitelisted(response)) {
           console.warn('[mc-whitelist] Floodgate could not add the resolved Bedrock UUID: ' + response);
