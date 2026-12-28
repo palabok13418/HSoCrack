@@ -4602,8 +4602,9 @@ export function createWebServer({
         const emailVerified = ownerOverride
           ? Boolean(existing?.email === ownerOverride && existing?.emailVerified)
           : Boolean(discordUser.verified && discordEmail);
-        let minecraftXboxConnection = existing?.minecraftXboxConnection || null;
-        let minecraftOAuthTokens = existing?.minecraftOAuthTokens || null;
+        let minecraftXboxConnection = null;
+        let minecraftOAuthTokens = null;
+        let minecraftConnectionsVerified = false;
         try {
           const connections = await discordFetch('https://discord.com/api/v10/users/@me/connections', {
             headers: { Authorization: 'Bearer ' + tokenData.access_token },
@@ -4620,9 +4621,19 @@ export function createWebServer({
             lastConnectionsCheckAtMs: now,
             needsAuthorization: false,
           };
+          minecraftConnectionsVerified = Boolean(xboxConnection);
         } catch (error) {
           logger.warn?.('[mc-whitelist] Could not read the Discord connections list during sign-in (HTTP ' +
             String(error.status || 'unknown') + ').');
+        }
+        if (!minecraftConnectionsVerified) {
+          response.writeHead(302, {
+            Location: 'https://discord.com/settings/connections',
+            'Cache-Control': 'no-store',
+            'Set-Cookie': clearOAuthCookies(),
+          });
+          response.end();
+          return;
         }
         const user = {
           discordId: String(discordUser.id),
