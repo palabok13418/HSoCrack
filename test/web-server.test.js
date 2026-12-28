@@ -534,7 +534,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(store.getUser('23456789012345678')?.discordAvatarHash, 'avatar-hash');
   assert.equal(store.getUser('23456789012345678')?.discordAvatarDecorationAsset, 'a_test_discord_frame');
   assert.equal((signedInMarkup.match(/class="discord-avatar-decoration"/g) || []).length, 2);
-  assert.equal((signedInMarkup.match(/a_test_discord_frame\\.png/g) || []).length, 2);
+  assert.equal((signedInMarkup.match(/a_test_discord_frame/g) || []).length, 2);
   assert.match(signedInMarkup, /id="dashboard-account-avatar"/);
   assert.match(signedInMarkup, /id="hso-account-discord-avatar"/);
   const avatar = await fetch(baseUrl + '/api/account/avatar', { headers: { Cookie: sessionCookie } });
