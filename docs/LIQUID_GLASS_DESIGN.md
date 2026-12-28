@@ -2,14 +2,15 @@
 
 ## Renderer architecture
 
-Liquid Glass uses the two upstream engines for the jobs they are designed to do. A surface is always owned by exactly one renderer; the SVG and WebGL layers are never stacked on the same target.
+Liquid Glass chooses the renderer by browser capability and backdrop type. A surface is owned by exactly one renderer; the SVG, WebGL and CSS fallback layers are never stacked.
 
-- **Still wallpaper:** gentpan's vendored \`Surface\` and \`liquid-glass.js\` engine clone the wallpaper layer and bend that aligned copy with an SVG \`feDisplacementMap\`. This path works across Chromium, WebKit and Gecko because it does not depend on the browser's experimental \`backdrop-filter: url(...)\` support.
-- **Live canvas scenes:** the Ybouane \`GlassSurface\` integration uses its shared WebGL2 scene-capture stage. It captures the rendered page, including Heatwave and ReactBits canvas pixels, so those backgrounds are sampled by the glass instead of becoming a featureless blur.
-- **WebGL2 unavailable:** the dashboard uses an explicit CSS blur/frost fallback and reports \`fallback-blur\`; it does not claim that the fallback is refracting pixels.
-- **Reduced transparency:** both renderers are detached and the theme uses opaque, high-contrast surfaces.
+- **Still wallpaper:** gentpan's vendored \`Surface\` clones the selected wallpaper layer and bends its aligned pixels with an SVG \`feDisplacementMap\`. This displacement-map path works across Chromium, WebKit and Gecko.
+- **Live backgrounds in Chromium:** gentpan's documented \`mode: 'backdrop'\` path uses Chromium's \`backdrop-filter: url(...)\` support to refract the actual rendered backdrop, including Heatwave and ReactBits canvas scenes. The host fill is cleared while this mode is active, so the filter sees the real page/canvas pixels rather than a translucent CSS card fill.
+- **Live backgrounds in WebKit/Gecko:** the Ybouane shared WebGL2 scene-capture renderer is used to capture and refract live DOM/canvas pixels. It shares a WebGL2 stage across visible surfaces.
+- **WebGL2 unavailable:** the dashboard uses an explicit CSS blur/frost fallback and reports \`fallback-blur\`; it does not claim that blur is refraction.
+- **Reduced transparency:** the optical renderer is detached and the theme uses opaque, high-contrast surfaces.
 
-The mode manager starts on every dashboard load, including when a saved non-Liquid theme is active. It watches theme and background changes so switching into Liquid Glass after sign-in, or switching between wallpaper and a live background, selects the correct renderer without a reload.
+The mode manager starts on every dashboard load, including when a saved non-Liquid theme is active. It watches theme and background changes so switching into Liquid Glass after sign-in, or switching between wallpaper and a live background, selects the correct renderer without a reload. A still-wallpaper backdrop is attached only when a wallpaper is actually selected; a missing wallpaper never gets substituted with an empty wallpaper layer.
 
 ## Material hierarchy
 
@@ -24,7 +25,7 @@ The mode manager starts on every dashboard load, including when a saved non-Liqu
 
 The gentpan path retains the upstream lens-map model and browser-specific displacement scaling. Large surfaces use the engine's 18px refraction profile; controls use a lower 9px profile. Bezel, curvature, index of refraction, chromatic fringe and specular width are tuned by surface category.
 
-The live WebGL path uses restrained refraction, depth, zoom, frost, saturation and rim-light settings per target. It shares one WebGL stage across the visible dashboard surfaces instead of creating a separate GPU scene for every control.
+The live WebGL path uses restrained refraction, depth, zoom, frost, saturation and rim-light settings per target. The Chromium backdrop-filter path uses gentpan's real displacement/refraction filter, not an imitation CSS blur. Host backgrounds remain transparent while an optical renderer is active, and the surface layer follows the upstream z-order so it is painted above the host fill but below its readable content.
 
 ## Accessibility and lifecycle
 

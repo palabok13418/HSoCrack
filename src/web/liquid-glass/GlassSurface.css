@@ -95,6 +95,7 @@
 }
 .hso-liquid-glass-slot {
   position: absolute !important;
+  z-index: 0 !important;
   inset: 0 !important;
   display: block !important;
   overflow: visible !important;
@@ -105,7 +106,7 @@
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  z-index: -1 !important;
+  z-index: 0 !important;
   pointer-events: none !important;
 }
 .hso-liquid-glass-slot .glass-surface__content {

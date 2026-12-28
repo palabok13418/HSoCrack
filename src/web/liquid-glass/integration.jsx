@@ -264,7 +264,7 @@ function render() {
         adaptive={false}
         intro={false}
         className="hso-liquid-glass-surface"
-        style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}
+        style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }}
       >
         {navigation && (
           <>

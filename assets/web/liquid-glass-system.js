@@ -52,7 +52,9 @@ function resolveGlassMode() {
   if (REDUCED_TRANSPARENCY.matches) return 'reduced';
   const stillWallpaper = document.body.dataset.hsoWallpaper === 'true' &&
     document.body.dataset.hsoWallpaperOverlay !== 'true';
-  return stillWallpaper ? 'svg' : 'webgl';
+  // Chromium supports the upstream backdrop-filter URL path, which refracts live DOM/canvas
+  // backdrops directly. Use the WebGL2 scene renderer only on engines without that path.
+  return stillWallpaper || engine === 'blink' ? 'svg' : 'webgl';
 }
 function setBodyData(name, value) {
   if (document.body && document.body.dataset[name] !== value) document.body.dataset[name] = value;
@@ -264,7 +266,8 @@ function syncSurfaces() {
     return;
   }
 
-  const wallpaperActive = true;
+  const wallpaperActive = document.body.dataset.hsoWallpaper === 'true' &&
+    document.body.dataset.hsoWallpaperOverlay !== 'true';
   const desired = collect(wallpaperActive);
   for (const [target, state] of [...hosts.entries()]) {
     if (!desired.has(target) || state.wallpaperActive !== wallpaperActive) detachSurface(target);
@@ -284,7 +287,7 @@ function syncSurfaces() {
     for (const target of [...navStates.keys()]) detachNavigationLens(target);
   }
   setBodyData('hsoGlassStatus', 'mounted');
-  setBodyData('hsoGlassEngine', 'gentpan-svg-displacement');
+  setBodyData('hsoGlassEngine', wallpaperActive ? 'gentpan-svg-displacement' : 'gentpan-chromium-backdrop-refraction');
   delete document.body.dataset.hsoGlassRenderer;
 }
 function scheduleSync() {

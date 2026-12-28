@@ -51,7 +51,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
     calc(var(--lg-edge-r, 0px) - var(--lg-bleed, 16px))
     calc(var(--lg-edge-b, 0px) - var(--lg-bleed, 16px))
     calc(var(--lg-edge-l, 0px) - var(--lg-bleed, 16px));
-  z-index: -1;
+  z-index: 0;
   overflow: visible;
   pointer-events: none;
 }
@@ -448,4 +448,55 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-overlay-backdrop {
     height: 42px;
     min-width: 42px;
   }
+}
+
+
+/* Refractive materials must sit above their host's background fill, just like the upstream engine. */
+.hso-lg-host > .lg-surface { z-index: 0 !important; }
+.hso-lg-host > :not(.lg-surface):not(.hso-liquid-glass-slot) {
+  position: relative;
+  z-index: 1;
+}
+
+/* On the SVG renderer, keep the host clear so Chromium's backdrop-filter URL can see
+   the real live canvas/page backdrop instead of bending the host's own frosted fill. */
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .hso-lg-host,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-details,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .account-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .hso-select-menu {
+  background: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-topbar::before,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-topbar::after,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-card::before,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-card::after,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-trigger::before,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-trigger::after,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-account-details::before,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-account-details::after,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .account-modal::before,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .account-modal::after {
+  display: none !important;
+  content: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] #dashboard-account-details,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .account-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-glass-mode="svg"] .hso-select-menu {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.hso-liquid-glass-slot { z-index: 0 !important; }
+.hso-liquid-glass-slot > .glass-surface {
+  z-index: 0 !important;
 }
