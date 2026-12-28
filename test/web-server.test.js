@@ -747,6 +747,89 @@ test('allows a state-verified Minecraft Xbox link callback despite a prior websi
   assert.equal(store.getAccessBanCounts().ips, 1);
 });
 
+test('owner-only recovery OAuth removes only the current browser and network bans', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-owner-unban-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const clientIp = '203.0.113.91';
+  const deviceToken = 'a'.repeat(43);
+  const ipHash = createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex');
+  const deviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + deviceToken).digest('hex');
+  store.addAccessBan({
+    ipHash,
+    deviceHash,
+    discordId: '23456789012345678',
+    reason: 'not_on_original_list_or_access_role',
+  });
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.vercel.app',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_OWNER_DISCORD_USERNAME: 'owner-member',
+    WEB_TRUST_PROXY: 'true',
+  };
+  let exchangedVerifier = '';
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      exchangedVerifier = form.get('code_verifier');
+      assert.equal(form.get('client_secret'), env.DISCORD_OAUTH_CLIENT_SECRET);
+      assert.equal(form.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
+      return new Response(JSON.stringify({ access_token: 'owner-recovery-access-token' }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '34567890123456789',
+        username: 'owner-member',
+        bot: false,
+      }), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const forwardedHeaders = {
+    'X-Forwarded-For': clientIp,
+    Cookie: '__Host-hso_device=' + deviceToken,
+  };
+  assert.equal(store.isAccessBanned({ ipHash, deviceHash }), true);
+  const start = await fetch(baseUrl + '/auth/owner-unban', {
+    headers: forwardedHeaders,
+    redirect: 'manual',
+  });
+  assert.equal(start.status, 302);
+  const authorization = new URL(start.headers.get('location'));
+  assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
+  assert.equal(authorization.searchParams.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
+  assert.equal(authorization.searchParams.get('scope'), 'identify');
+  const state = authorization.searchParams.get('state');
+  assert.ok(state);
+  const cookies = cookieHeader(start);
+  const verifier = cookies.match(/__Host-hso_owner_unban_verifier=([^;]+)/)?.[1];
+  assert.ok(verifier);
+
+  const callback = await fetch(
+    baseUrl + '/?code=owner-recovery-code&state=' + encodeURIComponent(state),
+    {
+      headers: { ...forwardedHeaders, Cookie: cookies },
+      redirect: 'manual',
+    },
+  );
+  assert.equal(callback.status, 200);
+  assert.match(await callback.text(), /HSoCrack access restored/);
+  assert.equal(exchangedVerifier, verifier);
+  assert.deepEqual(store.getAccessBanCounts(), { ips: 0, devices: 0 });
+  assert.equal(store.isAccessBanned({ ipHash, deviceHash }), false);
+  assert.equal(store.getUser('34567890123456789'), null);
+});
+
 test('denies unapproved Discord accounts and persistently bans their IP and browser profile', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
