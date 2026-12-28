@@ -55,6 +55,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   const css = read('assets/web/liquid-glass-system.css');
   const componentLibrary = read('assets/web/liquid-glass-components.js');
   const designDoc = read('docs/LIQUID_GLASS_DESIGN.md');
+  const browserBundle = read('assets/web/backgrounds.bundle.js');
 
   assert.ok(glass.includes('const QUAD = `#version 300 es'));
   assert.ok(glass.includes('const GLASS = `#version 300 es'));
@@ -69,11 +70,17 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(account.includes("backgroundRoot?.toggleAttribute('data-dynamic'"));
   assert.ok(server.includes('canvas id="heatwave-canvas" data-dynamic'));
 
-  // The legacy renderer remains for alternate themes, but is not layered over Liquid Glass.
-  assert.ok(integration.includes("theme !== 'liquid-glass'"));
-  assert.ok(integration.includes("dataset.hsoTheme === 'liquid-glass'"));
-  assert.ok(!integration.includes('const TARGETS = ['));
+  // Still wallpaper uses gentpan SVG displacement; live canvases use the Ybouane WebGL2 path.
+  assert.ok(integration.includes('LIQUID_GLASS_SURFACE_TARGETS'));
+  assert.ok(integration.includes("glassMode === 'webgl'"));
+  assert.ok(integration.includes('supportsWebGL2'));
+  assert.ok(integration.includes('fallback-blur'));
   assert.ok(integration.includes('ACCOUNT_NAV_TARGET'));
+  assert.ok(integration.includes('account-center-shell'));
+  assert.ok(system.includes("return stillWallpaper ? 'svg' : 'webgl';"));
+  assert.ok(system.includes("if (mode !== 'svg')"));
+  assert.ok(system.includes("const BODY_SELECTOR = 'body.dashboard-page';"));
+  assert.ok(system.includes("'data-hso-wallpaper-overlay'"));
   assert.ok(system.includes("import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js'"));
   assert.ok(system.includes('new Surface('));
   assert.ok(system.includes('data-hso-lg-kind'));
@@ -98,15 +105,25 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(css.includes('transform: translate3d(0, 0, 0)'));
   assert.ok(css.includes('hso-lg-menu-enter'));
   assert.ok(css.includes('dashboard-account-details.hso-account-popover.is-open'));
+  assert.ok(css.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
+  assert.ok(css.includes('data-hso-glass-renderer="css-fallback"'));
+  assert.ok(css.includes('position: relative !important'));
+  assert.ok(!css.includes('position:sticky'));
+  assert.ok(!css.includes('position: sticky'));
   assert.ok(!css.includes('scale('));
   assert.ok(!css.includes('perspective('));
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
-  assert.ok(server.includes('liquid-glass-system.css?v=docs-engine-whole-language-20261227-r2'));
-  assert.ok(server.includes('liquid-glass-system.js?v=docs-engine-whole-language-20261227-r2'));
-  assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-single-shell-nav-lens-20261227'));
+  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-dual-renderer-20261227-r3'));
+  assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-dual-renderer-20261227-r3'));
+  assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-dual-renderer-20261227-r3'));
+  assert.ok(browserBundle.includes('data-hso-glass-mode'));
+  assert.ok(browserBundle.includes('glasssurface-webgl2-shared-stage'));
+  assert.ok(browserBundle.includes('css-fallback'));
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
-  assert.ok(designDoc.includes('Documentation-aligned renderer'));
+  assert.ok(designDoc.includes('two upstream engines'));
+  assert.ok(designDoc.includes('still wallpaper'));
+  assert.ok(designDoc.includes('live canvas scenes'));
   assert.ok(designDoc.includes('reduced-transparency'));
   for (const breakpoint of ['900px', '680px', '480px', '360px']) {
     assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
