@@ -15,6 +15,19 @@ const basePath = basePathRaw === '/' ? '' : '/' + basePathRaw.replace(/^\/+|\/+$
 if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(apiOrigin)) {
   throw new Error('HSO_API_ORIGIN must be an HTTPS origin, without a path.');
 }
+for (const origin of apiFallbackOrigins) {
+  let parsed;
+  try { parsed = new URL(origin); } catch {
+    throw new Error('HSO_API_FALLBACK_ORIGINS must contain valid HTTPS origins.');
+  }
+  if (parsed.protocol !== 'https:' || parsed.origin !== origin || parsed.username || parsed.password ||
+      parsed.pathname !== '/' || parsed.search || parsed.hash) {
+    throw new Error('HSO_API_FALLBACK_ORIGINS must contain HTTPS origins only, without paths or credentials.');
+  }
+}
+if (apiFallbackOrigins.includes(apiOrigin)) {
+  throw new Error('HSO_API_FALLBACK_ORIGINS must not repeat HSO_API_ORIGIN.');
+}
 if (basePath && !/^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/.test(basePath)) {
   throw new Error('PAGES_BASE_PATH must be a URL path such as /HSoCrack.');
 }
