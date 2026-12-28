@@ -4,12 +4,12 @@ Server-side Fabric companion mod for the HSoCrack Discord bot. It synchronizes o
 
 ## Requirements
 
-- Minecraft Java server **1.21.11** with Fabric Loader **0.18.4+** and Fabric API **0.141.7+1.21.11**.
-- Java 21 or newer.
-- Geyser-Fabric and Floodgate-Fabric installed as before.
+- Minecraft Java server **26.4.1** with Fabric Loader **0.20.1+** and Fabric API **0.170.1+26.4.1**.
+- Java **25 or newer**.
+- Current Geyser-Fabric and Floodgate-Fabric builds compatible with Java 26.4.1.
 - The HSoCrack Vercel backend configured with a private `MINECRAFT_AGENT_TOKEN`.
 
-This first build targets Minecraft 1.21.11. Do not install it on a different Minecraft version; the server version must match the mod's declared dependency.
+This build targets Minecraft 26.4.1. Do not install it on a different Minecraft version; the server version must match the mod's declared dependency.
 
 ## Install
 
@@ -44,7 +44,7 @@ Generate a unique random token (at least 40 characters), set it as `MINECRAFT_AG
 
 ## Build
 
-From this directory with Java 21:
+The GitHub Actions workflow builds against Minecraft 26.4.1 with Java 25 and uploads the distributable remapped JAR as an artifact. For a local build, use Java 25 and Gradle 9.8.0 or newer:
 
 ```bash
 gradle build
