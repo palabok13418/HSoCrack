@@ -699,7 +699,7 @@ export class WebStore {
 
   removeOwnerAccessBans({ discordId = '', ipHash = '', deviceHash = '' } = {}) {
     const ownerId = String(discordId || '').trim();
-    if (!/^\\d{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
+    if (!/^[0-9]{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
 
     const bans = this.state.securityBans || { ips: {}, devices: {} };
     let ips = 0;
