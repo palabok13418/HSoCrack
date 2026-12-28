@@ -79,6 +79,7 @@ Keep the existing server-only variables configured in Vercel. Never commit them 
 | `DISCORD_OAUTH_CLIENT_SECRET` | Yes | Discord OAuth client secret |
 | `DISCORD_TOKEN` | Yes | Bot token used server-side for guild membership/role verification |
 | `DISCORD_GUILD_ID` | Yes | HSoCrack server ID |
+| `MINECRAFT_SYNC_TOKEN` | Yes for the whitelist | Shared private bearer secret; set the exact same 64-character-or-longer random value in Kravn and Vercel. Never expose it to the Pages frontend. |
 | `WEB_DISCORD_REDIRECT_URI` | Yes | `https://hsocrack.vercel.app`; keep exact callback registered in Discord |
 | `WEB_FRONTEND_URL` | Yes | GitHub Pages site URL shown above |
 | `WEB_FRONTEND_ORIGINS` | Yes | GitHub Pages origin shown above; comma-separated HTTPS origins if additional sites are intentionally allowed |
@@ -97,6 +98,8 @@ The `SUPABASE_SECRET_KEY`, legacy service role key, Discord OAuth client secret,
 ## Discord OAuth and sessions
 
 The OAuth flow starts at `https://hsocrack.vercel.app/auth/discord`. Discord returns to the existing registered callback `https://hsocrack.vercel.app`. After a successful authorization and member/role check, Vercel creates the HttpOnly session and redirects the browser to the GitHub Pages dashboard.
+
+Minecraft Xbox linking is a separate member-consent flow at `https://hsocrack.vercel.app/minecraft/connect`. It uses the same registered Discord callback but requests `identify connections` rather than the dashboard's `identify email` scopes. A member must authorize this once with `/minecraft connect`; this is required because the bot token alone cannot read every member's private Discord connections. Vercel stores the resulting access/refresh tokens and the verified Xbox connection only inside the encrypted Supabase account payload. The bot receives only Discord IDs and verified gamertags through the private `/minecraft/links` feed, protected by `MINECRAFT_SYNC_TOKEN`.
 
 The Pages dashboard requests `/api/session` to confirm the active session and populate the existing dashboard shell. Subsequent browser API calls use the Vercel origin with credentialed CORS. API writes and logout continue to enforce the configured front-end origin; do not change these to wildcard CORS or wildcard origins.
 
