@@ -80,8 +80,8 @@ export class MinecraftServerStatusService {
   async ensureChannel() {
     const guild = await this.client.guilds.fetch(this.config.guildId());
     const me = await guild.members.fetchMe();
-    if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
-      throw new Error('The bot needs Manage Channels permission to create #mc-server-status.');
+    if (!me.permissions.has(PermissionFlagsBits.ManageChannels) || !me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      throw new Error('The bot needs Manage Channels and Manage Roles (or Administrator) to create and lock #mc-server-status.');
     }
     const channels = await guild.channels.fetch();
     this.channel = channelValues(channels).find((channel) =>
@@ -98,6 +98,21 @@ export class MinecraftServerStatusService {
     if (this.channel.type !== ChannelType.GuildText || typeof this.channel.send !== 'function') {
       throw new Error('The MC Server Status channel is not an accessible text channel.');
     }
+    await this.channel.permissionOverwrites.edit(guild.roles.everyone, {
+      SendMessages: false,
+      SendMessagesInThreads: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+    }, { reason: 'Keep Minecraft server status announcements bot-only.' });
+    await this.channel.permissionOverwrites.edit(me, {
+      ViewChannel: true,
+      ReadMessageHistory: true,
+      SendMessages: true,
+      EmbedLinks: true,
+      SendMessagesInThreads: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+    }, { reason: 'Allow HSoCrack to publish Minecraft server status updates.' });
     return this.channel;
   }
 
@@ -147,12 +162,12 @@ export class MinecraftServerStatusService {
     }
     const required = state === 'deep_sleep' ? 2 : 1;
     if (this.candidateCount < required || state === this.announcedState) return state;
-    this.announcedState = state;
     if (this.now() < this.pausedUntil) {
       console.info('[mc-status] State changed while announcements were paused; latest state will be announced after the pause.');
       return state;
     }
     await this.announce(state);
+    this.announcedState = state;
     return state;
   }
 
