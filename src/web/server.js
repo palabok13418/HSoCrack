@@ -2096,7 +2096,52 @@ export function createWebServer({
       return;
     }
 
-    const isDiscordAuthFlow = pathname.startsWith('/auth/') || isRootOAuthCallback;
+    if (pathname === '/minecraft/links') {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const expectedToken = String(env.MINECRAFT_SYNC_TOKEN || '').trim();
+      const authorization = String(request.headers.authorization || '');
+      const suppliedToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || '';
+      if (expectedToken.length < 32) {
+        sendJson(response, 503, { ok: false, error: 'MINECRAFT_SYNC_NOT_CONFIGURED' });
+        return;
+      }
+      if (!suppliedToken || !equalSecret(suppliedToken, expectedToken)) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (typeof store.listUsers !== 'function') {
+        sendJson(response, 503, { ok: false, error: 'MINECRAFT_LINK_STORE_UNAVAILABLE' });
+        return;
+      }
+      try {
+        const users = await store.listUsers();
+        const links = [];
+        for (const user of users) {
+          if (!user?.minecraftOAuthTokens?.accessToken) continue;
+          const connection = await refreshMinecraftXboxConnection(user);
+          if (!connection || connection.verified !== true || connection.revoked === true) continue;
+          const gamertag = String(connection.name || '').trim();
+          if (!gamertag) continue;
+          links.push({
+            discordId: String(user.discordId),
+            gamertag,
+            xboxConnectionId: String(connection.id || ''),
+            verified: true,
+            checkedAtMs: Date.now(),
+          });
+        }
+        sendJson(response, 200, { ok: true, links });
+      } catch (error) {
+        logger.warn?.('[mc-whitelist] Private link feed failed: ' + String(error?.message || error).slice(0, 160));
+        sendJson(response, 503, { ok: false, error: 'MINECRAFT_LINK_FEED_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    const isDiscordAuthFlow = pathname.startsWith('/auth/') || pathname === '/minecraft/connect' || isRootOAuthCallback;
     if (!isDiscordAuthFlow) {
       const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
       const sessionUser = await currentUser(request);
@@ -4223,6 +4268,29 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/minecraft/connect' && request.method === 'GET') {
+      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!config.ready || isRateLimited(ip)) {
+        sendHtml(response, config.ready ? 429 : 503,
+          '<!doctype html><title>Xbox linking unavailable</title><p>Discord account linking is temporarily unavailable. Try again later.</p>',
+          { 'Cache-Control': 'no-store' });
+        return;
+      }
+      const state = randomBytes(32).toString('hex');
+      const verifier = randomBytes(48).toString('base64url');
+      const redirectUri = discordOAuthRedirectUri(request, config);
+      response.writeHead(302, {
+        Location: minecraftAuthorizationUrl({ ...config, redirectUri }, state, verifier),
+        'Cache-Control': 'no-store',
+        'Set-Cookie': [
+          cookie(MINECRAFT_STATE_COOKIE, state, 600),
+          cookie(MINECRAFT_VERIFIER_COOKIE, verifier, 600),
+        ],
+      });
+      response.end();
+      return;
+    }
+
     if (pathname === '/auth/discord' && request.method === 'GET') {
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!config.ready) {
@@ -4261,6 +4329,11 @@ export function createWebServer({
     }
 
     if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
+      const callbackCookies = parseCookies(request.headers.cookie);
+      if (callbackCookies[MINECRAFT_STATE_COOKIE]) {
+        await completeMinecraftOAuthCallback(request, requestUrl, callbackCookies, response);
+        return;
+      }
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
