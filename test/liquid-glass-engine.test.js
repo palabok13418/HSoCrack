@@ -136,7 +136,9 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
     assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
   }
   assert.ok(responsive.includes('100svh'));
-  const selectionRule = responsive.slice(responsive.indexOf('/* Liquid Glass uses a single refractive GlassLens'));
+  const selectionStart = responsive.indexOf('/* Liquid Glass uses a single refractive GlassLens');
+  const selectionEnd = responsive.indexOf('/* Keep the Account Center shell fixed', selectionStart);
+  const selectionRule = responsive.slice(selectionStart, selectionEnd);
   assert.ok(selectionRule.includes('data-hso-theme="liquid-glass"'));
   assert.ok(!selectionRule.includes('body.dashboard-page[data-hso-theme] .account-tab'));
   assert.ok(responsive.includes('env(safe-area-inset-left)'));
