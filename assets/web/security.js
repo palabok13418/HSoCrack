@@ -8,7 +8,11 @@
   const loginStatus = document.getElementById('hso-login-status');
   const loginTotp = document.getElementById('hso-login-totp');
   const loginTotpCode = document.getElementById('hso-login-totp-code');
+  const loginOverlay = document.getElementById('hso-login-overlay');
+  const openLoginButton = document.getElementById('hso-open-login');
+  const closeLoginButton = document.getElementById('hso-close-login');
   let pendingTotpChallenge = '';
+  let loginOverlayCloseTimer = 0;
 
   function base64urlToBytes(value) {
     const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -56,14 +60,46 @@
     if (loginStatus) loginStatus.dataset.state = state;
   }
 
+  function openLoginOverlay() {
+    if (!loginOverlay) return;
+    window.clearTimeout(loginOverlayCloseTimer);
+    loginOverlay.hidden = false;
+    loginOverlay.setAttribute('aria-hidden', 'false');
+    window.requestAnimationFrame(() => loginOverlay.classList.add('is-open'));
+    closeLoginButton?.focus();
+    document.addEventListener('keydown', onLoginOverlayKeydown);
+  }
+
+  function closeLoginOverlay() {
+    if (!loginOverlay || loginOverlay.hidden) return;
+    loginOverlay.classList.remove('is-open');
+    loginOverlay.setAttribute('aria-hidden', 'true');
+    document.removeEventListener('keydown', onLoginOverlayKeydown);
+    loginOverlayCloseTimer = window.setTimeout(() => {
+      loginOverlay.hidden = true;
+      openLoginButton?.focus();
+    }, 240);
+  }
+
+  function onLoginOverlayKeydown(event) {
+    if (event.key === 'Escape') closeLoginOverlay();
+  }
+
+  openLoginButton?.addEventListener('click', openLoginOverlay);
+  closeLoginButton?.addEventListener('click', closeLoginOverlay);
+  loginOverlay?.querySelector('[data-hso-login-dismiss]')?.addEventListener('click', closeLoginOverlay);
+
   function showAccessBlocked() {
     const container = loginForm?.closest('.login-container');
     const message = document.createElement('p');
     message.className = 'login-unavailable';
     message.setAttribute('role', 'alert');
     message.textContent = 'Access from this browser or network has been blocked. You can close this site.';
-    document.querySelector('.discord-button')?.remove();
+    closeLoginOverlay();
+    openLoginButton?.remove();
+    loginOverlay?.remove();
     loginForm?.remove();
+    document.querySelector('.discord-button')?.remove();
     if (container) container.append(message);
   }
 
