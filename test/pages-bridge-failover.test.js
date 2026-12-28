@@ -119,7 +119,7 @@ test('Pages bridge retries a mutating request only when Vercel reports function 
 });
 
 test('Pages bridge prefers an exact current-build backup over a healthy stale Vercel deployment', async () => {
-  const expectedSha = '1'.repeat(40);
+  const expectedSha = '1'.repeat(64);
   const calls = [];
   const window = createBridge(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
