@@ -56,6 +56,17 @@
     if (loginStatus) loginStatus.dataset.state = state;
   }
 
+  function showAccessBlocked() {
+    const container = loginForm?.closest('.login-container');
+    const message = document.createElement('p');
+    message.className = 'login-unavailable';
+    message.setAttribute('role', 'alert');
+    message.textContent = 'Access from this browser or network has been blocked. You can close this site.';
+    document.querySelector('.discord-button')?.remove();
+    loginForm?.remove();
+    if (container) container.append(message);
+  }
+
   function completeLogin(data) {
     const redirect = String(data.redirect || 'dashboard.html');
     const destination = new URL(redirect, window.location.href);
@@ -86,13 +97,17 @@
         }
         completeLogin(data);
       } catch (error) {
-        setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
-          ? 'Password sign-in is being prepared. The account security database migration has not been applied yet.'
-          : error.code === 'PASSWORD_SIGN_IN_UNAVAILABLE'
-            ? 'Password sign-in is not available for this account yet. Sign in with Discord to set a password.'
-            : error.code === 'RATE_LIMITED'
-              ? 'Too many sign-in attempts. Please wait and try again.'
-              : 'The username, email, or password could not be verified.', 'warning');
+        if (error.code === 'ACCESS_BLOCKED') {
+          showAccessBlocked();
+        } else {
+          setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
+            ? 'Password sign-in is being prepared. The account security database migration has not been applied yet.'
+            : error.code === 'PASSWORD_SIGN_IN_UNAVAILABLE'
+              ? 'Password sign-in is not available for this account yet. Sign in with Discord to set a password.'
+              : error.code === 'RATE_LIMITED'
+                ? 'Too many sign-in attempts. Please wait and try again.'
+                : 'The username, email, or password could not be verified.', 'warning');
+        }
       } finally {
         if (button) button.disabled = false;
       }
@@ -110,11 +125,14 @@
       }, true);
       pendingTotpChallenge = '';
       completeLogin(data);
-    } catch {
-      setLoginMessage('That authenticator or recovery code was not accepted. Try signing in again.', 'warning');
-      if (loginTotpCode) loginTotpCode.value = '';
+    } catch (error) {
+      if (error.code === 'ACCESS_BLOCKED') showAccessBlocked();
+      else {
+        setLoginMessage('That authenticator or recovery code was not accepted. Try signing in again.', 'warning');
+        if (loginTotpCode) loginTotpCode.value = '';
+      }
     } finally {
-      if (button) button.disabled = false;
+      if (button && button.isConnected) button.disabled = false;
     }
   });
 
@@ -166,15 +184,19 @@
       }, true);
       completeLogin(result);
     } catch (error) {
-      setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
-        ? 'Passkey sign-in is being prepared. The account security database migration has not been applied yet.'
-        : error.message === 'PASSKEY_CANCELLED'
-          ? 'Passkey sign-in was cancelled.'
-          : error.code === 'NO_PASSKEY' || error.code === 'PASSKEY_SIGN_IN_UNAVAILABLE'
-            ? 'No passkey is available for that account.'
-            : 'Passkey sign-in could not be verified. Try again or use Discord sign-in.', 'warning');
+      if (error.code === 'ACCESS_BLOCKED') {
+        showAccessBlocked();
+      } else {
+        setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
+          ? 'Passkey sign-in is being prepared. The account security database migration has not been applied yet.'
+          : error.message === 'PASSKEY_CANCELLED'
+            ? 'Passkey sign-in was cancelled.'
+            : error.code === 'NO_PASSKEY' || error.code === 'PASSKEY_SIGN_IN_UNAVAILABLE'
+              ? 'No passkey is available for that account.'
+              : 'Passkey sign-in could not be verified. Try again or use Discord sign-in.', 'warning');
+      }
     } finally {
-      button.disabled = false;
+      if (button.isConnected) button.disabled = false;
     }
   });
 
