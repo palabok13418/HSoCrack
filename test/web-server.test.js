@@ -1099,7 +1099,7 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
   const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
     { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' });
   assert.equal(callback.status, 200);
-  assert.match(await callback.text(), /You have been whitelisted, you can close this site now\\./);
+  assert.ok((await callback.text()).includes('You have been whitelisted, you can close this site now.'));
   const saved = store.getUser('34567890123456789');
   assert.equal(saved?.minecraftXboxConnection?.verified, true);
   assert.equal(saved?.minecraftXboxConnection?.name, 'Verified Test Gamertag');
