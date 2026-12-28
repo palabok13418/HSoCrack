@@ -7,6 +7,9 @@ import { page, dashboardPage } from '../src/web/server.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, '_site');
 const apiOrigin = String(process.env.HSO_API_ORIGIN || 'https://hsocrack.vercel.app').replace(/\/$/, '');
+const apiFallbackOrigins = [...new Set(String(
+  process.env.HSO_API_FALLBACK_ORIGINS || 'https://hsocrack.palabokmagtiis.workers.dev'
+).split(',').map((value) => value.trim().replace(/\/$/, '')).filter(Boolean))];
 const basePathRaw = String(process.env.PAGES_BASE_PATH || '/HSoCrack').trim();
 const basePath = basePathRaw === '/' ? '' : '/' + basePathRaw.replace(/^\/+|\/+$/g, '');
 if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(apiOrigin)) {
@@ -51,7 +54,9 @@ function transformAssetFiles(directory) {
     if (!/\.(?:js|css|html|svg|json|md|txt)$/i.test(entry.name)) continue;
     let content = fs.readFileSync(absolute, 'utf8');
     content = addBasePath(content);
-    if (entry.name === 'pages-bridge.js') content = content.replaceAll('__HSO_API_ORIGIN__', apiOrigin);
+    if (entry.name === 'pages-bridge.js') content = content
+      .replaceAll('__HSO_API_ORIGIN__', apiOrigin)
+      .replaceAll('__HSO_API_FALLBACK_ORIGINS__', apiFallbackOrigins.join(','));
     fs.writeFileSync(absolute, content, 'utf8');
   }
 }
@@ -93,5 +98,6 @@ fs.writeFileSync(path.join(output, '.nojekyll'), '', 'utf8');
 transformAssetFiles(path.join(output, 'assets'));
 
 console.log('[pages] Generated static login, dashboard shell, and Activity pages.');
-console.log('[pages] API origin: ' + apiOrigin);
+console.log('[pages] API primary: ' + apiOrigin);
+console.log('[pages] API fallback origins: ' + apiFallbackOrigins.join(', '));
 console.log('[pages] Published under path: ' + (basePath || '/'));
