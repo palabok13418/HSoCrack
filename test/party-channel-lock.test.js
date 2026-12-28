@@ -50,7 +50,7 @@ test('denies role and member posting overrides while preserving bot announcement
   const result = await service.enforce();
 
   assert.equal(result.deniedTargets, 4);
-  assert.deepEqual(edits.map((edit) => edit.target), ['guild-1', 'role-allow', 'bot-role', 'member-allow', 'bot-1']);
+  assert.deepEqual(edits.map((edit) => edit.target.id), ['guild-1', 'role-allow', 'bot-role', 'member-allow', 'bot-1']);
   for (const edit of edits.slice(0, -1)) {
     assert.equal(edit.permissions.SendMessages, false);
     assert.equal(edit.permissions.SendMessagesInThreads, false);
