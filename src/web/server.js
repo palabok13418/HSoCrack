@@ -2159,7 +2159,12 @@ export function createWebServer({
         return;
       }
       response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, service: 'hsocrack-web' }));
+      const buildSha = String(env.HSO_BACKEND_BUILD_SHA || env.VERCEL_GIT_COMMIT_SHA || '').trim();
+      response.end(request.method === 'HEAD' ? undefined : JSON.stringify({
+        ok: true,
+        service: 'hsocrack-web',
+        ...(buildSha ? { buildSha } : {}),
+      }));
       return;
     }
 
