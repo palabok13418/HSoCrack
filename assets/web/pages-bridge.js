@@ -35,11 +35,15 @@
         response.status === 429 || response.status >= 500 ||
         (method === 'GET' && pathname === '/api/session' && response.status === 401);
     }
-    // Never replay a state-changing request after an ambiguous failure. These
-    // Vercel errors mean the function did not successfully initialize/route it.
+    // A missing route is safe to retry. Logout is idempotent against the shared
+    // session table, so it can also retry after a Vercel platform invocation error.
+    // Never replay password, passkey, TOTP, or Money Jar writes after a failure.
+    if (response.status === 404) return true;
     const platformError = String(response.headers?.get('x-vercel-error') || '').toUpperCase();
-    return response.status === 404 || platformError === 'FUNCTION_INVOCATION_FAILED' ||
-      platformError === 'FUNCTION_THROTTLED' || platformError === 'DEPLOYMENT_NOT_FOUND';
+    return pathname === '/auth/logout' && method === 'POST' &&
+      (platformError === 'FUNCTION_INVOCATION_FAILED' ||
+       platformError === 'FUNCTION_THROTTLED' ||
+       platformError === 'DEPLOYMENT_NOT_FOUND');
   }
 
   function makeRequest(url, inputRequest, init, method, headers) {
