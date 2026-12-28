@@ -27,7 +27,7 @@ export function quoteMinecraftCommandArgument(value) {
 
 export function floodgateUuidFromXuid(value) {
   const decimal = String(value ?? '').trim();
-  if (!/^\\d{1,20}$/.test(decimal)) return '';
+  if (!/^\d{1,20}$/.test(decimal)) return '';
   let xuid;
   try { xuid = BigInt(decimal); } catch { return ''; }
   if (xuid <= 0n || xuid > 0xffffffffffffffffn) return '';
@@ -184,7 +184,7 @@ export class MinecraftWhitelistService {
     if (response.status === 400 || response.status === 404 || response.status === 503) return null;
     if (!response.ok) throw new Error('Geyser Global API returned HTTP ' + response.status + '.');
     const raw = await response.text();
-    const match = raw.match(/"xuid"\\s*:\\s*"?([0-9]{1,20})"?/);
+    const match = raw.match(/"xuid"\s*:\s*"?([0-9]{1,20})"?/);
     const xuid = match?.[1] || '';
     const uuid = floodgateUuidFromXuid(xuid);
     return uuid ? { xuid, uuid } : null;
