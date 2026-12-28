@@ -25,3 +25,7 @@ data/models/
 /public/
 /cloudflare/public/
 _site/
+
+# Standalone HSoCrack Fabric connector build output
+minecraft-fabric-connector/.gradle/
+minecraft-fabric-connector/build/

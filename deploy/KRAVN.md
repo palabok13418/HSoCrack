@@ -35,24 +35,35 @@ Kravn's Startup token field can provide the bot token; make sure it maps to `DIS
 
 ## Minecraft Bedrock whitelist
 
-The bot now includes `/minecraft connect`, Floodgate whitelist synchronization, and weekly private reminders. Set the following in Kravn's private environment settings after the Vercel backend has been updated:
+The bot provides `/minecraft connect`, private weekly reminders, and the Discord/Xbox identity feed. A separate server-side Fabric connector applies Floodgate UUID whitelist changes locally; this avoids public RCON and does not require an extra JumpHosting port.
+
+Keep these settings in Kravn:
 
 ```dotenv
 MINECRAFT_LINKS_URL=https://hsocrack.vercel.app/minecraft/links
 MINECRAFT_SYNC_TOKEN=<same-long-random-secret-as-Vercel>
-MINECRAFT_RCON_HOST=<RCON-host-from-JumpHosting>
-MINECRAFT_RCON_PORT=<RCON-port-from-JumpHosting>
-MINECRAFT_RCON_PASSWORD=<private-RCON-password>
 MINECRAFT_REMINDER_TIMEZONE=America/Los_Angeles
 MINECRAFT_REMINDER_HOUR=9
 MC_SERVER_STATUS_ENABLED=false
 ```
 
-Generate the shared sync secret with `openssl rand -hex 32`. Set the exact same value as `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Vercel also needs its existing `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_TOKEN`, and `DISCORD_GUILD_ID` values. The bot calls the private Vercel feed using this shared bearer token; it never receives Discord OAuth access or refresh tokens.
+Set the same `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Generate a separate random token (at least 40 characters) for `MINECRAFT_AGENT_TOKEN`; configure that only in Vercel and the Fabric connector's local `config/hsocrack-connector.json`. Do not put the agent token in Kravn or GitHub. Vercel also needs its existing `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_TOKEN`, and `DISCORD_GUILD_ID` values.
 
-In the Discord Developer Portal, open **Applications → HSoCrack → Bot → Privileged Gateway Intents** and enable **Server Members Intent**. Then update the bot to the latest `main` branch, install dependencies, and register the new slash command with `npm run register`.
+In the Discord Developer Portal, open **Applications → HSoCrack → Bot → Privileged Gateway Intents** and enable **Server Members Intent**. Update the bot to the latest `main` branch, install dependencies, and restart it. The bot's weekly private reminders remain on Monday at 9:00 AM Pacific by default.
 
-In JumpHosting, enable RCON for the Fabric server and use the RCON hostname, port, and password shown by the hosting panel. These may differ from the public Minecraft address and Bedrock port. Keep the RCON password private. Do not enable `MC_SERVER_STATUS_ENABLED` yet; the separate MC Server Status feature is intentionally held until the whitelist launch is verified.
+## Fabric connector installation
+
+The current downloadable connector targets Minecraft **1.21.11**, Fabric Loader **0.18.4+**, Fabric API **0.141.7+1.21.11**, and Java 21. The build is produced by the GitHub Actions workflow **Build HSoCrack Fabric connector**; download its artifact from the successful run. Confirm your server is actually running Minecraft 1.21.11 before installing this JAR.
+
+1. Stop the JumpHosting server and back up `whitelist.json`.
+2. Upload the connector JAR to `mods/` beside Geyser-Fabric and Floodgate-Fabric.
+3. Start the server once to generate `config/hsocrack-connector.json`, then stop it.
+4. Put the private Vercel `MINECRAFT_AGENT_TOKEN` into the config's `token` field. Keep the URL as `https://hsocrack.vercel.app/minecraft/agent/manifest`.
+5. Restart the server and check the console for **Outbound HTTPS whitelist sync enabled**.
+
+The mod polls every 60 seconds by default. It stores only the UUID/gamertag pairs it added in `config/hsocrack-connector-state.json`; pre-existing manually whitelisted players are not claimed or removed. A temporary manifest failure does not change the whitelist. The vanilla whitelist affects Java and Bedrock players, so keep required Java players added manually.
+
+Do not enable `MC_SERVER_STATUS_ENABLED` yet; the separate MC Server Status feature remains held until the whitelist launch is verified.
 
 ## Web app listener
 

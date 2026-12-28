@@ -32,26 +32,25 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 
 HSoCrack checks that a player is a current member of the configured Discord server and has a **verified Xbox connection** authorized through Discord. Each member runs `/minecraft connect` once to grant the Discord `connections` OAuth permission. Discord does not let the bot read every member's Xbox connection using only the bot token, so this one-time member authorization is required. Afterward, HSoCrack refreshes the connection data automatically.
 
-The bot resolves the verified gamertag to an XUID through the [Geyser Global API](https://geysermc.org/wiki/api/api.geysermc.org/global-api-web-api-xbox-controller-get-xuid-v-2/), converts that XUID to the Floodgate UUID, and uses Floodgate's `fwhitelist` command over private RCON. It does not treat a Discord connection ID as a Minecraft XUID. Floodgate's UUID-based whitelist command is documented in the [Floodgate feature guide](https://github.com/GeyserMC/GeyserWebsite/blob/master/wiki/floodgate/features.md).
+A small server-side Fabric connector applies the whitelist changes locally. The Vercel backend checks current Discord membership, refreshes each authorized Xbox connection, resolves its gamertag to an XUID through the [Geyser Global API](https://geysermc.org/wiki/api/api.geysermc.org/global-api-web-api-xbox-controller-get-xuid-v-2/), and converts the XUID to the Floodgate UUID. The connector polls a private HTTPS manifest and writes the verified UUIDs directly into the server's whitelist. It does not use RCON, require an extra hosting port, or receive Discord OAuth tokens. Floodgate's UUID whitelist format is documented in the [Floodgate feature guide](https://github.com/GeyserMC/GeyserWebsite/blob/master/wiki/floodgate/features.md).
 
 Members without a verified Xbox link receive a private DM each Monday at **9:00 AM Pacific**. The reminder contains the agreed sentence and only two buttons: **Remind me in 2 weeks** and **I don't own Minecraft**. Their preferences persist through bot restarts. Linking Xbox stops the reminders automatically.
 
-For the feature to run, enable **Server Members Intent** in the Discord Developer Portal under **Bot → Privileged Gateway Intents**. Set the same private `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Vercel also needs the existing Discord OAuth client secret, bot token, and guild ID. On Kravn, configure:
+For the feature to run, enable **Server Members Intent** in the Discord Developer Portal under **Bot → Privileged Gateway Intents**. Set the same private `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Set a different random `MINECRAFT_AGENT_TOKEN` in Vercel and copy it only into the Fabric connector's local config file on the Minecraft server. Vercel also needs the existing Discord OAuth client secret, bot token, and guild ID. On Kravn, configure:
 
 ```dotenv
 MINECRAFT_LINKS_URL=https://hsocrack.vercel.app/minecraft/links
 MINECRAFT_SYNC_TOKEN=<same-long-random-secret-as-Vercel>
-MINECRAFT_RCON_HOST=<RCON-host-from-JumpHosting>
-MINECRAFT_RCON_PORT=<RCON-port-from-JumpHosting>
-MINECRAFT_RCON_PASSWORD=<private-RCON-password>
 MINECRAFT_REMINDER_TIMEZONE=America/Los_Angeles
 MINECRAFT_REMINDER_HOUR=9
 MC_SERVER_STATUS_ENABLED=false
 ```
 
-Enable RCON in the JumpHosting Minecraft server settings and use the exact host and port provided by the panel. Keep the RCON password private; do not put it in GitHub or chat. The bot enables the **vanilla server whitelist** only after at least one current verified Bedrock identity has been resolved and added (or confirmed as already present); an empty Xbox-link feed will not switch the whitelist on. Because this is the normal Minecraft server whitelist, it affects **Java and Bedrock clients globally**. HSoCrack automates only the Floodgate Bedrock entries; Java players who also need access must already be on the vanilla whitelist or be added separately. It does not purge unrelated pre-existing Java whitelist entries or unlinked manual Floodgate entries. Entries that HSoCrack has adopted are removed when their Discord membership or verified Xbox connection is lost.
+The Fabric connector currently targets Minecraft **1.21.11**, Fabric Loader **0.18.4+**, Fabric API **0.141.7+1.21.11**, and Java 21. Put its JAR in the server's `mods/` directory beside Geyser-Fabric and Floodgate-Fabric. On first start it creates `config/hsocrack-connector.json`; stop the server, add the private `MINECRAFT_AGENT_TOKEN` as its `token` value, and restart. The mod initiates outbound HTTPS polling, so no inbound port needs to be opened. See [the connector setup guide](minecraft-fabric-connector/README.md).
 
-The Geyser XUID lookup can return HTTP 503 when the Xbox profile is not cached and the upstream Xbox lookup is unavailable. In that case HSoCrack fails closed for that entry and retries on the next sync; it will not guess a UUID. Existing Floodgate entries that are not yet managed by HSoCrack are left untouched.
+The connector only removes UUID entries that it previously added itself. Existing manual Floodgate and Java whitelist entries are preserved. It enables the **vanilla server whitelist** only after at least one verified eligible Bedrock player is present. That whitelist affects **Java and Bedrock clients globally**, so Java players who need access must remain on the whitelist manually. If a Discord membership check or Geyser lookup temporarily fails, the backend refuses to publish a partial manifest and the connector leaves the existing whitelist unchanged.
+
+The Geyser XUID lookup can return HTTP 400/404 for gamertags it cannot resolve. Those accounts are not added until a valid XUID is available; the connector never guesses a UUID.
 
 ## Self-service roles
 

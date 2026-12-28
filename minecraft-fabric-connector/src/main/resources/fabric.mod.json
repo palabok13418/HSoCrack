@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "hsocrack_connector",
+  "version": "${version}",
+  "name": "HSoCrack Fabric Connector",
+  "description": "Synchronizes verified HSoCrack Bedrock members into the local Floodgate UUID whitelist over outbound HTTPS.",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "com.hsocrack.connector.HSoCrackConnector"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": ">=0.141.7"
+  }
+}

@@ -9,6 +9,7 @@ import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
+import { buildMinecraftAgentManifest } from '../services/minecraft-agent-manifest.js';
 import {
   createPasswordCredential,
   verifyPasswordCredential,
@@ -1323,6 +1324,8 @@ export function createWebServer({
   const failedAttempts = new Map();
   const apiRateLimits = new Map();
   const guildMemberCache = new Map();
+  let minecraftAgentManifestCache = null;
+  let minecraftAgentManifestPending = null;
   const activityStateFile = path.resolve(String(stateFile || env.STATE_FILE || './data/state.json'));
   let lastActivityPlaybackSignature = '';
   logger.info?.('[activity] Shared playback state configured.');
@@ -2105,7 +2108,8 @@ export function createWebServer({
       }
       const expectedToken = String(env.MINECRAFT_SYNC_TOKEN || '').trim();
       const authorization = String(request.headers.authorization || '');
-      const suppliedToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || '';
+      const suppliedToken = authorization.slice(0, 7).toLowerCase() === 'bearer '
+        ? authorization.slice(7).trim() : '';
       if (expectedToken.length < 32) {
         sendJson(response, 503, { ok: false, error: 'MINECRAFT_SYNC_NOT_CONFIGURED' });
         return;
@@ -2139,6 +2143,69 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[mc-whitelist] Private link feed failed: ' + String(error?.message || error).slice(0, 160));
         sendJson(response, 503, { ok: false, error: 'MINECRAFT_LINK_FEED_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/minecraft/agent/manifest') {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const expectedToken = String(env.MINECRAFT_AGENT_TOKEN || '').trim();
+      const authorization = String(request.headers.authorization || '');
+      const suppliedToken = authorization.slice(0, 7).toLowerCase() === 'bearer '
+        ? authorization.slice(7).trim() : '';
+      if (expectedToken.length < 40 || expectedToken.length > 256) {
+        sendJson(response, 503, { ok: false, error: 'MINECRAFT_AGENT_NOT_CONFIGURED' });
+        return;
+      }
+      if (!suppliedToken || !equalSecret(suppliedToken, expectedToken)) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (!config.ready || typeof store.listUsers !== 'function') {
+        sendJson(response, 503, { ok: false, error: 'MINECRAFT_AGENT_BACKEND_UNAVAILABLE' });
+        return;
+      }
+
+      const cachedAt = Number(minecraftAgentManifestCache?.generatedAtMs || 0);
+      if (minecraftAgentManifestCache && Date.now() >= cachedAt &&
+          Date.now() - cachedAt < 45_000) {
+        sendJson(response, 200, minecraftAgentManifestCache);
+        return;
+      }
+
+      if (!minecraftAgentManifestPending) {
+        minecraftAgentManifestPending = (async () => {
+          const users = await store.listUsers();
+          return buildMinecraftAgentManifest({
+            users,
+            getGuildMember,
+            refreshXboxConnection: refreshMinecraftXboxConnection,
+            fetchImpl,
+            now: Date.now,
+          });
+        })();
+      }
+
+      try {
+        const manifest = await minecraftAgentManifestPending;
+        minecraftAgentManifestCache = manifest;
+        sendJson(response, 200, manifest);
+      } catch (error) {
+        const safeError = String(error?.message || error)
+          .split(String.fromCharCode(13)).join(' ')
+          .split(String.fromCharCode(10)).join(' ')
+          .split(String.fromCharCode(9)).join(' ')
+          .slice(0, 180);
+        logger.warn?.('[mc-agent] Could not build a complete whitelist manifest: ' + safeError);
+        sendJson(response, 503, {
+          ok: false,
+          error: 'MINECRAFT_AGENT_MANIFEST_UNAVAILABLE',
+        });
+      } finally {
+        minecraftAgentManifestPending = null;
       }
       return;
     }
