@@ -657,8 +657,8 @@ test('accepts the site root as an alternate Discord OAuth callback', async (cont
   assert.match(signedInMarkup, /@approved/);
 });
 
-test('allows a state-verified Minecraft Xbox link callback despite a prior website access ban', async (context) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-minecraft-link-ban-'));
+test('website sign-in verifies membership before Xbox and completes whitelist-only login for non-dashboard members', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-minecraft-website-login-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const clientIp = '203.0.113.78';
   const env = {
@@ -669,21 +669,20 @@ test('allows a state-verified Minecraft Xbox link callback despite a prior websi
     DISCORD_TOKEN: 'private-bot-token',
     WEB_TRUST_PROXY: 'true',
   };
-  // Simulate the persistent IP ban created by a rejected dashboard login.
-  store.addAccessBan({
-    ipHash: createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex'),
-  });
+  const ipHash = createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex');
+  store.addAccessBan({ ipHash });
 
+  const checkOrder = [];
   const fetchImpl = async (url, options = {}) => {
     const target = String(url);
     if (target.endsWith('/oauth2/token')) {
       const form = new URLSearchParams(options.body);
       assert.equal(form.get('client_secret'), env.DISCORD_OAUTH_CLIENT_SECRET);
       assert.equal(form.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
-      assert.equal(form.get('code_verifier')?.length > 20, true);
+      assert.ok(form.get('code_verifier')?.length > 20);
       return new Response(JSON.stringify({
-        access_token: 'minecraft-link-access-token',
-        refresh_token: 'minecraft-link-refresh-token',
+        access_token: 'website-xbox-access-token',
+        refresh_token: 'website-xbox-refresh-token',
         expires_in: 3600,
       }), { status: 200 });
     }
@@ -692,9 +691,12 @@ test('allows a state-verified Minecraft Xbox link callback despite a prior websi
         id: '45678901234567890',
         username: 'minecraft-member',
         global_name: 'Minecraft Member',
+        email: 'minecraft-member@example.test',
+        verified: true,
       }), { status: 200 });
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      checkOrder.push('server-membership');
       return new Response(JSON.stringify({
         pending: false,
         roles: [],
@@ -702,6 +704,7 @@ test('allows a state-verified Minecraft Xbox link callback despite a prior websi
       }), { status: 200 });
     }
     if (target.endsWith('/users/@me/connections')) {
+      checkOrder.push('xbox-connection');
       return new Response(JSON.stringify([{
         id: 'verified-xbox-link',
         name: 'Whitelist Test Player',
@@ -721,30 +724,35 @@ test('allows a state-verified Minecraft Xbox link callback despite a prior websi
   });
 
   const forwardedHeaders = { 'X-Forwarded-For': clientIp };
-  const start = await fetch(baseUrl + '/minecraft/connect', {
+  const start = await fetch(baseUrl + '/auth/discord', {
     headers: forwardedHeaders,
     redirect: 'manual',
   });
   assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
-  assert.equal(authorization.searchParams.get('scope'), 'identify connections');
-  const minecraftState = authorization.searchParams.get('state');
-  assert.ok(minecraftState);
-  const cookies = cookieHeader(start);
-  assert.match(cookies, /__Host-hso_minecraft_oauth_state=/);
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
+  const state = authorization.searchParams.get('state');
+  assert.ok(state);
+  const initialCookies = cookieHeader(start);
+  assert.match(initialCookies, /__Host-hso_device=/);
 
   const callback = await fetch(
-    baseUrl + '/?code=minecraft-link-code&state=' + encodeURIComponent(minecraftState),
-    {
-      headers: { ...forwardedHeaders, Cookie: cookies },
-      redirect: 'manual',
-    },
+    baseUrl + '/?code=website-login-code&state=' + encodeURIComponent(state),
+    { headers: { ...forwardedHeaders, Cookie: initialCookies }, redirect: 'manual' },
   );
   assert.equal(callback.status, 200);
-  assert.match(await callback.text(), /Whitelist Test Player/);
-  assert.equal(store.getUser('45678901234567890')?.minecraftXboxConnection?.verified, true);
-  assert.equal(store.getUser('45678901234567890')?.minecraftXboxConnection?.name, 'Whitelist Test Player');
-  assert.equal(store.getAccessBanCounts().ips, 1);
+  assert.match(await callback.text(), /You have been whitelisted, you can close this site now\./);
+  assert.deepEqual(checkOrder, ['server-membership', 'xbox-connection']);
+  const user = store.getUser('45678901234567890');
+  assert.equal(user?.minecraftXboxConnection?.name, 'Whitelist Test Player');
+  assert.equal(user?.minecraftXboxConnection?.verified, true);
+  assert.equal(user?.minecraftOAuthTokens?.accessToken, 'website-xbox-access-token');
+  assert.equal(Object.keys(store.state.sessions).length, 0);
+  assert.equal(store.isAccessBanned({ ipHash }), true);
+
+  const landing = await fetch(baseUrl + '/', { headers: forwardedHeaders });
+  assert.equal(landing.status, 200);
+  assert.match(await landing.text(), /href="\/auth\/discord"/);
 });
 
 test('owner-only recovery OAuth removes only the current browser and network bans', async (context) => {
@@ -830,14 +838,14 @@ test('owner-only recovery OAuth removes only the current browser and network ban
   assert.equal(store.getUser('34567890123456789'), null);
 });
 
-test('denies unapproved Discord accounts and persistently bans their IP and browser profile', async (context) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
+test('whitelists a verified current server member without granting dashboard access or creating an access ban', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-member-whitelist-only-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const clientIp = '203.0.113.44';
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
-    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.onrender.com',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.vercel.app',
     DISCORD_GUILD_ID: '12345678901234567',
     DISCORD_TOKEN: 'private-bot-token',
     WEB_ALLOWED_DISCORD_USERNAMES: 'approved',
@@ -845,12 +853,19 @@ test('denies unapproved Discord accounts and persistently bans their IP and brow
   };
   const fetchImpl = async (url) => {
     const target = String(url);
-    if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
+    if (target.endsWith('/oauth2/token')) {
+      return new Response(JSON.stringify({
+        access_token: 'oauth-user-token',
+        refresh_token: 'oauth-user-refresh-token',
+        expires_in: 3600,
+      }), { status: 200 });
+    }
     if (target.endsWith('/users/@me')) {
       return new Response(JSON.stringify({
         id: '34567890123456789',
         username: 'not-approved',
         email: 'intruder@example.test',
+        verified: true,
       }), { status: 200 });
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
@@ -876,29 +891,21 @@ test('denies unapproved Discord accounts and persistently bans their IP and brow
 
   const forwardedHeaders = { 'X-Forwarded-For': clientIp };
   const start = await fetch(baseUrl + '/auth/discord', { headers: forwardedHeaders, redirect: 'manual' });
+  assert.equal(start.status, 302);
   const authorization = new URL(start.headers.get('location'));
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
   const initialCookies = cookieHeader(start);
-  assert.match(initialCookies, /__Host-hso_device=/);
   const callback = await fetch(
     baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
     { headers: { ...forwardedHeaders, Cookie: initialCookies }, redirect: 'manual' },
   );
-  assert.equal(callback.status, 403);
-  assert.equal(store.getUser('34567890123456789'), null);
-  assert.deepEqual(store.getAccessBanCounts(), { ips: 1, devices: 1 });
-
-  const deviceToken = initialCookies.match(/__Host-hso_device=([^;]+)/)?.[1];
-  assert.ok(deviceToken);
-  const ipHash = createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex');
-  const deviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + deviceToken).digest('hex');
-  assert.equal(store.isAccessBanned({ ipHash, deviceHash }), true);
-
-  const blocked = await fetch(baseUrl + '/', {
-    headers: { ...forwardedHeaders, Cookie: initialCookies },
-  });
-  assert.equal(blocked.status, 403);
+  assert.equal(callback.status, 200);
+  assert.match(await callback.text(), /You have been whitelisted, you can close this site now\./);
+  assert.equal(store.getUser('34567890123456789')?.minecraftXboxConnection?.verified, true);
+  assert.equal(store.getUser('34567890123456789')?.minecraftXboxConnection?.name, 'Verified Test Gamertag');
+  assert.equal(Object.keys(store.state.sessions).length, 0);
+  assert.deepEqual(store.getAccessBanCounts(), { ips: 0, devices: 0 });
 });
-
 
 test('requires same-origin POST to /auth/logout and clears the active session', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-logout-'));
