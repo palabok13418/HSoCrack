@@ -4667,7 +4667,7 @@ export function createWebServer({
           recordFailedAttempt(ip);
           logger.warn('[web] Denied a Discord account without the original approval or required access role.');
           sendHtml(response, 403, page(null, false,
-            'This Discord account is not approved. Access requires HSoCrack server membership and either an original approved account or the designated Core role. Access from this browser and network has been blocked. You can close this site.'
+            'Your HSoCrack server membership was confirmed, but this website is limited to the original approved accounts and members with the designated Core role. This does not block Minecraft linking: use /minecraft connect in the HSoCrack server to verify your Xbox account. Access from this browser and network has been blocked. You can close this site.'
           ), clearHeaders);
           return;
         }
