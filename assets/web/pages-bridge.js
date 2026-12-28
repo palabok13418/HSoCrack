@@ -1,16 +1,138 @@
-// HSoCrack's static GitHub Pages frontend calls the private Node.js API on Vercel.
+// HSoCrack's static GitHub Pages frontend uses Vercel first and Cloudflare as failover.
 (() => {
-  const apiOrigin = '__HSO_API_ORIGIN__'.replace(/\/$/, '');
-  if (!apiOrigin) return;
-  window.HSO_API_ORIGIN = apiOrigin;
+  const primaryOrigin = '__HSO_API_ORIGIN__'.replace(/\/$/, '');
+  const configuredFallbacks = '__HSO_API_FALLBACK_ORIGINS__'
+    .split(',')
+    .map((value) => value.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  const apiOrigins = [...new Set([primaryOrigin, ...configuredFallbacks].filter(Boolean))];
+  if (!apiOrigins.length) return;
+
+  let activeOrigin = apiOrigins[0];
+  window.HSO_API_ORIGINS = apiOrigins.slice();
+  window.HSO_API_ORIGIN = activeOrigin;
 
   const nativeFetch = window.fetch.bind(window);
   const validSessionToken = (value) => /^[A-Za-z0-9_-]{40,64}$/.test(String(value || ''));
   let fallbackSessionToken = '';
 
-  // OAuth returns to Pages with a fragment, which is not sent to the server or
-  // included in Referer headers. Remove it from the address bar immediately,
-  // then exchange it for a partitioned HttpOnly cookie scoped to this top site.
+  function markActive(origin) {
+    activeOrigin = origin;
+    window.HSO_API_ORIGIN = origin;
+  }
+
+  function backendPath(pathname) {
+    return pathname === '/api' || pathname.startsWith('/api/') ||
+      pathname === '/auth' || pathname.startsWith('/auth/') ||
+      pathname === '/healthz' || pathname === '/favicon.svg' ||
+      pathname.startsWith('/assets/') || pathname.startsWith('/icons/');
+  }
+
+  function retryable(response, method) {
+    const safeMethod = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+    if (safeMethod) {
+      return response.status === 404 || response.status === 408 ||
+        response.status === 429 || response.status >= 500;
+    }
+    // Never replay a state-changing request after an ambiguous failure. These
+    // Vercel errors mean the function did not successfully initialize/route it.
+    const platformError = String(response.headers?.get('x-vercel-error') || '').toUpperCase();
+    return response.status === 404 || platformError === 'FUNCTION_INVOCATION_FAILED' ||
+      platformError === 'FUNCTION_THROTTLED' || platformError === 'DEPLOYMENT_NOT_FOUND';
+  }
+
+  function makeRequest(url, inputRequest, init, method, headers) {
+    const credentials = init.credentials === 'omit' ? 'omit' : 'include';
+    if (!(inputRequest instanceof Request)) {
+      return nativeFetch(url, { ...init, method, headers, credentials });
+    }
+
+    const source = inputRequest.clone();
+    const body = init.body !== undefined
+      ? init.body
+      : (method === 'GET' || method === 'HEAD' ? undefined : source.body);
+    const requestInit = {
+      method,
+      headers,
+      credentials,
+      cache: init.cache || source.cache,
+      mode: init.mode || source.mode,
+      redirect: init.redirect || source.redirect,
+      referrer: init.referrer || source.referrer,
+      referrerPolicy: init.referrerPolicy || source.referrerPolicy,
+      integrity: init.integrity || source.integrity,
+      keepalive: init.keepalive ?? source.keepalive,
+      signal: init.signal || source.signal,
+    };
+    if (body !== undefined && body !== null && method !== 'GET' && method !== 'HEAD') {
+      requestInit.body = body;
+      if (init.duplex) requestInit.duplex = init.duplex;
+    }
+    return nativeFetch(new Request(url, requestInit));
+  }
+
+  async function backendFetch(input, init = {}) {
+    const inputRequest = input instanceof Request ? input : null;
+    const rawUrl = inputRequest ? inputRequest.url : String(input);
+    let parsed;
+    try {
+      parsed = new URL(rawUrl, window.location.href);
+    } catch {
+      return nativeFetch(input, init);
+    }
+
+    const configuredOrigin = apiOrigins.find((origin) => {
+      try { return new URL(origin).origin === parsed.origin; } catch { return false; }
+    });
+    const relativeBackendPath = !inputRequest &&
+      (rawUrl.startsWith('/api/') || rawUrl === '/api' ||
+       rawUrl.startsWith('/auth/') || rawUrl === '/auth' ||
+       rawUrl === '/healthz' || rawUrl === '/favicon.svg' ||
+       rawUrl.startsWith('/assets/') || rawUrl.startsWith('/icons/'));
+    if (!configuredOrigin && !relativeBackendPath) return nativeFetch(input, init);
+    if (!relativeBackendPath && !configuredOrigin) return nativeFetch(input, init);
+
+    const requestPath = parsed.pathname + parsed.search + parsed.hash;
+    const method = String(init.method || inputRequest?.method || 'GET').toUpperCase();
+    const originOrder = [
+      activeOrigin,
+      ...apiOrigins.filter((origin) => origin !== activeOrigin),
+    ];
+    let lastNetworkError = null;
+    let lastResponse = null;
+
+    for (let index = 0; index < originOrder.length; index += 1) {
+      const origin = originOrder[index];
+      const headers = new Headers(init.headers || inputRequest?.headers || undefined);
+      if (fallbackSessionToken) headers.set('Authorization', 'Bearer ' + fallbackSessionToken);
+      const credentials = init.credentials === 'omit' ? 'omit' : 'include';
+      let response;
+      try {
+        response = await makeRequest(origin + requestPath, inputRequest, {
+          ...init,
+          credentials,
+        }, method, headers);
+      } catch (error) {
+        lastNetworkError = error;
+        const canRetry = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+        if (!canRetry || index === originOrder.length - 1) throw error;
+        continue;
+      }
+
+      lastResponse = response;
+      if (!retryable(response, method) || index === originOrder.length - 1) {
+        markActive(origin);
+        return response;
+      }
+    }
+
+    if (lastResponse) return lastResponse;
+    throw lastNetworkError || new Error('No HSoCrack backend could be reached.');
+  }
+
+  // OAuth returns to Pages with a fragment that is never sent in HTTP requests
+  // or Referer headers. Exchange the same session on both backends so either
+  // origin can serve this browser without requiring another login.
   try {
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const handoffToken = fragment.get('hso_session') || '';
@@ -24,24 +146,37 @@
         window.location.pathname + window.location.search +
           (remainingFragment ? '#' + remainingFragment : ''),
       );
-      window.HSO_API_SESSION_READY = nativeFetch(apiOrigin + '/auth/session/activate', {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        cache: 'no-store',
-        credentials: 'include',
-        body: JSON.stringify({ sessionToken: handoffToken }),
-      }).then(async (response) => {
-        if (!response.ok) throw new Error('Session activation failed.');
-        // Confirm that the browser actually accepted the partitioned cookie.
-        // If it did not, keep the token only in this page's memory as a fallback.
-        const cookieCheck = await nativeFetch(apiOrigin + '/api/session', {
+
+      window.HSO_API_SESSION_READY = Promise.all(apiOrigins.map(async (origin) => {
+        const headers = new Headers({
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        });
+        const activation = await nativeFetch(origin + '/auth/session/activate', {
+          method: 'POST',
+          headers,
+          cache: 'no-store',
+          credentials: 'include',
+          body: JSON.stringify({ sessionToken: handoffToken }),
+        });
+        if (!activation.ok) throw new Error('Session activation failed.');
+
+        const check = await nativeFetch(origin + '/api/session', {
           headers: { Accept: 'application/json' },
           cache: 'no-store',
           credentials: 'include',
         });
-        if (cookieCheck.ok) fallbackSessionToken = '';
-        return cookieCheck.ok;
-      }).catch(() => false);
+        if (!check.ok) throw new Error('The backend did not accept the session cookie.');
+        markActive(origin);
+        return true;
+      })).then(() => {
+        fallbackSessionToken = '';
+        return true;
+      }).catch(() => {
+        // Keep the handoff token in memory when one backend is offline. The
+        // request bridge sends it only to the configured HSoCrack API origins.
+        return false;
+      });
     } else {
       window.HSO_API_SESSION_READY = Promise.resolve(true);
     }
@@ -49,34 +184,5 @@
     window.HSO_API_SESSION_READY = Promise.resolve(false);
   }
 
-  window.fetch = (input, init = {}) => {
-    let backendRequest = false;
-    if (typeof input === 'string' && input.startsWith('/api/')) {
-      input = apiOrigin + input;
-      backendRequest = true;
-    } else {
-      try {
-        const requestUrl = input instanceof Request ? input.url : String(input);
-        backendRequest = new URL(requestUrl, window.location.href).origin === new URL(apiOrigin).origin;
-      } catch {
-        backendRequest = false;
-      }
-    }
-
-    if (backendRequest && fallbackSessionToken) {
-      const originalHeaders = input instanceof Request ? input.headers : undefined;
-      const headers = new Headers(init.headers || originalHeaders || undefined);
-      headers.set('Authorization', 'Bearer ' + fallbackSessionToken);
-      init = { ...init, headers };
-    }
-
-    // Only send cross-site credentials to HSoCrack's own backend. External
-    // CDNs must retain the browser's default credentials mode, or wildcard
-    // CORS responses (such as the SF Symbols assets) are rejected.
-    if (backendRequest) {
-      const credentials = init.credentials === 'omit' ? 'omit' : 'include';
-      return nativeFetch(input, { ...init, credentials });
-    }
-    return nativeFetch(input, init);
-  };
+  window.fetch = (input, init = {}) => backendFetch(input, init);
 })();
