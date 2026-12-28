@@ -26,7 +26,9 @@ function harness() {
     members: {
       fetchMe: async () => ({
         permissions: { has: (permission) => permission === PermissionFlagsBits.ManageRoles },
+        id: 'bot-1',
       }),
+      fetch: async (id) => ({ id }),
     },
     roles: {
       fetch: async () => [
@@ -47,7 +49,7 @@ test('denies role and member posting overrides while preserving bot announcement
   const { service, edits } = harness();
   const result = await service.enforce();
 
-  assert.equal(result.deniedTargets, 3);
+  assert.equal(result.deniedTargets, 4);
   assert.deepEqual(edits.map((edit) => edit.target), ['guild-1', 'role-allow', 'bot-role', 'member-allow', 'bot-1']);
   for (const edit of edits.slice(0, -1)) {
     assert.equal(edit.permissions.SendMessages, false);
