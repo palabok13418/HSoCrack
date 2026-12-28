@@ -53,29 +53,14 @@
 
     const loginButton = document.querySelector('.discord-button');
     if (loginButton) {
+      // Keep Discord sign-in as a real link. GitHub Pages must be able to
+      // navigate even if the cross-origin health probe is slow or blocked.
+      // The href starts at Vercel and is upgraded to the verified backup when
+      // the probe finishes; clicking never waits on a promise or fetch.
       loginButton.href = getApiOrigin() + '/auth/discord';
-      if (loginButton.dataset.hsoFailoverBound !== 'true') {
-        loginButton.dataset.hsoFailoverBound = 'true';
-        loginButton.addEventListener('click', async (event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          let targetOrigin = getApiOrigin();
-          try {
-            const ready = await (window.HSO_API_VERSION_READY || Promise.resolve(true));
-            if (ready) {
-              targetOrigin = getApiOrigin();
-            } else {
-              // A failed health probe must never swallow the actual sign-in
-              // click. Direct navigation does not depend on browser CORS.
-              showLoginStatus('The account service could not be verified. Trying the primary sign-in service.');
-              targetOrigin = (window.HSO_API_ORIGINS || [targetOrigin])[0] || targetOrigin;
-            }
-          } catch {
-            targetOrigin = (window.HSO_API_ORIGINS || [targetOrigin])[0] || targetOrigin;
-          }
-          window.location.assign(targetOrigin + '/auth/discord');
-        });
-      }
+      Promise.resolve(window.HSO_API_VERSION_READY || true).then((ready) => {
+        if (ready) loginButton.href = getApiOrigin() + '/auth/discord';
+      }).catch(() => {});
     }
 
     // Wire sign-out before any asynchronous session/profile work. The
