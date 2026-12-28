@@ -837,7 +837,7 @@ export function page(user, canLogin = true, message = '') {
       '<section class="hso-login-dialog" role="dialog" aria-modal="true" aria-labelledby="hso-login-title">' +
       '<button id="hso-close-login" class="hso-login-close" type="button" aria-label="Close login">×</button>' +
       '<h1 id="hso-login-title" class="hso-login-title">Log In</h1>' +
-      '<form id="hso-login-form" class="hso-login-form"> +
+      '<form id="hso-login-form" class="hso-login-form">' +
       '<label>Discord username or verified email<input id="hso-login-identifier" type="text" autocomplete="username" maxlength="254" required></label>' +
       '<label>Password<input id="hso-login-password" type="password" autocomplete="current-password" maxlength="128" required></label>' +
       '<button class="button hso-password-login" type="submit">Sign in with password</button>' +
