@@ -54,6 +54,41 @@
     const loginButton = document.querySelector('.discord-button');
     if (loginButton) loginButton.href = apiOrigin + '/auth/discord';
 
+    // Wire sign-out before any asynchronous session/profile work. The
+    // account popover can be opened immediately, so waiting until avatar and
+    // dashboard data finish loading leaves a window where the browser submits
+    // the form to GitHub Pages instead of the Vercel API.
+    for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
+      if (form.dataset.hsoLogoutBound === 'true') continue;
+      form.dataset.hsoLogoutBound = 'true';
+      form.action = apiOrigin + '/auth/logout';
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+        try {
+          const response = await fetch(apiOrigin + '/auth/logout', {
+            method: 'POST',
+            cache: 'no-store',
+            credentials: 'include',
+            redirect: 'manual',
+          });
+          // Cross-origin logout returns 204. A 403 means the backend rejected
+          // the request; keep the session visible and let the user retry.
+          if (response.status === 403) {
+            if (button) button.disabled = false;
+            showDashboardStatus('Sign out was rejected by the account service. Please try again.');
+            return;
+          }
+        } catch {
+          if (button) button.disabled = false;
+          showDashboardStatus('The account service could not be reached. Please try signing out again.');
+          return;
+        }
+        window.location.replace(new URL('index.html', window.location.href).href);
+      });
+    }
+
     // Do not check the session until the OAuth handoff has been exchanged.
     // The bridge also keeps a request-scoped in-memory bearer fallback when a
     // browser declines partitioned cookies.
@@ -159,23 +194,6 @@
     if (grades) grades.hidden = !connected;
     window.dispatchEvent(new CustomEvent('hso:jupiter-connection', { detail: { connected } }));
 
-    for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
-      form.action = apiOrigin + '/auth/logout';
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        try {
-          await fetch(form.action, {
-            method: 'POST',
-            cache: 'no-store',
-            credentials: 'include',
-            redirect: 'manual',
-          });
-        } catch {
-          // Return to the login page even if the logout request cannot be reached.
-        }
-        window.location.replace(new URL('index.html', window.location.href).href);
-      }, { once: true });
-    }
   }
 
   function setText(id, value) {
