@@ -36,6 +36,8 @@ const DEVICE_COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
 const DEFAULT_WEB_ACCESS_ROLE_ID = '1585749786731225138';
 const STATE_COOKIE = '__Host-hso_oauth_state';
 const VERIFIER_COOKIE = '__Host-hso_oauth_verifier';
+const MINECRAFT_STATE_COOKIE = '__Host-hso_minecraft_oauth_state';
+const MINECRAFT_VERIFIER_COOKIE = '__Host-hso_minecraft_oauth_verifier';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SESSION_IDLE_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -435,6 +437,11 @@ export class WebStore {
     return this.state.users[String(discordId)] || null;
   }
 
+  listUsers() {
+    return Object.values(this.state.users || {});
+  }
+
+
   getUserByUsername(username) {
     const normalized = String(username || '').trim().toLowerCase().replace(/^@/, '');
     if (!normalized) return null;
@@ -675,6 +682,35 @@ function authorizationUrl(config, state, verifier) {
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');
   return url.toString();
+}
+
+function minecraftAuthorizationUrl(config, state, verifier) {
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const url = new URL('https://discord.com/oauth2/authorize');
+  url.searchParams.set('client_id', config.clientId);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('redirect_uri', config.redirectUri);
+  url.searchParams.set('scope', 'identify connections');
+  url.searchParams.set('state', state);
+  url.searchParams.set('code_challenge', challenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+  return url.toString();
+}
+
+function verifiedXboxConnection(connections) {
+  if (!Array.isArray(connections)) return null;
+  const connection = connections.find((item) =>
+    item && item.type === 'xbox' && item.verified === true && item.revoked !== true &&
+    typeof item.name === 'string' && item.name.trim()
+  );
+  if (!connection) return null;
+  return {
+    id: String(connection.id || '').slice(0, 160),
+    name: String(connection.name).trim().slice(0, 64),
+    type: 'xbox',
+    verified: true,
+    revoked: false,
+  };
 }
 
 function sendJson(response, status, payload, headers = {}) {
@@ -1693,6 +1729,173 @@ export function createWebServer({
     if (result.ok) guildMemberCache.set(key, { value: result, expiresAt: Date.now() + 60_000 });
     else guildMemberCache.delete(key);
     return result;
+  }
+
+  function clearMinecraftOAuthCookies() {
+    return [clearCookie(MINECRAFT_STATE_COOKIE), clearCookie(MINECRAFT_VERIFIER_COOKIE)];
+  }
+
+  async function completeMinecraftOAuthCallback(request, requestUrl, cookies, response) {
+    const state = requestUrl.searchParams.get('state') || '';
+    const code = requestUrl.searchParams.get('code') || '';
+    const providerError = requestUrl.searchParams.get('error') || '';
+    const expectedState = cookies[MINECRAFT_STATE_COOKIE] || '';
+    const verifier = cookies[MINECRAFT_VERIFIER_COOKIE] || '';
+    const clearHeaders = {
+      'Set-Cookie': clearMinecraftOAuthCookies(),
+      'Cache-Control': 'no-store',
+    };
+    if (!state || !equalSecret(state, expectedState) || !verifier) {
+      sendHtml(response, 400, '<!doctype html><title>Xbox linking failed</title><p>The Discord linking request expired. Run /minecraft connect and try again.</p>', clearHeaders);
+      return;
+    }
+    if (providerError || !code) {
+      sendHtml(response, 400, '<!doctype html><title>Xbox linking cancelled</title><p>Discord linking was cancelled. You can run /minecraft connect to try again.</p>', clearHeaders);
+      return;
+    }
+
+    try {
+      const redirectUri = discordOAuthRedirectUri(request, config);
+      const tokenData = await discordFetch('https://discord.com/api/v10/oauth2/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: new URLSearchParams({
+          client_id: config.clientId,
+          client_secret: config.clientSecret,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          code_verifier: verifier,
+        }),
+      }, fetchImpl);
+      if (!tokenData.access_token) throw new Error('Discord did not return a Minecraft-link access token.');
+
+      const discordUser = await discordFetch('https://discord.com/api/v10/users/@me', {
+        headers: { Authorization: 'Bearer ' + tokenData.access_token },
+      }, fetchImpl);
+      if (!/^\d{15,25}$/.test(String(discordUser.id || '')) || discordUser.bot) {
+        throw new Error('Discord returned an ineligible account.');
+      }
+      const membership = await getGuildMember(discordUser.id);
+      if (!membership.ok) throw new Error('Discord server membership could not be checked (HTTP ' + membership.status + ').');
+      if (!membership.member || membership.member.pending === true) {
+        sendHtml(response, 403, '<!doctype html><title>Server membership required</title><p>You must be a current member of the HSoCrack Discord server before linking Minecraft.</p>', clearHeaders);
+        return;
+      }
+
+      let xboxConnection = null;
+      try {
+        const connections = await discordFetch('https://discord.com/api/v10/users/@me/connections', {
+          headers: { Authorization: 'Bearer ' + tokenData.access_token },
+        }, fetchImpl);
+        xboxConnection = verifiedXboxConnection(connections);
+      } catch (error) {
+        logger.warn?.('[mc-whitelist] Could not read the authorized Discord connections list (HTTP ' + String(error.status || 'unknown') + ').');
+      }
+
+      const existing = await store.getUser(String(discordUser.id));
+      const now = Date.now();
+      const minecraftOAuthTokens = {
+        accessToken: String(tokenData.access_token),
+        refreshToken: String(tokenData.refresh_token || existing?.minecraftOAuthTokens?.refreshToken || ''),
+        expiresAtMs: now + Math.max(60, Number(tokenData.expires_in) || 604800) * 1000,
+        lastConnectionsCheckAtMs: now,
+        needsAuthorization: false,
+      };
+      await store.saveUser({
+        ...(existing || {}),
+        discordId: String(discordUser.id),
+        username: String(discordUser.username || existing?.username || ''),
+        globalName: String(discordUser.global_name || discordUser.username || existing?.globalName || ''),
+        minecraftXboxConnection: xboxConnection
+          ? { ...xboxConnection, linkedAtMs: existing?.minecraftXboxConnection?.linkedAtMs || now }
+          : null,
+        minecraftOAuthTokens,
+      });
+
+      const body = xboxConnection
+        ? '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xbox account linked</title><h2>Xbox account linked</h2><p>Your verified Xbox gamertag <strong>' + escapeHtml(xboxConnection.name) + '</strong> is connected to HSoCrack. Your Minecraft Bedrock whitelist will update automatically.</p><p>You can close this window.</p>'
+        : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Discord connected</title><h2>Discord connected</h2><p>No verified Xbox connection was visible yet. Link your Xbox account under Discord User Settings → Connections. HSoCrack will check again automatically.</p><p>You can close this window.</p>';
+      sendHtml(response, 200, body, clearHeaders);
+    } catch (error) {
+      logger.warn?.('[mc-whitelist] Xbox account authorization failed: ' + String(error?.message || error).slice(0, 180));
+      sendHtml(response, 502, '<!doctype html><title>Xbox linking failed</title><p>HSoCrack could not complete Xbox account linking. Please run /minecraft connect and try again.</p>', clearHeaders);
+    }
+  }
+
+  async function refreshMinecraftXboxConnection(user) {
+    const credentials = user?.minecraftOAuthTokens;
+    if (!credentials?.accessToken) return null;
+    let tokens = { ...credentials };
+    const now = Date.now();
+
+    if (Number(tokens.expiresAtMs || 0) <= now + 60_000) {
+      if (!tokens.refreshToken || !config.clientSecret) {
+        await store.saveUser({ ...user, minecraftXboxConnection: null,
+          minecraftOAuthTokens: { ...tokens, accessToken: '', refreshToken: '', needsAuthorization: true } });
+        return null;
+      }
+      try {
+        const refreshed = await discordFetch('https://discord.com/api/v10/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: new URLSearchParams({
+            client_id: config.clientId,
+            client_secret: config.clientSecret,
+            grant_type: 'refresh_token',
+            refresh_token: tokens.refreshToken,
+          }),
+        }, fetchImpl);
+        tokens = {
+          ...tokens,
+          accessToken: String(refreshed.access_token || ''),
+          refreshToken: String(refreshed.refresh_token || tokens.refreshToken),
+          expiresAtMs: now + Math.max(60, Number(refreshed.expires_in) || 604800) * 1000,
+          needsAuthorization: false,
+        };
+        if (!tokens.accessToken) throw new Error('Discord token refresh returned no access token.');
+      } catch (error) {
+        if ([400, 401].includes(Number(error?.status))) {
+          await store.saveUser({ ...user, minecraftXboxConnection: null,
+            minecraftOAuthTokens: { ...tokens, accessToken: '', refreshToken: '', needsAuthorization: true } });
+          return null;
+        }
+        throw error;
+      }
+    }
+
+    const checkIntervalMs = 15 * 60_000;
+    if (Number(tokens.lastConnectionsCheckAtMs || 0) > now - checkIntervalMs &&
+        Number(tokens.expiresAtMs || 0) > now + 60_000) {
+      const cached = user.minecraftXboxConnection;
+      return cached?.verified === true && cached.revoked !== true
+        ? cached : null;
+    }
+
+    let connections;
+    try {
+      connections = await discordFetch('https://discord.com/api/v10/users/@me/connections', {
+        headers: { Authorization: 'Bearer ' + tokens.accessToken },
+      }, fetchImpl);
+    } catch (error) {
+      if ([400, 401, 403].includes(Number(error?.status))) {
+        await store.saveUser({ ...user, minecraftXboxConnection: null,
+          minecraftOAuthTokens: { ...tokens, accessToken: '', refreshToken: '', needsAuthorization: true } });
+        return null;
+      }
+      throw error;
+    }
+
+    const xboxConnection = verifiedXboxConnection(connections);
+    tokens.lastConnectionsCheckAtMs = now;
+    await store.saveUser({
+      ...user,
+      minecraftXboxConnection: xboxConnection
+        ? { ...xboxConnection, linkedAtMs: user.minecraftXboxConnection?.linkedAtMs || now }
+        : null,
+      minecraftOAuthTokens: tokens,
+    });
+    return xboxConnection;
   }
 
   function clearOAuthCookies() {
