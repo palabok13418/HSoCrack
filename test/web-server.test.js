@@ -811,7 +811,7 @@ test('owner-only recovery OAuth removes only the current browser and network ban
   assert.equal(authorization.searchParams.get('scope'), 'identify');
   const state = authorization.searchParams.get('state');
   assert.ok(state);
-  const cookies = cookieHeader(start);
+  const cookies = cookieHeader(start) + '; __Host-hso_device=' + deviceToken;
   const verifier = cookies.match(/__Host-hso_owner_unban_verifier=([^;]+)/)?.[1];
   assert.ok(verifier);
 
