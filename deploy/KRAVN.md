@@ -33,6 +33,27 @@ The remaining settings have defaults in `.env.example`. In particular, the BitCh
 
 Kravn's Startup token field can provide the bot token; make sure it maps to `DISCORD_TOKEN`.
 
+## Minecraft Bedrock whitelist
+
+The bot now includes `/minecraft connect`, Floodgate whitelist synchronization, and weekly private reminders. Set the following in Kravn's private environment settings after the Vercel backend has been updated:
+
+```dotenv
+MINECRAFT_LINKS_URL=https://hsocrack.vercel.app/minecraft/links
+MINECRAFT_SYNC_TOKEN=<same-long-random-secret-as-Vercel>
+MINECRAFT_RCON_HOST=<RCON-host-from-JumpHosting>
+MINECRAFT_RCON_PORT=<RCON-port-from-JumpHosting>
+MINECRAFT_RCON_PASSWORD=<private-RCON-password>
+MINECRAFT_REMINDER_TIMEZONE=America/Los_Angeles
+MINECRAFT_REMINDER_HOUR=9
+MC_SERVER_STATUS_ENABLED=false
+```
+
+Generate the shared sync secret with `openssl rand -hex 32`. Set the exact same value as `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Vercel also needs its existing `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_TOKEN`, and `DISCORD_GUILD_ID` values. The bot calls the private Vercel feed using this shared bearer token; it never receives Discord OAuth access or refresh tokens.
+
+In the Discord Developer Portal, open **Applications → HSoCrack → Bot → Privileged Gateway Intents** and enable **Server Members Intent**. Then update the bot to the latest `main` branch, install dependencies, and register the new slash command with `npm run register`.
+
+In JumpHosting, enable RCON for the Fabric server and use the RCON hostname, port, and password shown by the hosting panel. These may differ from the public Minecraft address and Bedrock port. Keep the RCON password private. Do not enable `MC_SERVER_STATUS_ENABLED` yet; the separate MC Server Status feature is intentionally held until the whitelist launch is verified.
+
 ## Web app listener
 
 **Migration note:** The member web server still starts from `scripts/start.js` and exposes `/healthz` on Kravn's supplied `PORT` (`0.0.0.0`). Cloudflare now serves `/assets/*` and `/icons/*` from its static asset storage, while dynamic routes, OAuth, member APIs, and encrypted account data remain on Kravn temporarily. Keep the existing website environment variables and `data/webapp.json` intact until the Cloudflare D1 migration is verified. React, React DOM, VGPU, and esbuild have been removed from the root bot package; they are installed in the Cloudflare project for its asset build.
