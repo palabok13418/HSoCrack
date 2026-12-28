@@ -36,6 +36,12 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
   --lg-tint: rgba(207, 228, 255, .11);
   --lg-shadow-2: 0 22px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
 }
+.hso-lg-host#dashboard-money-jar[data-hso-lg-kind="panel"] {
+  --lg-tint: rgba(220, 237, 255, .23);
+  --lg-shadow-2: 0 30px 82px rgba(0, 0, 0, .36),
+    inset 0 1px 0 rgba(255, 255, 255, .26),
+    inset 0 -1px 4px rgba(0, 12, 28, .16);
+}
 .hso-lg-host[data-hso-lg-kind="control"],
 .hso-lg-host[data-hso-lg-kind="field"] {
   --lg-tint: rgba(223, 238, 255, .085);
