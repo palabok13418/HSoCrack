@@ -226,6 +226,30 @@ export class HSoCrackWebStoreCore {
     };
   }
 
+  async removeAccessBans({ ipHash = '', deviceHash = '' } = {}) {
+    await this.ready;
+    const hashes = [ipHash, deviceHash].filter(Boolean);
+    if (!hashes.length) return { ips: 0, devices: 0 };
+    const rows = hashes.length === 2
+      ? this.sql.exec(
+        'SELECT ban_type FROM hs_web_access_bans WHERE value_hash = ? OR value_hash = ?',
+        hashes[0], hashes[1],
+      ).toArray()
+      : this.sql.exec(
+        'SELECT ban_type FROM hs_web_access_bans WHERE value_hash = ?',
+        hashes[0],
+      ).toArray();
+    if (hashes.length === 2) {
+      this.sql.exec('DELETE FROM hs_web_access_bans WHERE value_hash = ? OR value_hash = ?', hashes[0], hashes[1]);
+    } else {
+      this.sql.exec('DELETE FROM hs_web_access_bans WHERE value_hash = ?', hashes[0]);
+    }
+    return {
+      ips: rows.filter((row) => row.ban_type === 'ip').length,
+      devices: rows.filter((row) => row.ban_type === 'device').length,
+    };
+  }
+
   async removeExpiredSessions(now = Date.now()) {
     await this.ready;
     this.sql.exec(
