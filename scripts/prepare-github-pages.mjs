@@ -97,9 +97,9 @@ const dashboardMarkup = dashboardPage({
   .replace('src="/assets/web/jupiter-icon"', '');
 
 const injectHead = (markup) => markup.replace('</head>',
-  '<script src="' + basePath + '/assets/web/pages-bridge.js"></script></head>');
+  '<script src="' + basePath + '/assets/web/pages-bridge.js?v=backend-failover-20261228"></script></head>');
 const injectBootstrap = (markup) => markup.replace('</body>',
-  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=login-whitelist-notice-20261228"></script></body>');
+  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=discord-signin-failover-20261228"></script></body>');
 
 fs.writeFileSync(path.join(output, 'index.html'),
   injectBootstrap(injectHead(addBasePath(loginMarkup))), 'utf8');
