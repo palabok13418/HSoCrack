@@ -287,7 +287,7 @@ function authConfiguration(env) {
   const moneyJarQrGeneratorUsername = normalizeUsername(env.MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME);
   const ownerDiscordUsername = normalizeUsername(env.WEB_OWNER_DISCORD_USERNAME);
   const ownerDiscordUserId = String(env.WEB_OWNER_DISCORD_USER_ID || '').trim();
-  if (ownerDiscordUserId && !/^\\d{15,25}$/.test(ownerDiscordUserId)) {
+  if (ownerDiscordUserId && !/^\d{15,25}$/.test(ownerDiscordUserId)) {
     throw new Error('WEB_OWNER_DISCORD_USER_ID must be a valid Discord user ID.');
   }
   const frontendOrigins = new Set(String(env.WEB_FRONTEND_ORIGINS || '')
