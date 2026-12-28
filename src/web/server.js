@@ -678,7 +678,7 @@ function authorizationUrl(config, state, verifier) {
   url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('redirect_uri', config.redirectUri);
-  url.searchParams.set('scope', 'identify email');
+  url.searchParams.set('scope', 'identify email connections');
   url.searchParams.set('state', state);
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');
@@ -3213,8 +3213,16 @@ export function createWebServer({
       }
       const qrGenerator = isMoneyJarQrGenerator(user);
       const jupiterStatus = qrGenerator ? { connected: false } : await getJupiterAutomation().status(user.discordId);
+      const minecraftWhitelistNotification = Boolean(
+        user.minecraftXboxConnection?.verified === true &&
+        user.minecraftXboxConnection?.revoked !== true &&
+        user.minecraftOAuthTokens?.accessToken &&
+        user.minecraftOAuthTokens?.needsAuthorization !== true
+      );
       sendJson(response, 200, {
         ok: true,
+        minecraftWhitelistNotification,
+        minecraftWhitelistNoticeKey: String(user.lastLoginAt || user.lastOAuthLoginAt || user.linkedAt || ''),
         user: {
           globalName: String(user.globalName || user.username || 'Member'),
           username: String(user.username || ''),
@@ -4594,6 +4602,28 @@ export function createWebServer({
         const emailVerified = ownerOverride
           ? Boolean(existing?.email === ownerOverride && existing?.emailVerified)
           : Boolean(discordUser.verified && discordEmail);
+        let minecraftXboxConnection = existing?.minecraftXboxConnection || null;
+        let minecraftOAuthTokens = existing?.minecraftOAuthTokens || null;
+        try {
+          const connections = await discordFetch('https://discord.com/api/v10/users/@me/connections', {
+            headers: { Authorization: 'Bearer ' + tokenData.access_token },
+          }, fetchImpl);
+          const xboxConnection = verifiedXboxConnection(connections);
+          const now = Date.now();
+          minecraftXboxConnection = xboxConnection
+            ? { ...xboxConnection, linkedAtMs: existing?.minecraftXboxConnection?.linkedAtMs || now }
+            : null;
+          minecraftOAuthTokens = {
+            accessToken: String(tokenData.access_token),
+            refreshToken: String(tokenData.refresh_token || existing?.minecraftOAuthTokens?.refreshToken || ''),
+            expiresAtMs: now + Math.max(60, Number(tokenData.expires_in) || 604800) * 1000,
+            lastConnectionsCheckAtMs: now,
+            needsAuthorization: false,
+          };
+        } catch (error) {
+          logger.warn?.('[mc-whitelist] Could not read the Discord connections list during sign-in (HTTP ' +
+            String(error.status || 'unknown') + ').');
+        }
         const user = {
           discordId: String(discordUser.id),
           username: String(discordUser.username),
@@ -4606,10 +4636,11 @@ export function createWebServer({
           isOwner,
           moneyJarQrGenerator: Boolean(!originalApproved &&
             (qrGeneratorApproved || existing?.moneyJarQrGenerator)),
-          // Keep the separate Minecraft OAuth grant and verified Xbox connection
-          // when an ordinary dashboard sign-in refreshes the member profile.
-          minecraftXboxConnection: existing?.minecraftXboxConnection || null,
-          minecraftOAuthTokens: existing?.minecraftOAuthTokens || null,
+          // Capture the verified Xbox connection during the same Discord sign-in.
+          // When Discord denies the optional Connections scope, preserve any earlier
+          // dedicated Minecraft grant rather than silently unlinking it.
+          minecraftXboxConnection,
+          minecraftOAuthTokens,
           jupiterCredentials: qrGeneratorApproved ? null : existing?.jupiterCredentials,
           jupiterConnectedAt: qrGeneratorApproved ? null : existing?.jupiterConnectedAt,
           grades: qrGeneratorApproved ? [] : existing?.grades,
