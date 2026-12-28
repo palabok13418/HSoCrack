@@ -79,3 +79,58 @@ jobs:
       - run: npm run build:assets
       - run: npm run check
       - run: npx wrangler deploy --dry-run
+
+  cloudflare-deploy:
+    name: Deploy Cloudflare backup
+    needs: [test, render-docker, cloudflare]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check Cloudflare deployment credentials
+        id: credentials
+        shell: bash
+        run: |
+          if [[ -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare deployment skipped. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository Actions secrets to enable the automatic backup deployment."
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Check out the tested commit
+        if: steps.credentials.outputs.configured == 'true'
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        if: steps.credentials.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Cloudflare backend dependencies
+        if: steps.credentials.outputs.configured == 'true'
+        working-directory: cloudflare
+        run: npm install --no-audit --no-fund
+
+      - name: Build Cloudflare static assets
+        if: steps.credentials.outputs.configured == 'true'
+        working-directory: cloudflare
+        run: npm run build:assets
+
+      - name: Check Cloudflare backend syntax
+        if: steps.credentials.outputs.configured == 'true'
+        working-directory: cloudflare
+        run: npm run check
+
+      - name: Deploy tested backend to Cloudflare
+        if: steps.credentials.outputs.configured == 'true'
+        working-directory: cloudflare
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
