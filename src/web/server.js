@@ -283,6 +283,11 @@ function authConfiguration(env) {
   const userIds = allowedDiscordUserIds(env);
   const greetingNames = approvedGreetingNames(env);
   const moneyJarQrGeneratorUsername = normalizeUsername(env.MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME);
+  const ownerDiscordUsername = normalizeUsername(env.WEB_OWNER_DISCORD_USERNAME);
+  const ownerDiscordUserId = String(env.WEB_OWNER_DISCORD_USER_ID || '').trim();
+  if (ownerDiscordUserId && !/^\\d{15,25}$/.test(ownerDiscordUserId)) {
+    throw new Error('WEB_OWNER_DISCORD_USER_ID must be a valid Discord user ID.');
+  }
   const frontendOrigins = new Set(String(env.WEB_FRONTEND_ORIGINS || '')
     .split(',').map((value) => value.trim()).filter(Boolean).map((value) => {
       const parsed = new URL(value);
@@ -305,7 +310,8 @@ function authConfiguration(env) {
   }
   return {
     clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
-    cloudflareProxySecret, usernames, userIds, greetingNames, moneyJarQrGeneratorUsername, frontendOrigins, frontendUrl,
+    cloudflareProxySecret, usernames, userIds, greetingNames, moneyJarQrGeneratorUsername,
+    ownerDiscordUsername, ownerDiscordUserId, frontendOrigins, frontendUrl,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
@@ -670,6 +676,25 @@ export class WebStore {
   getAccessBanCounts() {
     const bans = this.state.securityBans || { ips: {}, devices: {} };
     return { ips: Object.keys(bans.ips || {}).length, devices: Object.keys(bans.devices || {}).length };
+  }
+
+  removeAccessBans({ ipHash = '', deviceHash = '' } = {}) {
+    const bans = this.state.securityBans || { ips: {}, devices: {} };
+    let ips = 0;
+    let devices = 0;
+    if (ipHash && bans.ips?.[ipHash]) {
+      delete bans.ips[ipHash];
+      ips = 1;
+    }
+    if (deviceHash && bans.devices?.[deviceHash]) {
+      delete bans.devices[deviceHash];
+      devices = 1;
+    }
+    if (ips || devices) {
+      this.state.securityBans = bans;
+      this.save();
+    }
+    return { ips, devices };
   }
 }
 function authorizationUrl(config, state, verifier) {
