@@ -82,7 +82,7 @@ Vercel starts OAuth with its own registered callback. When failover is active, t
 
 - Safe reads (`GET`, `HEAD`, `OPTIONS`) retry the other backend after a network failure, 404, 408, 429, or 5xx response.
 - A session lookup also checks the other backend after a 401, because that browser may have a partitioned session cookie on the other origin.
-- State-changing requests are **not** replayed after ambiguous network or application errors. They retry only for a missing route or explicit Vercel platform errors that indicate the function failed before initializing.
+- Password, passkey, TOTP, and Money Jar writes are **not** replayed after ambiguous network or application errors. A missing route can retry; the idempotent logout endpoint can also retry after an explicit Vercel function/platform failure.
 - OAuth session activation is attempted on both origins. The handoff token stays in page memory if one origin cannot be activated; it is never written to localStorage.
 - When a backend responds successfully, the frontend remembers it as the active origin for subsequent API calls.
 
