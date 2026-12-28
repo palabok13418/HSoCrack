@@ -81,6 +81,73 @@ test('whitelist sync adds only verified Xbox links belonging to current Discord 
   assert.deepEqual(store.state.minecraftWhitelist.managedPlayers['player one'].discordIds, ['10000000000000001']);
 });
 
+test('does not enable the global whitelist when no member has a verified Xbox link', async () => {
+  const commands = [];
+  const store = {
+    state: { minecraftWhitelist: { reminders: {}, managedPlayers: {}, lastWeeklyReminderDate: null } },
+    async update(mutator) { mutator(this.state); },
+  };
+  const service = new MinecraftWhitelistService({
+    client: { guilds: { fetch: async () => ({ members: { fetch: async () => new Map() } }) } },
+    config: {
+      guildId: () => '20000000000000001',
+      minecraftLinksUrl: 'https://hsocrack.vercel.app/minecraft/links',
+      minecraftSyncToken: 'a'.repeat(40),
+      minecraftRconHost: 'rcon.example.test',
+      minecraftRconPort: 25575,
+      minecraftRconPassword: 'private-password',
+    },
+    store,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, links: [] }) }),
+    rcon: { configured: true, async command(command) { commands.push(command); return 'Command completed.'; } },
+  });
+  await service.sync();
+  assert.deepEqual(commands, []);
+});
+
+test('does not take ownership of a pre-existing manual Floodgate entry', async () => {
+  const commands = [];
+  const store = {
+    state: { minecraftWhitelist: { reminders: {}, managedPlayers: {}, lastWeeklyReminderDate: null } },
+    async update(mutator) { mutator(this.state); },
+  };
+  const service = new MinecraftWhitelistService({
+    client: { guilds: { fetch: async () => ({ members: { fetch: async () => new Map([
+      ['10000000000000001', { id: '10000000000000001', user: { id: '10000000000000001', bot: false } }],
+    ]) } }) } },
+    config: {
+      guildId: () => '20000000000000001',
+      minecraftLinksUrl: 'https://hsocrack.vercel.app/minecraft/links',
+      minecraftSyncToken: 'a'.repeat(40),
+      minecraftRconHost: 'rcon.example.test',
+      minecraftRconPort: 25575,
+      minecraftRconPassword: 'private-password',
+    },
+    store,
+    fetchImpl: async (url) => String(url).startsWith('https://api.geysermc.org/')
+      ? { ok: true, status: 200, text: async () => '{"xuid":2535432196048835}' }
+      : { ok: true, status: 200, json: async () => ({
+        ok: true,
+        links: [{ discordId: '10000000000000001', gamertag: 'Player One', verified: true }],
+      }) },
+    rcon: {
+      configured: true,
+      async command(command) {
+        commands.push(command);
+        return command.startsWith('fwhitelist add') ? 'Player is already whitelisted.' : 'Command completed.';
+      },
+    },
+  });
+  await service.sync();
+  assert.deepEqual(commands, [
+    'fwhitelist add 00000000-0000-0000-0009-01f64f65c7c3',
+    'whitelist on',
+  ]);
+  assert.equal(store.state.minecraftWhitelist.managedPlayers['player one'].managed, false);
+  assert.equal(store.state.minecraftWhitelist.managedPlayers['player one'].addedAtMs, null);
+});
+
+
 test('weekly reminder is private, has the exact text and only the two requested actions', async () => {
   const sent = [];
   const now = Date.parse('2026-12-28T17:00:00.000Z');
