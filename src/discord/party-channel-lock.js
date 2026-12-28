@@ -50,24 +50,29 @@ export class PartyAnnouncementChannelLock {
     }
 
     const roleCollection = await guild.roles.fetch();
-    const targets = new Set([guild.id]);
-    for (const role of values(roleCollection)) targets.add(role.id);
-    for (const overwrite of values(channel.permissionOverwrites.cache)) targets.add(overwrite.id);
+    const targets = new Map();
+    for (const role of values(roleCollection)) targets.set(role.id, role);
+
+    // Explicit member overwrites can supersede role denies, so resolve and deny
+    // each existing member target as well. Fetching the member gives discord.js
+    // an unambiguous member target when editing the overwrite.
+    for (const overwrite of values(channel.permissionOverwrites.cache)) {
+      if (overwrite.type !== 1 || targets.has(overwrite.id)) continue;
+      const member = await guild.members.fetch(overwrite.id);
+      targets.set(member.id, member);
+    }
 
     const botId = this.client.user?.id;
     if (!botId) throw new Error('The bot user is unavailable; cannot preserve its posting permission.');
 
-    // Explicitly deny all existing role and member overrides that could otherwise
-    // grant posting access over the @everyone channel deny.
-    for (const targetId of targets) {
+    for (const [targetId, target] of targets) {
       if (targetId === botId) continue;
-      await channel.permissionOverwrites.edit(targetId, HUMAN_SEND_DENIES, {
+      await channel.permissionOverwrites.edit(target, HUMAN_SEND_DENIES, {
         reason: 'Restrict the BitChord announcement channel to HSoCrack bot posts.',
       });
     }
 
-    // A member-specific allow is more specific than the bot role's deny.
-    await channel.permissionOverwrites.edit(botId, BOT_SEND_PERMISSIONS, {
+    await channel.permissionOverwrites.edit(me, BOT_SEND_PERMISSIONS, {
       reason: 'Allow HSoCrack to post BitChord party QR codes and announcements.',
     });
 
@@ -80,6 +85,7 @@ export class PartyAnnouncementChannelLock {
 
     console.info('[party-channel] Locked channel ' + channelId +
       ' against member/role posting; HSoCrack can still publish party announcements.');
-    return { channel, deniedTargets: targets.size - 1, administratorRoles: administratorRoles.length };
+    return { channel, deniedTargets: [...targets.keys()].filter((id) => id !== botId).length,
+      administratorRoles: administratorRoles.length };
   }
 }
