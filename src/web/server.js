@@ -2135,12 +2135,22 @@ export function createWebServer({
       return;
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
+    const callbackState = requestUrl.searchParams.get('state') || '';
+    const callbackCookies = parseCookies(request.headers.cookie);
+    const isMinecraftOAuthCallback =
+      (pathname === '/' || pathname === '/auth/discord/callback') &&
+      Boolean(callbackState && callbackCookies[MINECRAFT_STATE_COOKIE] &&
+        equalSecret(callbackState, callbackCookies[MINECRAFT_STATE_COOKIE]));
     const isLoginAttemptPath = pathname === '/auth/discord' ||
       pathname === '/auth/discord/callback' || isRootOAuthCallback ||
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
       pathname === '/auth/passkey/options' || pathname === '/auth/passkey/verify' ||
       pathname === '/auth/session/activate';
-    if (isLoginAttemptPath && await store.isAccessBanned(
+    // A valid, state-bound Minecraft-link callback is a separate member
+    // verification flow. It must remain usable even when a previous denied
+    // website login has blocked this browser/IP; it does not grant dashboard
+    // access or create a web session.
+    if (isLoginAttemptPath && !isMinecraftOAuthCallback && await store.isAccessBanned(
       accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret)
     )) {
       const message = 'Access from this browser or network has been blocked. You can close this site.';
