@@ -4,6 +4,7 @@ import {
   MINECRAFT_REMINDER_TEXT,
   MinecraftWhitelistService,
   localReminderParts,
+  floodgateUuidFromXuid,
   normalizeMinecraftGamertag,
   quoteMinecraftCommandArgument,
 } from '../src/discord/minecraft-whitelist.js';
@@ -14,6 +15,8 @@ test('gamertags are normalized, bounded, and safely quoted for Floodgate command
   assert.equal(normalizeMinecraftGamertag(''), '');
   assert.equal(normalizeMinecraftGamertag('invalid\nname'), '');
   assert.equal(quoteMinecraftCommandArgument('Player One'), '"Player One"');
+  assert.equal(floodgateUuidFromXuid('2535432196048835'), '00000000-0000-0000-0009-01f64f65c7c3');
+  assert.equal(floodgateUuidFromXuid('not-an-xuid'), '');
   assert.throws(() => quoteMinecraftCommandArgument('   '));
 });
 
@@ -51,8 +54,11 @@ test('whitelist sync adds only verified Xbox links belonging to current Discord 
       minecraftRconPassword: 'private-password',
     },
     store,
-    fetchImpl: async () => ({
+    fetchImpl: async (url) => String(url).startsWith('https://api.geysermc.org/')
+      ? { ok: true, status: 200, text: async () => '{"xuid":2535432196048835}' }
+      : ({
       ok: true,
+      status: 200,
       json: async () => ({
         ok: true,
         links: [
@@ -70,7 +76,7 @@ test('whitelist sync adds only verified Xbox links belonging to current Discord 
   });
 
   await service.sync();
-  assert.deepEqual(commands, ['whitelist on', 'fwhitelist add "Player One"']);
+  assert.deepEqual(commands, ['whitelist on', 'fwhitelist add 00000000-0000-0000-0009-01f64f65c7c3']);
   assert.equal(store.state.minecraftWhitelist.managedPlayers['player one'].managed, true);
   assert.deepEqual(store.state.minecraftWhitelist.managedPlayers['player one'].discordIds, ['10000000000000001']);
 });
