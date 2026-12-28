@@ -1,6 +1,6 @@
 # HSoCrack Cloudflare backup backend
 
-Cloudflare Workers is the **independent backup HTTP backend** for the HSoCrack website. GitHub Pages continues to host the frontend. The browser calls Vercel first and automatically fails over to this Worker when Vercel is unavailable or returns a platform/deployment failure.
+Cloudflare Workers is the **independent backup HTTP backend** for the HSoCrack website. GitHub Pages continues to host the frontend. The browser calls Vercel first and automatically fails over to this Worker when Vercel is unavailable or returns a platform/deployment failure. Before it sends any API request, it compares each backend's `/healthz` commit SHA with the exact GitHub Pages build SHA. A stale but otherwise healthy Vercel release is rejected, and the Worker is selected only when it serves the same commit as the frontend.
 
 - Primary API: `https://hsocrack.vercel.app`
 - Backup API: `https://hsocrack.palabokmagtiis.workers.dev`
@@ -13,6 +13,10 @@ Both backends use the same Supabase project through `src/web/supabase-web-store.
 This is intentional: Vercel and Cloudflare must share account records, hashed sessions, password/passkey/TOTP factors, access bans, and Money Jar data. Do not use a separate Durable Object or local JSON file as the active backup account database. The old Durable Object class and migration are retained in the Wrangler configuration for compatibility, but the active Worker request path does not use them.
 
 The Worker has no persistent browser profile, so Jupiter browser-based grade automation is unavailable while requests are being served by Cloudflare. The rest of the shared API uses the same application and Supabase store.
+
+## Commit-matched failover
+
+The Vercel backend reports its source commit through Vercel's `VERCEL_GIT_COMMIT_SHA` system environment variable. In Vercel → Project Settings → Environment Variables, enable **Access to System Environment Variables**; without it, the version check cannot identify the Vercel build and will use Cloudflare instead. The Pages and Cloudflare deploy workflows both stamp the same GitHub event SHA into their builds, so the comparison is deterministic. See [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables).
 
 ## Automatic deployment
 
@@ -33,7 +37,7 @@ The deployment runs from the `cloudflare/` directory using:
 
 - Build command: `npm run build:assets`
 - Validation: `npm run check`
-- Deploy command: `npx wrangler deploy`
+- Deploy command: `npx wrangler deploy --var "HSO_BACKEND_BUILD_SHA:${GITHUB_SHA}"`
 
 Do not also enable a separate Workers Builds Git deployment for the same Worker, or each commit may create two competing deployments. GitHub Actions is the deployment path used by this repository.
 
