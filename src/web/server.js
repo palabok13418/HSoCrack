@@ -4332,7 +4332,9 @@ export function createWebServer({
 
     if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
       const callbackCookies = parseCookies(request.headers.cookie);
-      if (callbackCookies[MINECRAFT_STATE_COOKIE]) {
+      const callbackState = requestUrl.searchParams.get('state') || '';
+      const minecraftExpectedState = callbackCookies[MINECRAFT_STATE_COOKIE] || '';
+      if (minecraftExpectedState && callbackState && equalSecret(callbackState, minecraftExpectedState)) {
         await completeMinecraftOAuthCallback(request, requestUrl, callbackCookies, response);
         return;
       }
