@@ -3989,7 +3989,7 @@ export function createWebServer({
       let user = await currentUser(request);
       if (user && config.guildId && config.botToken) {
         const membership = await getGuildMember(user.discordId);
-        if (membership.ok && membership.member) {
+        if (membership.ok && membership.member?.user && typeof membership.member.user === 'object') {
           const decorationAsset = parseAvatarDecorationAsset(membership.member.user);
           if (decorationAsset !== String(user.discordAvatarDecorationAsset || '')) {
             user = { ...user, discordAvatarDecorationAsset: decorationAsset };
