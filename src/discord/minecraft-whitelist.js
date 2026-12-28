@@ -230,12 +230,6 @@ export class MinecraftWhitelistService {
         return;
       }
 
-      if (!this.rconReady) {
-        const response = await this.rcon.command('whitelist on');
-        if (isCommandFailure(response)) throw new Error('Could not enable the Minecraft whitelist: ' + response);
-        this.rconReady = true;
-      }
-
       const state = this.store.state.minecraftWhitelist || {};
       const managedPlayers = { ...(state.managedPlayers || {}) };
 
@@ -252,11 +246,13 @@ export class MinecraftWhitelistService {
         delete managedPlayers[key];
       }
 
+      let hasResolvedEligiblePlayer = false;
       for (const [key, player] of verified) {
         const identity = await this.resolveFloodgateIdentity(player.gamertag);
         if (!identity) continue;
         const previous = managedPlayers[key];
         if (previous?.floodgateUuid === identity.uuid) {
+          hasResolvedEligiblePlayer = true;
           managedPlayers[key] = {
             ...previous,
             xuid: identity.xuid,
@@ -278,6 +274,7 @@ export class MinecraftWhitelistService {
           console.warn('[mc-whitelist] Floodgate could not add the resolved Bedrock UUID: ' + response);
           continue;
         }
+        hasResolvedEligiblePlayer = true;
         managedPlayers[key] = {
           gamertag: player.gamertag,
           xuid: identity.xuid,
@@ -287,6 +284,14 @@ export class MinecraftWhitelistService {
           managed: alreadyWhitelisted ? false : true,
           addedAtMs: alreadyWhitelisted ? null : (previous?.addedAtMs || this.now()),
         };
+      }
+
+      // The vanilla whitelist also affects Java players. Do not turn it on
+      // until at least one current, verified Xbox identity resolves successfully.
+      if (hasResolvedEligiblePlayer && !this.rconReady) {
+        const response = await this.rcon.command('whitelist on');
+        if (isCommandFailure(response)) throw new Error('Could not enable the Minecraft whitelist: ' + response);
+        this.rconReady = true;
       }
 
       await this.store.update((current) => {
