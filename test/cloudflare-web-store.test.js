@@ -108,6 +108,28 @@ test('Durable Object store enforces the eight-session cap and persists hashed ac
   }), false);
   assert.deepEqual(await store.getAccessBanCounts(), { ips: 0, devices: 0 });
 
+  const otherDiscordId = '34567890123456789';
+  const ownerIpHash = '1'.repeat(64);
+  const ownerDeviceHash = '2'.repeat(64);
+  const currentIpHash = '3'.repeat(64);
+  const currentDeviceHash = '4'.repeat(64);
+  const unrelatedIpHash = '5'.repeat(64);
+  const unrelatedDeviceHash = '6'.repeat(64);
+  await store.addAccessBan({ ipHash: ownerIpHash, discordId });
+  await store.addAccessBan({ deviceHash: ownerDeviceHash, discordId });
+  await store.addAccessBan({ ipHash: currentIpHash, deviceHash: currentDeviceHash, discordId: otherDiscordId });
+  await store.addAccessBan({ ipHash: unrelatedIpHash, deviceHash: unrelatedDeviceHash, discordId: otherDiscordId });
+  assert.deepEqual(await store.removeOwnerAccessBans({
+    discordId,
+    ipHash: currentIpHash,
+    deviceHash: currentDeviceHash,
+  }), { ips: 2, devices: 2 });
+  assert.equal(await store.isAccessBanned({ ipHash: ownerIpHash, deviceHash: ownerDeviceHash }), false);
+  assert.equal(await store.isAccessBanned({ ipHash: currentIpHash, deviceHash: currentDeviceHash }), false);
+  assert.equal(await store.isAccessBanned({ ipHash: unrelatedIpHash, deviceHash: unrelatedDeviceHash }), true);
+  assert.deepEqual(await store.getAccessBanCounts(), { ips: 1, devices: 1 });
+  assert.deepEqual(await store.removeOwnerAccessBans({ discordId: 'invalid' }), { ips: 0, devices: 0 });
+
   assert.equal(await store.revokeSessions(discordId), 8);
   assert.equal(await store.getUserForSession('session-8', now + 30), null);
   await store.removeExpiredSessions(now + 30);

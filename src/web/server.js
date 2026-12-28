@@ -5004,6 +5004,7 @@ export function createCloudflareWebStore(namespace, { logger = console } = {}) {
     'isAccessBanned',
     'addAccessBan',
     'getAccessBanCounts',
+    'removeOwnerAccessBans',
     'removeExpiredSessions',
   ];
 
