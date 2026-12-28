@@ -696,6 +696,34 @@ export class WebStore {
     }
     return { ips, devices };
   }
+
+  removeOwnerAccessBans({ discordId = '', ipHash = '', deviceHash = '' } = {}) {
+    const ownerId = String(discordId || '').trim();
+    if (!/^\\d{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
+
+    const bans = this.state.securityBans || { ips: {}, devices: {} };
+    let ips = 0;
+    let devices = 0;
+
+    for (const [hash, record] of Object.entries(bans.ips || {})) {
+      if (hash === ipHash || String(record?.discordId || '') === ownerId) {
+        delete bans.ips[hash];
+        ips++;
+      }
+    }
+    for (const [hash, record] of Object.entries(bans.devices || {})) {
+      if (hash === deviceHash || String(record?.discordId || '') === ownerId) {
+        delete bans.devices[hash];
+        devices++;
+      }
+    }
+
+    if (ips || devices) {
+      this.state.securityBans = bans;
+      this.save();
+    }
+    return { ips, devices };
+  }
 }
 function authorizationUrl(config, state, verifier) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -1873,13 +1901,20 @@ export function createWebServer({
         sendJson(response, 503, { ok: false, error: 'OWNER_RECOVERY_UNAVAILABLE' }, clearHeaders);
         return;
       }
+      if (typeof store.removeOwnerAccessBans !== 'function') {
+        sendJson(response, 503, { ok: false, error: 'OWNER_RECOVERY_UNAVAILABLE' }, clearHeaders);
+        return;
+      }
       const keys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
-      const removed = await store.removeAccessBans(keys);
-      logger.warn?.('[web-security] Owner recovery removed matching access bans for the verified owner account.');
+      const removed = await store.removeOwnerAccessBans({
+        discordId,
+        ...keys,
+      });
+      logger.warn?.('[web-security] Owner recovery cleared the verified owner account browser bans and current network bans.');
       sendHtml(response, 200,
         '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HSoCrack access restored</title><h2>HSoCrack access restored</h2><p>Removed ' +
-        String(removed?.ips || 0) + ' network ban(s) and ' + String(removed?.devices || 0) +
-        ' browser/device ban(s) matching this browser. No other bans were changed.</p><p>Return to the HSoCrack site and reload it. You can close this page.</p>',
+        String(removed?.ips || 0) + ' network/IP ban(s) and ' + String(removed?.devices || 0) +
+        ' browser/device ban(s) for the verified owner across their devices. The current network ban is cleared too. Other accounts’ bans were left unchanged.</p><p>Return to the HSoCrack site on your devices and reload it. You can close this page.</p>',
         clearHeaders);
     } catch (error) {
       logger.warn?.('[web-security] Owner recovery failed: ' + String(error?.message || error).slice(0, 160));
