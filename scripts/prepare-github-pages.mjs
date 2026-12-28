@@ -11,8 +11,8 @@ const apiFallbackOrigins = [...new Set(String(
   process.env.HSO_API_FALLBACK_ORIGINS || 'https://hsocrack.palabokmagtiis.workers.dev'
 ).split(',').map((value) => value.trim().replace(/\/$/, '')).filter(Boolean))];
 const frontendCommitSha = String(process.env.HSO_FRONTEND_COMMIT_SHA || '').trim();
-if (frontendCommitSha && !/^[a-f0-9]{40}$/i.test(frontendCommitSha)) {
-  throw new Error('HSO_FRONTEND_COMMIT_SHA must be a 40-character Git commit SHA.');
+if (frontendCommitSha && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(frontendCommitSha)) {
+  throw new Error('HSO_FRONTEND_COMMIT_SHA must be a 40- or 64-character Git commit SHA.');
 }
 const basePathRaw = String(process.env.PAGES_BASE_PATH || '/HSoCrack').trim();
 const basePath = basePathRaw === '/' ? '' : '/' + basePathRaw.replace(/^\/+|\/+$/g, '');
