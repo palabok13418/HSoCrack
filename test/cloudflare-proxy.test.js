@@ -215,6 +215,15 @@ test('Discord OAuth uses the direct Workers.dev callback without proxy headers',
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
     }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({
