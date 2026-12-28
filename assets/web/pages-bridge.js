@@ -28,11 +28,12 @@
       pathname.startsWith('/assets/') || pathname.startsWith('/icons/');
   }
 
-  function retryable(response, method) {
+  function retryable(response, method, pathname) {
     const safeMethod = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
     if (safeMethod) {
       return response.status === 404 || response.status === 408 ||
-        response.status === 429 || response.status >= 500;
+        response.status === 429 || response.status >= 500 ||
+        (method === 'GET' && pathname === '/api/session' && response.status === 401);
     }
     // Never replay a state-changing request after an ambiguous failure. These
     // Vercel errors mean the function did not successfully initialize/route it.
@@ -120,7 +121,7 @@
       }
 
       lastResponse = response;
-      if (!retryable(response, method) || index === originOrder.length - 1) {
+      if (!retryable(response, method, parsed.pathname) || index === originOrder.length - 1) {
         markActive(origin);
         return response;
       }
@@ -170,6 +171,7 @@
         markActive(origin);
         return true;
       })).then(() => {
+        markActive(primaryOrigin);
         fallbackSessionToken = '';
         return true;
       }).catch(() => {
