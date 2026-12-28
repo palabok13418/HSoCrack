@@ -100,3 +100,57 @@ test('password sign-in rechecks the configured Discord role for non-original mem
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('an original approved account outside the Discord server is IP-banned', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-missing-guild-member-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const password = 'HSoCrack original member test 2026!';
+  const passwordCredential = await createPasswordCredential(password);
+  store.saveUser({
+    discordId: '987654321098765432',
+    username: 'palabok13418',
+    globalName: 'Original Approved Member',
+    passwordCredential,
+  });
+
+  const server = createWebServer({
+    store,
+    env: {
+      DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-secret',
+      DISCORD_GUILD_ID: '12345678901234567',
+      DISCORD_TOKEN: 'test-bot-token',
+      WEB_ACCESS_ROLE_ID: ROLE_ID,
+      WEB_ALLOWED_DISCORD_USER_IDS: '987654321098765432',
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+      WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+    },
+    fetchImpl: async () => jsonResponse({ message: 'Unknown Member' }, 404),
+    logger: { info() {}, warn() {}, error() {} },
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const denied = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://palabok13418.github.io',
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ identifier: 'palabok13418', password }),
+    });
+    assert.equal(denied.status, 403);
+    assert.equal((await denied.json()).error, 'ACCESS_BLOCKED');
+    assert.equal(store.getAccessBanCounts().ips, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
