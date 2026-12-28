@@ -2163,10 +2163,9 @@ export function createWebServer({
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
       pathname === '/auth/passkey/options' || pathname === '/auth/passkey/verify' ||
       pathname === '/auth/session/activate';
-    // A valid, state-bound Minecraft-link callback is a separate member
-    // verification flow. It must remain usable even when a previous denied
-    // website login has blocked this browser/IP; it does not grant dashboard
-    // access or create a web session.
+    // Let Discord OAuth reach the identity, membership, and Xbox checks.
+    // Dashboard access is still granted only after the server role/original
+    // account check succeeds; existing browser/network bans do not skip those checks.
     const isDiscordOAuthEntry = pathname === '/auth/discord' ||
       pathname === '/auth/discord/callback' || isRootOAuthCallback;
     if (isLoginAttemptPath && !isDiscordOAuthEntry && !isOwnerUnbanOAuthCallback && await store.isAccessBanned(
@@ -4744,9 +4743,7 @@ export function createWebServer({
           isOwner,
           moneyJarQrGenerator: Boolean(!originalApproved &&
             (qrGeneratorApproved || existing?.moneyJarQrGenerator)),
-          // Capture the verified Xbox connection during the same Discord sign-in.
-          // When Discord denies the optional Connections scope, preserve any earlier
-          // dedicated Minecraft grant rather than silently unlinking it.
+          // This verified connection is the sole whitelist identity saved by website sign-in.
           minecraftXboxConnection,
           minecraftOAuthTokens,
           jupiterCredentials: qrGeneratorApproved ? null : existing?.jupiterCredentials,
