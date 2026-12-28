@@ -393,6 +393,15 @@ test('pins Deplexo-hosted OAuth to the Deplexo callback even when a stale Kravn 
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ pending: false }), { status: 200 });
     }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({
@@ -488,6 +497,15 @@ test('links an approved Discord account with one-time state and PKCE', async (co
         headers: { 'Content-Type': 'image/png' },
       });
     }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
@@ -579,6 +597,15 @@ test('accepts the site root as an alternate Discord OAuth callback', async (cont
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ pending: false }), { status: 200 });
     }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
@@ -635,6 +662,15 @@ test('denies unapproved Discord accounts and persistently bans their IP and brow
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
     }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
@@ -802,6 +838,15 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
     if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
     if (target.endsWith('/users/@me')) return new Response(JSON.stringify({ id: '34567890123456789', username: 'approved' }), { status: 200 });
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) return new Response(JSON.stringify({ pending: false, roles: [] }), { status: 200 });
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
@@ -830,6 +875,15 @@ test('accepts a first-time Discord member by immutable user ID after a username 
     if (target.endsWith('/oauth2/token')) return new Response(JSON.stringify({ access_token: 'oauth-user-token' }), { status: 200 });
     if (target.endsWith('/users/@me')) return new Response(JSON.stringify({ id: '23456789012345678', username: 'renamed-user' }), { status: 200 });
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) return new Response(JSON.stringify({ pending: false }), { status: 200 });
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { warn() {}, info() {} } });
@@ -869,6 +923,15 @@ test('grants first-time access to a non-original member who holds the required D
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ pending: false, roles: [roleId] }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
     }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
@@ -975,6 +1038,15 @@ test('rate-limits rapid Activity polling while allowing the normal one-second re
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       return new Response(JSON.stringify({ user: { id: userId } }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'test-xbox-connection',
+        name: 'Verified Test Gamertag',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
     }
     throw new Error('Unexpected mocked Discord request: ' + target);
   };
