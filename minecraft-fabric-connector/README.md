@@ -44,10 +44,10 @@ Generate a unique random token (at least 40 characters), set it as `MINECRAFT_AG
 
 ## Build
 
-The GitHub Actions workflow builds against Minecraft 26.4.1 with Java 25 and uploads the distributable remapped JAR as an artifact. For a local build, use Java 25 and Gradle 9.9.0 or newer:
+The GitHub Actions workflow builds against Minecraft 26.4.1 with Java 25 and uploads the distributable JAR as an artifact. For a local build, use Java 25 and Gradle 9.9.0 or newer:
 
 ```bash
 gradle build
 ```
 
-The distributable remapped JAR is in `build/libs/` (the file without `-sources` or `-dev` in its name).
+The distributable JAR is in `build/libs/` (the file without `-sources` or `-dev` in its name).
