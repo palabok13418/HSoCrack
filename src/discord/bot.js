@@ -13,6 +13,7 @@ import { LyricMixerService } from '../services/lyric-mixer.js';
 import { PlaylistResolver } from '../services/playlist-resolver.js';
 import { RolesPanelService } from './roles-panel.js';
 import { LinksChannelService } from './links-channel.js';
+import { PartyAnnouncementChannelLock } from './party-channel-lock.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -43,6 +44,7 @@ export async function startBot(config) {
   const handler = new CommandHandler({ client, config, store, audio, addon, party, speech, idleCleanup, lyrics, playlistResolver });
   const rolesPanel = new RolesPanelService({ client, config });
   const linksChannel = new LinksChannelService({ client, config });
+  const partyChannelLock = new PartyAnnouncementChannelLock({ client, config });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -96,6 +98,12 @@ export async function startBot(config) {
       await handler.publishManual();
     } catch (error) {
       console.warn('[manual] Could not publish the bot guide: ' + error.message);
+    }
+
+    try {
+      await partyChannelLock.enforce();
+    } catch (error) {
+      console.error('[party-channel] Could not enforce announcement-channel posting restrictions: ' + error.message);
     }
 
     try {
@@ -227,5 +235,5 @@ export async function startBot(config) {
   });
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel };
+  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel, partyChannelLock };
 }
