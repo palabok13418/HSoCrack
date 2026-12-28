@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from '../src/discord/manual.js';
 
-const EXPECTED_COMMANDS = ['/play', '/end everything', '/stop', '/fwd', '/lyrics', '/start party', '/end party', '/status'];
+const EXPECTED_COMMANDS = ['/play', '/end everything', '/stop', '/fwd', '/lyrics', '/start party', '/end party', '/status', '/minecraft connect'];
 
 test('publishes a simple quick guide with one short embed per command', () => {
   const embeds = buildBotManualEmbeds().map((embed) => embed.toJSON());
