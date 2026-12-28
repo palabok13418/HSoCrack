@@ -1,7 +1,7 @@
 // Runtime identity binding for the static GitHub Pages frontend.
 (() => {
-  const apiOrigin = window.HSO_API_ORIGIN;
-  if (!apiOrigin) return;
+  const getApiOrigin = () => String(window.HSO_API_ORIGIN || '').replace(/\/$/, '');
+  if (!getApiOrigin()) return;
 
   // GitHub Pages is deployed below /HSoCrack, so the build rewrites local
   // asset URLs with that prefix. Backend endpoints live at the Vercel root;
@@ -34,7 +34,7 @@
       const backendPath = pagesBasePath && resourcePath.startsWith(pagesBasePath + '/')
         ? resourcePath.slice(pagesBasePath.length)
         : resourcePath;
-      const response = await fetch(apiOrigin + backendPath, {
+      const response = await fetch(getApiOrigin() + backendPath, {
         headers: { accept: 'image/avif,image/webp,image/png,image/gif,image/jpeg' },
         cache: 'no-store',
         credentials: 'include',
@@ -52,7 +52,25 @@
     if (!isDashboard && !isLogin) return;
 
     const loginButton = document.querySelector('.discord-button');
-    if (loginButton) loginButton.href = apiOrigin + '/auth/discord';
+    if (loginButton) {
+      loginButton.href = getApiOrigin() + '/auth/discord';
+      if (loginButton.dataset.hsoFailoverBound !== 'true') {
+        loginButton.dataset.hsoFailoverBound = 'true';
+        loginButton.addEventListener('click', async (event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          try {
+            await fetch('/healthz', {
+              headers: { accept: 'application/json' },
+              cache: 'no-store',
+              credentials: 'include',
+              signal: AbortSignal.timeout(7000),
+            });
+          } catch {}
+          window.location.assign(getApiOrigin() + '/auth/discord');
+        });
+      }
+    }
 
     // Wire sign-out before any asynchronous session/profile work. The
     // account popover can be opened immediately, so waiting until avatar and
@@ -61,13 +79,13 @@
     for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
       if (form.dataset.hsoLogoutBound === 'true') continue;
       form.dataset.hsoLogoutBound = 'true';
-      form.action = apiOrigin + '/auth/logout';
+      form.action = getApiOrigin() + '/auth/logout';
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const button = form.querySelector('button[type="submit"]');
         if (button) button.disabled = true;
         try {
-          const response = await fetch(apiOrigin + '/auth/logout', {
+          const response = await fetch(getApiOrigin() + '/auth/logout', {
             method: 'POST',
             cache: 'no-store',
             credentials: 'include',
