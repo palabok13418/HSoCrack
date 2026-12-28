@@ -16,6 +16,7 @@ const COMMANDS = [
   { name: '/start party', description: 'Start a BitChord listening party. The bot posts the invite and QR code.' },
   { name: '/end party', description: 'End the BitChord party hosted by HSoCrack.' },
   { name: '/status', description: 'Check the bot, voice connection, addons, and current playback.' },
+  { name: '/minecraft connect', description: 'Privately link your verified Xbox account for HSoCrack Minecraft Bedrock whitelist access.' },
 ];
 
 export function buildBotManualEmbeds() {
