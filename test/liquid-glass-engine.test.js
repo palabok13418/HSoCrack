@@ -75,8 +75,11 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(integration.includes("glassMode === 'webgl'"));
   assert.ok(integration.includes('supportsWebGL2'));
   assert.ok(integration.includes('fallback-blur'));
-  assert.ok(integration.includes('ACCOUNT_NAV_TARGET'));
+  assert.ok(!integration.includes('ACCOUNT_NAV_TARGET'));
+  assert.ok(integration.includes("document.body.dataset.hsoTheme === 'liquid-glass'"));
   assert.ok(integration.includes('account-center-shell'));
+  assert.ok(integration.includes("selector: '#dashboard-money-jar'"));
+  assert.ok(css.includes('.hso-lg-host#dashboard-money-jar[data-hso-lg-kind="panel"]'));
   assert.ok(system.includes("return stillWallpaper || engine === 'blink' ? 'svg' : 'webgl';"));
   assert.ok(system.includes("if (mode !== 'svg')"));
   assert.ok(system.includes("const BODY_SELECTOR = 'body.dashboard-page';"));
@@ -133,6 +136,9 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
     assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
   }
   assert.ok(responsive.includes('100svh'));
+  const selectionRule = responsive.slice(responsive.indexOf('/* Liquid Glass uses a single refractive GlassLens'));
+  assert.ok(selectionRule.includes('data-hso-theme="liquid-glass"'));
+  assert.ok(!selectionRule.includes('body.dashboard-page[data-hso-theme] .account-tab'));
   assert.ok(responsive.includes('env(safe-area-inset-left)'));
 });
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {
