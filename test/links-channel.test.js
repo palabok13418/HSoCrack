@@ -50,8 +50,8 @@ function makeHarness({ existingChannel = null, recentMessages = [] } = {}) {
 test('builds the two requested link messages', () => {
   const messages = buildLinksMessages();
   assert.equal(messages.length, 2);
-  assert.match(messages[0], new RegExp(HSOCRACK_GITHUB_PAGES_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(messages[1], new RegExp(MINECRAFT_SERVER_ADDRESS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.ok(messages[0].includes(HSOCRACK_GITHUB_PAGES_URL));
+  assert.ok(messages[1].includes(MINECRAFT_SERVER_ADDRESS));
   assert.ok(messages[1].includes(String(MINECRAFT_BEDROCK_PORT)));
 });
 
