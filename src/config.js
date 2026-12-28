@@ -78,6 +78,14 @@ export const config = {
   autoMixEnabled: bool(process.env.AUTOMIX_ENABLED, false),
   ttsEnabled: bool(process.env.TTS_ENABLED, true),
   stateFile: path.resolve(process.env.STATE_FILE || './data/state.json'),
+  minecraftLinksUrl: process.env.MINECRAFT_LINKS_URL?.trim() || 'https://hsocrack.vercel.app/minecraft/links',
+  minecraftSyncToken: process.env.MINECRAFT_SYNC_TOKEN?.trim() || '',
+  minecraftRconHost: process.env.MINECRAFT_RCON_HOST?.trim() || '',
+  minecraftRconPort: int(process.env.MINECRAFT_RCON_PORT, 25575, 1, 65535),
+  minecraftRconPassword: process.env.MINECRAFT_RCON_PASSWORD?.trim() || '',
+  minecraftReminderTimeZone: process.env.MINECRAFT_REMINDER_TIMEZONE?.trim() || 'America/Los_Angeles',
+  minecraftReminderHour: int(process.env.MINECRAFT_REMINDER_HOUR, 9, 0, 23),
+  minecraftServerStatusEnabled: bool(process.env.MC_SERVER_STATUS_ENABLED, false),
   logLevel: process.env.LOG_LEVEL?.toLowerCase() || 'info',
 };
 
@@ -93,4 +101,6 @@ export function validateConfig() {
   if (!/^https?:\/\//i.test(config.addonManifestUrl)) throw new Error('ADDON_MANIFEST_URL must be an HTTP(S) URL.');
   try { new Intl.DateTimeFormat('en-US', { timeZone: config.idleSaveTimeZone }); }
   catch { throw new Error('IDLE_SAVE_TIMEZONE must be a valid IANA time zone.'); }
+  try { new Intl.DateTimeFormat('en-US', { timeZone: config.minecraftReminderTimeZone }); }
+  catch { throw new Error('MINECRAFT_REMINDER_TIMEZONE must be a valid IANA time zone.'); }
 }
