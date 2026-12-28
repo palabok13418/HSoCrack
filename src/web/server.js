@@ -4821,13 +4821,26 @@ export function createWebServer({
       const authorization = String(request.headers.authorization || '').trim();
       const bearer = /^Bearer ([A-Za-z0-9_-]{40,64})$/i.exec(authorization);
       await store.deleteSession(cookies[SESSION_COOKIE] || bearer?.[1] || '');
+      const clearSessionCookies = [
+        clearCookie(SESSION_COOKIE),
+        partitionedCookie(SESSION_COOKIE, '', 0),
+      ];
+      // The GitHub Pages frontend signs out with credentialed fetch. Returning
+      // a redirect there produces an opaque redirect response and can make the
+      // client treat a successful logout as a failure. Keep same-origin HTML
+      // form behavior, but return a clean 204 to an approved frontend origin.
+      if (allowFrontendOrigin) {
+        response.writeHead(204, {
+          'Cache-Control': 'no-store',
+          'Set-Cookie': clearSessionCookies,
+        });
+        response.end();
+        return;
+      }
       response.writeHead(303, {
         Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
-        'Set-Cookie': [
-          clearCookie(SESSION_COOKIE),
-          partitionedCookie(SESSION_COOKIE, '', 0),
-        ],
+        'Set-Cookie': clearSessionCookies,
       });
       response.end();
       return;
