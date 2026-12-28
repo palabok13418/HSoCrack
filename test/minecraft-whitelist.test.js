@@ -76,7 +76,7 @@ test('whitelist sync adds only verified Xbox links belonging to current Discord 
   });
 
   await service.sync();
-  assert.deepEqual(commands, ['whitelist on', 'fwhitelist add 00000000-0000-0000-0009-01f64f65c7c3']);
+  assert.deepEqual(commands, ['fwhitelist add 00000000-0000-0000-0009-01f64f65c7c3', 'whitelist on']);
   assert.equal(store.state.minecraftWhitelist.managedPlayers['player one'].managed, true);
   assert.deepEqual(store.state.minecraftWhitelist.managedPlayers['player one'].discordIds, ['10000000000000001']);
 });
