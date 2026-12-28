@@ -2468,8 +2468,18 @@ export function createWebServer({
         const body = await readSecurityJson(request, 4096);
         const user = await store.getUserByLoginIdentifier(body.identifier);
         const passkeys = Array.isArray(user?.passkeys) ? user.passkeys : [];
-        if (!user || !passkeys.length || !(await isLoginAllowed(user))) {
+        if (!user || !passkeys.length) {
           sendJson(response, 404, { ok: false, error: 'PASSKEY_SIGN_IN_UNAVAILABLE' });
+          return;
+        }
+        const eligibility = await getLoginEligibility(user);
+        if (!eligibility.allowed) {
+          if (!eligibility.unavailable) {
+            await banLoginAttempt(request, user, eligibility.reason);
+          }
+          sendJson(response, eligibility.unavailable ? 503 : 403, {
+            ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
+          });
           return;
         }
         const options = await generateAuthenticationOptions({
