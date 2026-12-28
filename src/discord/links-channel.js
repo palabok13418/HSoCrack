@@ -7,10 +7,10 @@ export const MINECRAFT_BEDROCK_PORT = 19132;
 
 export function buildLinksMessages() {
   return [
-    '🌐 **HSoCrack Website**\\n' + HSOCRACK_GITHUB_PAGES_URL,
-    '⛏️ **Minecraft Server**\\n' +
-      'Server address: \`' + MINECRAFT_SERVER_ADDRESS + '\`\\n' +
-      'Bedrock port: \`' + MINECRAFT_BEDROCK_PORT + '\`',
+    '🌐 **HSoCrack Website**\n' + HSOCRACK_GITHUB_PAGES_URL,
+    '⛏️ **Minecraft Server**\n' +
+      'Server address: `' + MINECRAFT_SERVER_ADDRESS + '`\n' +
+      'Bedrock port: `' + MINECRAFT_BEDROCK_PORT + '`',
   ];
 }
 
