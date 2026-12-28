@@ -112,6 +112,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details:after/);
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
   assert.match(dashboard, /<aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center<\/h2><nav class="account-modal-nav"/);
+  assert.match(dashboard, /<form class="account-center-signout-form" method="post" action="\/auth\/logout"><button class="account-footer-button account-center-signout" type="submit">/);
+  assert.match(dashboard, /<span>Sign Out<\/span>/);
+  assert.match(dashboard, /\.account-center-signout-form\{display:flex;justify-content:flex-end/);
   assert.match(dashboard, /account-modal-title\{position:static/);
   assert.match(dashboard, /account-modal-body\{display:grid;grid-template-columns:minmax\(220px,\.95fr\) minmax\(0,3\.05fr\)[^}]*padding-top:0/);
   assert.doesNotMatch(dashboard, /account-modal-body\{[^}]*background:linear-gradient/);
