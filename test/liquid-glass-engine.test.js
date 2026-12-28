@@ -122,7 +122,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(browserBundle.includes('css-fallback'));
   assert.ok(!server.includes('liquid-glass-ui.js?v='));
   assert.ok(designDoc.includes('two upstream engines'));
-  assert.ok(designDoc.includes('still wallpaper'));
+  assert.ok(designDoc.includes('Still wallpaper'));
   assert.ok(designDoc.includes('live canvas scenes'));
   assert.ok(designDoc.includes('reduced-transparency'));
   for (const breakpoint of ['900px', '680px', '480px', '360px']) {
