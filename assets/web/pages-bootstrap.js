@@ -59,17 +59,21 @@
         loginButton.addEventListener('click', async (event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
+          let targetOrigin = getApiOrigin();
           try {
             const ready = await (window.HSO_API_VERSION_READY || Promise.resolve(true));
-            if (!ready) {
-              showLoginStatus('The updated HSoCrack backend is not deployed yet. Please try again shortly.');
-              return;
+            if (ready) {
+              targetOrigin = getApiOrigin();
+            } else {
+              // A failed health probe must never swallow the actual sign-in
+              // click. Direct navigation does not depend on browser CORS.
+              showLoginStatus('The account service could not be verified. Trying the primary sign-in service.');
+              targetOrigin = (window.HSO_API_ORIGINS || [targetOrigin])[0] || targetOrigin;
             }
           } catch {
-            showLoginStatus('The HSoCrack account service could not be reached. Please try again shortly.');
-            return;
+            targetOrigin = (window.HSO_API_ORIGINS || [targetOrigin])[0] || targetOrigin;
           }
-          window.location.assign(getApiOrigin() + '/auth/discord');
+          window.location.assign(targetOrigin + '/auth/discord');
         });
       }
     }
@@ -116,11 +120,9 @@
       currentBuildAvailable = false;
     }
     if (!currentBuildAvailable) {
-      const message = 'The updated HSoCrack backend is not deployed yet. Please try again shortly.';
+      const message = 'The account service could not be verified. Sign-in will still try the primary service.';
       if (isDashboard) showDashboardStatus(message);
       else showLoginStatus(message);
-      if (loginButton) loginButton.setAttribute('aria-disabled', 'true');
-      return;
     }
 
     // Do not check the session until the OAuth handoff has been exchanged.
