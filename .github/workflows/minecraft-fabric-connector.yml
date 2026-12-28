@@ -21,17 +21,17 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
+          gradle-version: '9.8.0'
       - name: Build remapped Fabric mod
         working-directory: minecraft-fabric-connector
         run: gradle --no-daemon clean build
       - name: Upload distributable mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: hsocrack-fabric-connector-minecraft-1.21.11
+          name: hsocrack-fabric-connector-minecraft-26.4.1
           path: |
             minecraft-fabric-connector/build/libs/*.jar
             !minecraft-fabric-connector/build/libs/*-sources.jar
