@@ -5,9 +5,8 @@ import {
 } from 'discord.js';
 import { normalizeMinecraftGamertag } from '../services/minecraft-agent-manifest.js';
 
-export const MINECRAFT_LINK_URL = 'https://hsocrack.vercel.app/minecraft/connect';
 export const MINECRAFT_REMINDER_TEXT =
-  "Your Xbox/Microsoft account isn't linked to your Discord account to play the HSoCrack Minecraft server.";
+  "Your Xbox/Microsoft account isn't linked to your Discord account to play the HSoCrack Minecraft server. Sign in at https://palabok13418.github.io/HSoCrack/ to connect it and be whitelisted.";
 export const MINECRAFT_REMINDER_INTERVAL_MS = 60_000;
 export const MINECRAFT_SYNC_INTERVAL_MS = 5 * 60_000;
 export const MINECRAFT_REMINDER_SNOOZE_MS = 14 * 24 * 60 * 60_000;
@@ -255,23 +254,6 @@ export class MinecraftWhitelistService {
       return true;
     }
 
-    if (interaction.isChatInputCommand?.() && interaction.commandName === 'minecraft') {
-      const subcommand = interaction.options.getSubcommand();
-      if (subcommand === 'connect') {
-        const link = new ButtonBuilder()
-          .setLabel('Link Xbox / Microsoft Account')
-          .setStyle(ButtonStyle.Link)
-          .setURL(MINECRAFT_LINK_URL);
-        await interaction.reply({
-          content: 'Connect your Discord-linked Xbox account so HSoCrack can verify your Minecraft Bedrock access.',
-          components: [new ActionRowBuilder().addComponents(link)],
-          ephemeral: true,
-        });
-      } else {
-        await interaction.reply({ content: 'Use /minecraft connect to link your Xbox account.', ephemeral: true });
-      }
-      return true;
-    }
     return false;
   }
 }
