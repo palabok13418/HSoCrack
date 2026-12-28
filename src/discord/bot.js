@@ -20,13 +20,16 @@ import { MinecraftWhitelistService } from './minecraft-whitelist.js';
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
   await store.load();
-  const client = new Client({ intents: [
+  const gatewayIntents = [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ] });
+  ];
+  // Message Content is only needed for the owner-only !turn off mc ping command.
+  // Keep it disabled until the separate Minecraft server-status feature is enabled.
+  if (config.minecraftServerStatusEnabled) gatewayIntents.push(GatewayIntentBits.MessageContent);
+  const client = new Client({ intents: gatewayIntents });
 
   const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], {
     jamendoClientId: config.jamendoClientId,
