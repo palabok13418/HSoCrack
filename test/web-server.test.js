@@ -348,6 +348,15 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
   assert.doesNotMatch(pageMarkup.slice(pageMarkup.indexOf('id="hso-login-overlay"')), /class="button discord-button"/);
   assert.ok(pageMarkup.includes('<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.match(pageMarkup, /#5865f2/);
+  assert.match(pageMarkup, /<button class="button hso-password-login" type="submit">Sign In<\/button>/);
+  assert.doesNotMatch(pageMarkup, /Sign in with password/);
+  assert.match(pageMarkup, /hso-passkey-icon" aria-hidden="true">passkey<\/span><span>Sign in with passkey/);
+  assert.match(pageMarkup, /fonts\.googleapis\.com\/css2\?family=Material\+Symbols\+Outlined/);
+  assert.match(pageMarkup, /\.hso-login-dialog\{[^}]*border:1px solid/);
+  assert.match(pageMarkup, /\.hso-login-form\{[^}]*border:0/);
+  assert.match(pageMarkup, /\.hso-login-form input\{[^}]*border:0/);
+  assert.match(pageMarkup, /\.hso-login-form button\{[^}]*border:0/);
+  assert.match(pageMarkup, /\.hso-login-close\{[^}]*border:0/);
 
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   assert.equal(response.status, 302);
