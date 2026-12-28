@@ -1661,6 +1661,20 @@ export function createWebServer({
     });
   }
 
+  async function checkMinecraftXboxForLogin(user) {
+    if (!user?.minecraftOAuthTokens?.accessToken) return { verified: false };
+    try {
+      const connection = await refreshMinecraftXboxConnection(user);
+      return {
+        verified: Boolean(connection?.verified === true && connection.revoked !== true),
+      };
+    } catch (error) {
+      logger.warn?.('[mc-whitelist] Xbox verification is temporarily unavailable during sign-in (HTTP ' +
+        String(error?.status || 'unknown') + ').');
+      return { verified: false, unavailable: true };
+    }
+  }
+
   function hasRecentStrongAuth(user, now = Date.now()) {
     const latest = Math.max(
       Number(user?.lastOAuthLoginAt || 0),
@@ -2341,6 +2355,15 @@ export function createWebServer({
           });
           return;
         }
+        const xboxCheck = await checkMinecraftXboxForLogin(user);
+        if (xboxCheck.unavailable) {
+          sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
+          return;
+        }
+        if (!xboxCheck.verified) {
+          sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
+          return;
+        }
         failedAttempts.delete(ip);
         if (user.totp?.enabled) {
           const challengeId = randomBytes(24).toString('hex');
@@ -2408,6 +2431,15 @@ export function createWebServer({
           sendJson(response, eligibility.unavailable ? 503 : 403, {
             ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
           });
+          return;
+        }
+        const xboxCheck = await checkMinecraftXboxForLogin(challengeUser);
+        if (xboxCheck.unavailable) {
+          sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
+          return;
+        }
+        if (!xboxCheck.verified) {
+          sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
           return;
         }
         const code = String(body.code || '');
@@ -2487,6 +2519,15 @@ export function createWebServer({
           });
           return;
         }
+        const xboxCheck = await checkMinecraftXboxForLogin(user);
+        if (xboxCheck.unavailable) {
+          sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
+          return;
+        }
+        if (!xboxCheck.verified) {
+          sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
+          return;
+        }
         const options = await generateAuthenticationOptions({
           rpID: context.rpId,
           allowCredentials: passkeys.map((item) => ({ id: item.id, transports: item.transports || [] })),
@@ -2550,6 +2591,15 @@ export function createWebServer({
           sendJson(response, eligibility.unavailable ? 503 : 403, {
             ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
           });
+          return;
+        }
+        const xboxCheck = await checkMinecraftXboxForLogin(user);
+        if (xboxCheck.unavailable) {
+          sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
+          return;
+        }
+        if (!xboxCheck.verified) {
+          sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
           return;
         }
         let verification;
