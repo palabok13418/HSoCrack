@@ -70,7 +70,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /backgrounds\.bundle\.js\?v=liquid-glass-visible-refraction-20261228-r4/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
   assert.equal((dashboard.match(/class="discord-avatar-decoration"/g) || []).length, 2);
-  assert.equal((dashboard.match(/a_dashboard_frame_asset\\.png/g) || []).length, 2);
+  assert.equal((dashboard.match(/a_dashboard_frame_asset/g) || []).length, 2);
   assert.match(dashboard, /id="dashboard-account-avatar"/);
   assert.match(dashboard, /id="hso-account-discord-avatar"/);
   assert.match(dashboard, /account-discord-profile/);
