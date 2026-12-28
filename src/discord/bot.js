@@ -15,12 +15,14 @@ import { RolesPanelService } from './roles-panel.js';
 import { LinksChannelService } from './links-channel.js';
 import { PartyAnnouncementChannelLock } from './party-channel-lock.js';
 import { MinecraftServerStatusService } from './minecraft-server-status.js';
+import { MinecraftWhitelistService } from './minecraft-whitelist.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
   await store.load();
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
@@ -49,6 +51,7 @@ export async function startBot(config) {
   const linksChannel = new LinksChannelService({ client, config });
   const partyChannelLock = new PartyAnnouncementChannelLock({ client, config });
   const minecraftServerStatus = new MinecraftServerStatusService({ client, config });
+  const minecraftWhitelist = new MinecraftWhitelistService({ client, config, store });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -117,9 +120,19 @@ export async function startBot(config) {
     }
 
     try {
-      await minecraftServerStatus.start();
+      await minecraftWhitelist.start();
     } catch (error) {
-      console.warn('[mc-status] Could not start Minecraft server status monitoring: ' + error.message);
+      console.warn('[mc-whitelist] Could not start Minecraft whitelist service: ' + error.message);
+    }
+
+    if (config.minecraftServerStatusEnabled) {
+      try {
+        await minecraftServerStatus.start();
+      } catch (error) {
+        console.warn('[mc-status] Could not start Minecraft server status monitoring: ' + error.message);
+      }
+    } else {
+      console.info('[mc-status] Monitoring is held until the Minecraft whitelist feature is fully launched.');
     }
 
     try {
@@ -188,6 +201,7 @@ export async function startBot(config) {
   client.on('interactionCreate', async (interaction) => {
     try {
       if (await rolesPanel.handleInteraction(interaction)) return;
+      if (await minecraftWhitelist.handleInteraction(interaction)) return;
       await handler.handleInteraction(interaction);
     } catch (error) {
       const code = Number(error?.code ?? error?.rawError?.code);
@@ -255,5 +269,5 @@ export async function startBot(config) {
   });
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel, partyChannelLock, minecraftServerStatus };
+  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel, partyChannelLock, minecraftServerStatus, minecraftWhitelist };
 }
