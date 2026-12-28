@@ -1,6 +1,6 @@
 # HSoCrack Cloudflare backup backend
 
-Cloudflare Workers is the **independent backup HTTP backend** for the HSoCrack website. GitHub Pages continues to host the frontend. The browser calls Vercel first and automatically fails over to this Worker when Vercel is unavailable or returns a platform/deployment failure. Before it sends any API request, it compares each backend's `/healthz` commit SHA with the exact GitHub Pages build SHA. A stale but otherwise healthy Vercel release is rejected, and the Worker is selected only when it serves the same commit as the frontend.
+Cloudflare Workers is the **independent backup HTTP backend** for the HSoCrack website. GitHub Pages continues to host the frontend. The browser calls Vercel first and automatically fails over to this Worker when Vercel is unavailable or returns a platform/deployment failure. Before sending API requests, it checks each backend's `/healthz` commit SHA and prefers exact matches to the GitHub Pages build. If no exact match is deployed yet, it falls back to any healthy backend instead of disabling sign-in; new routes can retry against the other healthy origin.
 
 - Primary API: `https://hsocrack.vercel.app`
 - Backup API: `https://hsocrack.palabokmagtiis.workers.dev`
