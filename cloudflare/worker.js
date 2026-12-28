@@ -1,10 +1,10 @@
 import { httpServerHandler } from 'cloudflare:node';
-import { createCloudflareWebServer } from '../src/web/server.js';
+import { createCloudflareSupabaseWebServer } from './web-server.js';
 import { HSoCrackWebStore } from './web-store-do.js';
 import { createCloudflareApp } from './runtime.js';
 
 const app = createCloudflareApp({
-  createAppServer: (env) => createCloudflareWebServer({
+  createAppServer: (env) => createCloudflareSupabaseWebServer({
     env,
     fetchImpl: fetch,
     // Standard Workers do not provide a shared Chromium process or persistent
