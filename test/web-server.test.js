@@ -355,7 +355,7 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
     authorization.searchParams.get('redirect_uri'),
     'https://hsocrack.vercel.app',
   );
-  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
 });
 
 test('pins Deplexo-hosted OAuth to the Deplexo callback even when a stale Kravn URL is configured', async (context) => {
@@ -413,7 +413,7 @@ test('pins Deplexo-hosted OAuth to the Deplexo callback even when a stale Kravn 
   assert.equal(authorization.searchParams.get('client_id'), '1582977609359294616');
   assert.equal(authorization.searchParams.get('response_type'), 'code');
   assert.equal(authorization.searchParams.get('redirect_uri'), expectedRedirect);
-  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
 
   const state = authorization.searchParams.get('state');
@@ -502,7 +502,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   const authorization = new URL(start.headers.get('location'));
   assert.equal(authorization.searchParams.get('client_id'), env.DISCORD_CLIENT_ID);
   assert.equal(authorization.searchParams.get('redirect_uri'), 'https://hsocrack.onrender.com');
-  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
   assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
   const state = authorization.searchParams.get('state');
   assert.ok(state);
