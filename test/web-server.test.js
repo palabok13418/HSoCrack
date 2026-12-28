@@ -836,7 +836,7 @@ test('allows credentialed GitHub Pages sign-out and returns 204 after revoking t
     globalName: 'Pages Logout Member',
     avatarUrl: '',
   };
-  const rawSession = 'test-session-token-for-pages-logout';
+  const rawSession = 'test-session-token-for-pages-logout-1234567890123456';
   store.saveUser(user);
   store.createSession(rawSession, user.discordId);
   const frontendOrigin = 'https://palabok13418.github.io';
