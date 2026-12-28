@@ -25,10 +25,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.0'
-      - name: Build remapped Fabric mod
+      - name: Build Fabric mod
         working-directory: minecraft-fabric-connector
         run: gradle --no-daemon clean build
-      - name: Upload distributable mod JAR
+      - name: Upload distributable Fabric mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: hsocrack-fabric-connector-minecraft-26.4.1
