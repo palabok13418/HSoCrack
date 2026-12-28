@@ -58,6 +58,35 @@ test('SupabaseWebStore encrypts user payloads and stores only token digests', as
   store.destroy();
 });
 
+test('SupabaseWebStore removes only selected browser and network access bans', async () => {
+  const calls = [];
+  const store = await SupabaseWebStore.create({
+    url: 'https://example.supabase.co',
+    serviceRoleKey: 'server-only-test-key',
+    postQuantumSeed: SEED,
+    fetchImpl: async (url, options = {}) => {
+      calls.push({ url: String(url), method: options.method || 'GET' });
+      if (String(url).includes('/hsocrack_web_access_bans?or=')) {
+        if (options.method === 'DELETE') return new Response(null, { status: 204 });
+        return responses([{ ban_type: 'ip', value_hash: 'a'.repeat(64) }, {
+          ban_type: 'device', value_hash: 'b'.repeat(64),
+        }]);
+      }
+      return responses([]);
+    },
+  });
+
+  assert.deepEqual(await store.removeAccessBans({
+    ipHash: 'a'.repeat(64),
+    deviceHash: 'b'.repeat(64),
+  }), { ips: 1, devices: 1 });
+  const deletion = calls.find((call) => call.method === 'DELETE');
+  assert.ok(deletion);
+  assert.match(deletion.url, /value_hash\.eq\./);
+  assert.equal(calls.filter((call) => call.method === 'DELETE').length, 1);
+  store.destroy();
+});
+
 test('SupabaseWebStore rejects missing server-only credentials', async () => {
   await assert.rejects(
     SupabaseWebStore.create({ url: 'https://example.supabase.co', postQuantumSeed: SEED }),
