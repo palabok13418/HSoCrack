@@ -273,7 +273,8 @@ export class MinecraftWhitelistService {
           }
         }
         const response = await this.rcon.command('fwhitelist add ' + identity.uuid);
-        if (isCommandFailure(response) && !isAlreadyWhitelisted(response)) {
+        const alreadyWhitelisted = isAlreadyWhitelisted(response);
+        if (isCommandFailure(response) && !alreadyWhitelisted) {
           console.warn('[mc-whitelist] Floodgate could not add the resolved Bedrock UUID: ' + response);
           continue;
         }
@@ -282,8 +283,9 @@ export class MinecraftWhitelistService {
           xuid: identity.xuid,
           floodgateUuid: identity.uuid,
           discordIds: player.discordIds,
-          managed: true,
-          addedAtMs: previous?.addedAtMs || this.now(),
+          // Never claim ownership of a pre-existing manual Floodgate entry.
+          managed: alreadyWhitelisted ? false : true,
+          addedAtMs: alreadyWhitelisted ? null : (previous?.addedAtMs || this.now()),
         };
       }
 
