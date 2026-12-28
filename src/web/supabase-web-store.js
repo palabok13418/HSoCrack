@@ -332,7 +332,7 @@ export class SupabaseWebStore {
       if (!Array.isArray(rows)) throw new Error('SUPABASE_WEB_USER_LIST_INVALID');
       for (const row of rows) {
         const id = String(row?.discord_id || '');
-        if (!/^\\d{15,25}$/.test(id)) continue;
+        if (!/^\d{15,25}$/.test(id)) continue;
         let user;
         try {
           user = JSON.parse(this.postQuantumVault.open(row.encrypted_payload).toString('utf8'));
