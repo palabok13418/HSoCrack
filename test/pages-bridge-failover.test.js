@@ -145,12 +145,38 @@ test('Pages bridge prefers an exact current-build backup over a healthy stale Ve
   assert.equal(calls[2], fallback + '/api/session');
 });
 
-test('Pages bridge refuses all hosts when none reports the frontend commit', async () => {
-  const expectedSha = '3'.repeat(40);
-  const window = createBridge(async () => new Response(JSON.stringify({
-    ok: true,
-    buildSha: '4'.repeat(40),
-  }), { status: 200, headers: { 'Content-Type': 'application/json' } }), '', expectedSha);
+test('Pages bridge keeps a healthy older backend available when no exact build is deployed', async () => {
+  const expectedSha = '3'.repeat(64);
+  const calls = [];
+  const window = createBridge(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url.origin + url.pathname);
+    if (url.pathname === '/healthz') {
+      return new Response(JSON.stringify({
+        ok: true,
+        buildSha: '4'.repeat(64),
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }, '', expectedSha);
+
+  assert.equal(await window.HSO_API_VERSION_READY, true);
+  assert.equal(window.HSO_API_VERSION_MATCHED, false);
+  assert.equal(window.HSO_API_ORIGIN, primary);
+  const response = await window.fetch('/api/session');
+  assert.equal(response.status, 200);
+  assert.equal(calls[0], primary + '/healthz');
+  assert.equal(calls[2], primary + '/api/session');
+});
+
+test('Pages bridge blocks API requests when no backend is reachable', async () => {
+  const expectedSha = '3'.repeat(64);
+  const window = createBridge(async () => {
+    throw new TypeError('Network request failed');
+  }, '', expectedSha);
 
   assert.equal(await window.HSO_API_VERSION_READY, false);
   await assert.rejects(window.fetch('/api/session'), /No HSoCrack backend matches/);
