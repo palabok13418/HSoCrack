@@ -73,7 +73,13 @@ export async function buildMinecraftAgentManifest({
     const gamertag = normalizeMinecraftGamertag(connection.name);
     if (!gamertag) continue;
 
-    const uuid = await resolveFloodgateUuid(gamertag, fetchImpl);
+    // Discord's Xbox connection account ID is the Xbox account identifier
+    // (XUID). Convert it directly when present so whitelist sync does not
+    // depend on the Geyser Global API's gamertag cache or Xbox lookup quota.
+    // Older saved connections may not contain a usable numeric ID; keep the
+    // Geyser lookup as a compatibility fallback for those records.
+    const uuid = floodgateUuidFromXuid(connection.id) ||
+      await resolveFloodgateUuid(gamertag, fetchImpl);
     if (!uuid) continue;
     players.set(uuid, { uuid, gamertag });
     if (players.size > 250) throw new Error('Minecraft agent manifest exceeded its 250-player safety limit.');
