@@ -10,6 +10,11 @@ const CONTROL_OPTICS = Object.freeze({
   refraction: 9, bezel: 0.72, curvature: 3.5, ior: 1.48,
   chroma: 0, blur: 1.2, specular: 0.5, specularWidth: 1.25, lightAngle: -90,
 });
+const MONEY_JAR_OPTICS = Object.freeze({
+  ...SURFACE_OPTICS,
+  refraction: 23, bezel: 0.72, curvature: 4.8,
+  chroma: 0.055, blur: 2.4, specular: 0.74, specularWidth: 1.9,
+});
 const LENS_OPTICS = Object.freeze({
   refraction: 13, bezel: 0.72, curvature: 3, ior: 1.5,
   chroma: 0.02, blur: 0.7, specular: 0.7, specularWidth: 1.7, lightAngle: -90,
@@ -17,6 +22,7 @@ const LENS_OPTICS = Object.freeze({
 const PANEL_TARGETS = [
   { selector: '#dashboard-topbar', kind: 'chrome', radius: 28, bleed: 12, optics: SURFACE_OPTICS },
   { selector: '.dashboard-card', kind: 'panel', radius: 26, bleed: 10, optics: SURFACE_OPTICS },
+  { selector: '#dashboard-money-jar', kind: 'panel', radius: 28, bleed: 14, optics: MONEY_JAR_OPTICS },
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, bleed: 8, optics: CONTROL_OPTICS },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 25, bleed: 12, optics: SURFACE_OPTICS },
   { selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: SURFACE_OPTICS },
