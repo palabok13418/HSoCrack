@@ -864,7 +864,7 @@ export function page(user, canLogin = true, message = '') {
     '.login-container{display:grid;justify-items:center;gap:16px;padding:24px}.login-status,.login-unavailable{max-width:min(520px,calc(100vw - 48px));margin:0;color:#d7d7df;text-align:center;font-size:13px;line-height:1.6}.login-unavailable{color:#b9b9c6}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
     '.hso-login-form{width:min(360px,calc(100vw - 36px));display:grid;gap:10px;margin:0;padding:18px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(8,12,22,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.hso-login-form label,.hso-security-form label{display:grid;gap:6px;color:rgba(240,244,255,.8);font-size:11px;font-weight:650}.hso-login-form input,.hso-security-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-login-form button{width:100%;min-height:42px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}.hso-login-form button:disabled{opacity:.5}.hso-login-form .hso-password-login{background:#5865f2}.hso-login-form .hso-passkey-login{background:rgba(255,255,255,.1)}' +
-    '</style></head><body><main>' + content + '<script src="/assets/web/security.js?v=security-factors-20261227"></script></main></body></html>';
+    '</style></head><body><main>' + content + '<script src="/assets/web/security.js?v=security-login-access-20261228"></script></main></body></html>';
 }
 
 
@@ -1641,10 +1641,6 @@ export function createWebServer({
         ? ''
         : 'not_on_original_list_or_access_role',
     };
-  }
-
-  async function isLoginAllowed(user) {
-    return (await getLoginEligibility(user)).allowed;
   }
 
   async function banLoginAttempt(request, user, reason) {
