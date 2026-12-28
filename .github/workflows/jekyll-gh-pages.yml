@@ -39,6 +39,7 @@ jobs:
         run: node scripts/prepare-github-pages.mjs
         env:
           HSO_API_ORIGIN: https://hsocrack.vercel.app
+          HSO_API_FALLBACK_ORIGINS: https://hsocrack.palabokmagtiis.workers.dev
           PAGES_BASE_PATH: /HSoCrack
 
       - name: Generate optimized wallpaper previews
