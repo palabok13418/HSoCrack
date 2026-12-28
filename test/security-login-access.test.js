@@ -67,14 +67,6 @@ test('password sign-in rechecks the configured Discord role for non-original mem
     Accept: 'application/json',
   };
   try {
-    const denied = await fetch(baseUrl + '/auth/password', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ identifier: 'roleless-member', password }),
-    });
-    assert.equal(denied.status, 401);
-    assert.equal((await denied.json()).error, 'INVALID_CREDENTIALS');
-
     const allowed = await fetch(baseUrl + '/auth/password', {
       method: 'POST',
       headers,
@@ -85,6 +77,23 @@ test('password sign-in rechecks the configured Discord role for non-original mem
     assert.equal(session.ok, true);
     assert.ok(session.sessionToken);
     assert.match(session.redirect, /dashboard\.html$/);
+
+    const denied = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'roleless-member', password }),
+    });
+    assert.equal(denied.status, 403);
+    assert.equal((await denied.json()).error, 'ACCESS_BLOCKED');
+    assert.equal(store.getAccessBanCounts().ips, 1);
+
+    const blockedRetry = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'role-approved-member', password }),
+    });
+    assert.equal(blockedRetry.status, 403);
+    assert.equal((await blockedRetry.json()).error, 'ACCESS_BLOCKED');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     store.destroy();
