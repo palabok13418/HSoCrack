@@ -1045,12 +1045,16 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '.dashboard-brand-logo{display:block;width:auto;height:32px;max-width:min(250px,calc(100vw - 230px));flex:0 1 auto;object-fit:contain;object-position:left center;user-select:none;-webkit-user-drag:none}' +
     '.dashboard-app-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.3);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.07));box-shadow:0 7px 24px rgba(0,0,0,.2),inset 1px 1px 1px rgba(255,255,255,.5),inset 0 -1px 3px rgba(0,0,0,.18);color:#fff;font-size:13px;font-weight:800}.dashboard-app-icon img{width:100%;height:100%;object-fit:cover}' +
     '.dashboard-account{--mouse-x:50%;--mouse-y:40%;position:relative;z-index:4;width:50px;height:50px;flex:0 0 50px;overflow:visible}' +
-    '.dashboard-account-trigger{position:relative;isolation:isolate;width:50px;height:50px;padding:3px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.42);border-radius:50%;overflow:hidden;background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.08) 55%,rgba(15,24,42,.28));color:#fff;cursor:pointer;backdrop-filter:blur(16px) saturate(185%);-webkit-backdrop-filter:blur(16px) saturate(185%);box-shadow:0 8px 26px rgba(0,0,0,.25),inset 1.5px 1.5px 2px rgba(255,255,255,.7),inset 0 -2px 5px rgba(5,12,26,.28);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease,border-color .3s ease}' +
+    '.dashboard-account-trigger{position:relative;isolation:isolate;width:50px;height:50px;padding:3px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.42);border-radius:50%;overflow:visible;background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.08) 55%,rgba(15,24,42,.28));color:#fff;cursor:pointer;backdrop-filter:blur(16px) saturate(185%);-webkit-backdrop-filter:blur(16px) saturate(185%);box-shadow:0 8px 26px rgba(0,0,0,.25),inset 1.5px 1.5px 2px rgba(255,255,255,.7),inset 0 -2px 5px rgba(5,12,26,.28);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease,border-color .3s ease}' +
     '.dashboard-account-trigger:before{content:"";position:absolute;inset:1px;border:1px solid rgba(255,255,255,.38);border-radius:inherit;pointer-events:none;z-index:2}.dashboard-account-trigger:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(100px circle at var(--mouse-x) var(--mouse-y),rgba(255,255,255,.34),transparent 68%);mix-blend-mode:screen;z-index:2}' +
     '.dashboard-account-trigger:hover{transform:translateY(-1px) scale(1.035);border-color:rgba(255,255,255,.72);box-shadow:0 11px 30px rgba(0,0,0,.3),inset 1.5px 1.5px 2px rgba(255,255,255,.82),inset 0 -2px 5px rgba(5,12,26,.3)}' +
     '.dashboard-account-trigger:focus-visible,.dashboard-logout:focus-visible{outline:2px solid rgba(255,255,255,.92);outline-offset:4px}' +
-    '.dashboard-account-avatar{position:relative;z-index:1;width:100%;height:100%;display:block;overflow:hidden;border-radius:50%;object-fit:cover}' +
-    '.dashboard-account-avatar-fallback{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;font-size:15px;font-weight:800;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.04))}' +
+    '.discord-avatar-stack{position:relative;z-index:3;isolation:isolate;display:block;width:100%;height:100%;overflow:visible;flex:0 0 auto;aspect-ratio:1}' +
+    '.discord-avatar-image{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;overflow:hidden;border-radius:50%;object-fit:cover}' +
+    '.discord-avatar-image.dashboard-account-avatar-fallback{display:grid;place-items:center;font-size:15px;font-weight:800;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.04))}' +
+    '.discord-avatar-decoration{position:absolute;inset:-17%;z-index:2;width:134%;height:134%;max-width:none;display:block;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}' +
+    '.dashboard-account-avatar-stack{width:100%;height:100%}.account-discord-avatar-stack{width:68px;height:68px;flex:0 0 68px}' +
+    '.account-discord-profile{position:relative;z-index:1;display:flex;align-items:center;gap:18px;min-width:0}.account-discord-identity{display:grid;gap:6px;min-width:0;flex:1}.account-discord-identity .account-detail-title{margin:0}.account-discord-identity .account-detail-value{margin:2px 0 0}.account-discord-identity .account-detail-note{margin:0}' +
     '.dashboard-account-details{--mouse-x:50%;--mouse-y:35%;position:absolute;top:calc(100% + 13px);right:0;z-index:5;width:min(360px,calc(100vw - 40px));padding:22px;border:1px solid rgba(255,255,255,.32);border-radius:26px;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transform:perspective(1000px) translate3d(12px,-12px,0) scale(.88);transform-origin:top right;background:linear-gradient(145deg,rgba(247,251,255,.25),rgba(190,211,244,.095) 42%,rgba(30,44,69,.3)),linear-gradient(35deg,rgba(255,255,255,.08),transparent 62%);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:0 28px 82px rgba(0,0,0,.38),inset 1.5px 1.5px 2px rgba(255,255,255,.7),inset 0 1px 20px rgba(255,255,255,.12),inset -2px -3px 7px rgba(5,12,26,.3);transition:opacity .24s ease,transform .68s cubic-bezier(.34,1.56,.64,1),visibility .68s;will-change:transform,opacity;text-align:left}' +
     '.dashboard-account-details:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(340px circle at var(--mouse-x) var(--mouse-y),rgba(255,255,255,.24),rgba(255,255,255,.07) 30%,transparent 69%);mix-blend-mode:screen;opacity:.9}' +
     '.dashboard-account-details:after{content:"";position:absolute;inset:1px;border:1px solid rgba(255,255,255,.12);border-radius:25px;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}' +
@@ -1082,8 +1086,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="dashboard-brand"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></div>' +
     '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
     '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
-    (user.avatarUrl ? '<img id="dashboard-account-avatar" class="dashboard-account-avatar" src="' + escapeHtml(user.avatarUrl) + '" alt="">' :
-      '<span id="dashboard-account-avatar" class="dashboard-account-avatar dashboard-account-avatar-fallback">' + escapeHtml(String(user.username || 'U').slice(0, 1).toUpperCase()) + '</span>') +
+    discordAvatarMarkup(user, { id: 'dashboard-account-avatar', variant: 'dashboard-account-avatar-stack' }) +
     '</button>' +
     '<div class="dashboard-account-details" id="dashboard-account-details" aria-hidden="true">' +
     '<div class="dashboard-account-menu-header"><div class="dashboard-account-menu-identity"><strong id="dashboard-account-name" class="dashboard-account-name">' + displayName + '</strong><span id="dashboard-account-username" class="dashboard-account-username">@' + username + '</span></div>' +
@@ -1125,7 +1128,9 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</nav></aside><div class="account-modal-content">' +
     '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
     '<h3 class="account-section-heading">Account Details</h3>' +
-    '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/user-circle-linear.svg" alt="">Discord account</h4><p id="hso-account-discord-name" class="account-detail-value">' + displayName + '</p><p id="hso-account-discord-username" class="account-detail-note">@' + username + '</p></div>' +
+    '<div class="account-detail-card account-discord-card"><div class="account-discord-profile">' +
+    discordAvatarMarkup(user, { id: 'hso-account-discord-avatar', variant: 'account-discord-avatar-stack' }) +
+    '<div class="account-discord-identity"><h4 class="account-detail-title">Discord account</h4><p id="hso-account-discord-name" class="account-detail-value">' + displayName + '</p><p id="hso-account-discord-username" class="account-detail-note">@' + username + '</p></div></div></div>' +
     '<div class="account-detail-card"><h4 class="account-detail-title"><img src="icons/letter-linear.svg" alt="">Email</h4>' +
     (accountEmail ? '<p id="hso-account-email" class="account-detail-value">' + accountEmail + '</p>' + '<span id="hso-account-email-verified" class="account-detail-status"' + (emailVerified ? '' : ' hidden') + '><img src="icons/check-circle-linear.svg" alt="">' + (emailVerified ? 'Verified by Discord' : '') + '</span>' + '<p id="hso-account-email-note" class="account-detail-note">Email address associated with this account.</p>' : '<p id="hso-account-email" class="account-detail-value">No email available from Discord</p><span id="hso-account-email-verified" class="account-detail-status" hidden><img src="icons/check-circle-linear.svg" alt=""></span><p id="hso-account-email-note" class="account-detail-note">Discord did not return an email address for this account.</p>') +
     '</div>' +
@@ -1184,6 +1189,36 @@ function parseAvatarUrl(user) {
   const avatarHash = String(user?.avatar || '');
   if (!/^\d{15,25}$/.test(discordId) || !/^[A-Za-z0-9_-]{1,128}$/.test(avatarHash)) return '';
   return '/api/account/avatar';
+}
+
+function parseAvatarDecorationAsset(user) {
+  const asset = String(user?.avatar_decoration_data?.asset || user?.avatar_decoration || '').trim();
+  return /^[A-Za-z0-9_-]{1,128}$/.test(asset) ? asset : '';
+}
+
+function avatarDecorationImageUrl(asset) {
+  const value = String(asset || '').trim();
+  return /^[A-Za-z0-9_-]{1,128}$/.test(value)
+    ? 'https://cdn.discordapp.com/avatar-decoration-presets/' + encodeURIComponent(value) + '.png'
+    : '';
+}
+
+function discordAvatarMarkup(user, { id = '', variant = '' } = {}) {
+  const avatarUrl = String(user?.avatarUrl || '').trim();
+  const decorationUrl = avatarDecorationImageUrl(user?.discordAvatarDecorationAsset);
+  const initial = String(user?.username || 'U').slice(0, 1).toUpperCase();
+  const avatarId = id ? ' id="' + escapeHtml(id) + '"' : '';
+  const avatar = avatarUrl
+    ? '<img' + avatarId + ' class="discord-avatar-image dashboard-account-avatar" src="' +
+      escapeHtml(avatarUrl) + '" alt="" draggable="false">'
+    : '<span' + avatarId + ' class="discord-avatar-image dashboard-account-avatar dashboard-account-avatar-fallback">' +
+      escapeHtml(initial) + '</span>';
+  const decoration = decorationUrl
+    ? '<img class="discord-avatar-decoration" src="' + escapeHtml(decorationUrl) +
+      '" alt="" aria-hidden="true" draggable="false">'
+    : '';
+  return '<span class="discord-avatar-stack' + (variant ? ' ' + escapeHtml(variant) : '') +
+    '" aria-hidden="true">' + avatar + decoration + '</span>';
 }
 
 async function discordFetch(url, options, fetchImpl) {
@@ -3951,7 +3986,20 @@ export function createWebServer({
     }
 
     if (pathname === '/' && !isRootOAuthCallback && (request.method === 'GET' || request.method === 'HEAD')) {
-      const user = await currentUser(request);
+      let user = await currentUser(request);
+      if (user && config.guildId && config.botToken) {
+        const membership = await getGuildMember(user.discordId);
+        if (membership.ok && membership.member) {
+          const decorationAsset = parseAvatarDecorationAsset(membership.member.user);
+          if (decorationAsset !== String(user.discordAvatarDecorationAsset || '')) {
+            user = { ...user, discordAvatarDecorationAsset: decorationAsset };
+            await store.saveUser({
+              discordId: user.discordId,
+              discordAvatarDecorationAsset: decorationAsset,
+            });
+          }
+        }
+      }
       const appIconUrl = user ? await getBotAvatarUrl() : '';
       const approvedName = user
         ? config.greetingNames.get(normalizeUsername(user.username)) || 'Member'
@@ -4129,6 +4177,7 @@ export function createWebServer({
           globalName: String(discordUser.global_name || discordUser.username),
           avatarUrl: parseAvatarUrl(discordUser),
           discordAvatarHash: String(discordUser.avatar || ''),
+          discordAvatarDecorationAsset: parseAvatarDecorationAsset(discordUser),
           email,
           emailVerified,
           isOwner,
