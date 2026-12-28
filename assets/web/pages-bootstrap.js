@@ -69,10 +69,10 @@
 
     if (isLogin) {
       if (response.ok) window.location.replace(new URL('dashboard.html', window.location.href).href);
-      else if (response.status !== 401) {
-        showLoginStatus(response.status === 403
-          ? 'This browser or network is not approved for HSoCrack.'
-          : 'The HSoCrack account service is temporarily unavailable.');
+      else if (response.status === 403) {
+        showLoginBlockedStatus();
+      } else if (response.status !== 401) {
+        showLoginStatus('The HSoCrack account service is temporarily unavailable.');
       }
       return;
     }
@@ -192,6 +192,22 @@
       document.querySelector('.login-container')?.prepend(status);
     }
     if (status) status.textContent = message;
+  }
+
+  function showLoginBlockedStatus() {
+    document.getElementById('hso-open-login')?.remove();
+    document.getElementById('hso-login-overlay')?.remove();
+    document.querySelector('.discord-button')?.remove();
+    document.getElementById('hso-login-form')?.remove();
+    let status = document.querySelector('.login-unavailable');
+    if (!status) {
+      status = document.createElement('p');
+      status.className = 'login-unavailable';
+      status.setAttribute('role', 'alert');
+      document.querySelector('.login-container')?.append(status);
+    }
+    if (status) status.textContent =
+      'Access from this browser or network has been blocked. You can close this site.';
   }
 
   function showDashboardStatus(message) {
