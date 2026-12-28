@@ -31,6 +31,7 @@ function createBridge(fetchImpl, hash = '', buildSha = '') {
     Request,
     Headers,
     Response,
+    AbortSignal,
     Promise,
   };
   const built = source
