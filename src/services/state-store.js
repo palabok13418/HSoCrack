@@ -24,6 +24,11 @@ const DEFAULT_STATE = () => ({
     temporaryTestCommandUsed: false,
   },
   party: null,
+  minecraftWhitelist: {
+    reminders: {},
+    managedPlayers: {},
+    lastWeeklyReminderDate: null,
+  },
 });
 
 export function getRecoveryPositionMs(state, now = Date.now()) {
@@ -63,6 +68,12 @@ export class StateStore {
         history: Array.isArray(parsed.history) ? parsed.history : [],
         loopMode: ['off', 'track', 'queue'].includes(parsed.loopMode) ? parsed.loopMode : 'off',
         currentPositionMs: parsed.currentPositionMs == null ? null : Math.max(0, Number.isFinite(Number(parsed.currentPositionMs)) ? Number(parsed.currentPositionMs) : 0),
+        minecraftWhitelist: {
+          ...defaults.minecraftWhitelist,
+          ...(parsed.minecraftWhitelist || {}),
+          reminders: { ...(parsed.minecraftWhitelist?.reminders || {}) },
+          managedPlayers: { ...(parsed.minecraftWhitelist?.managedPlayers || {}) },
+        },
       };
       delete this.state.nowPlayingMessageId;
     } catch (error) {
