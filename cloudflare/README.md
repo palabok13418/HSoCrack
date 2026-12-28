@@ -1,89 +1,105 @@
-# HSoCrack on Cloudflare Free
+# HSoCrack Cloudflare backup backend
 
-The HSoCrack member website, Discord OAuth flow, dashboard APIs, static assets, and encrypted account/session store run on Cloudflare:
+Cloudflare Workers is the **independent backup HTTP backend** for the HSoCrack website. GitHub Pages continues to host the frontend. The browser calls Vercel first and automatically fails over to this Worker when Vercel is unavailable or returns a platform/deployment failure.
 
-- **Workers** serves the website and HTTP application.
-- **SQLite-backed Durable Objects** persist encrypted member records, hashed sessions, and hashed IP/device access bans.
-- **Workers Static Assets** serves the website and Discord Activity files.
+- Primary API: \`https://hsocrack.vercel.app\`
+- Backup API: \`https://hsocrack.palabokmagtiis.workers.dev\`
+- Frontend: \`https://palabok13418.github.io/HSoCrack/\`
 
-The web application no longer requires Supabase, D1 database creation, Render, or Deplexo. The primary account store is one named Durable Object; its SQLite database is private to that Durable Object.
+## Shared account database
 
-## Cloudflare Free setup
+Both backends use the same Supabase project through \`src/web/supabase-web-store.js\`. The Cloudflare entry point is \`cloudflare/web-server.js\`; it constructs the same feature-aware store and passes it to the existing \`createWebServer\` application.
 
-The repository's Worker is configured in `wrangler.jsonc` with the `WEB_STORE` Durable Object binding and the `v1-web-store` SQLite-class migration. Wrangler applies the class migration when the Worker is deployed; no database ID needs to be copied into the configuration.
+This is intentional: Vercel and Cloudflare must share account records, hashed sessions, password/passkey/TOTP factors, access bans, and Money Jar data. Do not use a separate Durable Object or local JSON file as the active backup account database. The old Durable Object class and migration are retained in the Wrangler configuration for compatibility, but the active Worker request path does not use them.
 
-Cloudflare Workers Build settings:
+The Worker has no persistent browser profile, so Jupiter browser-based grade automation is unavailable while requests are being served by Cloudflare. The rest of the shared API uses the same application and Supabase store.
 
-- **Git repository:** `palabok13418/HSoCrack`
-- **Branch:** `main`
-- **Root directory:** `cloudflare`
-- **Build command:** `npm run build:assets`
-- **Deploy command:** `npx wrangler deploy`
+## Automatic deployment
 
-The build installs the isolated Cloudflare dependencies and stages the website's assets into `cloudflare/public/`. That generated directory is a deployment artifact and is not committed.
+The \`Node checks\` GitHub Actions workflow runs tests and build checks first. Only after all test shards, the Docker build, and the Cloudflare dry-run succeed does the \`Deploy Cloudflare backup\` job publish the tested commit to Workers.
 
-## Discord OAuth
+Add these two repository secrets in GitHub → Settings → Secrets and variables → Actions:
 
-Register this exact redirect URI in Discord Developer Portal → HSoCrack application → OAuth2 → Redirects:
+| Name | Value |
+|---|---|
+| \`CLOUDFLARE_API_TOKEN\` | Account API token with **Workers Scripts: Edit** / Workers Editor access for the existing \`hsocrack\` Worker |
+| \`CLOUDFLARE_ACCOUNT_ID\` | Cloudflare account ID that owns the \`hsocrack\` Worker |
 
-```text
-https://hsocrack.palabokmagtiis.workers.dev
-```
+Cloudflare's current CI documentation requires an API token and account ID for non-interactive Wrangler deployment. Create a scoped account token with the minimum Workers Editor access needed for this existing Worker. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) and [Workers permissions](https://developers.cloudflare.com/workers/authorization/). <https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/>
 
-The authorization request uses the same base values as the supplied link:
+When either repository secret is absent, the deployment job reports a notice and skips deployment; it does not pretend the backup has been published.
 
-- Client ID: `1582977609359294616`
-- Response type: `code`
-- Redirect URI: `https://hsocrack.palabokmagtiis.workers.dev` (no trailing slash)
-- Scope: `identify email`
+The deployment runs from the \`cloudflare/\` directory using:
 
-The site's `/auth/discord` route constructs the authorization URL at login time and adds one-time `state` and PKCE challenge parameters. Keep that route instead of hard-coding the bare authorization URL: the extra parameters protect the login callback against request forgery and code interception.
+- Build command: \`npm run build:assets\`
+- Validation: \`npm run check\`
+- Deploy command: \`npx wrangler deploy\`
 
-## Worker variables and secrets
+Do not also enable a separate Workers Builds Git deployment for the same Worker, or each commit may create two competing deployments. GitHub Actions is the deployment path used by this repository.
 
-Set these in **Cloudflare Dashboard → Workers & Pages → HSoCrack → Settings → Variables and Secrets**. Keep secrets as Worker secrets, not in `wrangler.jsonc`.
+## Cloudflare Worker variables and secrets
+
+The committed \`cloudflare/wrangler.jsonc\` already supplies the public frontend settings:
 
 | Name | Type | Purpose |
 |---|---|---|
-| `DISCORD_OAUTH_CLIENT_SECRET` | Secret | Discord OAuth authorization-code exchange |
-| `DISCORD_TOKEN` | Secret | Server-side Discord guild membership and role checks |
-| `WEB_POST_QUANTUM_ENCRYPTION_SEED` | Secret | Existing 64-byte seed (128 hex characters) used for ML-KEM-768 hybrid account encryption |
-| `DISCORD_GUILD_ID` | Variable | HSoCrack Discord server ID |
-| `WEB_ALLOWED_DISCORD_USER_IDS` | Variable | Immutable Discord user-ID enrollment allowlist |
-| `WEB_ALLOWED_DISCORD_USERNAMES` | Variable | Legacy username allowlist, only while migrating to IDs |
-| `WEB_ACCESS_ROLE_ID` | Variable | Optional; defaults to the configured HSoCrack access role |
-| `WEB_APPROVED_GREETING_NAMES` | Variable | Optional private JSON mapping of Discord usernames to approved greeting names |
-| `WEB_CREDENTIAL_ENCRYPTION_KEY` | Secret | Optional 32-byte Jupiter credential encryption key (64 hex characters or base64) |
-| `WEB_OWNER_DISCORD_USERNAME` | Variable | Optional private owner account selector |
-| `WEB_OWNER_EMAIL_OVERRIDE` | Secret | Optional private verified owner-email override |
+| \`WEB_DISCORD_REDIRECT_URI\` | Variable | \`https://hsocrack.palabokmagtiis.workers.dev\` |
+| \`WEB_FRONTEND_URL\` | Variable | \`https://palabok13418.github.io/HSoCrack/\` |
+| \`WEB_FRONTEND_ORIGINS\` | Variable | \`https://palabok13418.github.io\` |
+| \`WEB_ALLOWED_DISCORD_USERNAMES\` | Variable | Existing four-member bootstrap allowlist |
 
-Keep the existing `WEB_POST_QUANTUM_ENCRYPTION_SEED` unchanged. The Durable Object encrypts user payloads with the same ML-KEM-768 hybrid envelope as the previous store. Rotating this seed without a deliberate data re-encryption migration would make old encrypted records unreadable.
+Set the following in Cloudflare Dashboard → Workers & Pages → \`hsocrack\` → Settings → Variables and Secrets. Use the **same values as the Vercel production backend**; do not copy values into source control.
 
-After the new Worker version has been deployed and the login/session flow has been verified, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are no longer used and can be removed from the Worker settings. This repository change does not delete the Supabase project or its data; retain it as a rollback/backup until the new store has been confirmed.
+| Name | Type | Required for |
+|---|---|---|
+| \`SUPABASE_URL\` | Variable | Shared account database |
+| \`SUPABASE_SECRET_KEY\` **or** \`SUPABASE_SERVICE_ROLE_KEY\` | Secret | Server-only access to the shared Supabase tables and RPCs |
+| \`WEB_POST_QUANTUM_ENCRYPTION_SEED\` | Secret | Decrypting/encrypting the same account payloads as Vercel |
+| \`DISCORD_OAUTH_CLIENT_SECRET\` | Secret | Discord OAuth code exchange |
+| \`DISCORD_TOKEN\` | Secret | Guild membership and role verification |
+| \`DISCORD_GUILD_ID\` | Variable | HSoCrack Discord server |
+| \`WEB_CREDENTIAL_ENCRYPTION_KEY\` | Secret | Optional encrypted Jupiter credential storage |
+| \`MINECRAFT_SYNC_TOKEN\` | Secret | Optional Minecraft account-link sync endpoint |
+| \`MINECRAFT_AGENT_TOKEN\` | Secret | Optional Minecraft whitelist agent manifest endpoint |
+| \`WEB_OWNER_EMAIL_OVERRIDE\` | Secret | Optional private owner email override |
 
-## Free-plan capacity
+Keep \`WEB_POST_QUANTUM_ENCRYPTION_SEED\` exactly the same on both backends. Rotating it without a data re-encryption migration would make existing encrypted account payloads unreadable. Never use a Supabase publishable/anon key for server-side account storage.
 
-Cloudflare currently lists these included allowances for the relevant products:
+The existing \`WEB_ACCESS_ROLE_ID\`, \`WEB_ALLOWED_DISCORD_USER_IDS\`, approved greeting mappings, and other optional HSoCrack settings should also match Vercel whenever they are configured there. The Worker configuration keeps the existing default role and original four-name allowlist.
 
-- Workers Free: 100,000 requests per day and 10 ms CPU time per HTTP request.
-- SQLite-backed Durable Objects Free: 100,000 requests per day, 13,000 GB-seconds per day, 5 million SQLite rows read per day, 100,000 rows written per day, and 5 GB stored data per account.
+## Discord OAuth redirect URIs
 
-Exceeding a free Durable Object allowance can cause further operations to fail until the daily limit resets at 00:00 UTC. These are account-wide limits shared with other Cloudflare projects, not HSoCrack-only allocations. Review the current [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) before increasing usage.
+In Discord Developer Portal → HSoCrack application → OAuth2 → Redirects, keep both HTTPS callback origins registered:
 
-## Discord music bot runtime boundary
+\`\`\`text
+https://hsocrack.vercel.app
+https://hsocrack.palabokmagtiis.workers.dev
+\`\`\`
 
-The website migration does not move the existing voice bot into Workers. Discord voice transports audio over UDP, and Cloudflare documents outbound UDP sockets as unsupported in Workers; the Worker TCP socket API is not a replacement for Discord's outbound UDP voice transport. The current bot also depends on a persistent Node.js process, FFmpeg, Opus, and local model/runtime assets. Cloudflare Containers are not included on the Free plan.
+Vercel starts OAuth with its own registered callback. When failover is active, the login button probes the current backend and starts OAuth at the Worker, which uses the Worker callback. Both return to the GitHub Pages frontend with a short-lived-in-the-browser session handoff fragment; the frontend exchanges that token with both API origins so either one can recognize the session.
 
-Therefore the current `discord.js` / `@discordjs/voice` music playback process cannot be moved to Cloudflare Free without losing voice playback. Do not remove the existing bot runtime until a separate, technically viable replacement is chosen. This Worker continues to host the member website and OAuth flow independently.
+## Failover behavior and safety
 
-References: [Discord Voice Connections](https://docs.discord.com/developers/topics/voice-connections), [Cloudflare Workers TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/), [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/).
+- Safe reads (\`GET\`, \`HEAD\`, \`OPTIONS\`) retry the other backend after a network failure, 404, 408, 429, or 5xx response.
+- A session lookup also checks the other backend after a 401, because that browser may have a partitioned session cookie on the other origin.
+- State-changing requests are **not** replayed after ambiguous network or application errors. They retry only for a missing route or explicit Vercel platform errors that indicate the function failed before initializing.
+- OAuth session activation is attempted on both origins. The handoff token stays in page memory if one origin cannot be activated; it is never written to localStorage.
+- When a backend responds successfully, the frontend remembers it as the active origin for subsequent API calls.
 
-## Verify after deployment
+This is browser-side failover, not a global traffic manager. GitHub Pages must be able to load, the Worker must have completed deployment, and its secrets must be configured. Users with older sessions that were never activated on Cloudflare may need to sign in once while using the backup; new logins activate their session on both hosts.
 
-1. Open `https://hsocrack.palabokmagtiis.workers.dev/`; the login page should load.
-2. Select **Log In with Discord** and confirm the browser is sent to Discord with the client ID, exact redirect URI, and `identify email` scope above (plus dynamic state and PKCE parameters).
-3. Complete OAuth and confirm the callback returns to the Workers.dev root.
-4. Confirm dashboard access, session persistence across requests, and logout.
-5. Confirm the Durable Object `HSoCrackWebStore` migration is active in the Worker deployment.
+## Verify the backup
 
-A repository commit does not edit Cloudflare Dashboard secrets or guarantee that a production deployment has completed. Keep the existing encryption seed and Discord secrets configured while the new version is rolled out.
+After the GitHub Actions deployment reports success:
+
+1. Open \`https://hsocrack.palabokmagtiis.workers.dev/healthz\`; it should return HTTP 200.
+2. Open \`https://hsocrack.palabokmagtiis.workers.dev/api/session\` without cookies; it should return HTTP 401, not a Worker initialization error.
+3. From the GitHub Pages site, sign in with Discord while Vercel is healthy, then confirm the session works on both backends.
+4. Temporarily make the primary unavailable in a controlled test and confirm the Pages frontend reaches the Worker; restore Vercel immediately afterward.
+5. Confirm passkeys/password/TOTP, logout, access bans, and Money Jar against the shared Supabase database before relying on the backup for production traffic.
+
+The GitHub workflow's Cloudflare dry-run validates the bundle but does not prove the live Worker is working. Only a successful deployment followed by the live HTTP checks above confirms that the fallback is ready.
+
+## Discord music bot boundary
+
+The existing persistent Discord music bot remains on its current Node/Docker host. This Worker is only the website/OAuth/API backup; it does not replace the bot's UDP voice transport, FFmpeg, Opus, or persistent runtime.
