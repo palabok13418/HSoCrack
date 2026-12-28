@@ -1364,17 +1364,18 @@ body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card::before{
  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(32,42,52,.018) 8px 9px)
 }
 
-/* Account Center selection: the shared WebGL GlassLens is the only selected surface. */
-body.dashboard-page[data-hso-theme] .account-modal-nav{isolation:isolate}
-body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]{
+/* Liquid Glass uses a single refractive GlassLens for the selected tab.
+   All other themes retain their own native selected-tab treatment. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{isolation:isolate}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
  border:0!important;background:transparent!important;box-shadow:none!important
 }
-body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]:hover,
-body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]:active{
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]:hover,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]:active{
  border:0!important;background:transparent!important;box-shadow:none!important
 }
-body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]::before,
-body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]::after{
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::after{
  display:none!important;content:none!important;opacity:0!important
 }
 
