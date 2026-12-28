@@ -81,6 +81,7 @@ test('weekly reminder is private, has the exact text and only the two requested 
   await service.checkWeeklyReminders();
   assert.equal(sent.length, 1);
   assert.equal(sent[0].content, MINECRAFT_REMINDER_TEXT);
+  assert.match(sent[0].content, /https:\/\/palabok13418\.github\.io\/HSoCrack\//);
   const row = sent[0].components[0].toJSON();
   assert.deepEqual(row.components.map((component) => component.label), [
     'Remind me in 2 weeks',
