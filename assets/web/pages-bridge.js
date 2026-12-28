@@ -7,6 +7,9 @@
     .filter(Boolean);
   const apiOrigins = [...new Set([primaryOrigin, ...configuredFallbacks].filter(Boolean))];
   if (!apiOrigins.length) return;
+  const requiredBuildSha = '__HSO_FRONTEND_COMMIT_SHA__';
+  const enforceBuildSha = /^[a-f0-9]{40}$/i.test(requiredBuildSha);
+  let verifiedOrigins = apiOrigins.slice();
 
   let activeOrigin = apiOrigins[0];
   window.HSO_API_ORIGINS = apiOrigins.slice();
@@ -21,12 +24,6 @@
     window.HSO_API_ORIGIN = origin;
   }
 
-  function backendPath(pathname) {
-    return pathname === '/api' || pathname.startsWith('/api/') ||
-      pathname === '/auth' || pathname.startsWith('/auth/') ||
-      pathname === '/healthz' || pathname === '/favicon.svg' ||
-      pathname.startsWith('/assets/') || pathname.startsWith('/icons/');
-  }
 
   function retryable(response, method, pathname) {
     const safeMethod = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
@@ -77,6 +74,9 @@
   }
 
   async function backendFetch(input, init = {}) {
+    if (window.HSO_API_VERSION_READY && !(await window.HSO_API_VERSION_READY)) {
+      throw new Error('No HSoCrack backend matches the frontend build yet.');
+    }
     const inputRequest = input instanceof Request ? input : null;
     const rawUrl = inputRequest ? inputRequest.url : String(input);
     let parsed;
@@ -92,8 +92,7 @@
     const relativeBackendPath = !inputRequest &&
       (rawUrl.startsWith('/api/') || rawUrl === '/api' ||
        rawUrl.startsWith('/auth/') || rawUrl === '/auth' ||
-       rawUrl === '/healthz' || rawUrl === '/favicon.svg' ||
-       rawUrl.startsWith('/assets/') || rawUrl.startsWith('/icons/'));
+       rawUrl === '/healthz' || rawUrl === '/favicon.svg');
     if (!configuredOrigin && !relativeBackendPath) return nativeFetch(input, init);
     if (!relativeBackendPath && !configuredOrigin) return nativeFetch(input, init);
 
@@ -101,7 +100,7 @@
     const method = String(init.method || inputRequest?.method || 'GET').toUpperCase();
     const originOrder = [
       activeOrigin,
-      ...apiOrigins.filter((origin) => origin !== activeOrigin),
+      ...verifiedOrigins.filter((origin) => origin !== activeOrigin),
     ];
     let lastNetworkError = null;
     let lastResponse = null;
@@ -135,6 +134,31 @@
     throw lastNetworkError || new Error('No HSoCrack backend could be reached.');
   }
 
+  // Reject a healthy but stale backend: only serve this frontend from a host
+  // that reports the exact commit used to build the Pages artifact.
+  window.HSO_API_VERSION_READY = (async () => {
+    if (!enforceBuildSha) return true;
+    const checks = await Promise.all(apiOrigins.map(async (origin) => {
+      try {
+        const response = await nativeFetch(origin + '/healthz', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'include',
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        return payload?.buildSha === requiredBuildSha ? origin : null;
+      } catch {
+        return null;
+      }
+    }));
+    verifiedOrigins = checks.filter(Boolean);
+    if (!verifiedOrigins.length) return false;
+    markActive(verifiedOrigins.includes(primaryOrigin) ? primaryOrigin : verifiedOrigins[0]);
+    return true;
+  })();
+
   // OAuth returns to Pages with a fragment that is never sent in HTTP requests
   // or Referer headers. Exchange the same session on both backends so either
   // origin can serve this browser without requiring another login.
@@ -152,7 +176,9 @@
           (remainingFragment ? '#' + remainingFragment : ''),
       );
 
-      window.HSO_API_SESSION_READY = Promise.all(apiOrigins.map(async (origin) => {
+      window.HSO_API_SESSION_READY = window.HSO_API_VERSION_READY.then(async (versionReady) => {
+        if (!versionReady) return false;
+        await Promise.all(verifiedOrigins.map(async (origin) => {
         const headers = new Headers({
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -174,8 +200,8 @@
         if (!check.ok) throw new Error('The backend did not accept the session cookie.');
         markActive(origin);
         return true;
-      })).then(() => {
-        markActive(primaryOrigin);
+        }));
+        markActive(verifiedOrigins.includes(primaryOrigin) ? primaryOrigin : verifiedOrigins[0]);
         fallbackSessionToken = '';
         return true;
       }).catch(() => {
