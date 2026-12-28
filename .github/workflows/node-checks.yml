@@ -83,6 +83,9 @@ jobs:
   cloudflare-deploy:
     name: Deploy Cloudflare backup
     needs: [test, render-docker, cloudflare]
+    concurrency:
+      group: hsocrack-cloudflare-backup
+      cancel-in-progress: true
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
