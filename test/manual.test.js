@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from '../src/discord/manual.js';
+import { commandData } from '../src/discord/commands.js';
 
 const EXPECTED_COMMANDS = ['/play', '/end everything', '/stop', '/fwd', '/lyrics', '/start party', '/end party', '/status'];
 
@@ -27,4 +28,9 @@ test('keeps optional and internal commands out of the quick guide', () => {
     '/previous', '/queue', '/mute', '/save']) {
     assert.ok(!content.includes(command), 'manual should omit ' + command);
   }
+});
+
+
+test('does not register the removed Minecraft connect slash command', () => {
+  assert.equal(commandData.some((command) => command.name === 'minecraft'), false);
 });
