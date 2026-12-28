@@ -1646,8 +1646,9 @@ export function createWebServer({
 
   function isOriginalApproved(user) {
     if (!user) return false;
-    return config.userIds.has(String(user.discordId)) ||
-      config.usernames.has(normalizeUsername(user.username));
+    return config.userIds.size
+      ? config.userIds.has(String(user.discordId))
+      : config.usernames.has(normalizeUsername(user.username));
   }
 
   function isMoneyJarQrGenerator(user) {
