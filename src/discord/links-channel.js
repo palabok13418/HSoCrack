@@ -3,7 +3,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 export const LINKS_CHANNEL_NAME = 'Links';
 export const HSOCRACK_GITHUB_PAGES_URL = 'https://palabok13418.github.io/HSoCrack/';
 export const MINECRAFT_SERVER_ADDRESS = 'hsocrack.play.jumphosting.cloud';
-export const MINECRAFT_BEDROCK_PORT = 19132;
+export const MINECRAFT_BEDROCK_PORT = 27327;
 
 export function buildLinksMessages() {
   return [
@@ -62,16 +62,25 @@ export class LinksChannelService {
     if (!botId) throw new Error('The bot user is not available yet; cannot verify existing Links messages.');
     const recentMessages = collectionValues(recent);
     const [websiteMessage, minecraftMessage] = buildLinksMessages();
-    const alreadyPostedByBot = (marker) => recentMessages.some((message) =>
-      message.author?.id === botId && String(message.content || '').includes(marker));
+    const botMessages = recentMessages.filter((message) => message.author?.id === botId);
 
-    if (!alreadyPostedByBot(HSOCRACK_GITHUB_PAGES_URL)) {
+    const existingWebsiteMessage = botMessages.find((message) =>
+      String(message.content || '').includes(HSOCRACK_GITHUB_PAGES_URL));
+    if (!existingWebsiteMessage) {
       await channel.send(websiteMessage);
     }
-    if (!alreadyPostedByBot(MINECRAFT_SERVER_ADDRESS) ||
-        !recentMessages.some((message) => message.author?.id === botId &&
-          String(message.content || '').includes(String(MINECRAFT_BEDROCK_PORT)))) {
+
+    const existingMinecraftMessage = botMessages.find((message) =>
+      String(message.content || '').includes(MINECRAFT_SERVER_ADDRESS));
+    if (!existingMinecraftMessage) {
       await channel.send(minecraftMessage);
+    } else if (String(existingMinecraftMessage.content || '') !== minecraftMessage) {
+      // Update the existing announcement so an old Bedrock port is not left visible.
+      if (typeof existingMinecraftMessage.edit === 'function') {
+        await existingMinecraftMessage.edit(minecraftMessage);
+      } else {
+        await channel.send(minecraftMessage);
+      }
     }
 
     console.info('[links] ' + (created ? 'Created' : 'Verified') +
