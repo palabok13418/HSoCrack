@@ -58,6 +58,25 @@ test('Pages bridge fails over from a failed Vercel GET and pins the working orig
   assert.equal(window.HSO_API_ORIGIN, fallback);
 });
 
+test('Pages bridge checks the backup session cookie when the primary reports no session', async () => {
+  const calls = [];
+  const window = createBridge(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url.origin);
+    return url.origin === primary
+      ? new Response('no primary cookie', { status: 401 })
+      : new Response(JSON.stringify({ ok: true, user: { username: 'member' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+  });
+
+  const response = await window.fetch('/api/session');
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [primary, fallback]);
+  assert.equal(window.HSO_API_ORIGIN, fallback);
+});
+
 test('Pages bridge does not replay a mutating request after an ambiguous Vercel 500', async () => {
   const calls = [];
   const window = createBridge(async (input, init = {}) => {
