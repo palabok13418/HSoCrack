@@ -100,12 +100,12 @@ test('SupabaseWebStore removes all verified-owner bans plus the current network 
     unrelatedDevice: '6'.repeat(64),
   };
   const savedRows = [
-    { ban_type: 'ip', value_hash: hashes.ownerIp },
-    { ban_type: 'device', value_hash: hashes.ownerDevice },
-    { ban_type: 'ip', value_hash: hashes.currentIp },
-    { ban_type: 'device', value_hash: hashes.currentDevice },
-    { ban_type: 'ip', value_hash: hashes.unrelatedIp },
-    { ban_type: 'device', value_hash: hashes.unrelatedDevice },
+    { ban_type: 'ip', value_hash: hashes.ownerIp, discord_id: ownerId },
+    { ban_type: 'device', value_hash: hashes.ownerDevice, discord_id: ownerId },
+    { ban_type: 'ip', value_hash: hashes.currentIp, discord_id: otherId },
+    { ban_type: 'device', value_hash: hashes.currentDevice, discord_id: otherId },
+    { ban_type: 'ip', value_hash: hashes.unrelatedIp, discord_id: otherId },
+    { ban_type: 'device', value_hash: hashes.unrelatedDevice, discord_id: otherId },
   ];
   const store = await SupabaseWebStore.create({
     url: 'https://example.supabase.co',
@@ -115,7 +115,12 @@ test('SupabaseWebStore removes all verified-owner bans plus the current network 
       const method = options.method || 'GET';
       calls.push({ url: String(url), method });
       if (String(url).includes('/hsocrack_web_access_bans?or=')) {
-        return method === 'DELETE' ? new Response(null, { status: 204 }) : responses(savedRows);
+        if (method === 'DELETE') return new Response(null, { status: 204 });
+        return responses(savedRows.filter((row) =>
+          row.discord_id === ownerId ||
+          (row.ban_type === 'ip' && row.value_hash === hashes.currentIp) ||
+          (row.ban_type === 'device' && row.value_hash === hashes.currentDevice)
+        ));
       }
       return responses([]);
     },
