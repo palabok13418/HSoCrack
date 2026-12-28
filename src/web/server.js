@@ -2135,12 +2135,12 @@ export function createWebServer({
       return;
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
-    const callbackState = requestUrl.searchParams.get('state') || '';
-    const callbackCookies = parseCookies(request.headers.cookie);
+    const minecraftGateState = requestUrl.searchParams.get('state') || '';
+    const minecraftGateCookies = parseCookies(request.headers.cookie);
     const isMinecraftOAuthCallback =
       (pathname === '/' || pathname === '/auth/discord/callback') &&
-      Boolean(callbackState && callbackCookies[MINECRAFT_STATE_COOKIE] &&
-        equalSecret(callbackState, callbackCookies[MINECRAFT_STATE_COOKIE]));
+      Boolean(minecraftGateState && minecraftGateCookies[MINECRAFT_STATE_COOKIE] &&
+        equalSecret(minecraftGateState, minecraftGateCookies[MINECRAFT_STATE_COOKIE]));
     const isLoginAttemptPath = pathname === '/auth/discord' ||
       pathname === '/auth/discord/callback' || isRootOAuthCallback ||
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
