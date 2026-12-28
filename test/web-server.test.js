@@ -468,11 +468,19 @@ test('links an approved Discord account with one-time state and PKCE', async (co
         email: 'approved@example.test',
         verified: true,
         avatar: 'avatar-hash',
+        avatar_decoration_data: { sku_id: '112233445566778899', asset: 'a_test_discord_frame' },
       }), { status: 200 });
     }
     if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
       assert.equal(options.headers.Authorization, 'Bot private-bot-token');
-      return new Response(JSON.stringify({ pending: false }), { status: 200 });
+      return new Response(JSON.stringify({
+        pending: false,
+        user: {
+          id: '23456789012345678',
+          username: 'approved',
+          avatar_decoration_data: { sku_id: '112233445566778899', asset: 'a_test_discord_frame' },
+        },
+      }), { status: 200 });
     }
     if (target === 'https://cdn.discordapp.com/avatars/23456789012345678/avatar-hash.png?size=128') {
       return new Response(new Uint8Array([137, 80, 78, 71]), {
@@ -524,6 +532,11 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.match(signedInMarkup, /src="\/api\/account\/avatar"/);
   assert.equal(store.getUser('23456789012345678')?.avatarUrl, '/api/account/avatar');
   assert.equal(store.getUser('23456789012345678')?.discordAvatarHash, 'avatar-hash');
+  assert.equal(store.getUser('23456789012345678')?.discordAvatarDecorationAsset, 'a_test_discord_frame');
+  assert.equal((signedInMarkup.match(/class="discord-avatar-decoration"/g) || []).length, 2);
+  assert.equal((signedInMarkup.match(/avatar-decoration-presets\\/a_test_discord_frame\\.png/g) || []).length, 2);
+  assert.match(signedInMarkup, /id="dashboard-account-avatar"/);
+  assert.match(signedInMarkup, /id="hso-account-discord-avatar"/);
   const avatar = await fetch(baseUrl + '/api/account/avatar', { headers: { Cookie: sessionCookie } });
   assert.equal(avatar.status, 200);
   assert.equal(avatar.headers.get('content-type'), 'image/png');
