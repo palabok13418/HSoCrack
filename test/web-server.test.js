@@ -357,6 +357,7 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
   assert.match(pageMarkup, /\.hso-login-form input\{[^}]*border:0/);
   assert.match(pageMarkup, /\.hso-login-form button\{[^}]*border:0/);
   assert.match(pageMarkup, /\.hso-login-close\{[^}]*border:0/);
+  assert.match(pageMarkup, /font-family:"Material Symbols Outlined"/);
 
   const response = await fetch(baseUrl + '/auth/discord', { redirect: 'manual' });
   assert.equal(response.status, 302);
