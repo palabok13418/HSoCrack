@@ -825,6 +825,46 @@ test('requires same-origin POST to /auth/logout and clears the active session', 
 });
 
 
+test('allows credentialed GitHub Pages sign-out and returns 204 after revoking the bearer session', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-pages-logout-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = {
+    discordId: '78901234567890123',
+    username: 'pages-logout-member',
+    globalName: 'Pages Logout Member',
+    avatarUrl: '',
+  };
+  const rawSession = 'test-session-token-for-pages-logout';
+  store.saveUser(user);
+  store.createSession(rawSession, user.discordId);
+  const frontendOrigin = 'https://palabok13418.github.io';
+  const server = createWebServer({
+    env: { WEB_FRONTEND_ORIGINS: frontendOrigin },
+    store,
+  });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/auth/logout', {
+    method: 'POST',
+    headers: {
+      Origin: frontendOrigin,
+      Authorization: 'Bearer ' + rawSession,
+    },
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), frontendOrigin);
+  assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(response.headers.get('set-cookie'), /__Host-hso_session=.*Max-Age=0/);
+  assert.equal(store.getUserForSession(rawSession), null);
+});
+
+
 test('prefers immutable Discord IDs over usernames for first-time enrollment', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-id-allowlist-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
