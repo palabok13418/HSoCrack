@@ -60,13 +60,15 @@
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           try {
-            await fetch('/healthz', {
-              headers: { accept: 'application/json' },
-              cache: 'no-store',
-              credentials: 'include',
-              signal: AbortSignal.timeout(7000),
-            });
-          } catch {}
+            const ready = await (window.HSO_API_VERSION_READY || Promise.resolve(true));
+            if (!ready) {
+              showLoginStatus('The updated HSoCrack backend is not deployed yet. Please try again shortly.');
+              return;
+            }
+          } catch {
+            showLoginStatus('The HSoCrack account service could not be reached. Please try again shortly.');
+            return;
+          }
           window.location.assign(getApiOrigin() + '/auth/discord');
         });
       }
@@ -105,6 +107,20 @@
         }
         window.location.replace(new URL('index.html', window.location.href).href);
       });
+    }
+
+    // Do not contact an older backend even if it still returns HTTP 200.
+    // The bridge verifies that a host serves the exact commit used by this page.
+    let currentBuildAvailable = true;
+    try { currentBuildAvailable = await (window.HSO_API_VERSION_READY || Promise.resolve(true)); } catch {
+      currentBuildAvailable = false;
+    }
+    if (!currentBuildAvailable) {
+      const message = 'The updated HSoCrack backend is not deployed yet. Please try again shortly.';
+      if (isDashboard) showDashboardStatus(message);
+      else showLoginStatus(message);
+      if (loginButton) loginButton.setAttribute('aria-disabled', 'true');
+      return;
     }
 
     // Do not check the session until the OAuth handoff has been exchanged.
