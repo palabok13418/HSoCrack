@@ -1625,12 +1625,35 @@ export function createWebServer({
     return isOriginalApproved(user) || isMoneyJarQrGenerator(user);
   }
 
-  async function isLoginAllowed(user) {
-    if (!user) return false;
-    if (isSiteEntryApproved(user)) return true;
+  async function getLoginEligibility(user) {
+    if (!user) return { allowed: false, reason: 'account_missing' };
     const membership = await getGuildMember(user.discordId);
-    return Boolean(membership.ok && membership.member && membership.member.pending !== true &&
-      Array.isArray(membership.member.roles) && membership.member.roles.includes(config.accessRoleId));
+    if (!membership.ok) return { allowed: false, unavailable: true, reason: 'guild_verification_unavailable' };
+    if (!membership.member) return { allowed: false, reason: 'not_in_discord_server' };
+    if (membership.member.pending === true) {
+      return { allowed: false, reason: 'membership_screening_incomplete' };
+    }
+    const roles = Array.isArray(membership.member.roles) ? membership.member.roles : [];
+    const roleApproved = roles.includes(config.accessRoleId);
+    return {
+      allowed: isSiteEntryApproved(user) || roleApproved,
+      reason: isSiteEntryApproved(user) || roleApproved
+        ? ''
+        : 'not_on_original_list_or_access_role',
+    };
+  }
+
+  async function isLoginAllowed(user) {
+    return (await getLoginEligibility(user)).allowed;
+  }
+
+  async function banLoginAttempt(request, user, reason) {
+    const keys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
+    await store.addAccessBan({
+      ...keys,
+      discordId: String(user?.discordId || ''),
+      reason: reason || 'access_not_granted',
+    });
   }
 
   function hasRecentStrongAuth(user, now = Date.now()) {
@@ -2089,6 +2112,22 @@ export function createWebServer({
       return;
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
+    const isLoginAttemptPath = pathname === '/auth/discord' ||
+      pathname === '/auth/discord/callback' || isRootOAuthCallback ||
+      pathname === '/auth/password' || pathname === '/auth/password/totp' ||
+      pathname === '/auth/passkey/options' || pathname === '/auth/passkey/verify' ||
+      pathname === '/auth/session/activate';
+    if (isLoginAttemptPath && await store.isAccessBanned(
+      accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret)
+    )) {
+      const message = 'Access from this browser or network has been blocked. You can close this site.';
+      if (pathname === '/auth/discord' || pathname === '/auth/discord/callback' || isRootOAuthCallback) {
+        sendHtml(response, 403, page(null, false, message), { 'Cache-Control': 'no-store' });
+      } else {
+        sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
+      }
+      return;
+    }
 
     if (pathname === '/healthz') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -2214,10 +2253,10 @@ export function createWebServer({
     if (!isDiscordAuthFlow) {
       const accessKeys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
       const sessionUser = await currentUser(request);
-      if (!sessionUser && await store.isAccessBanned(accessKeys)) {
+      if (await store.isAccessBanned(accessKeys)) {
         if (pathname.startsWith('/api/')) sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
-        else sendHtml(response, 403, page(null, config.ready,
-          'Access from this browser or network is blocked. Approved members can verify their Discord access below.'));
+        else sendHtml(response, 403, page(null, false,
+          'Access from this browser or network has been blocked. You can close this site.'));
         return;
       }
       if (config.ready && sessionUser && !isSiteEntryApproved(sessionUser)) {
@@ -2280,9 +2319,21 @@ export function createWebServer({
         const verified = user?.passwordCredential
           ? await verifyPasswordCredential(body.password, user.passwordCredential)
           : false;
-        if (!verified || !user || !(await isLoginAllowed(user))) {
+        if (!verified || !user) {
           recordFailedAttempt(ip);
           sendJson(response, 401, { ok: false, error: 'INVALID_CREDENTIALS' });
+          return;
+        }
+        const eligibility = await getLoginEligibility(user);
+        if (!eligibility.allowed) {
+          if (!eligibility.unavailable) {
+            await banLoginAttempt(request, user, eligibility.reason);
+            recordFailedAttempt(ip);
+          }
+          sendJson(response, eligibility.unavailable ? 503 : 403, {
+            ok: false,
+            error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
+          });
           return;
         }
         failedAttempts.delete(ip);
@@ -2340,8 +2391,18 @@ export function createWebServer({
           return;
         }
         const challengeUser = await store.getUser(challenge.discordId);
-        if (!challengeUser || !(await isLoginAllowed(challengeUser))) {
+        if (!challengeUser) {
           sendJson(response, 401, { ok: false, error: 'INVALID_TOTP' });
+          return;
+        }
+        const eligibility = await getLoginEligibility(challengeUser);
+        if (!eligibility.allowed) {
+          if (!eligibility.unavailable) {
+            await banLoginAttempt(request, challengeUser, eligibility.reason);
+          }
+          sendJson(response, eligibility.unavailable ? 503 : 403, {
+            ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
+          });
           return;
         }
         const code = String(body.code || '');
@@ -2462,8 +2523,18 @@ export function createWebServer({
         const passkey = Array.isArray(user?.passkeys)
           ? user.passkeys.find((item) => item.id === String(responseBody.id || ''))
           : null;
-        if (!user || !passkey || !(await isLoginAllowed(user))) {
+        if (!user || !passkey) {
           sendJson(response, 401, { ok: false, error: 'PASSKEY_NOT_FOUND' });
+          return;
+        }
+        const eligibility = await getLoginEligibility(user);
+        if (!eligibility.allowed) {
+          if (!eligibility.unavailable) {
+            await banLoginAttempt(request, user, eligibility.reason);
+          }
+          sendJson(response, eligibility.unavailable ? 503 : 403, {
+            ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
+          });
           return;
         }
         let verification;
@@ -4474,18 +4545,17 @@ export function createWebServer({
         if (!membership.ok) throw new Error('Could not verify Discord server membership (HTTP ' + membership.status + ').');
         const guildMember = membership.member;
         if (!guildMember || guildMember.pending === true) {
-          if (!originalApproved) {
-            await store.addAccessBan({
-              ...accessKeys,
-              discordId: discordUser.id,
-              reason: guildMember ? 'membership_screening_incomplete' : 'not_in_discord_server',
-            });
-            recordFailedAttempt(ip);
-          }
-          sendHtml(response, 403, page(null, config.ready,
-            guildMember
-              ? 'Complete the configured Discord server membership screening before signing in.'
-              : 'You must be a member of the configured Discord server to use the role-based access path.'
+          await store.addAccessBan({
+            ...accessKeys,
+            discordId: discordUser.id,
+            reason: guildMember ? 'membership_screening_incomplete' : 'not_in_discord_server',
+          });
+          recordFailedAttempt(ip);
+          const reason = guildMember
+            ? 'Complete membership screening in the HSoCrack Discord server before signing in.'
+            : 'You must be a current member of the HSoCrack Discord server to sign in.';
+          sendHtml(response, 403, page(null, false,
+            reason + ' Access from this browser and network has been blocked. You can close this site.'
           ), clearHeaders);
           return;
         }
@@ -4504,8 +4574,8 @@ export function createWebServer({
           });
           recordFailedAttempt(ip);
           logger.warn('[web] Denied a Discord account without the original approval or required access role.');
-          sendHtml(response, 403, page(null, config.ready,
-            'This Discord account is not approved. Access requires an original approved account or the designated server role.'
+          sendHtml(response, 403, page(null, false,
+            'This Discord account is not approved. Access requires HSoCrack server membership and either an original approved account or the designated Core role. Access from this browser and network has been blocked. You can close this site.'
           ), clearHeaders);
           return;
         }
