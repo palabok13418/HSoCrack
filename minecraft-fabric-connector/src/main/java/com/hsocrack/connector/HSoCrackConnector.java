@@ -279,7 +279,7 @@ public final class HSoCrackConnector implements ModInitializer {
     private String safeMessage(Throwable error) {
         String message = error.getMessage();
         if (message == null || message.isBlank()) return error.getClass().getSimpleName();
-        String safe = message.replaceAll("[\\\\r\\\\n\\\\t]+", " ");
+        String safe = message.replaceAll("[\\r\\n\\t]+", " ");
         return safe.substring(0, Math.min(180, safe.length()));
     }
 
