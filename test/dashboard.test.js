@@ -325,8 +325,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /background-attachment:fixed/);
   assert.ok(dashboard.includes("padding-top:clamp(26px,4vh,44px)"));
   assert.ok(dashboard.includes("heatwave.js?v=dashboard-stockton-palette-20261225"));
-  assert.ok(dashboard.includes("backgrounds.bundle.js?v=liquid-glass-dual-renderer-20261227-r3"));
-  assert.ok(dashboard.includes("backgrounds.bundle.css?v=liquid-glass-unified-account-shell-20261227"));
+  assert.ok(dashboard.includes("backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"));
+  assert.ok(dashboard.includes("backgrounds.bundle.css?v=liquid-glass-visible-refraction-20261228-r4"));
   assert.match(dashboard, /backdrop-filter:blur\(24px\) saturate\(180%\)/);
   assert.match(dashboard, /cubic-bezier\(\.34,1\.56,\.64,1\)/);
   assert.match(dashboard, /transform-origin:top right/);
