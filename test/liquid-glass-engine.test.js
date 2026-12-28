@@ -65,6 +65,9 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(glassCss.includes('.glass-surface__canvas'));
   assert.ok(manager.includes("import '../liquid-glass/integration.jsx';"));
   assert.ok(account.includes("theme: 'liquid-glass'"));
+  assert.ok(account.includes("heatwaveCanvas?.toggleAttribute('data-dynamic'"));
+  assert.ok(account.includes("backgroundRoot?.toggleAttribute('data-dynamic'"));
+  assert.ok(server.includes('canvas id="heatwave-canvas" data-dynamic'));
 
   // The legacy renderer remains for alternate themes, but is not layered over Liquid Glass.
   assert.ok(integration.includes("theme !== 'liquid-glass'"));

@@ -19,6 +19,17 @@ const ACCOUNT_NAV_TARGET = {
   shadow: 0.46,
 };
 
+// Animated backdrops are captured from live canvas/DOM pixels by the WebGL2 scene renderer.
+const LIQUID_GLASS_SURFACE_TARGETS = [
+  { selector: '#dashboard-topbar', kind: 'chrome', radius: 28, tintOpacity: 0.2, refraction: 1.24, depth: 26, zoom: 1.025, frost: 2.5, saturation: 1.18, brightness: 1.02, shine: 0.82, shadow: 0.4 },
+  { selector: '.dashboard-card', kind: 'panel', radius: 25, tintOpacity: 0.16, refraction: 1.16, depth: 23, zoom: 1.022, frost: 3.2, saturation: 1.14, brightness: 1, shine: 0.76, shadow: 0.34 },
+  { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, tintOpacity: 0.12, refraction: 1.1, depth: 18, zoom: 1.018, frost: 2.2, saturation: 1.12, brightness: 1, shine: 0.7, shadow: 0.28 },
+  { selector: '#dashboard-account-details', kind: 'popover', radius: 24, tintOpacity: 0.24, refraction: 1.2, depth: 26, zoom: 1.024, frost: 4.2, saturation: 1.16, brightness: 1.01, shine: 0.84, shadow: 0.4 },
+  { selector: '.account-modal', kind: 'account-center-shell', radius: 29, tintOpacity: 0.23, refraction: 1.26, depth: 28, zoom: 1.026, frost: 4.4, saturation: 1.18, brightness: 1.01, shine: 0.86, shadow: 0.44 },
+  { selector: '.wallpaper-modal', kind: 'modal', radius: 25, tintOpacity: 0.22, refraction: 1.2, depth: 25, zoom: 1.023, frost: 4, saturation: 1.16, brightness: 1, shine: 0.82, shadow: 0.4 },
+  { selector: '.hso-select-menu', kind: 'menu', radius: 20, tintOpacity: 0.22, refraction: 1.16, depth: 22, zoom: 1.02, frost: 3.8, saturation: 1.15, brightness: 1, shine: 0.8, shadow: 0.38 },
+];
+
 const SLOT_CLASS = 'hso-liquid-glass-slot';
 const ROOT_CLASS = 'hso-liquid-glass-react-root';
 const reducedTransparency = window.matchMedia?.('(prefers-reduced-transparency: reduce)') || { matches: false };
@@ -73,7 +84,7 @@ function restoreTarget(target) {
 }
 
 function canHostSurface(target) {
-  if (!target.isConnected || target.closest('[hidden], [inert]')) return false;
+  if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
   const computed = getComputedStyle(target);
   return computed.display !== 'none' &&
     computed.visibility !== 'hidden' &&
@@ -107,8 +118,10 @@ function collectTargets() {
   const found = [];
   const seen = new Set();
   const theme = document.body?.dataset.hsoTheme;
-  // Liquid Glass uses the docs-aligned SVG Surface system; retain the old nav lens only for alternate themes.
-  const specs = theme && theme !== 'liquid-glass' ? [ACCOUNT_NAV_TARGET] : [];
+  const glassMode = document.body?.dataset.hsoGlassMode;
+  const specs = theme === 'liquid-glass' && glassMode === 'webgl'
+    ? LIQUID_GLASS_SURFACE_TARGETS
+    : theme && theme !== 'liquid-glass' ? [ACCOUNT_NAV_TARGET] : [];
 
   for (const spec of specs) {
     const matches = [...document.querySelectorAll(spec.selector)];
@@ -181,11 +194,19 @@ function render() {
     return;
   }
 
-  // The documentation-aligned theme module owns all Liquid Glass surfaces.
-  if (document.body.dataset.hsoTheme === 'liquid-glass') {
+  // Still wallpapers use gentpan's SVG displacement filter. Live Heatwave and ReactBits
+  // backdrops use this shared WebGL2 renderer so the canvas pixels are refracted too.
+  if (document.body.dataset.hsoTheme === 'liquid-glass' && document.body.dataset.hsoGlassMode !== 'webgl') {
     reactRoot.render(null);
     clearSlots();
     delete document.body.dataset.hsoGlassRenderer;
+    return;
+  }
+  if (document.body.dataset.hsoTheme === 'liquid-glass' && !supportsWebGL2()) {
+    reactRoot.render(null);
+    clearSlots();
+    document.body.dataset.hsoGlassRenderer = 'css-fallback';
+    document.body.dataset.hsoGlassStatus = 'fallback-blur';
     return;
   }
 
@@ -299,13 +320,16 @@ function start() {
     observers.push(observer);
   };
 
-  watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme'] });
+  watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme', 'data-hso-glass-mode', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background'] });
+  watch(document.body, { subtree: true, childList: true });
+  watch(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'aria-expanded'] });
   // The dropdown is hidden until the account pill opens; observe that state change so its glass surface mounts on demand.
   watch(document.getElementById('dashboard-account'), { attributes: true, attributeFilter: ['class', 'data-open'] });
   watch(document.getElementById('manage-account-overlay'), {
     attributes: true,
-    attributeFilter: ['hidden', 'class'],
+    attributeFilter: ['hidden', 'class', 'aria-hidden'],
   });
+  watch(document.getElementById('hso-wallpaper-overlay'), { attributes: true, attributeFilter: ['hidden', 'class', 'aria-hidden'] });
   watch(document.querySelector('.dashboard-widgets'), {
     subtree: true,
     childList: true,

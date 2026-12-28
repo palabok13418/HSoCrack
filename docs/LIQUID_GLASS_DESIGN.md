@@ -1,30 +1,37 @@
 # HSoCrack Liquid Glass design system
 
-## Documentation-aligned renderer
+## Renderer architecture
 
-The Liquid Glass theme uses the locally vendored liquidglass.dev v1 engine (assets/web/liquid-glass.js and assets/web/liquid-glass-components.js) as its sole active material renderer. The dashboard GlassSurface/WebGL2 integration remains available to alternate themes that use its selected-navigation treatment, but is disabled for Liquid Glass so two renderers never paint the same surface.
+Liquid Glass uses the two upstream engines for the jobs they are designed to do. A surface is always owned by exactly one renderer; the SVG and WebGL layers are never stacked on the same target.
 
-The official engine bends a host's own rendered pixels with an SVG feDisplacementMap filter. For arbitrary page backdrops it uses the Chromium backdrop-filter URL path where supported and the configured frosted-glass fallback in WebKit and Gecko. When a stable image or CSS background exists, hosts specify its selector through the backdrop attribute so the engine refracts an aligned copy consistently across engines.
+- **Still wallpaper:** gentpan's vendored \`Surface\` and \`liquid-glass.js\` engine clone the wallpaper layer and bend that aligned copy with an SVG \`feDisplacementMap\`. This path works across Chromium, WebKit and Gecko because it does not depend on the browser's experimental \`backdrop-filter: url(...)\` support.
+- **Live canvas scenes:** the Ybouane \`GlassSurface\` integration uses its shared WebGL2 scene-capture stage. It captures the rendered page, including Heatwave and ReactBits canvas pixels, so those backgrounds are sampled by the glass instead of becoming a featureless blur.
+- **WebGL2 unavailable:** the dashboard uses an explicit CSS blur/frost fallback and reports \`fallback-blur\`; it does not claim that the fallback is refracting pixels.
+- **Reduced transparency:** both renderers are detached and the theme uses opaque, high-contrast surfaces.
+
+The mode manager starts on every dashboard load, including when a saved non-Liquid theme is active. It watches theme and background changes so switching into Liquid Glass after sign-in, or switching between wallpaper and a live background, selects the correct renderer without a reload.
 
 ## Material hierarchy
 
-- Chrome: the top navigation is a floating, medium-strength curved glass surface.
-- Primary panels: dashboard cards and the Account Center use one broad material layer with a low-opacity blue-neutral tint, readable frost, one optical rim and a soft shadow.
-- Inner surfaces: account detail cards sit one level quieter than the shell; they do not repeat the outer panel's bright border or strong gloss.
-- Controls: native buttons, links, inputs, selects and textareas remain interactive. Optical surfaces are decorative and pointer-inert; pressed controls use small spring-driven compression.
-- Navigation: Account Center uses one lens moved to the tab whose aria-selected state is true. Hover never creates another selected lens. A spring moves it in either the vertical desktop layout or horizontal mobile layout.
-- Overlays: Account Center, account popover, wallpaper chooser and the wallpaper chooser and custom font/background menus use the same tokens with different tint strengths by depth.
+- **Floating chrome:** the topbar is a floating element in document flow, not a sticky header. It uses one material sheet, a restrained rim and a soft shadow.
+- **Primary panels:** dashboard cards and the Account Center receive the full optical effect. Account Center is one broad shell, with an approximately 20:80 desktop sidebar/content split.
+- **Inner content:** account detail cards are quieter tonal groupings inside the Account Center. They do not create a second heavy refractive rim around each card.
+- **Controls:** real buttons, links, inputs, selects and textareas remain in the DOM and retain their keyboard, focus and form behavior. Glass canvases and SVG surfaces are decorative and pointer-inert.
+- **Account navigation:** one lens follows the tab whose \`aria-selected\` value is true. The selected tab itself has no static border or background, so the moving lens is the only active indicator. The lens follows the vertical desktop navigation and the horizontal mobile layout.
+- **Secondary overlays:** the account popover, wallpaper chooser and custom select menus use smaller optical treatments with the same tint and lighting language.
 
-## Optical tokens
+## Optical tuning
 
-The system uses light from above, 18px refraction for large surfaces, 9px for controls, a 1.5px specular rim, low chromatic fringe and 1.6px frost. The values are restrained so labels and icons stay crisp rather than looking like colored plastic.
+The gentpan path retains the upstream lens-map model and browser-specific displacement scaling. Large surfaces use the engine's 18px refraction profile; controls use a lower 9px profile. Bezel, curvature, index of refraction, chromatic fringe and specular width are tuned by surface category.
 
-Shared CSS tokens follow the docs API: --lg-accent, --lg-on, --lg-surface, --lg-track, --lg-track-off, --lg-text, --lg-on-glass, --lg-tint, --lg-tint-strong, --lg-indicator, --lg-shadow-1, --lg-shadow-2, --lg-fallback and --lg-focus.
+The live WebGL path uses restrained refraction, depth, zoom, frost, saturation and rim-light settings per target. It shares one WebGL stage across the visible dashboard surfaces instead of creating a separate GPU scene for every control.
 
 ## Accessibility and lifecycle
 
-Native semantics, keyboard navigation and form submission are unchanged. Decorative surfaces are pointer-inert and hidden from accessibility APIs. prefers-reduced-motion removes spring movement; prefers-reduced-transparency removes the optical layer and uses an opaque material. Hidden and inert elements do not consume renderer work. Resize, scroll, visual viewport changes, selected-tab changes and page teardown are observed and cleaned up.
+Native semantics are preserved. Decorative layers are hidden from assistive technology and do not intercept pointer events. Focus indicators remain visible. \`prefers-reduced-motion\` stops spring and entrance motion; \`prefers-reduced-transparency\` removes the optical renderer and switches to opaque materials. Hidden and inert overlays are not mounted as glass surfaces.
+
+Theme, wallpaper, overlay, selected-tab, resize, scroll and visual-viewport changes are observed. Surfaces detach and restore the host's original inline positioning when no longer needed. WebGL context loss and unsupported WebGL2 are handled without preventing the dashboard itself from working.
 
 ## Responsive behavior
 
-Existing layout breakpoints and safe-area handling remain intact. The navigation lens reads the selected tab's rectangle so it follows the same single selected control in desktop and horizontal mobile layouts. Glass is attached only to individual UI elements, never to a page-sized canvas or screenshot of the full dashboard.
+The desktop Account Center uses a 20:80 sidebar/content layout. At the tablet breakpoint the sidebar becomes a top section and its tab row scrolls horizontally; the single active lens continues to track the selected tab. Safe-area and compact-screen sizing remain controlled by the dashboard's shared responsive layout.

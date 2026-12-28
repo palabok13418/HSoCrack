@@ -21,6 +21,8 @@ const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
 const wallpaperGrid = document.getElementById('hso-wallpaper-grid');
 const wallpaperCloseButton = document.getElementById('hso-wallpaper-close');
 const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
+const heatwaveCanvas = document.getElementById('heatwave-canvas');
+const backgroundRoot = document.getElementById('hso-background-root');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
 const DEFAULT_APPEARANCE = Object.freeze({
   theme: 'liquid-glass',
@@ -788,6 +790,9 @@ function applyAppearance({ animate = false } = {}) {
   const hasWallpaper = ALLOWED_WALLPAPERS.has(appearance.wallpaper);
   document.body.dataset.hsoWallpaper = String(hasWallpaper);
   document.body.dataset.hsoWallpaperOverlay = String(hasWallpaper && WALLPAPER_OVERLAY_BACKGROUNDS.has(appearance.backgroundEffect));
+  const hasLiveWallpaperOverlay = hasWallpaper && WALLPAPER_OVERLAY_BACKGROUNDS.has(appearance.backgroundEffect);
+  heatwaveCanvas?.toggleAttribute('data-dynamic', appearance.backgroundEffect === 'heatwave' && !hasWallpaper);
+  backgroundRoot?.toggleAttribute('data-dynamic', appearance.backgroundEffect !== 'heatwave' && (!hasWallpaper || hasLiveWallpaperOverlay));
   if (wallpaperLayer) {
     const wallpaperUrl = hasWallpaper ? WALLPAPER_ASSET_PREFIX + encodeURIComponent(appearance.wallpaper) : '';
     wallpaperLayer.style.setProperty('--hso-wallpaper-image', wallpaperUrl ? 'url("' + wallpaperUrl + '")' : 'none');

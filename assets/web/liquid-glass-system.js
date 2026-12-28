@@ -1,6 +1,6 @@
 import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js';
 
-const BODY_SELECTOR = 'body.dashboard-page[data-hso-theme="liquid-glass"]';
+const BODY_SELECTOR = 'body.dashboard-page';
 const REDUCED_TRANSPARENCY = window.matchMedia('(prefers-reduced-transparency: reduce)');
 const SURFACE_OPTICS = Object.freeze({
   refraction: 18, bezel: 0.6, curvature: 4, ior: 1.5,
@@ -20,7 +20,6 @@ const PANEL_TARGETS = [
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, bleed: 8, optics: CONTROL_OPTICS },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 25, bleed: 12, optics: SURFACE_OPTICS },
   { selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: SURFACE_OPTICS },
-  { selector: '.account-detail-card', kind: 'inner', radius: 19, bleed: 7, optics: CONTROL_OPTICS },
   { selector: '.wallpaper-modal', kind: 'modal', radius: 25, bleed: 10, optics: SURFACE_OPTICS },
   { selector: '.hso-select-menu', kind: 'menu', radius: 20, bleed: 10, optics: SURFACE_OPTICS },
 ];
@@ -42,11 +41,24 @@ let stopped = false;
 let reducedMotionListener = null;
 let lastWallpaperState = null;
 
+function isDashboard() {
+  return Boolean(document.body?.matches(BODY_SELECTOR));
+}
 function isLiquidGlass() {
-  return Boolean(document.querySelector(BODY_SELECTOR));
+  return document.body?.dataset.hsoTheme === 'liquid-glass';
+}
+function resolveGlassMode() {
+  if (!isLiquidGlass()) return 'alternate';
+  if (REDUCED_TRANSPARENCY.matches) return 'reduced';
+  const stillWallpaper = document.body.dataset.hsoWallpaper === 'true' &&
+    document.body.dataset.hsoWallpaperOverlay !== 'true';
+  return stillWallpaper ? 'svg' : 'webgl';
+}
+function setBodyData(name, value) {
+  if (document.body && document.body.dataset[name] !== value) document.body.dataset[name] = value;
 }
 function isRenderable(target) {
-  if (!target.isConnected || target.closest('[hidden], [inert]')) return false;
+  if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
   const style = getComputedStyle(target);
   const opacity = Number(style.opacity);
   return style.display !== 'none' && style.visibility !== 'hidden' &&
@@ -226,19 +238,33 @@ function collect(wallpaperActive) {
   return desired;
 }
 function syncSurfaces() {
-  if (!isLiquidGlass() || REDUCED_TRANSPARENCY.matches) {
+  if (!isDashboard()) return;
+  const mode = resolveGlassMode();
+  if (isLiquidGlass()) setBodyData('hsoGlassMode', mode);
+  else if (document.body.dataset.hsoGlassMode) delete document.body.dataset.hsoGlassMode;
+
+  if (mode !== 'svg') {
     for (const target of [...hosts.keys()]) detachSurface(target);
     for (const nav of [...navStates.keys()]) detachNavigationLens(nav);
-    if (REDUCED_TRANSPARENCY.matches) {
-      document.body.dataset.hsoGlassStatus = 'reduced-transparency';
-      document.body.dataset.hsoGlassEngine = 'opaque-css';
+
+    if (mode === 'reduced') {
+      setBodyData('hsoGlassStatus', 'reduced-transparency');
+      setBodyData('hsoGlassEngine', 'opaque-css');
+      delete document.body.dataset.hsoGlassRenderer;
+    } else if (mode === 'webgl') {
+      setBodyData('hsoGlassEngine', 'ybouane-webgl2-live-canvas');
+      if (document.body.dataset.hsoGlassStatus !== 'mounted' &&
+          document.body.dataset.hsoGlassStatus !== 'fallback-blur') {
+        setBodyData('hsoGlassStatus', 'webgl-pending');
+      }
     } else {
-      delete document.body.dataset.hsoGlassStatus;
       delete document.body.dataset.hsoGlassEngine;
+      delete document.body.dataset.hsoGlassStatus;
     }
     return;
   }
-  const wallpaperActive = document.body.dataset.hsoWallpaper === 'true';
+
+  const wallpaperActive = true;
   const desired = collect(wallpaperActive);
   for (const [target, state] of [...hosts.entries()]) {
     if (!desired.has(target) || state.wallpaperActive !== wallpaperActive) detachSurface(target);
@@ -257,8 +283,9 @@ function syncSurfaces() {
   } else {
     for (const target of [...navStates.keys()]) detachNavigationLens(target);
   }
-  document.body.dataset.hsoGlassStatus = 'mounted';
-  document.body.dataset.hsoGlassEngine = engine + '-documented-svg-filter';
+  setBodyData('hsoGlassStatus', 'mounted');
+  setBodyData('hsoGlassEngine', 'gentpan-svg-displacement');
+  delete document.body.dataset.hsoGlassRenderer;
 }
 function scheduleSync() {
   if (syncFrame || stopped) return;
@@ -269,13 +296,13 @@ function scheduleSync() {
   });
 }
 function start() {
-  if (started || stopped || !document.querySelector(BODY_SELECTOR)) return;
+  if (started || stopped || !isDashboard()) return;
   started = true;
   resizeObserver = new ResizeObserver(scheduleSync);
   observer = new MutationObserver(scheduleSync);
   observer.observe(document.body, {
     subtree: true, childList: true, attributes: true,
-    attributeFilter: ['hidden', 'inert', 'class', 'aria-selected', 'data-hso-theme', 'data-hso-wallpaper'],
+    attributeFilter: ['hidden', 'inert', 'class', 'aria-hidden', 'aria-selected', 'aria-expanded', 'data-hso-theme', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background', 'data-hso-glass-mode'],
   });
   window.addEventListener('resize', scheduleSync, { passive: true });
   window.addEventListener('scroll', scheduleSync, { capture: true, passive: true });
@@ -315,7 +342,7 @@ function stop() {
   for (const nav of [...navStates.keys()]) detachNavigationLens(nav);
 }
 function boot() {
-  if (!document.querySelector(BODY_SELECTOR)) return;
+  if (!isDashboard()) return;
   start();
   window.addEventListener('pagehide', stop, { once: true });
 }
