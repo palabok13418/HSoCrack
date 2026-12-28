@@ -98,12 +98,22 @@ export class MinecraftServerStatusService {
     if (this.channel.type !== ChannelType.GuildText || typeof this.channel.send !== 'function') {
       throw new Error('The MC Server Status channel is not an accessible text channel.');
     }
-    await this.channel.permissionOverwrites.edit(guild.roles.everyone, {
-      SendMessages: false,
-      SendMessagesInThreads: false,
-      CreatePublicThreads: false,
-      CreatePrivateThreads: false,
-    }, { reason: 'Keep Minecraft server status announcements bot-only.' });
+    const roles = channelValues(await guild.roles.fetch());
+    const targets = new Map(roles.map((role) => [role.id, role]));
+    for (const overwrite of channelValues(this.channel.permissionOverwrites?.cache)) {
+      if (overwrite.type !== 1 || targets.has(overwrite.id) || overwrite.id === this.client.user?.id) continue;
+      const member = await guild.members.fetch(overwrite.id);
+      targets.set(member.id, member);
+    }
+    for (const [id, target] of targets) {
+      if (id === this.client.user?.id) continue;
+      await this.channel.permissionOverwrites.edit(target, {
+        SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
+      }, { reason: 'Keep Minecraft server status announcements bot-only.' });
+    }
     await this.channel.permissionOverwrites.edit(me, {
       ViewChannel: true,
       ReadMessageHistory: true,
