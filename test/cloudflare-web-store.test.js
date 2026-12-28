@@ -98,6 +98,15 @@ test('Durable Object store enforces the eight-session cap and persists hashed ac
   assert.equal(await store.isAccessBanned({ ipHash: 'hashed-ip-value' }), true);
   assert.equal(await store.isAccessBanned({ deviceHash: 'hashed-device-value' }), true);
   assert.deepEqual(await store.getAccessBanCounts(), { ips: 1, devices: 1 });
+  assert.deepEqual(await store.removeAccessBans({
+    ipHash: 'hashed-ip-value',
+    deviceHash: 'hashed-device-value',
+  }), { ips: 1, devices: 1 });
+  assert.equal(await store.isAccessBanned({
+    ipHash: 'hashed-ip-value',
+    deviceHash: 'hashed-device-value',
+  }), false);
+  assert.deepEqual(await store.getAccessBanCounts(), { ips: 0, devices: 0 });
 
   assert.equal(await store.revokeSessions(discordId), 8);
   assert.equal(await store.getUserForSession('session-8', now + 30), null);
