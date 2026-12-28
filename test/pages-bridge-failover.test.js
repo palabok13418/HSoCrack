@@ -7,7 +7,7 @@ const source = fs.readFileSync(new URL('../assets/web/pages-bridge.js', import.m
 const primary = 'https://hsocrack.vercel.app';
 const fallback = 'https://hsocrack.palabokmagtiis.workers.dev';
 
-function createBridge(fetchImpl, hash = '') {
+function createBridge(fetchImpl, hash = '', buildSha = '') {
   const location = {
     href: 'https://palabok13418.github.io/HSoCrack/',
     hash,
@@ -35,7 +35,8 @@ function createBridge(fetchImpl, hash = '') {
   };
   const built = source
     .replaceAll('__HSO_API_ORIGIN__', primary)
-    .replaceAll('__HSO_API_FALLBACK_ORIGINS__', fallback);
+    .replaceAll('__HSO_API_FALLBACK_ORIGINS__', fallback)
+    .replaceAll('__HSO_FRONTEND_COMMIT_SHA__', buildSha);
   vm.runInNewContext(built, sandbox, { filename: 'pages-bridge.js' });
   return window;
 }
@@ -114,6 +115,44 @@ test('Pages bridge retries a mutating request only when Vercel reports function 
   assert.equal(response.status, 204);
   assert.deepEqual(calls, [primary, fallback]);
   assert.equal(window.HSO_API_ORIGIN, fallback);
+});
+
+test('Pages bridge prefers an exact current-build backup over a healthy stale Vercel deployment', async () => {
+  const expectedSha = '1'.repeat(40);
+  const calls = [];
+  const window = createBridge(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url.origin + url.pathname);
+    const buildSha = url.origin === primary ? '2'.repeat(40) : expectedSha;
+    if (url.pathname === '/healthz') {
+      return new Response(JSON.stringify({ ok: true, buildSha }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true, user: { username: 'member' } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }, '', expectedSha);
+
+  assert.equal(await window.HSO_API_VERSION_READY, true);
+  assert.equal(window.HSO_API_ORIGIN, fallback);
+  const response = await window.fetch('/api/session');
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls.slice(0, 2), [primary + '/healthz', fallback + '/healthz']);
+  assert.equal(calls[2], fallback + '/api/session');
+});
+
+test('Pages bridge refuses all hosts when none reports the frontend commit', async () => {
+  const expectedSha = '3'.repeat(40);
+  const window = createBridge(async () => new Response(JSON.stringify({
+    ok: true,
+    buildSha: '4'.repeat(40),
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } }), '', expectedSha);
+
+  assert.equal(await window.HSO_API_VERSION_READY, false);
+  await assert.rejects(window.fetch('/api/session'), /No HSoCrack backend matches/);
 });
 
 test('Pages bridge activates the OAuth handoff session on both backend origins', async () => {
