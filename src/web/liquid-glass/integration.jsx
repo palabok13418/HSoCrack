@@ -4,24 +4,10 @@ import { createRoot } from 'react-dom/client';
 import GlassSurface, { GlassLens } from './GlassSurface.jsx';
 import './GlassSurface.css';
 
-const ACCOUNT_NAV_TARGET = {
-  selector: '.account-modal-nav',
-  kind: 'account-navigation-lens',
-  radius: 13,
-  tintOpacity: 0.2,
-  refraction: 1.32,
-  depth: 30,
-  zoom: 1.045,
-  frost: 6.8,
-  saturation: 1.2,
-  brightness: 1,
-  shine: 0.96,
-  shadow: 0.46,
-};
-
 // Animated backdrops are captured from live canvas/DOM pixels by the WebGL2 scene renderer.
 const LIQUID_GLASS_SURFACE_TARGETS = [
   { selector: '#dashboard-topbar', kind: 'chrome', radius: 28, tintOpacity: 0.2, refraction: 1.24, depth: 26, zoom: 1.025, frost: 2.5, saturation: 1.18, brightness: 1.02, shine: 0.82, shadow: 0.4 },
+  { selector: '#dashboard-money-jar', kind: 'panel', radius: 28, tintOpacity: 0.25, refraction: 1.28, depth: 31, zoom: 1.03, frost: 5.2, saturation: 1.2, brightness: 1.015, shine: 0.92, shadow: 0.48 },
   { selector: '.dashboard-card', kind: 'panel', radius: 25, tintOpacity: 0.16, refraction: 1.16, depth: 23, zoom: 1.022, frost: 3.2, saturation: 1.14, brightness: 1, shine: 0.76, shadow: 0.34 },
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, tintOpacity: 0.12, refraction: 1.1, depth: 18, zoom: 1.018, frost: 2.2, saturation: 1.12, brightness: 1, shine: 0.7, shadow: 0.28 },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 24, tintOpacity: 0.24, refraction: 1.2, depth: 26, zoom: 1.024, frost: 4.2, saturation: 1.16, brightness: 1.01, shine: 0.84, shadow: 0.4 },
@@ -42,8 +28,8 @@ let raf = 0;
 let observers = [];
 
 function enabled() {
-  return Boolean(document.body?.classList.contains('dashboard-page') && document.body.dataset.hsoTheme) &&
-    !reducedTransparency.matches;
+  return Boolean(document.body?.classList.contains('dashboard-page') &&
+    document.body.dataset.hsoTheme === 'liquid-glass') && !reducedTransparency.matches;
 }
 
 function rememberStyle(target, property) {
@@ -121,7 +107,7 @@ function collectTargets() {
   const glassMode = document.body?.dataset.hsoGlassMode;
   const specs = theme === 'liquid-glass' && glassMode === 'webgl'
     ? LIQUID_GLASS_SURFACE_TARGETS
-    : theme && theme !== 'liquid-glass' ? [ACCOUNT_NAV_TARGET] : [];
+    : [];
 
   for (const spec of specs) {
     const matches = [...document.querySelectorAll(spec.selector)];
