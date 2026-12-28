@@ -31,6 +31,8 @@ test('password sign-in rechecks the configured Discord role for non-original mem
     discordId: ROLE_MEMBER_ID,
     username: 'role-approved-member',
     passwordCredential,
+    minecraftXboxConnection: { id: 'xbox-test', name: 'VerifiedTestGamertag', type: 'xbox', verified: true, revoked: false },
+    minecraftOAuthTokens: { accessToken: 'test-access-token', expiresAtMs: Date.now() + 3600000, lastConnectionsCheckAtMs: Date.now(), needsAuthorization: false },
   });
 
   const server = createWebServer({
