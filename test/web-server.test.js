@@ -657,6 +657,96 @@ test('accepts the site root as an alternate Discord OAuth callback', async (cont
   assert.match(signedInMarkup, /@approved/);
 });
 
+test('allows a state-verified Minecraft Xbox link callback despite a prior website access ban', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-minecraft-link-ban-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const clientIp = '203.0.113.78';
+  const env = {
+    DISCORD_CLIENT_ID: '1582977609359294616',
+    DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
+    WEB_DISCORD_REDIRECT_URI: 'https://hsocrack.vercel.app',
+    DISCORD_GUILD_ID: '12345678901234567',
+    DISCORD_TOKEN: 'private-bot-token',
+    WEB_TRUST_PROXY: 'true',
+  };
+  // Simulate the persistent IP ban created by a rejected dashboard login.
+  store.addAccessBan({
+    ipHash: createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex'),
+  });
+
+  const fetchImpl = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/oauth2/token')) {
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get('client_secret'), env.DISCORD_OAUTH_CLIENT_SECRET);
+      assert.equal(form.get('redirect_uri'), env.WEB_DISCORD_REDIRECT_URI);
+      assert.equal(form.get('code_verifier')?.length > 20, true);
+      return new Response(JSON.stringify({
+        access_token: 'minecraft-link-access-token',
+        refresh_token: 'minecraft-link-refresh-token',
+        expires_in: 3600,
+      }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me')) {
+      return new Response(JSON.stringify({
+        id: '45678901234567890',
+        username: 'minecraft-member',
+        global_name: 'Minecraft Member',
+      }), { status: 200 });
+    }
+    if (target.includes('/guilds/' + env.DISCORD_GUILD_ID + '/members/')) {
+      return new Response(JSON.stringify({
+        pending: false,
+        roles: [],
+        user: { id: '45678901234567890' },
+      }), { status: 200 });
+    }
+    if (target.endsWith('/users/@me/connections')) {
+      return new Response(JSON.stringify([{
+        id: 'verified-xbox-link',
+        name: 'Whitelist Test Player',
+        type: 'xbox',
+        verified: true,
+        revoked: false,
+      }]), { status: 200 });
+    }
+    throw new Error('Unexpected mocked Discord request: ' + target);
+  };
+
+  const server = createWebServer({ env, store, fetchImpl, logger: { warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const forwardedHeaders = { 'X-Forwarded-For': clientIp };
+  const start = await fetch(baseUrl + '/minecraft/connect', {
+    headers: forwardedHeaders,
+    redirect: 'manual',
+  });
+  assert.equal(start.status, 302);
+  const authorization = new URL(start.headers.get('location'));
+  assert.equal(authorization.searchParams.get('scope'), 'identify connections');
+  const minecraftState = authorization.searchParams.get('state');
+  assert.ok(minecraftState);
+  const cookies = cookieHeader(start);
+  assert.match(cookies, /__Host-hso_minecraft_oauth_state=/);
+
+  const callback = await fetch(
+    baseUrl + '/?code=minecraft-link-code&state=' + encodeURIComponent(minecraftState),
+    {
+      headers: { ...forwardedHeaders, Cookie: cookies },
+      redirect: 'manual',
+    },
+  );
+  assert.equal(callback.status, 200);
+  assert.match(await callback.text(), /Whitelist Test Player/);
+  assert.equal(store.getUser('45678901234567890')?.minecraftXboxConnection?.verified, true);
+  assert.equal(store.getUser('45678901234567890')?.minecraftXboxConnection?.name, 'Whitelist Test Player');
+  assert.equal(store.getAccessBanCounts().ips, 1);
+});
+
 test('denies unapproved Discord accounts and persistently bans their IP and browser profile', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-deny-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
