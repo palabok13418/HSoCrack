@@ -80,7 +80,7 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /<title>HSoCrack<\/title>/);
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
-  assert.match(markup, /Log In with Discord/);
+  assert.match(markup, /Login with Discord/);
   assert.ok(markup.includes('<link rel="icon" href="/favicon.svg?v=hso-app-icon">'));
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
@@ -339,11 +339,13 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
 
   const home = await fetch(baseUrl + '/');
   const pageMarkup = await home.text();
-  assert.match(pageMarkup, /id="hso-open-login" class="button hso-open-login"/);
+  assert.match(pageMarkup, /id="hso-open-login" class="hso-open-login-link"/);
   assert.match(pageMarkup, /id="hso-login-overlay" class="hso-login-overlay" hidden/);
   assert.match(pageMarkup, /role="dialog" aria-modal="true" aria-labelledby="hso-login-title"/);
   assert.match(pageMarkup, /class="button discord-button"/);
-  assert.match(pageMarkup, /Log In with Discord/);
+  assert.match(pageMarkup, /Login with Discord/);
+  assert.match(pageMarkup, /class="button discord-button" href="\/auth\/discord">[\s\S]*?<\/a><button id="hso-open-login" class="hso-open-login-link" type="button">Log in<\/button><div id="hso-login-overlay"/);
+  assert.doesNotMatch(pageMarkup.slice(pageMarkup.indexOf('id="hso-login-overlay"')), /class="button discord-button"/);
   assert.ok(pageMarkup.includes('<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.match(pageMarkup, /#5865f2/);
 
