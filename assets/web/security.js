@@ -55,6 +55,10 @@
     if (node) node.textContent = String(message || '');
   }
 
+  function redirectToXboxConnections() {
+    window.location.assign('https://discord.com/settings/connections');
+  }
+
   function setLoginMessage(message, state = '') {
     setText(loginStatus, message);
     if (loginStatus) loginStatus.dataset.state = state;
@@ -133,7 +137,11 @@
         }
         completeLogin(data);
       } catch (error) {
-        if (error.code === 'ACCESS_BLOCKED') {
+        if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') {
+          redirectToXboxConnections();
+        } else if (error.code === 'MINECRAFT_XBOX_CHECK_UNAVAILABLE') {
+          setLoginMessage('Xbox account verification is temporarily unavailable. Please try again.', 'warning');
+        } else if (error.code === 'ACCESS_BLOCKED') {
           showAccessBlocked();
         } else {
           setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
@@ -162,7 +170,10 @@
       pendingTotpChallenge = '';
       completeLogin(data);
     } catch (error) {
-      if (error.code === 'ACCESS_BLOCKED') showAccessBlocked();
+      if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') redirectToXboxConnections();
+      else if (error.code === 'MINECRAFT_XBOX_CHECK_UNAVAILABLE') {
+        setLoginMessage('Xbox account verification is temporarily unavailable. Please try again.', 'warning');
+      } else if (error.code === 'ACCESS_BLOCKED') showAccessBlocked();
       else {
         setLoginMessage('That authenticator or recovery code was not accepted. Try signing in again.', 'warning');
         if (loginTotpCode) loginTotpCode.value = '';
@@ -220,7 +231,11 @@
       }, true);
       completeLogin(result);
     } catch (error) {
-      if (error.code === 'ACCESS_BLOCKED') {
+      if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') {
+        redirectToXboxConnections();
+      } else if (error.code === 'MINECRAFT_XBOX_CHECK_UNAVAILABLE') {
+        setLoginMessage('Xbox account verification is temporarily unavailable. Please try again.', 'warning');
+      } else if (error.code === 'ACCESS_BLOCKED') {
         showAccessBlocked();
       } else {
         setLoginMessage(error.code === 'SECURITY_FEATURES_NOT_READY'
