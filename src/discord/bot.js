@@ -14,6 +14,7 @@ import { PlaylistResolver } from '../services/playlist-resolver.js';
 import { RolesPanelService } from './roles-panel.js';
 import { LinksChannelService } from './links-channel.js';
 import { PartyAnnouncementChannelLock } from './party-channel-lock.js';
+import { MinecraftServerStatusService } from './minecraft-server-status.js';
 
 export async function startBot(config) {
   const store = new StateStore(config.stateFile);
@@ -21,6 +22,8 @@ export async function startBot(config) {
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
   ] });
 
   const addon = new AddonChain([config.addonManifestUrl, ...(config.addonFallbackManifestUrls || [])], {
@@ -45,6 +48,7 @@ export async function startBot(config) {
   const rolesPanel = new RolesPanelService({ client, config });
   const linksChannel = new LinksChannelService({ client, config });
   const partyChannelLock = new PartyAnnouncementChannelLock({ client, config });
+  const minecraftServerStatus = new MinecraftServerStatusService({ client, config });
   audio.onPlaybackUpdate = async () => {
     await Promise.allSettled([channelStatus.sync(), idleCleanup.refresh()]);
   };
@@ -113,6 +117,12 @@ export async function startBot(config) {
     }
 
     try {
+      await minecraftServerStatus.start();
+    } catch (error) {
+      console.warn('[mc-status] Could not start Minecraft server status monitoring: ' + error.message);
+    }
+
+    try {
       await rolesPanel.publish();
     } catch (error) {
       console.warn('[roles] Could not publish the self-service roles panel: ' + error.message);
@@ -164,6 +174,16 @@ export async function startBot(config) {
   audio.onConnection = (connection) => {
     if (speech.enabled) speech.bind(connection);
   };
+
+  client.on('messageCreate', async (message) => {
+    if (message.author?.bot || message.guild?.id !== config.guildId()) return;
+    if (message.author?.username !== 'palabok13418') return;
+    if (String(message.content || '').trim().toLowerCase() !== '!turn off mc ping') return;
+    minecraftServerStatus.snoozeForTenMinutes();
+    await message.reply('Minecraft server status announcements are paused for 10 minutes. Monitoring will continue, and the latest status will be announced after the pause if it changed.').catch((error) => {
+      console.warn('[mc-status] Could not confirm the 10-minute pause: ' + error.message);
+    });
+  });
 
   client.on('interactionCreate', async (interaction) => {
     try {
@@ -235,5 +255,5 @@ export async function startBot(config) {
   });
 
   await client.login(config.token());
-  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel, partyChannelLock };
+  return { client, store, addon, party, audio, autoMix, speech, channelStatus, idleCleanup, lyrics, linksChannel, partyChannelLock, minecraftServerStatus };
 }
