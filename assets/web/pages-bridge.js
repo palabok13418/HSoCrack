@@ -148,12 +148,27 @@
         });
         if (!response.ok) return null;
         const payload = await response.json();
-        return payload?.buildSha === requiredBuildSha ? origin : null;
+        return {
+          origin,
+          buildMatches: payload?.buildSha === requiredBuildSha,
+        };
       } catch {
         return null;
       }
     }));
-    verifiedOrigins = checks.filter(Boolean);
+    const availableOrigins = checks.filter(Boolean);
+    const currentBuildOrigins = availableOrigins
+      .filter((entry) => entry.buildMatches)
+      .map((entry) => entry.origin);
+
+    // Prefer exact build matches, but do not strand sign-in on a healthy
+    // previous deployment while Vercel/Cloudflare is waiting to publish.
+    // The shared API is backward compatible; missing newer routes can still
+    // fail over to the other healthy origin.
+    verifiedOrigins = currentBuildOrigins.length
+      ? currentBuildOrigins
+      : availableOrigins.map((entry) => entry.origin);
+    window.HSO_API_VERSION_MATCHED = currentBuildOrigins.length > 0;
     if (!verifiedOrigins.length) return false;
     markActive(verifiedOrigins.includes(primaryOrigin) ? primaryOrigin : verifiedOrigins[0]);
     return true;
