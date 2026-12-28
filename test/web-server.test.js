@@ -62,6 +62,7 @@ test('serves the web health endpoint and member space page', async (context) => 
       DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-secret',
       DISCORD_GUILD_ID: '12345678901234567',
       DISCORD_TOKEN: 'test-bot-token',
+      HSO_BACKEND_BUILD_SHA: 'a'.repeat(40),
     },
   });
   const baseUrl = await listen(server);
@@ -72,7 +73,11 @@ test('serves the web health endpoint and member space page', async (context) => 
 
   const health = await fetch(baseUrl + '/healthz');
   assert.equal(health.status, 200);
-  assert.deepEqual(await health.json(), { ok: true, service: 'hsocrack-web' });
+  assert.deepEqual(await health.json(), {
+    ok: true,
+    service: 'hsocrack-web',
+    buildSha: 'a'.repeat(40),
+  });
 
   const page = await fetch(baseUrl + '/');
   assert.equal(page.status, 200);
