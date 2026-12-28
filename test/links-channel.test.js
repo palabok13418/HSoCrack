@@ -47,12 +47,13 @@ function makeHarness({ existingChannel = null, recentMessages = [] } = {}) {
   return { service, sent, created, channel };
 }
 
-test('builds the two requested link messages', () => {
+test('builds the two requested link messages with the current Bedrock port', () => {
   const messages = buildLinksMessages();
   assert.equal(messages.length, 2);
   assert.ok(messages[0].includes(HSOCRACK_GITHUB_PAGES_URL));
   assert.ok(messages[1].includes(MINECRAFT_SERVER_ADDRESS));
-  assert.ok(messages[1].includes(String(MINECRAFT_BEDROCK_PORT)));
+  assert.equal(MINECRAFT_BEDROCK_PORT, 27327);
+  assert.ok(messages[1].includes('27327'));
 });
 
 test('creates the Links text channel and posts two separate messages', async () => {
@@ -66,10 +67,10 @@ test('creates the Links text channel and posts two separate messages', async () 
   assert.equal(sent.length, 2);
   assert.ok(sent[0].includes(HSOCRACK_GITHUB_PAGES_URL));
   assert.ok(sent[1].includes(MINECRAFT_SERVER_ADDRESS));
-  assert.ok(sent[1].includes(String(MINECRAFT_BEDROCK_PORT)));
+  assert.ok(sent[1].includes('27327'));
 });
 
-test('reuses an existing Links channel and does not duplicate its link messages', async () => {
+test('reuses an existing Links channel and does not duplicate current link messages', async () => {
   const existingChannel = {
     name: 'Links',
     type: ChannelType.GuildText,
@@ -103,4 +104,36 @@ test('restores only a missing link message in an existing Links channel', async 
   assert.equal(created.length, 0);
   assert.equal(sent.length, 1);
   assert.ok(sent[0].includes(MINECRAFT_SERVER_ADDRESS));
+  assert.ok(sent[0].includes('27327'));
+});
+
+test('edits the existing Minecraft announcement when the Bedrock port changes', async () => {
+  const edits = [];
+  const oldMinecraftMessage = {
+    author: { id: 'bot-123' },
+    content: buildLinksMessages()[1].replace('27327', '19132'),
+    async edit(content) {
+      edits.push(content);
+      this.content = content;
+      return this;
+    },
+  };
+  const existingChannel = {
+    name: 'Links',
+    type: ChannelType.GuildText,
+    messages: {
+      fetch: async () => [
+        { author: { id: 'bot-123' }, content: buildLinksMessages()[0] },
+        oldMinecraftMessage,
+      ],
+    },
+  };
+  const { service, sent, created } = makeHarness({ existingChannel });
+  await service.publish();
+
+  assert.equal(created.length, 0);
+  assert.equal(sent.length, 0);
+  assert.equal(edits.length, 1);
+  assert.ok(edits[0].includes('27327'));
+  assert.ok(!edits[0].includes('19132'));
 });
