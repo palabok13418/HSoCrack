@@ -463,6 +463,21 @@ export class SupabaseWebStore {
     };
   }
 
+  async removeAccessBans({ ipHash = '', deviceHash = '' } = {}) {
+    const hashes = [ipHash, deviceHash].filter(Boolean);
+    if (!hashes.length) return { ips: 0, devices: 0 };
+    const filters = hashes.map((value) => 'value_hash.eq.' + value);
+    const filter = '?or=(' + filters.join(',') + ')';
+    const rows = await this.request('/hsocrack_web_access_bans' + filter + '&select=ban_type,value_hash');
+    if (rows?.length) {
+      await this.request('/hsocrack_web_access_bans' + filter, { method: 'DELETE' });
+    }
+    return {
+      ips: rows.filter((row) => row.ban_type === 'ip').length,
+      devices: rows.filter((row) => row.ban_type === 'device').length,
+    };
+  }
+
   async removeExpiredSessions(now = Date.now()) {
     await this.request('/hsocrack_web_sessions?or=(expires_at_ms.lte.' + now +
       ',last_seen_at_ms.lt.' + (now - SESSION_IDLE_TTL_MS) + ')', { method: 'DELETE' });
