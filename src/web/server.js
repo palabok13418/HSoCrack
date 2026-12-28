@@ -1854,6 +1854,8 @@ export function createWebServer({
           needsAuthorization: false,
         };
         if (!tokens.accessToken) throw new Error('Discord token refresh returned no access token.');
+        await store.saveUser({ ...user, minecraftOAuthTokens: tokens });
+        user = { ...user, minecraftOAuthTokens: tokens };
       } catch (error) {
         if ([400, 401].includes(Number(error?.status))) {
           await store.saveUser({ ...user, minecraftXboxConnection: null,
