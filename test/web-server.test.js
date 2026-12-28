@@ -757,19 +757,29 @@ test('website sign-in verifies membership before Xbox and completes whitelist-on
   assert.match(await landing.text(), /href="\/auth\/discord"/);
 });
 
-test('owner-only recovery OAuth removes only the current browser and network bans', async (context) => {
+test('owner-only recovery OAuth removes the verified owner bans across browsers and networks only', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-web-owner-unban-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
   const clientIp = '203.0.113.91';
   const deviceToken = 'a'.repeat(43);
+  const ownerDiscordId = '34567890123456789';
+  const otherDiscordId = '23456789012345678';
   const ipHash = createHash('sha256').update('hsocrack:ip-ban:v1:' + clientIp).digest('hex');
+  const oldOwnerIpHash = createHash('sha256').update('hsocrack:ip-ban:v1:203.0.113.92').digest('hex');
+  const unrelatedIpHash = createHash('sha256').update('hsocrack:ip-ban:v1:203.0.113.93').digest('hex');
   const deviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + deviceToken).digest('hex');
-  store.addAccessBan({
-    ipHash,
-    deviceHash,
-    discordId: '23456789012345678',
-    reason: 'not_on_original_list_or_access_role',
-  });
+  const oldOwnerDeviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + 'b'.repeat(43)).digest('hex');
+  const unrelatedDeviceHash = createHash('sha256').update('hsocrack:device-ban:v1:' + 'c'.repeat(43)).digest('hex');
+
+  // The current network/browser bans may have a different last-denied Discord ID.
+  store.addAccessBan({ ipHash, deviceHash, discordId: otherDiscordId, reason: 'shared_network' });
+  // Other IPs and browser profiles previously used by the verified owner must be cleared too.
+  store.addAccessBan({ ipHash: oldOwnerIpHash, discordId: ownerDiscordId, reason: 'owner_network' });
+  store.addAccessBan({ deviceHash: oldOwnerDeviceHash, discordId: ownerDiscordId, reason: 'owner_device' });
+  // A separate member's bans must remain in place.
+  store.addAccessBan({ ipHash: unrelatedIpHash, discordId: '45678901234567890', reason: 'other_member' });
+  store.addAccessBan({ deviceHash: unrelatedDeviceHash, discordId: '45678901234567890', reason: 'other_member' });
+
   const env = {
     DISCORD_CLIENT_ID: '1582977609359294616',
     DISCORD_OAUTH_CLIENT_SECRET: 'oauth-client-secret',
@@ -791,7 +801,7 @@ test('owner-only recovery OAuth removes only the current browser and network ban
     }
     if (target.endsWith('/users/@me')) {
       return new Response(JSON.stringify({
-        id: '34567890123456789',
+        id: ownerDiscordId,
         username: 'owner-member',
         bot: false,
       }), { status: 200 });
@@ -809,6 +819,7 @@ test('owner-only recovery OAuth removes only the current browser and network ban
     'X-Forwarded-For': clientIp,
     Cookie: '__Host-hso_device=' + deviceToken,
   };
+  assert.deepEqual(store.getAccessBanCounts(), { ips: 3, devices: 3 });
   assert.equal(store.isAccessBanned({ ipHash, deviceHash }), true);
   const start = await fetch(baseUrl + '/auth/owner-unban', {
     headers: forwardedHeaders,
@@ -833,11 +844,15 @@ test('owner-only recovery OAuth removes only the current browser and network ban
     },
   );
   assert.equal(callback.status, 200);
-  assert.match(await callback.text(), /HSoCrack access restored/);
+  const recoveryPage = await callback.text();
+  assert.match(recoveryPage, /network\/IP ban\(s\)/);
+  assert.match(recoveryPage, /browser\/device ban\(s\) for the verified owner across their devices/);
   assert.equal(exchangedVerifier, verifier);
-  assert.deepEqual(store.getAccessBanCounts(), { ips: 0, devices: 0 });
+  assert.deepEqual(store.getAccessBanCounts(), { ips: 1, devices: 1 });
   assert.equal(store.isAccessBanned({ ipHash, deviceHash }), false);
-  assert.equal(store.getUser('34567890123456789'), null);
+  assert.equal(store.isAccessBanned({ ipHash: oldOwnerIpHash, deviceHash: oldOwnerDeviceHash }), false);
+  assert.equal(store.isAccessBanned({ ipHash: unrelatedIpHash, deviceHash: unrelatedDeviceHash }), true);
+  assert.equal(store.getUser(ownerDiscordId), null);
 });
 
 test('whitelists a verified current server member without granting dashboard access or creating an access ban', async (context) => {
