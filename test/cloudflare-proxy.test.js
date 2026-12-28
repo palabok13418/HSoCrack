@@ -74,6 +74,8 @@ test('Wrangler tracks the Worker runtime variables without storing secrets in pl
     'utf8',
   ));
   assert.equal(config.vars.WEB_DISCORD_REDIRECT_URI, publicRedirectUri);
+  assert.equal(config.vars.WEB_FRONTEND_URL, 'https://palabok13418.github.io/HSoCrack/');
+  assert.equal(config.vars.WEB_FRONTEND_ORIGINS, 'https://palabok13418.github.io');
   assert.equal(Object.hasOwn(config.vars, 'SUPABASE_URL'), false);
   assert.equal(config.durable_objects.bindings[0].name, 'WEB_STORE');
   assert.equal(config.durable_objects.bindings[0].class_name, 'HSoCrackWebStore');
