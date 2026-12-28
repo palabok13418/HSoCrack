@@ -86,6 +86,8 @@ test('serves the web health endpoint and member space page', async (context) => 
   assert.match(markup, /class="button discord-button"/);
   assert.match(markup, /href="\/auth\/discord"/);
   assert.match(markup, /Login with Discord/);
+  const removedMinecraftRoute = await fetch(baseUrl + '/minecraft/connect');
+  assert.equal(removedMinecraftRoute.status, 404);
   assert.ok(markup.includes('<link rel="icon" href="/favicon.svg?v=hso-app-icon">'));
   assert.match(markup, /background-image:url\("\/assets\/web\/d8680b1c1576ecc8\.svg"\)/);
   assert.match(markup, /place-items:center/);
