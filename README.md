@@ -24,10 +24,36 @@ The bot uses slash commands only. The old `!b` message-command system has been r
 | `/end party` | End the bot-hosted BitChord party. |
 | `/status` | Probe all three addon slots (manifest, search, stream resolution), and show bot version, voice-call users, playback, party, and auto-reset status. |
 | `/save` | Any member of the configured server can protect the current playback state from automatic cleanup until the next midnight in the configured time zone. |
+| `/minecraft connect` | Privately link your verified Discord-connected Xbox account for Minecraft Bedrock whitelist access. |
 
 `/play` song-search results are private to the person who ran the search, and only that person can use the resulting selection menu. Menus expire after two minutes. Playlist imports read public playlist metadata and resolve each track through the configured addon sources, so the playlist provider does not need to supply the audio stream. Imports respect the remaining queue capacity; entries that cannot be matched are skipped. Spotify's public embed lookup returns at most 100 tracks per playlist.
 
-## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Self-service roles
+## Bot command guide\n\nHSoCrack keeps a pinned, automatically refreshed command guide in channel `1584767775778545734` by default. Set `BOT_MANUAL_CHANNEL_ID` to use another text channel. The guide is written for server members and contains the slash commands and voice-control examples without internal provider details. Give the bot **View Channel**, **Send Messages**, **Embed Links**, and **Read Message History** in that channel; **Manage Messages** lets it pin the guide.\n\n## Minecraft Bedrock whitelist
+
+HSoCrack checks that a player is a current member of the configured Discord server and has a **verified Xbox connection** authorized through Discord. Each member runs `/minecraft connect` once to grant the Discord `connections` OAuth permission. Discord does not let the bot read every member's Xbox connection using only the bot token, so this one-time member authorization is required. Afterward, HSoCrack refreshes the connection data automatically.
+
+The bot resolves the verified gamertag to an XUID through the [Geyser Global API](https://geysermc.org/wiki/api/api.geysermc.org/global-api-web-api-xbox-controller-get-xuid-v-2/), converts that XUID to the Floodgate UUID, and uses Floodgate's `fwhitelist` command over private RCON. It does not treat a Discord connection ID as a Minecraft XUID. Floodgate's UUID-based whitelist command is documented in the [Floodgate feature guide](https://github.com/GeyserMC/GeyserWebsite/blob/master/wiki/floodgate/features.md).
+
+Members without a verified Xbox link receive a private DM each Monday at **9:00 AM Pacific**. The reminder contains the agreed sentence and only two buttons: **Remind me in 2 weeks** and **I don't own Minecraft**. Their preferences persist through bot restarts. Linking Xbox stops the reminders automatically.
+
+For the feature to run, enable **Server Members Intent** in the Discord Developer Portal under **Bot → Privileged Gateway Intents**. Set the same private `MINECRAFT_SYNC_TOKEN` in Vercel and Kravn. Vercel also needs the existing Discord OAuth client secret, bot token, and guild ID. On Kravn, configure:
+
+```dotenv
+MINECRAFT_LINKS_URL=https://hsocrack.vercel.app/minecraft/links
+MINECRAFT_SYNC_TOKEN=<same-long-random-secret-as-Vercel>
+MINECRAFT_RCON_HOST=<RCON-host-from-JumpHosting>
+MINECRAFT_RCON_PORT=<RCON-port-from-JumpHosting>
+MINECRAFT_RCON_PASSWORD=<private-RCON-password>
+MINECRAFT_REMINDER_TIMEZONE=America/Los_Angeles
+MINECRAFT_REMINDER_HOUR=9
+MC_SERVER_STATUS_ENABLED=false
+```
+
+Enable RCON in the JumpHosting Minecraft server settings and use the exact host and port provided by the panel. Keep the RCON password private; do not put it in GitHub or chat. The bot enables the vanilla whitelist and then manages the Floodgate entries associated with verified, current Discord members. It does not purge unrelated pre-existing Java whitelist entries or unlinked manual Floodgate entries. Entries that HSoCrack has adopted are removed when their Discord membership or verified Xbox connection is lost.
+
+The Geyser XUID lookup can return HTTP 503 when the Xbox profile is not cached and the upstream Xbox lookup is unavailable. In that case HSoCrack fails closed for that entry and retries on the next sync; it will not guess a UUID. Existing Floodgate entries that are not yet managed by HSoCrack are left untouched.
+
+## Self-service roles
 
 HSoCrack posts a pronoun and text-color picker in Discord channel `1585217452701130833` by default. Members can combine any of `he`, `him`, `she`, `her`, `they`, `them`, and `Elation` into one custom pronoun role (for example, `he/him/they/them`). Choices must be entered with slashes only, in any order; HSoCrack normalizes them and creates the combined role when it is first selected. `Nothing` is available as a standalone choice. Members can change their pronoun combination at any time and can also choose a name color from red through violet. Set `BOT_ROLES_CHANNEL_ID` to use another channel. The bot needs **Manage Roles**, and its highest role must be above the self-service roles it creates.
 
