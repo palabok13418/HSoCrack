@@ -13,13 +13,18 @@ const QR_GENERATOR = '33333333333333333';
 const OUTSIDER = '44444444444444444';
 const ORIGIN = 'https://palabok13418.github.io';
 
-async function withServer(run) {
+async function withServer(run, {
+  env: envOverrides = {},
+  fetchImpl = fetch,
+  missingProfileIds = [],
+} = {}) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'hso-money-jar-'));
   const store = new WebStore(path.join(directory, 'web.json'));
   const env = {
     WEB_ALLOWED_DISCORD_USER_IDS: [CONTRIBUTOR_A, CONTRIBUTOR_B].join(','),
     MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME: 'jarhelper',
     WEB_FRONTEND_ORIGINS: ORIGIN,
+    ...envOverrides,
   };
   const users = [
     { discordId: CONTRIBUTOR_A, username: 'membera', globalName: 'Member A' },
@@ -29,12 +34,12 @@ async function withServer(run) {
   ];
   const sessions = new Map();
   for (const user of users) {
-    store.saveUser(user);
+    if (!missingProfileIds.includes(user.discordId)) store.saveUser(user);
     const token = randomBytes(32).toString('base64url');
     store.createSession(token, user.discordId);
     sessions.set(user.discordId, token);
   }
-  const server = createWebServer({ env, store, logger: { info() {}, warn() {}, error() {} } });
+  const server = createWebServer({ env, store, fetchImpl, logger: { info() {}, warn() {}, error() {} } });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   try {
@@ -70,6 +75,51 @@ test('Money Jar QR generator can create a short-lived request but cannot approve
     const forbidden = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar/approve', 'POST', { token: created.body.manualCode });
     assert.equal(forbidden.status, 403);
     assert.equal((await store.getMoneyJarSummary()).balanceCents, 0);
+  });
+});
+
+test('Money Jar uses Bot-authenticated Discord member avatars when a website profile is missing', async () => {
+  const guildId = '55555555555555555';
+  const avatarHashes = new Map([
+    [CONTRIBUTOR_A, 'abcdef0123456789abcdef01'],
+    [CONTRIBUTOR_B, 'fedcba9876543210fedcba98'],
+  ]);
+  const fetched = [];
+  const fetchImpl = async (url, options = {}) => {
+    const path = String(url);
+    fetched.push({ url: path, authorization: options.headers?.Authorization || '' });
+    const id = path.match(/\\/members\\/(\\d+)$/)?.[1];
+    const hash = avatarHashes.get(id);
+    if (!hash) return new Response('{}', { status: 404 });
+    const user = id === CONTRIBUTOR_A
+      ? { id, username: 'membera', global_name: 'Riley', avatar: null }
+      : { id, username: 'memberb', global_name: 'Santino', avatar: null };
+    return new Response(JSON.stringify({
+      user,
+      nick: id === CONTRIBUTOR_A ? 'Riley' : 'Santino',
+      avatar: hash,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  await withServer(async ({ sessions, base }) => {
+    const response = await call(base, sessions.get(QR_GENERATOR), '/api/money-jar');
+    assert.equal(response.status, 200);
+    const members = response.body.summary.members;
+    assert.deepEqual(members.map((member) => member.firstName), ['Riley', 'Santino']);
+    assert.match(members[0].avatarUrl,
+      new RegExp('/guilds/' + guildId + '/users/' + CONTRIBUTOR_A + '/avatars/' + avatarHashes.get(CONTRIBUTOR_A) + '.png'));
+    assert.match(members[1].avatarUrl,
+      new RegExp('/guilds/' + guildId + '/users/' + CONTRIBUTOR_B + '/avatars/' + avatarHashes.get(CONTRIBUTOR_B) + '.png'));
+    assert.equal(fetched.length, 2);
+    assert.ok(fetched.every((entry) => entry.authorization === 'Bot test-money-jar-token'));
+    assert.ok(!JSON.stringify(response.body).includes('test-money-jar-token'));
+  }, {
+    env: {
+      DISCORD_GUILD_ID: guildId,
+      DISCORD_TOKEN: 'test-money-jar-token',
+    },
+    fetchImpl,
+    missingProfileIds: [CONTRIBUTOR_A],
   });
 });
 
