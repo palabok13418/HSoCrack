@@ -14,7 +14,7 @@ export const MINECRAFT_REMINDER_SNOOZE_MS = 14 * 24 * 60 * 60_000;
 
 export function normalizeMinecraftGamertag(value) {
   const gamertag = String(value || '').normalize('NFC').trim();
-  if (!gamertag || gamertag.length > 32 || /[\u0000-\u001f\u007f-\u009f]/u.test(gamertag)) return '';
+  if (!gamertag || gamertag.length > 16 || /[\u0000-\u001f\u007f-\u009f]/u.test(gamertag)) return '';
   if (!/[\p{L}\p{N}]/u.test(gamertag)) return '';
   return gamertag;
 }
@@ -23,6 +23,16 @@ export function quoteMinecraftCommandArgument(value) {
   const gamertag = normalizeMinecraftGamertag(value);
   if (!gamertag) throw new Error('The linked Xbox gamertag is not valid for Floodgate.');
   return JSON.stringify(gamertag);
+}
+
+export function floodgateUuidFromXuid(value) {
+  const decimal = String(value ?? '').trim();
+  if (!/^\\d{1,20}$/.test(decimal)) return '';
+  let xuid;
+  try { xuid = BigInt(decimal); } catch { return ''; }
+  if (xuid <= 0n || xuid > 0xffffffffffffffffn) return '';
+  const hex = xuid.toString(16).padStart(16, '0');
+  return '00000000-0000-0000-' + hex.slice(0, 4) + '-' + hex.slice(4);
 }
 
 export function localReminderParts(now = Date.now(), timeZone = 'America/Los_Angeles') {
@@ -163,6 +173,24 @@ export class MinecraftWhitelistService {
     return collectionValues(members);
   }
 
+  async resolveFloodgateIdentity(gamertag) {
+    const normalized = normalizeMinecraftGamertag(gamertag);
+    if (!normalized) return null;
+    const url = 'https://api.geysermc.org/v2/xbox/xuid/' + encodeURIComponent(normalized);
+    const response = await this.fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (response.status === 400 || response.status === 404 || response.status === 503) return null;
+    if (!response.ok) throw new Error('Geyser Global API returned HTTP ' + response.status + '.');
+    const raw = await response.text();
+    const match = raw.match(/"xuid"\\s*:\\s*"?([0-9]{1,20})"?/);
+    const xuid = match?.[1] || '';
+    const uuid = floodgateUuidFromXuid(xuid);
+    return uuid ? { xuid, uuid } : null;
+  }
+
+
   async sync() {
     if (this.syncInProgress) return;
     this.syncInProgress = true;
@@ -170,7 +198,7 @@ export class MinecraftWhitelistService {
       const links = await this.fetchLinks();
       const guild = await this.client.guilds.fetch(this.config.guildId());
       const members = await this.fetchCurrentMembers(guild);
-      const memberIds = new Set(members.filter((member) => !member.user?.bot).map((member) => String(member.id)));
+      const memberIds = new Set(members.filter((member) => !member.user?.bot && member.pending !== true).map((member) => String(member.id)));
       const verified = new Map();
 
       for (const link of links) {
@@ -213,8 +241,9 @@ export class MinecraftWhitelistService {
 
       for (const [key, record] of Object.entries(managedPlayers)) {
         if (verified.has(key)) continue;
-        if (record?.managed === true && record.gamertag) {
-          const response = await this.rcon.command('fwhitelist remove ' + quoteMinecraftCommandArgument(record.gamertag));
+        if (record?.managed === true && (record.floodgateUuid || record.gamertag)) {
+          const identity = record.floodgateUuid || quoteMinecraftCommandArgument(record.gamertag);
+          const response = await this.rcon.command('fwhitelist remove ' + identity);
           if (isCommandFailure(response)) {
             console.warn('[mc-whitelist] Could not remove a managed Floodgate whitelist entry: ' + response);
             continue;
@@ -224,30 +253,30 @@ export class MinecraftWhitelistService {
       }
 
       for (const [key, player] of verified) {
+        const identity = await this.resolveFloodgateIdentity(player.gamertag);
+        if (!identity) continue;
         const previous = managedPlayers[key];
-        if (previous) {
-          managedPlayers[key] = { ...previous, gamertag: player.gamertag, discordIds: player.discordIds };
-          continue;
-        }
-        const response = await this.rcon.command('fwhitelist add ' + quoteMinecraftCommandArgument(player.gamertag));
-        if (isAlreadyWhitelisted(response)) {
+        if (previous?.floodgateUuid === identity.uuid) {
           managedPlayers[key] = {
+            ...previous,
+            xuid: identity.xuid,
             gamertag: player.gamertag,
             discordIds: player.discordIds,
-            managed: false,
-            addedAtMs: null,
           };
           continue;
         }
-        if (isCommandFailure(response)) {
-          console.warn('[mc-whitelist] Floodgate could not add a verified Xbox gamertag: ' + response);
+        const response = await this.rcon.command('fwhitelist add ' + identity.uuid);
+        if (isCommandFailure(response) && !isAlreadyWhitelisted(response)) {
+          console.warn('[mc-whitelist] Floodgate could not add the resolved Bedrock UUID: ' + response);
           continue;
         }
         managedPlayers[key] = {
           gamertag: player.gamertag,
+          xuid: identity.xuid,
+          floodgateUuid: identity.uuid,
           discordIds: player.discordIds,
           managed: true,
-          addedAtMs: this.now(),
+          addedAtMs: previous?.addedAtMs || this.now(),
         };
       }
 
@@ -273,6 +302,7 @@ export class MinecraftWhitelistService {
     const guild = await this.client.guilds.fetch(this.config.guildId());
     const members = await this.fetchCurrentMembers(guild);
     for (const member of members) {
+      if (member.pending === true) continue;
       const user = member.user;
       const discordId = String(member.id || user?.id || '');
       if (!discordId || user?.bot || this.linksSnapshot.has(discordId)) continue;
