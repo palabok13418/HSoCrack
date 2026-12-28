@@ -4463,6 +4463,10 @@ export function createWebServer({
           isOwner,
           moneyJarQrGenerator: Boolean(!originalApproved &&
             (qrGeneratorApproved || existing?.moneyJarQrGenerator)),
+          // Keep the separate Minecraft OAuth grant and verified Xbox connection
+          // when an ordinary dashboard sign-in refreshes the member profile.
+          minecraftXboxConnection: existing?.minecraftXboxConnection || null,
+          minecraftOAuthTokens: existing?.minecraftOAuthTokens || null,
           jupiterCredentials: qrGeneratorApproved ? null : existing?.jupiterCredentials,
           jupiterConnectedAt: qrGeneratorApproved ? null : existing?.jupiterConnectedAt,
           grades: qrGeneratorApproved ? [] : existing?.grades,
