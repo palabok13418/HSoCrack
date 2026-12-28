@@ -1098,8 +1098,12 @@ test('prefers immutable Discord IDs over usernames for first-time enrollment', a
   const authorization = new URL(start.headers.get('location'));
   const callback = await fetch(baseUrl + '/?code=mock-code&state=' + encodeURIComponent(authorization.searchParams.get('state')),
     { headers: { Cookie: cookieHeader(start) }, redirect: 'manual' });
-  assert.equal(callback.status, 403);
-  assert.equal(store.getUser('34567890123456789'), null);
+  assert.equal(callback.status, 200);
+  assert.match(await callback.text(), /You have been whitelisted, you can close this site now\\./);
+  const saved = store.getUser('34567890123456789');
+  assert.equal(saved?.minecraftXboxConnection?.verified, true);
+  assert.equal(saved?.minecraftXboxConnection?.name, 'Verified Test Gamertag');
+  assert.equal(Object.keys(store.state.sessions).length, 0);
 });
 
 test('accepts a first-time Discord member by immutable user ID after a username change', async (context) => {
