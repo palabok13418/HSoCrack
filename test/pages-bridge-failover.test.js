@@ -8,15 +8,20 @@ const primary = 'https://hsocrack.vercel.app';
 const fallback = 'https://hsocrack.palabokmagtiis.workers.dev';
 
 function createBridge(fetchImpl, hash = '') {
+  const location = {
+    href: 'https://palabok13418.github.io/HSoCrack/',
+    hash,
+    pathname: '/HSoCrack/',
+    search: '',
+  };
   const window = {
     fetch: fetchImpl,
-    location: {
-      href: 'https://palabok13418.github.io/HSoCrack/',
-      hash,
-      pathname: '/HSoCrack/',
-      search: '',
+    location,
+    history: {
+      replaceState(_state, _title, nextUrl) {
+        location.hash = new URL(nextUrl, location.href).hash;
+      },
     },
-    history: { replaceState() {} },
   };
   const sandbox = {
     window,
