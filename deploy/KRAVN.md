@@ -35,7 +35,7 @@ Kravn's Startup token field can provide the bot token; make sure it maps to `DIS
 
 ## Minecraft Bedrock whitelist
 
-The bot provides `/minecraft connect`, private weekly reminders, and the Discord/Xbox identity feed. A separate server-side Fabric connector applies Floodgate UUID whitelist changes locally; this avoids public RCON and does not require an extra JumpHosting port.
+Members sign in on the HSoCrack website to complete Discord membership and verified Xbox checks. The bot keeps the private weekly reminders and Discord/Xbox identity feed; there is no `/minecraft connect` command. A separate server-side Fabric connector applies Floodgate UUID whitelist changes locally; this avoids public RCON and does not require an extra JumpHosting port.
 
 Keep these settings in Kravn:
 
