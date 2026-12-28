@@ -237,7 +237,7 @@ test('Discord OAuth uses the direct Workers.dev callback without proxy headers',
   assert.equal(response.status, 302);
   const authorization = new URL(response.headers.get('location'));
   assert.equal(authorization.searchParams.get('redirect_uri'), publicRedirectUri);
-  assert.equal(authorization.searchParams.get('scope'), 'identify email');
+  assert.equal(authorization.searchParams.get('scope'), 'identify email connections');
 
   const cookies = response.headers.getSetCookie().map((value) => value.split(';', 1)[0]).join('; ');
   const state = authorization.searchParams.get('state');
