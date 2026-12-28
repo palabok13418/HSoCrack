@@ -88,7 +88,7 @@ test('Money Jar uses Bot-authenticated Discord member avatars when a website pro
   const fetchImpl = async (url, options = {}) => {
     const path = String(url);
     fetched.push({ url: path, authorization: options.headers?.Authorization || '' });
-    const id = path.match(/\\/members\\/(\\d+)$/)?.[1];
+    const id = path.match(/\/members\/(\d+)$/)?.[1];
     const hash = avatarHashes.get(id);
     if (!hash) return new Response('{}', { status: 404 });
     const user = id === CONTRIBUTOR_A
