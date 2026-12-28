@@ -8,7 +8,7 @@
   const apiOrigins = [...new Set([primaryOrigin, ...configuredFallbacks].filter(Boolean))];
   if (!apiOrigins.length) return;
   const requiredBuildSha = '__HSO_FRONTEND_COMMIT_SHA__';
-  const enforceBuildSha = /^[a-f0-9]{40}$/i.test(requiredBuildSha);
+  const enforceBuildSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(requiredBuildSha);
   let verifiedOrigins = apiOrigins.slice();
 
   let activeOrigin = apiOrigins[0];
