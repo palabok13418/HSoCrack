@@ -56,6 +56,35 @@ test('manifest includes only current members with verified Xbox links', async ()
   });
 });
 
+test('uses the verified Discord Xbox connection ID as XUID without calling Geyser Global API', async () => {
+  const expectedXuid = '2535432196048835';
+  const manifest = await buildMinecraftAgentManifest({
+    users: [{
+      discordId: '10000000000000001',
+      minecraftOAuthTokens: { accessToken: 'token-a' },
+    }],
+    getGuildMember: async () => ({
+      ok: true,
+      member: { pending: false, user: { bot: false } },
+    }),
+    refreshXboxConnection: async () => ({
+      id: expectedXuid,
+      name: 'Player One',
+      verified: true,
+      revoked: false,
+    }),
+    fetchImpl: async () => {
+      throw new Error('A numeric Xbox connection ID must not need Geyser lookup.');
+    },
+    now: () => 1_800_000_000_000,
+  });
+
+  assert.deepEqual(manifest.players, [{
+    uuid: floodgateUuidFromXuid(expectedXuid),
+    gamertag: 'Player One',
+  }]);
+});
+
 test('a transient Discord membership failure fails the entire manifest closed', async () => {
   await assert.rejects(() => buildMinecraftAgentManifest({
     users: [{ discordId: '10000000000000001', minecraftOAuthTokens: { accessToken: 'token-a' } }],
