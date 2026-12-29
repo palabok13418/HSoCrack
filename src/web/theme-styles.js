@@ -1532,4 +1532,80 @@ body.dashboard-page .account-overlay{padding:max(10px,env(safe-area-inset-top)) 
 @media(prefers-reduced-motion:reduce){
  body.dashboard-page .account-modal-content{scroll-behavior:auto}
 }
+
+/* Frutiger Aero close control: keep the glyph clean without a pill outline. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Mobile navigation is a pair of real controls: wordmark/home and Discord profile. */
+@media(max-width:680px) {
+  body.dashboard-page .dashboard-app-icon { display:none !important; }
+  body.dashboard-page .dashboard-topbar {
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    width:100%;min-height:54px;height:auto;padding:0!important;
+    border:0!important;border-radius:0!important;background:transparent!important;
+    box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  body.dashboard-page .dashboard-brand {
+    display:flex;align-items:center;justify-content:flex-start;flex:1 1 auto;
+    min-width:0;max-width:calc(100% - 50px);min-height:42px;gap:0;
+    padding:7px 12px;border:1px solid var(--hso-theme-border);
+    border-radius:16px;background:var(--hso-theme-surface);
+    box-shadow:var(--hso-theme-shadow);color:var(--hso-theme-text);
+    text-decoration:none;overflow:hidden;
+    -webkit-backdrop-filter:var(--hso-theme-glass);backdrop-filter:var(--hso-theme-glass);
+  }
+  body.dashboard-page .dashboard-brand-logo {
+    display:block;width:auto;max-width:100%;height:auto;max-height:23px;
+    margin:0;object-fit:contain;object-position:left center;
+  }
+  body.dashboard-page .dashboard-account,
+  body.dashboard-page .dashboard-account-trigger {
+    width:40px;height:40px;flex:0 0 40px;
+  }
+  body.dashboard-page .dashboard-account-trigger { overflow:visible!important; }
+  body.dashboard-page .account-modal-nav {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    align-items:stretch;gap:6px!important;width:100%;max-width:100%;
+    padding:0!important;margin:0;overflow:visible!important;
+    overscroll-behavior:unset!important;scrollbar-width:none;
+  }
+  body.dashboard-page .account-modal-nav::-webkit-scrollbar { display:none!important; }
+  body.dashboard-page .account-modal-nav .account-tab {
+    display:flex!important;flex:1 1 0!important;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;
+    min-width:0!important;max-width:100%;min-height:54px!important;height:auto;
+    padding:6px 3px!important;white-space:normal;text-align:center;
+  }
+  body.dashboard-page .account-modal-nav .account-tab img {
+    display:block;width:15px;height:15px;flex:0 0 15px;object-fit:contain;
+  }
+  body.dashboard-page .account-modal-nav .account-tab span {
+    display:block;width:100%;min-width:0;max-width:100%;
+    font-size:10px;line-height:1.15;text-align:center;
+    white-space:normal;overflow-wrap:anywhere;hyphens:auto;
+  }
+  body.dashboard-page .account-modal-close {
+    border:0!important;box-shadow:none!important;
+  }
+}
+@media(max-width:480px) {
+  body.dashboard-page .dashboard-brand { min-height:40px;padding:6px 10px;border-radius:14px; }
+  body.dashboard-page .dashboard-brand-logo { max-height:21px; }
+  body.dashboard-page .account-modal-nav { gap:4px!important; }
+  body.dashboard-page .account-modal-nav .account-tab { min-height:52px!important;padding:5px 2px!important; }
+  body.dashboard-page .account-modal-nav .account-tab span { font-size:9.5px; }
+  body.dashboard-page .account-modal-nav .account-tab img { width:14px;height:14px;flex-basis:14px; }
+}
+@media(max-width:360px) {
+  body.dashboard-page .dashboard-account,
+  body.dashboard-page .dashboard-account-trigger { width:36px;height:36px;flex-basis:36px; }
+  body.dashboard-page .dashboard-brand { max-width:calc(100% - 44px);padding-inline:8px; }
+  body.dashboard-page .dashboard-brand-logo { max-height:19px; }
+  body.dashboard-page .account-modal-nav .account-tab span { font-size:9px;letter-spacing:-.02em; }
+}
+
 `;

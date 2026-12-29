@@ -172,6 +172,10 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /money-jar-total-value/);
   assert.match(markup, /money-jar-members/);
   assert.match(markup, /money-jar-illustration/);
+  assert.match(markup, /class="money-jar-metal-lid"/);
+  assert.match(markup, /class="money-jar-cash-note"/);
+  assert.match(markup, /class="money-jar-coin-stack"/);
+  assert.match(markup, /id="money-jar-water-gradient"/);
   assert.equal((markup.match(/data-money-jar-digit/g) || []).length, 3);
   assert.match(markup, /money-jar-currency/);
   assert.match(markup, /money-jar-contribute-button/);

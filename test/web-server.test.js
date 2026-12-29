@@ -509,7 +509,6 @@ test('links an approved Discord account with one-time state and PKCE', async (co
         user: {
           id: '23456789012345678',
           username: 'approved',
-          avatar_decoration_data: { sku_id: '112233445566778899', asset: 'a_test_discord_frame' },
         },
       }), { status: 200 });
     }
@@ -573,6 +572,7 @@ test('links an approved Discord account with one-time state and PKCE', async (co
   assert.equal(store.getUser('23456789012345678')?.avatarUrl, '/api/account/avatar');
   assert.equal(store.getUser('23456789012345678')?.discordAvatarHash, 'avatar-hash');
   assert.equal(store.getUser('23456789012345678')?.discordAvatarDecorationAsset, 'a_test_discord_frame');
+  assert.match(signedInMarkup, /src="https:\/\/cdn\.discordapp\.com\/avatar-decoration-presets\/a_test_discord_frame\.png"/);
   assert.equal((signedInMarkup.match(/class="discord-avatar-decoration"/g) || []).length, 2);
   assert.equal((signedInMarkup.match(/a_test_discord_frame/g) || []).length, 2);
   assert.match(signedInMarkup, /id="dashboard-account-avatar"/);
