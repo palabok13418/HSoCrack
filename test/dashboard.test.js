@@ -117,6 +117,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details\{[^}]*border:1px solid rgba\(244,250,255,\.72\)!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details\{[^}]*backdrop-filter:blur\(42px\) saturate\(215%\) contrast\(1\.08\)!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.dashboard-account-details:after/);
+  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-refresh-20261229-r1'));
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
   assert.match(dashboard, /<aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center<\/h2><nav class="account-modal-nav"/);
   assert.doesNotMatch(dashboard, /account-center-signout/);
