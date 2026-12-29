@@ -1635,11 +1635,19 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   display:flex!important;align-items:center!important;justify-content:flex-start!important;
   flex:1 1 auto!important;min-width:0!important;width:auto!important;
   max-width:calc(100% - 54px)!important;min-height:42px!important;
-  margin-left:0!important;padding:6px 10px!important;gap:0!important
+  margin-left:0!important;padding:6px 10px!important;gap:0!important;
+  border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important
  }
+ body.dashboard-page .dashboard-brand:hover,
+ body.dashboard-page .dashboard-brand:focus,
+ body.dashboard-page .dashboard-brand:focus-visible{
+  border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important
+ }
+ body.dashboard-page .dashboard-brand::before,
+ body.dashboard-page .dashboard-brand::after{display:none!important;content:none!important}
  body.dashboard-page .dashboard-brand-logo{
   display:block!important;width:auto!important;max-width:100%!important;
-  max-height:22px!important;margin:0!important;object-fit:contain!important;
+  max-height:19.8px!important;margin:0!important;object-fit:contain!important;
   object-position:left center!important
  }
  body.dashboard-page .dashboard-account,
@@ -1647,9 +1655,8 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   width:41px!important;height:41px!important;flex:0 0 41px!important
  }
  body.dashboard-page .dashboard-account-trigger{overflow:visible!important}
- body.dashboard-page .dashboard-account-details{
-  top:auto!important;bottom:calc(100% + 12px)!important;right:0!important;
-  transform-origin:bottom right!important
+ body.dashboard-page .dashboard-account-details.hso-account-popover{
+  z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important
  }
  body.account-overlay-open #dashboard-topbar{z-index:40!important}
  body.dashboard-page .account-modal-close,
@@ -1659,7 +1666,6 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   border:0!important;border-width:0!important;border-color:transparent!important;
   outline-offset:3px;box-shadow:none!important;background:transparent!important
  }
- body.dashboard-page .account-modal-close img,
  body.dashboard-page .account-modal-close::before,
  body.dashboard-page .account-modal-close::after{display:none!important;content:none!important}
  body.dashboard-page .account-modal-nav{
@@ -1693,7 +1699,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
  body.dashboard-page .dashboard-account-trigger{width:38px!important;height:38px!important;flex-basis:38px!important}
  body.dashboard-page #dashboard-topbar.dashboard-topbar{left:8px!important;right:8px!important}
  body.dashboard-page .dashboard-brand{margin-left:0!important;padding-inline:7px!important}
- body.dashboard-page .dashboard-brand-logo{max-height:19px!important}
+ body.dashboard-page .dashboard-brand-logo{max-height:17.1px!important}
  body.dashboard-page .account-modal-nav{gap:3px!important}
  body.dashboard-page .account-modal-nav .account-tab span{font-size:8.8px!important}
 }
@@ -1768,6 +1774,64 @@ body.dashboard-page .discord-avatar-stack > .discord-avatar-decoration{
 @media(prefers-reduced-motion:reduce){
  .hso-security-confirm-overlay,.hso-security-confirm-modal{transition:none!important}
 }
+
+/* Enrollment actions sit slightly below their explanatory text. */
+body.dashboard-page #hso-passkey-add,
+body.dashboard-page #hso-totp-start{margin-top:3%!important}
+/* Frutiger Aero keeps the shared X artwork but removes its pill border only. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:active,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:focus,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:focus-visible{
+ border:0!important;border-width:0!important;border-color:transparent!important;
+ background:transparent!important;box-shadow:none!important;text-shadow:none!important;transform:none!important
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::after{
+ display:none!important;content:none!important;border:0!important;box-shadow:none!important
+}
+/* The profile menu is portaled to body, so it needs a layer above the mobile dock. */
+@media(max-width:680px){
+ body.dashboard-page .dashboard-account-details.hso-account-popover{
+  z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important
+ }
+ body.dashboard-page .dashboard-account-details.hso-account-popover.is-open{
+  pointer-events:auto!important;visibility:visible!important;opacity:1!important
+ }
+}
+/* Custom 1–8 stop page background palette, independent of wallpaper selection. */
+.customization-background-colors{
+ grid-column:1/-1;display:grid;gap:12px;min-width:0;margin:2px 0 4px;padding:15px;
+ border:1px solid var(--hso-theme-border,rgba(231,242,255,.18));border-radius:16px;
+ background:color-mix(in srgb,var(--hso-theme-surface,rgba(255,255,255,.06)) 78%,transparent)
+}
+.customization-background-colors-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.customization-background-colors-heading h5{margin:0;color:var(--hso-theme-text,#f8fbff);font-size:12px;font-weight:750}
+.customization-background-colors-heading p{margin:5px 0 0;color:var(--hso-theme-muted,rgba(226,237,251,.66));font-size:10px;line-height:1.45}
+.customization-background-colors-count{flex:0 0 auto;padding:5px 8px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.18));border-radius:999px;color:var(--hso-theme-muted,#d2def0);font-size:10px;font-variant-numeric:tabular-nums}
+.customization-background-colors-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:9px;min-width:0}
+.customization-background-color-item{display:grid;grid-template-columns:minmax(0,1fr) 42px;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.14));border-radius:12px;background:var(--hso-theme-control-bg,rgba(255,255,255,.04))}
+.customization-background-color-label{grid-column:1/-1;color:var(--hso-theme-muted,#cbd7e8);font-size:10px;font-weight:700}
+.customization-background-color-input{appearance:none;-webkit-appearance:none;width:100%;height:36px;min-width:0;padding:3px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.22));border-radius:10px;background:transparent;cursor:pointer;overflow:hidden}
+.customization-background-color-input::-webkit-color-swatch-wrapper{padding:0}
+.customization-background-color-input::-webkit-color-swatch{border:0;border-radius:7px}
+.customization-background-color-input::-moz-color-swatch{border:0;border-radius:7px}
+.customization-background-color-input:focus-visible{outline:2px solid var(--hso-theme-accent-strong,#c5ddff);outline-offset:3px}
+.customization-background-color-remove{min-height:34px;padding:0 7px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.18));border-radius:9px;background:transparent;color:var(--hso-theme-muted,#d2def0);font-size:10px;cursor:pointer}
+.customization-background-color-remove:hover{border-color:var(--hso-theme-accent,#9eb9df);color:var(--hso-theme-text,#fff)}
+.customization-background-add{justify-self:start;min-height:36px;padding:0 12px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.22));border-radius:11px;background:var(--hso-theme-control-bg,rgba(255,255,255,.07));color:var(--hso-theme-control-text,#f4f7fc);font-size:11px;font-weight:700;cursor:pointer}
+.customization-background-add:hover{border-color:var(--hso-theme-accent,#9eb9df);transform:translateY(-1px)}
+.customization-background-add:disabled{opacity:.5;cursor:not-allowed;transform:none}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-background-colors{
+ border-color:rgba(222,250,255,.56);background:linear-gradient(145deg,rgba(211,250,255,.25),rgba(7,92,143,.27));
+ box-shadow:inset 1px 1px 1px rgba(255,255,255,.55),0 10px 28px rgba(0,47,88,.16)
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-background-color-item{
+ border-color:rgba(226,252,255,.4);background:rgba(1,75,128,.24)
+}
+@media(max-width:420px){.customization-background-colors-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 
 
 `;
