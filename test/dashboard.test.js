@@ -6,6 +6,13 @@ import path from 'node:path';
 
 import { createWebServer, WebStore } from '../src/web/server.js';
 
+test('Pages bootstrap keeps the circular Discord avatar image class so the frame decoration stays layered', () => {
+  const bootstrap = fs.readFileSync(new URL('../assets/web/pages-bootstrap.js', import.meta.url), 'utf8');
+  assert.match(bootstrap, /image\.className = 'discord-avatar-image dashboard-account-avatar';/);
+  assert.doesNotMatch(bootstrap, /image\.className = 'dashboard-account-avatar';/);
+  assert.match(bootstrap, /avatar\.replaceWith\(image\)/);
+});
+
 async function listen(server) {
   await new Promise((resolve, reject) => {
     server.once('error', reject);

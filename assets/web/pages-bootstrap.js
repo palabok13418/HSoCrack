@@ -172,7 +172,7 @@
     if (avatar && avatarUrl) {
       const image = document.createElement('img');
       image.id = 'dashboard-account-avatar';
-      image.className = 'dashboard-account-avatar';
+      image.className = 'discord-avatar-image dashboard-account-avatar';
       image.alt = '';
       image.src = avatarUrl;
       avatar.replaceWith(image);
