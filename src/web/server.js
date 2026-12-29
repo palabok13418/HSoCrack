@@ -4958,13 +4958,24 @@ export function createWebServer({
       }
       const user = await currentUser(request);
       if (user) store.revokeSessions?.(user.discordId);
+      const clearSessionCookies = [
+        clearCookie(SESSION_COOKIE),
+        partitionedCookie(SESSION_COOKIE, '', 0),
+      ];
+      // The Pages frontend uses credentialed fetch for both sign-out actions.
+      // Return a readable success response instead of navigating to a blank 204.
+      if (allowFrontendOrigin) {
+        response.writeHead(204, {
+          'Cache-Control': 'no-store',
+          'Set-Cookie': clearSessionCookies,
+        });
+        response.end();
+        return;
+      }
       response.writeHead(303, {
         Location: config.frontendUrl || '/',
         'Cache-Control': 'no-store',
-        'Set-Cookie': [
-          clearCookie(SESSION_COOKIE),
-          partitionedCookie(SESSION_COOKIE, '', 0),
-        ],
+        'Set-Cookie': clearSessionCookies,
       });
       response.end();
       return;
