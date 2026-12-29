@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, '_site');
 const apiOrigin = String(process.env.HSO_API_ORIGIN || 'https://hsocrack.vercel.app').replace(/\/$/, '');
 const apiFallbackOrigins = [...new Set(String(
-  process.env.HSO_API_FALLBACK_ORIGINS || 'https://hsocrack.palabokmagtiis.workers.dev'
+  process.env.HSO_API_FALLBACK_ORIGINS ?? ''
 ).split(',').map((value) => value.trim().replace(/\/$/, '')).filter(Boolean))];
 const frontendCommitSha = String(process.env.HSO_FRONTEND_COMMIT_SHA || '').trim();
 if (frontendCommitSha && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(frontendCommitSha)) {
@@ -97,7 +97,7 @@ const dashboardMarkup = dashboardPage({
   .replace('src="/assets/web/jupiter-icon"', '');
 
 const injectHead = (markup) => markup.replace('</head>',
-  '<script src="' + basePath + '/assets/web/pages-bridge.js?v=backend-failover-worker-cors-20261229-r2"></script></head>');
+  '<script src="' + basePath + '/assets/web/pages-bridge.js?v=backend-primary-only-20261229-r3"></script></head>');
 const injectBootstrap = (markup) => markup.replace('</body>',
   '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=discord-avatar-decoration-dual-stack-20261229"></script></body>');
 
