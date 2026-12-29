@@ -99,7 +99,7 @@ const dashboardMarkup = dashboardPage({
 const injectHead = (markup) => markup.replace('</head>',
   '<script src="' + basePath + '/assets/web/pages-bridge.js?v=backend-failover-20261228"></script></head>');
 const injectBootstrap = (markup) => markup.replace('</body>',
-  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=discord-signin-native-navigation-20261228"></script></body>');
+  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=discord-avatar-stack-decoration-20261229"></script></body>');
 
 fs.writeFileSync(path.join(output, 'index.html'),
   injectBootstrap(injectHead(addBasePath(loginMarkup))), 'utf8');
