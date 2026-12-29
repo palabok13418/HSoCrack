@@ -264,7 +264,9 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /prefers-reduced-transparency:reduce/);
   assert.match(dashboard, /Monospace, phosphor green, hard edges/);
   assert.doesNotMatch(dashboard, /body\.dashboard-page\[data-hso-theme="neumorphism"\]\{background-color:/);
-  assert.match(dashboard, /id="hso-background-color" type="color"/);
+  assert.match(dashboard, /id="hso-background-colors"/);
+  assert.match(dashboard, /id="hso-background-color-add"/);
+  assert.match(dashboard, /Blend up to eight colors into your dashboard background/);
   assert.doesNotMatch(dashboard, /hso-background-image|background-image upload/i);
   assert.match(dashboard, /id="hso-site-font"/);
   assert.doesNotMatch(dashboard, /hso-font-status|fonts loaded from your Font CDN/i);
