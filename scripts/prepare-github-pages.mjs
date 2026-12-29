@@ -97,14 +97,15 @@ const dashboardMarkup = dashboardPage({
   .replace('src="/assets/web/jupiter-icon"', '');
 
 const injectHead = (markup) => markup.replace('</head>',
-  '<script src="' + basePath + '/assets/web/pages-bridge.js?v=backend-primary-only-20261229-r3"></script></head>');
+  '<script src="' + basePath + '/assets/web/pages-bridge.js?v=logout-endpoints-failover-20261229-r4"></script></head>');
 const injectBootstrap = (markup) => markup.replace('</body>',
-  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=discord-avatar-decoration-dual-stack-20261229"></script></body>');
+  '<script src="' + basePath + '/assets/web/pages-bootstrap.js?v=logout-forms-routing-20261229-r2"></script></body>');
 
 fs.writeFileSync(path.join(output, 'index.html'),
   injectBootstrap(injectHead(addBasePath(loginMarkup))), 'utf8');
 fs.writeFileSync(path.join(output, 'dashboard.html'),
   injectBootstrap(injectHead(addBasePath(dashboardMarkup)
+    .replaceAll('action="/auth/logout-all"', 'action="' + apiOrigin + '/auth/logout-all"')
     .replaceAll('action="/auth/logout"', 'action="' + apiOrigin + '/auth/logout"'))), 'utf8');
 
 let activityMarkup = fs.readFileSync(path.join(root, 'assets', 'activity', 'index.html'), 'utf8');
