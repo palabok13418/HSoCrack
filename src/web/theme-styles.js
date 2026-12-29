@@ -1608,4 +1608,147 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   body.dashboard-page .account-modal-nav .account-tab span { font-size:9px;letter-spacing:-.02em; }
 }
 
+/* Mobile nav is a true bottom dock, with the HSoCrack wordmark in the left-side app slot. */
+@media(max-width:680px){
+ body.dashboard-page .dashboard-shell{
+  padding-top:max(10px,env(safe-area-inset-top))!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important
+ }
+ body.dashboard-page #dashboard-topbar.dashboard-topbar{
+  position:fixed!important;top:auto!important;
+  left:max(10px,env(safe-area-inset-left))!important;
+  right:max(10px,env(safe-area-inset-right))!important;
+  bottom:calc(10px + env(safe-area-inset-bottom))!important;
+  z-index:90!important;width:auto!important;min-width:0!important;
+  height:64px!important;min-height:64px!important;max-height:64px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:8px!important;margin:0!important;padding:8px 10px!important;
+  border:1px solid var(--hso-theme-border,rgba(218,238,255,.28))!important;
+  border-radius:22px!important;
+  background:rgba(11,24,43,.78)!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(185%)!important;
+  backdrop-filter:blur(28px) saturate(185%)!important
+ }
+ body.dashboard-page .dashboard-brand{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  flex:1 1 auto!important;min-width:0!important;width:auto!important;
+  max-width:calc(100% - 54px)!important;min-height:42px!important;
+  margin-left:10%!important;padding:6px 10px!important;gap:0!important
+ }
+ body.dashboard-page .dashboard-brand-logo{
+  display:block!important;width:auto!important;max-width:100%!important;
+  max-height:22px!important;margin:0!important;object-fit:contain!important;
+  object-position:left center!important
+ }
+ body.dashboard-page .dashboard-account,
+ body.dashboard-page .dashboard-account-trigger{
+  width:36px!important;height:36px!important;flex:0 0 36px!important
+ }
+ body.dashboard-page .dashboard-account-trigger{overflow:visible!important}
+ body.dashboard-page .account-modal-close,
+ body.dashboard-page .account-modal-close:hover,
+ body.dashboard-page .account-modal-close:active,
+ body.dashboard-page .account-modal-close:focus{
+  border:0!important;border-width:0!important;border-color:transparent!important;
+  outline-offset:3px;box-shadow:none!important;background:transparent!important
+ }
+ body.dashboard-page .account-modal-close img,
+ body.dashboard-page .account-modal-close::before,
+ body.dashboard-page .account-modal-close::after{display:none!important;content:none!important}
+ body.dashboard-page .account-modal-nav{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:stretch!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;gap:5px!important;margin:0!important;padding:0!important;
+  overflow:visible!important;overscroll-behavior:unset!important
+ }
+ body.dashboard-page .account-modal-nav .account-tab{
+  display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:3px!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  min-height:52px!important;height:auto!important;padding:5px 2px!important;
+  white-space:normal!important;text-align:center!important
+ }
+ body.dashboard-page .account-modal-nav .account-tab img{
+  display:block!important;width:14px!important;height:14px!important;flex:0 0 14px!important
+ }
+ body.dashboard-page .account-modal-nav .account-tab span{
+  display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+  font-size:9.5px!important;line-height:1.12!important;text-align:center!important;
+  white-space:normal!important;overflow-wrap:anywhere!important
+ }
+}
+@media(max-width:360px){
+ body.dashboard-page .dashboard-account,
+ body.dashboard-page .dashboard-account-trigger{width:33px!important;height:33px!important;flex-basis:33px!important}
+ body.dashboard-page #dashboard-topbar.dashboard-topbar{left:8px!important;right:8px!important}
+ body.dashboard-page .dashboard-brand{margin-left:10%!important;padding-inline:7px!important}
+ body.dashboard-page .dashboard-brand-logo{max-height:19px!important}
+ body.dashboard-page .account-modal-nav{gap:3px!important}
+ body.dashboard-page .account-modal-nav .account-tab span{font-size:8.8px!important}
+}
+body.dashboard-page [hidden],
+body.dashboard-page .hso-security-confirm-overlay[hidden]{display:none!important}
+
+/* The Frutiger close glyph has no button outline, including every interaction state. */
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:active,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:focus,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:focus-visible{
+ border:0!important;border-width:0!important;border-color:transparent!important;
+ outline-offset:3px;box-shadow:none!important;background:transparent!important
+}
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::before,
+body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::after{
+ display:none!important;content:none!important
+}
+
+/* Password confirmation modal: theme-aware glass surface, with a separate factor choice. */
+.hso-security-confirm-overlay{
+ position:fixed;inset:0;z-index:1200;display:grid;place-items:center;
+ padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+ max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+ opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease
+}
+.hso-security-confirm-overlay.is-open{opacity:1;visibility:visible;pointer-events:auto}
+.hso-security-confirm-overlay[hidden]{display:none!important}
+.hso-security-confirm-backdrop{
+ position:absolute;inset:0;width:100%;height:100%;padding:0;border:0!important;
+ border-radius:0!important;background:rgba(2,9,20,.62)!important;
+ -webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);
+ cursor:pointer
+}
+.hso-security-confirm-modal{
+ position:relative;z-index:1;width:min(440px,100%);max-height:calc(100dvh - 28px);
+ overflow:auto;padding:27px;border:1px solid var(--hso-theme-border,rgba(226,242,255,.28));
+ border-radius:25px;color:var(--hso-theme-text,#f5f9ff);
+ background:var(--hso-theme-surface,linear-gradient(145deg,rgba(235,248,255,.2),rgba(10,25,44,.92)));
+ -webkit-backdrop-filter:blur(32px) saturate(180%);backdrop-filter:blur(32px) saturate(180%);
+ box-shadow:0 28px 80px rgba(0,0,0,.42),inset 1px 1px 1px rgba(255,255,255,.34);
+ transform:translateY(10px) scale(.985);transition:transform .24s cubic-bezier(.2,.8,.2,1)
+}
+.hso-security-confirm-overlay.is-open .hso-security-confirm-modal{transform:translateY(0) scale(1)}
+.hso-security-confirm-modal h3{margin:0 38px 8px 0;font-size:22px;letter-spacing:-.035em}
+.hso-security-confirm-modal>p{margin:0 0 18px;color:var(--hso-theme-muted,rgba(232,242,255,.72));font-size:13px;line-height:1.55}
+.hso-security-confirm-close{
+ position:absolute;top:11px;right:12px;width:34px;height:34px;min-height:34px;
+ display:grid;place-items:center;padding:0;border:0!important;border-radius:10px;
+ background:transparent!important;color:inherit;font-size:25px;line-height:1;cursor:pointer;
+ box-shadow:none!important
+}
+.hso-security-confirm-factor{display:grid;gap:9px;margin:10px 0}
+.hso-security-confirm-factor label{font-size:12px;font-weight:700}
+.hso-security-confirm-factor input{
+ width:100%;height:46px;padding:0 14px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.25));
+ border-radius:13px;background:rgba(4,13,25,.3);color:inherit;font:600 18px ui-monospace,monospace;
+ letter-spacing:.18em;text-align:center
+}
+.hso-security-confirm-modal>button.grades-button{width:100%;margin-top:9px}
+.hso-security-confirm-status{min-height:18px!important;margin:12px 0 0!important;color:var(--hso-theme-muted,rgba(232,242,255,.72));font-size:12px!important;line-height:1.45}
+@media(prefers-reduced-motion:reduce){
+ .hso-security-confirm-overlay,.hso-security-confirm-modal{transition:none!important}
+}
+
+
 `;

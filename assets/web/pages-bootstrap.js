@@ -27,6 +27,52 @@
     credentials: 'include',
   });
 
+  function updateAvatarStack(avatarId, avatarUrl, decorationUrl, displayName) {
+    const placeholder = document.getElementById(avatarId);
+    const stack = placeholder?.closest('.discord-avatar-stack');
+    if (!placeholder || !stack) return;
+    const initial = String(displayName || 'Member').slice(0, 1).toUpperCase();
+    let avatar = placeholder;
+    if (avatarUrl) {
+      if (avatar.tagName !== 'IMG') {
+        const image = document.createElement('img');
+        image.id = avatarId;
+        image.className = 'discord-avatar-image dashboard-account-avatar';
+        image.alt = '';
+        image.draggable = false;
+        image.src = avatarUrl;
+        avatar.replaceWith(image);
+        avatar = image;
+      } else if (avatar.src !== avatarUrl) {
+        avatar.src = avatarUrl;
+      }
+    } else if (avatar.tagName === 'IMG') {
+      const fallback = document.createElement('span');
+      fallback.id = avatarId;
+      fallback.className = 'discord-avatar-image dashboard-account-avatar dashboard-account-avatar-fallback';
+      fallback.textContent = initial;
+      avatar.replaceWith(fallback);
+      avatar = fallback;
+    } else {
+      avatar.classList.add('dashboard-account-avatar-fallback');
+      avatar.textContent = initial;
+    }
+    let decoration = stack.querySelector('.discord-avatar-decoration');
+    if (decorationUrl) {
+      if (!decoration) {
+        decoration = document.createElement('img');
+        decoration.className = 'discord-avatar-decoration';
+        decoration.alt = '';
+        decoration.setAttribute('aria-hidden', 'true');
+        decoration.draggable = false;
+        stack.append(decoration);
+      }
+      if (decoration.src !== decorationUrl) decoration.src = decorationUrl;
+    } else if (decoration) {
+      decoration.remove();
+    }
+  }
+
   async function loadBackendImage(path) {
     try {
       const resourcePath = String(path || '');
@@ -167,18 +213,10 @@
     setText('hso-account-discord-name', displayName);
     setText('hso-account-discord-username', '@' + username);
 
-    const avatar = document.getElementById('dashboard-account-avatar');
     const avatarUrl = user.avatarUrl ? await loadBackendImage(user.avatarUrl) : '';
-    if (avatar && avatarUrl) {
-      const image = document.createElement('img');
-      image.id = 'dashboard-account-avatar';
-      image.className = 'discord-avatar-image dashboard-account-avatar';
-      image.alt = '';
-      image.src = avatarUrl;
-      avatar.replaceWith(image);
-    } else if (avatar) {
-      avatar.textContent = displayName.slice(0, 1).toUpperCase();
-    }
+    const avatarDecorationUrl = String(user.avatarDecorationUrl || '');
+    updateAvatarStack('dashboard-account-avatar', avatarUrl, avatarDecorationUrl, displayName);
+    updateAvatarStack('hso-account-discord-avatar', avatarUrl, avatarDecorationUrl, displayName);
 
     const email = String(user.email || '');
     setText('hso-account-email', email || 'No email available from Discord');

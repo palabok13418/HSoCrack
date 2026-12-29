@@ -613,3 +613,28 @@ test('uses one Jupiter save form for initial linking and subsequent credential u
   assert.ok(saveHandler.includes("passwordInput.value = ''"));
   assert.equal(saveHandler.includes('form.reset()'), false);
 });
+
+
+test('Pages identity, mobile navigation, and account security controls stay in sync', () => {
+  const bootstrap = fs.readFileSync(new URL('../assets/web/pages-bootstrap.js', import.meta.url), 'utf8');
+  const security = fs.readFileSync(new URL('../assets/web/security.js', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+  const styles = fs.readFileSync(new URL('../src/web/theme-styles.js', import.meta.url), 'utf8');
+  assert.match(bootstrap, /avatarDecorationUrl/);
+  assert.match(bootstrap, /updateAvatarStack\('dashboard-account-avatar'/);
+  assert.match(bootstrap, /updateAvatarStack\('hso-account-discord-avatar'/);
+  assert.match(server, /avatarDecorationUrl: avatarDecorationImageUrl\(user\.discordAvatarDecorationAsset\)/);
+  assert.match(server, /id="hso-password-confirm-overlay"/);
+  assert.doesNotMatch(server, /id="hso-password-totp-code"/);
+  assert.doesNotMatch(server, /id="hso-passkey-name"/);
+  assert.doesNotMatch(server, /Register up to five passkeys using your device/);
+  assert.doesNotMatch(server, /Use an authenticator app that supports time-based one-time passwords/);
+  assert.doesNotMatch(server, /id="hso-totp-status"/);
+  assert.match(security, /password\/passkey\/options/);
+  assert.match(security, /password\/passkey\/verify/);
+  assert.match(security, /const name = 'This device'/);
+  assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
+  assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
+  assert.match(styles, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
+  assert.match(styles, /data-hso-theme="frutiger-aero"[\s\S]*?\.account-modal-close:focus-visible[\s\S]*?border:0!important/);
+});

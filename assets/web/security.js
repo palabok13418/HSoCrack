@@ -252,59 +252,207 @@
   });
 
   const passwordForm = document.getElementById('hso-password-form');
-  passwordForm?.addEventListener('submit', async (event) => {
+  const passwordConfirmOverlay = document.getElementById('hso-password-confirm-overlay');
+  const passwordConfirmStatus = document.getElementById('hso-password-confirm-status');
+  let securityState = { passkeys: [], authenticatorEnabled: false, passwordEnabled: false };
+  let pendingPasswordChange = null;
+
+  function openPasswordConfirm() {
+    if (!passwordConfirmOverlay || !pendingPasswordChange) return;
+    const totpOption = document.getElementById('hso-password-confirm-totp-option');
+    const totpInput = document.getElementById('hso-password-confirm-totp-code');
+    const passkeyButton = document.getElementById('hso-password-confirm-passkey');
+    const currentButton = document.getElementById('hso-password-confirm-current');
+    const hasTotp = Boolean(securityState.authenticatorEnabled);
+    const hasPasskey = Array.isArray(securityState.passkeys) && securityState.passkeys.length > 0;
+    if (totpOption) totpOption.hidden = !hasTotp;
+    if (totpInput) totpInput.value = '';
+    if (passkeyButton) passkeyButton.hidden = !hasPasskey;
+    if (currentButton) currentButton.hidden = hasTotp || hasPasskey;
+    setText(passwordConfirmStatus, '');
+    passwordConfirmOverlay.hidden = false;
+    passwordConfirmOverlay.setAttribute('aria-hidden', 'false');
+    window.requestAnimationFrame(() => passwordConfirmOverlay.classList.add('is-open'));
+    if (hasTotp) totpInput?.focus();
+    else if (hasPasskey) passkeyButton?.focus();
+    else currentButton?.focus();
+    document.addEventListener('keydown', onPasswordConfirmKeydown);
+  }
+
+  function closePasswordConfirm(discard = true) {
+    if (!passwordConfirmOverlay || passwordConfirmOverlay.hidden) return;
+    passwordConfirmOverlay.classList.remove('is-open');
+    passwordConfirmOverlay.setAttribute('aria-hidden', 'true');
+    document.removeEventListener('keydown', onPasswordConfirmKeydown);
+    window.setTimeout(() => { passwordConfirmOverlay.hidden = true; }, 200);
+    if (discard) pendingPasswordChange = null;
+    const submit = passwordForm?.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = false;
+    const code = document.getElementById('hso-password-confirm-totp-code');
+    if (code) code.value = '';
+  }
+
+  function onPasswordConfirmKeydown(event) {
+    if (event.key === 'Escape') closePasswordConfirm();
+  }
+
+  passwordConfirmOverlay?.querySelectorAll('[data-password-confirm-close]').forEach((button) => {
+    button.addEventListener('click', () => closePasswordConfirm());
+  });
+
+  async function savePendingPassword(totpCode = '') {
+    if (!pendingPasswordChange) return;
+    const confirmButtons = passwordConfirmOverlay?.querySelectorAll('button:not([data-password-confirm-close])') || [];
+    confirmButtons.forEach((button) => { button.disabled = true; });
+    setText(passwordConfirmStatus, 'Updating your password securely…');
+    try {
+      const result = await request('/api/security/password', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currentPassword: pendingPasswordChange.currentPassword,
+          password: pendingPasswordChange.password,
+          totpCode,
+        }),
+      });
+      passwordForm?.reset();
+      const currentPassword = document.getElementById('hso-current-password');
+      if (currentPassword?.parentElement) currentPassword.parentElement.hidden = !securityState.passwordEnabled;
+      setText(document.getElementById('hso-password-status'),
+        result.message || 'Password saved. You can now sign in with it.');
+      const submit = passwordForm?.querySelector('button[type="submit"]');
+      if (submit) submit.textContent = 'Update password';
+      pendingPasswordChange = null;
+      closePasswordConfirm(false);
+      await refreshSecuritySummary().catch(() => {});
+    } catch (error) {
+      setText(passwordConfirmStatus, error.code === 'CURRENT_PASSWORD_INVALID'
+        ? 'Your current password was not accepted. Close this window to correct it.'
+        : error.code === 'TOTP_REQUIRED'
+          ? 'That authenticator code was not accepted. Check it and try again.'
+          : error.code === 'PASSKEY_REQUIRED'
+            ? 'Verify with one of your registered passkeys to continue.'
+            : error.code === 'RECENT_AUTH_REQUIRED'
+              ? 'Sign in with Discord again, then try this change within 10 minutes.'
+              : error.code === 'PASSWORD_POLICY'
+                ? 'Use a password between 12 and 128 characters.'
+                : 'The password could not be saved. Please try again.');
+    } finally {
+      confirmButtons.forEach((button) => { button.disabled = false; });
+    }
+  }
+
+  document.getElementById('hso-password-confirm-totp')?.addEventListener('click', async () => {
+    const code = document.getElementById('hso-password-confirm-totp-code')?.value.trim() || '';
+    if (!/^\d{6}$/.test(code)) {
+      setText(passwordConfirmStatus, 'Enter the six-digit code from your authenticator app.');
+      return;
+    }
+    await savePendingPassword(code);
+  });
+
+  document.getElementById('hso-password-confirm-current')?.addEventListener('click', () => {
+    void savePendingPassword('');
+  });
+
+  document.getElementById('hso-password-confirm-passkey')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (!window.isSecureContext || !navigator.credentials?.get) {
+      setText(passwordConfirmStatus, 'Passkeys require a supported browser and a secure HTTPS connection.');
+      return;
+    }
+    button.disabled = true;
+    setText(passwordConfirmStatus, 'Waiting for passkey verification…');
+    try {
+      const started = await request('/api/security/password/passkey/options', {
+        method: 'POST', body: JSON.stringify({}),
+      });
+      const publicKey = { ...started.options, challenge: base64urlToBytes(started.options.challenge) };
+      if (Array.isArray(publicKey.allowCredentials)) {
+        publicKey.allowCredentials = publicKey.allowCredentials.map((item) => ({
+          ...item, id: base64urlToBytes(item.id),
+        }));
+      }
+      const credential = await navigator.credentials.get({ publicKey });
+      if (!credential) throw new Error('PASSKEY_CANCELLED');
+      const response = credential.response;
+      await request('/api/security/password/passkey/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          challengeId: started.challengeId,
+          response: {
+            id: credential.id,
+            rawId: bytesToBase64url(credential.rawId),
+            type: credential.type,
+            response: {
+              clientDataJSON: bytesToBase64url(response.clientDataJSON),
+              authenticatorData: bytesToBase64url(response.authenticatorData),
+              signature: bytesToBase64url(response.signature),
+              userHandle: response.userHandle ? bytesToBase64url(response.userHandle) : null,
+            },
+            clientExtensionResults: credential.getClientExtensionResults?.() || {},
+            authenticatorAttachment: credential.authenticatorAttachment || undefined,
+          },
+        }),
+      });
+      await savePendingPassword('');
+    } catch (error) {
+      setText(passwordConfirmStatus, error.message === 'PASSKEY_CANCELLED'
+        ? 'Passkey verification was cancelled.'
+        : error.code === 'PASSKEY_VERIFICATION_FAILED'
+          ? 'The passkey could not be verified. Try again.'
+          : 'Passkey verification could not be completed. Try again.');
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
+  });
+
+  passwordForm?.addEventListener('submit', (event) => {
     event.preventDefault();
     const currentPassword = document.getElementById('hso-current-password');
     const password = document.getElementById('hso-new-password')?.value || '';
     const confirmation = document.getElementById('hso-confirm-password')?.value || '';
     const status = document.getElementById('hso-password-status');
     const button = passwordForm.querySelector('button[type="submit"]');
+    const currentIsRequired = Boolean(currentPassword && !currentPassword.parentElement?.hidden);
+    if (currentIsRequired && !currentPassword.value) {
+      setText(status, 'Enter your current password.');
+      currentPassword.focus();
+      return;
+    }
     if (password.length < 12 || password !== confirmation) {
       setText(status, password.length < 12 ? 'Use at least 12 characters.' : 'The new passwords do not match.');
       return;
     }
+    pendingPasswordChange = {
+      currentPassword: currentPassword?.value || '',
+      password,
+    };
     if (button) button.disabled = true;
-    setText(status, 'Saving password securely…');
-    try {
-      const totpCode = document.getElementById('hso-password-totp-code')?.value || '';
-      const result = await request('/api/security/password', {
-        method: 'PUT',
-        body: JSON.stringify({
-          currentPassword: currentPassword?.value || '',
-          totpCode,
-          password,
-        }),
-      });
-      passwordForm.reset();
-      if (currentPassword?.parentElement) currentPassword.parentElement.hidden = false;
-      setText(status, result.message || 'Password saved. You can now sign in with it.');
-      if (button) button.textContent = 'Update password';
-    } catch (error) {
-      setText(status, error.code === 'RECENT_AUTH_REQUIRED'
-        ? 'Sign in with Discord again, then set your password within 10 minutes.'
-        : error.code === 'CURRENT_PASSWORD_INVALID'
-          ? 'Your current password was not accepted.'
-          : error.code === 'PASSWORD_POLICY'
-            ? 'Use a password between 12 and 128 characters.'
-            : error.code === 'TOTP_REQUIRED'
-              ? 'Enter a valid code from your authenticator app, or sign in with Discord again.'
-              : 'The password could not be saved. Please try again.');
-    } finally {
-      if (button) button.disabled = false;
-    }
+    setText(status, 'Confirm the password change in the next window.');
+    openPasswordConfirm();
   });
 
   async function refreshSecuritySummary() {
     const payload = await request('/api/session');
     const state = payload.security || {};
+    securityState = {
+      ...state,
+      passkeys: Array.isArray(state.passkeys) ? state.passkeys : [],
+      authenticatorEnabled: Boolean(state.authenticatorEnabled),
+    };
     const list = document.getElementById('hso-passkey-list');
     const count = document.getElementById('hso-passkey-count');
-    if (count) count.textContent = (state.passkeys?.length || 0) + ' of 5 registered';
+    const hasPasskeys = securityState.passkeys.length > 0;
+    if (count) {
+      count.textContent = securityState.passkeys.length + ' of 5 registered';
+      count.hidden = !hasPasskeys;
+    }
+    if (list) list.hidden = !hasPasskeys;
     const addButton = document.getElementById('hso-passkey-add');
     if (addButton) addButton.disabled = (state.passkeys?.length || 0) >= 5;
     if (list) {
       list.replaceChildren();
-      for (const passkey of state.passkeys || []) {
+      for (const passkey of securityState.passkeys) {
         const item = document.createElement('li');
         const details = document.createElement('span');
         const name = document.createElement('strong');
@@ -320,25 +468,17 @@
         item.append(details, remove);
         list.append(item);
       }
-      if (!(state.passkeys || []).length) {
-        const empty = document.createElement('li');
-        empty.textContent = 'No passkeys registered yet.';
-        list.append(empty);
-      }
+
     }
-    const totpEnabled = Boolean(state.authenticatorEnabled);
+    const totpEnabled = Boolean(securityState.authenticatorEnabled);
     const totpStart = document.getElementById('hso-totp-start');
     const totpDisable = document.getElementById('hso-totp-disable');
-    const totpStatus = document.getElementById('hso-totp-status');
     if (totpStart) totpStart.hidden = totpEnabled;
     if (totpDisable) totpDisable.hidden = !totpEnabled;
-    if (totpStatus) totpStatus.textContent = totpEnabled ? 'Enabled' : 'Not set up';
     const currentPasswordInput = document.getElementById('hso-current-password');
     if (currentPasswordInput?.parentElement) {
       currentPasswordInput.parentElement.hidden = !state.passwordEnabled;
     }
-    const passwordTotpRow = document.getElementById('hso-password-totp-row');
-    if (passwordTotpRow) passwordTotpRow.hidden = !totpEnabled;
     if (state.featuresReady === false) {
       const passwordButton = passwordForm?.querySelector('button[type="submit"]');
       const passkeyAdd = document.getElementById('hso-passkey-add');
@@ -365,7 +505,7 @@
     button.disabled = true;
     setText(status, 'Preparing your passkey…');
     try {
-      const name = document.getElementById('hso-passkey-name')?.value.trim() || 'My passkey';
+      const name = 'This device';
       const started = await request('/api/security/passkeys/register/options', {
         method: 'POST', body: JSON.stringify({ name }),
       });
@@ -395,8 +535,6 @@
         },
       };
       await request('/api/security/passkeys/register/verify', { method: 'POST', body: JSON.stringify(body) });
-      const nameInput = document.getElementById('hso-passkey-name');
-      if (nameInput) nameInput.value = '';
       setText(status, 'Passkey added successfully.');
       await refreshSecuritySummary();
     } catch (error) {
