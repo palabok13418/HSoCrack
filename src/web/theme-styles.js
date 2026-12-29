@@ -1630,6 +1630,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   -webkit-backdrop-filter:blur(28px) saturate(185%)!important;
   backdrop-filter:blur(28px) saturate(185%)!important
  }
+ body.dashboard-page #dashboard-app-icon.dashboard-app-icon{display:none!important}
  body.dashboard-page .dashboard-brand{
   display:flex!important;align-items:center!important;justify-content:flex-start!important;
   flex:1 1 auto!important;min-width:0!important;width:auto!important;
@@ -1643,7 +1644,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
  }
  body.dashboard-page .dashboard-account,
  body.dashboard-page .dashboard-account-trigger{
-  width:36px!important;height:36px!important;flex:0 0 36px!important
+  width:41px!important;height:41px!important;flex:0 0 41px!important
  }
  body.dashboard-page .dashboard-account-trigger{overflow:visible!important}
  body.dashboard-page .dashboard-account-details{
@@ -1683,9 +1684,13 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   white-space:normal!important;overflow-wrap:anywhere!important
  }
 }
+@media(max-width:420px){
+ body.dashboard-page .dashboard-account,
+ body.dashboard-page .dashboard-account-trigger{width:38px!important;height:38px!important;flex-basis:38px!important}
+}
 @media(max-width:360px){
  body.dashboard-page .dashboard-account,
- body.dashboard-page .dashboard-account-trigger{width:33px!important;height:33px!important;flex-basis:33px!important}
+ body.dashboard-page .dashboard-account-trigger{width:38px!important;height:38px!important;flex-basis:38px!important}
  body.dashboard-page #dashboard-topbar.dashboard-topbar{left:8px!important;right:8px!important}
  body.dashboard-page .dashboard-brand{margin-left:0!important!important;padding-inline:7px!important}
  body.dashboard-page .dashboard-brand-logo{max-height:19px!important}
