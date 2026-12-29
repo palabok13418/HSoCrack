@@ -7,7 +7,7 @@ const source = fs.readFileSync(new URL('../assets/web/pages-bridge.js', import.m
 const primary = 'https://hsocrack.vercel.app';
 const fallback = 'https://hsocrack.palabokmagtiis.workers.dev';
 
-function createBridge(fetchImpl, hash = '', buildSha = '') {
+function createBridge(fetchImpl, hash = '', buildSha = '', configuredFallback = fallback) {
   const location = {
     href: 'https://palabok13418.github.io/HSoCrack/',
     hash,
@@ -36,11 +36,37 @@ function createBridge(fetchImpl, hash = '', buildSha = '') {
   };
   const built = source
     .replaceAll('__HSO_API_ORIGIN__', primary)
-    .replaceAll('__HSO_API_FALLBACK_ORIGINS__', fallback)
+    .replaceAll('__HSO_API_FALLBACK_ORIGINS__', configuredFallback)
     .replaceAll('__HSO_FRONTEND_COMMIT_SHA__', buildSha);
   vm.runInNewContext(built, sandbox, { filename: 'pages-bridge.js' });
   return window;
 }
+
+test('Pages bridge does not probe an unconfigured Worker fallback', async () => {
+  const expectedSha = '5'.repeat(64);
+  const calls = [];
+  const window = createBridge(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url.origin + url.pathname);
+    if (url.pathname === '/healthz') {
+      return new Response(JSON.stringify({ ok: true, buildSha: expectedSha }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response('unauthenticated', { status: 401 });
+  }, '', expectedSha, '');
+
+  assert.equal(await window.HSO_API_VERSION_READY, true);
+  assert.deepEqual(window.HSO_API_ORIGINS, [primary]);
+  const response = await window.fetch('/api/session');
+  assert.equal(response.status, 401);
+  assert.deepEqual(calls, [
+    primary + '/healthz',
+    primary + '/api/session',
+  ]);
+  assert.equal(window.HSO_API_ORIGIN, primary);
+});
 
 test('Pages bridge fails over from a failed Vercel GET and pins the working origin', async () => {
   const calls = [];
