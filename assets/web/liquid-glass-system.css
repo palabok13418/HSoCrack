@@ -3,6 +3,10 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
   --lg-accent: #c5e1ff;
   --lg-accent-strong: #e7f3ff;
   --lg-on: #12243b;
+  --lg-on-glass: #fbfdff;
+  --lg-surface: rgba(29, 45, 69, .58);
+  --lg-track: rgba(211, 230, 255, .18);
+  --lg-track-off: rgba(8, 17, 31, .58);
   --lg-text: #f6f9ff;
   --lg-text-muted: rgba(224, 235, 249, .72);
   --lg-panel: rgba(22, 39, 61, .58);
