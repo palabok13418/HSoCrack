@@ -3358,10 +3358,35 @@ export function createWebServer({
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
         return;
       }
-      const user = await currentUser(request);
+      let user = await currentUser(request);
       if (!user) {
         sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
         return;
+      }
+      // The static Pages dashboard loads /api/session instead of requesting the
+      // backend root route. Refresh decoration metadata for older saved sessions
+      // whose OAuth profile predates avatar-decoration storage.
+      if (!user.discordAvatarDecorationAsset && config.guildId && config.botToken) {
+        const lastCheckAt = Number(user.discordAvatarDecorationCheckedAtMs || 0);
+        if (!lastCheckAt || Date.now() - lastCheckAt >= 15 * 60_000) {
+          const membership = await getGuildMember(user.discordId);
+          if (membership.ok && membership.member?.user &&
+              typeof membership.member.user === 'object') {
+            const memberUser = membership.member.user;
+            const hasDecorationMetadata =
+              Object.prototype.hasOwnProperty.call(memberUser, 'avatar_decoration_data') ||
+              Object.prototype.hasOwnProperty.call(memberUser, 'avatar_decoration');
+            const checkedAt = Date.now();
+            const patch = { discordId: user.discordId, discordAvatarDecorationCheckedAtMs: checkedAt };
+            if (hasDecorationMetadata) {
+              const decorationAsset = parseAvatarDecorationAsset(memberUser);
+              patch.discordAvatarDecorationAsset = decorationAsset;
+              user = { ...user, discordAvatarDecorationAsset: decorationAsset };
+            }
+            await store.saveUser(patch);
+            user = { ...user, discordAvatarDecorationCheckedAtMs: checkedAt };
+          }
+        }
       }
       const qrGenerator = isMoneyJarQrGenerator(user);
       const jupiterStatus = qrGenerator ? { connected: false } : await getJupiterAutomation().status(user.discordId);

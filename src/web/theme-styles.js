@@ -1709,6 +1709,15 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::after{
  display:none!important;content:none!important
 }
 
+/* Keep Discord's transparent frame artwork intact in every theme. */
+body.dashboard-page .discord-avatar-stack > .discord-avatar-decoration{
+ position:absolute!important;inset:-17%!important;z-index:2!important;
+ width:134%!important;height:134%!important;max-width:none!important;
+ display:block!important;overflow:visible!important;object-fit:contain!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ transform:none!important;pointer-events:none!important
+}
+
 /* Password confirmation modal: theme-aware glass surface, with a separate factor choice. */
 .hso-security-confirm-overlay{
  position:fixed;inset:0;z-index:1200;display:grid;place-items:center;

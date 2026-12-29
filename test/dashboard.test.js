@@ -624,6 +624,10 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(bootstrap, /updateAvatarStack\('dashboard-account-avatar'/);
   assert.match(bootstrap, /updateAvatarStack\('hso-account-discord-avatar'/);
   assert.match(server, /avatarDecorationUrl: avatarDecorationImageUrl\(user\.discordAvatarDecorationAsset\)/);
+  assert.match(server, /if \(!user\.discordAvatarDecorationAsset && config\.guildId && config\.botToken\)/);
+  assert.match(server, /discordAvatarDecorationCheckedAtMs/);
+  assert.ok(styles.includes('border-radius:0!important;box-shadow:none!important;'));
+  assert.ok(styles.includes('width:134%!important;height:134%!important;max-width:none!important;'));
   assert.match(server, /id="hso-password-confirm-overlay"/);
   assert.doesNotMatch(server, /id="hso-password-totp-code"/);
   assert.doesNotMatch(server, /id="hso-passkey-name"/);
