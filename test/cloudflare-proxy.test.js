@@ -135,6 +135,34 @@ test('Cloudflare routes dynamic paths to one lazily-created Node app instance', 
   assert.equal(state.appEnvironment.BACKEND_ORIGIN, undefined);
 });
 
+test('Cloudflare applies origin-checked CORS to backup API and preflight responses', async () => {
+  const { app, env } = createTestWorker();
+  const origin = 'https://palabok13418.github.io';
+  const response = await app.fetch(new Request(publicOrigin + '/healthz', {
+    headers: { Origin: origin },
+  }), env);
+  assert.equal(response.headers.get('access-control-allow-origin'), origin);
+  assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'cross-origin');
+
+  const preflight = await app.fetch(new Request(publicOrigin + '/api/security/passkeys/register/options', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type, authorization',
+    },
+  }), env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+  assert.match(preflight.headers.get('access-control-allow-methods') || '', /POST/);
+
+  const denied = await app.fetch(new Request(publicOrigin + '/healthz', {
+    headers: { Origin: 'https://example.com' },
+  }), env);
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+});
+
 test('Cloudflare replaces visitor-supplied forwarding headers with the edge client IP', async () => {
   const { app, env, state } = createTestWorker();
   await app.fetch(new Request(publicOrigin + '/api/account/avatar', {
@@ -166,8 +194,11 @@ test('Cloudflare logs a useful redacted initialization error without leaking sec
     createHttpServerHandler: () => ({ fetch: async () => new Response('unexpected') }),
   });
 
-  const response = await app.fetch(new Request(publicOrigin + '/healthz'), {});
+  const response = await app.fetch(new Request(publicOrigin + '/healthz', {
+    headers: { Origin: 'https://palabok13418.github.io' },
+  }), { WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io' });
   assert.equal(response.status, 503);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://palabok13418.github.io');
   assert.equal(logs.length, 1);
   assert.match(logs[0][0], /initialization failed/);
   assert.equal(logs[0][1].code, 'CLOUDFLARE_WEB_STORE_REQUEST_FAILED');
