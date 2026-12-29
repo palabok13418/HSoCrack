@@ -137,7 +137,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(!css.includes('perspective('));
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
-  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-account-rim-label-stack-20261229-r10'));
+  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-account-rim-label-stack-20261229-r11'));
   assert.ok(css.includes('/* Only one active-tab lens is shown. The selected button never paints a second pill. */'));
   assert.ok(css.includes('border: 1px solid rgba(237, 246, 255, .4) !important'));
   assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-brand'));
