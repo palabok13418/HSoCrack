@@ -132,7 +132,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /\.wallpaper-choice img\{[^}]*position:absolute;inset:0[^}]*object-fit:contain/);
   assert.match(dashboard, /\.wallpaper-choice:hover img\{transform:none\}/);
   assert.match(dashboard, /wallpaper-modal\{[^}]*background:var\(--hso-theme-surface\)/);
-  assert.doesNotMatch(dashboard, /backdrop-filter:blur\((?:44|26)px\)/);
+  assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal{'));
+  assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal-close{'));
   assert.doesNotMatch(dashboard, /<h3>Wallpapers<\/h3>|id="hso-wallpaper-total"|32 wallpapers|Background and typography|Each style changes/i);
   assert.doesNotMatch(dashboard, /customization-group-note/);
   assert.doesNotMatch(dashboard, /Your Discord identity and the sign-in security options available to this account\./);
