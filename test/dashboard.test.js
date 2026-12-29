@@ -122,7 +122,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(dashboard, /account-center-signout/);
   assert.match(dashboard, /<a class="dashboard-brand" href="\/" aria-label="HSoCrack dashboard home">/);
   assert.match(dashboard, /@media\(max-width:680px\)[\s\S]*?\.dashboard-app-icon \{ display:none !important; \}/);
-  assert.match(dashboard, /grid-template-columns:repeat\(3,minmax\(0,1fr\))!important/);
+  assert.match(dashboard, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
   assert.match(dashboard, /body\.dashboard-page\[data-hso-theme="frutiger-aero"\] \.account-modal-close,[\s\S]*?border: 0 !important/);
   assert.match(dashboard, /account-modal-title\{position:static/);
   assert.match(dashboard, /account-modal-body\{display:grid;grid-template-columns:minmax\(220px,\.95fr\) minmax\(0,3\.05fr\)[^}]*padding-top:0/);
