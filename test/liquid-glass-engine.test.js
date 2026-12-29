@@ -84,7 +84,8 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(system.includes("if (mode !== 'svg')"));
   assert.ok(system.includes("const BODY_SELECTOR = 'body.dashboard-page';"));
   assert.ok(system.includes("'data-hso-wallpaper-overlay'"));
-  assert.ok(system.includes("import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js'"));
+  assert.ok(system.includes("import { Surface } from './liquid-glass-components.js'"));
+  assert.ok(system.includes("import { createSpring, engine, reducedMotion } from './liquid-glass.js'"));
   assert.ok(system.includes('new Surface('));
   assert.ok(system.includes("const wallpaperActive = document.body.dataset.hsoWallpaper === 'true'"));
   assert.ok(system.includes("gentpan-chromium-backdrop-refraction"));
