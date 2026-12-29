@@ -143,7 +143,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-avatar {
 body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-app-icon {
   background: transparent;
 }
-body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger {
+body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger.hso-lg-host[data-hso-lg-kind="control"] {
   border: 1px solid rgba(243, 249, 255, .42);
   background: linear-gradient(145deg, rgba(247, 251, 255, .24), rgba(190, 216, 249, .075) 55%, rgba(7, 18, 35, .25));
   box-shadow: 0 8px 26px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .32);
