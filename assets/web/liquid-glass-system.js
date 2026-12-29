@@ -1,4 +1,5 @@
-import { Surface, createSpring, engine, reducedMotion } from './liquid-glass-components.js';
+import { Surface } from './liquid-glass-components.js';
+import { createSpring, engine, reducedMotion } from './liquid-glass.js';
 
 const BODY_SELECTOR = 'body.dashboard-page';
 const REDUCED_TRANSPARENCY = window.matchMedia('(prefers-reduced-transparency: reduce)');
