@@ -12,6 +12,16 @@ Liquid Glass chooses the renderer by browser capability and backdrop type. A sur
 
 The mode manager starts on every dashboard load, including when a saved non-Liquid theme is active. It watches theme and background changes so switching into Liquid Glass after sign-in, or switching between wallpaper and a live background, selects the correct renderer without a reload. A still-wallpaper backdrop is attached only when a wallpaper is actually selected; a missing wallpaper never gets substituted with an empty wallpaper layer.
 
+## Application integration
+
+`assets/web/liquid-glass-system.css` is the sole application-level material stylesheet for Liquid Glass. Theme-neutral layout CSS must not add a second Liquid Glass fill, backdrop blur, highlight pseudo-element or selected-tab background. The dedicated stylesheet coordinates the optical renderer's host transparency, layer order, fallback material and mobile layout.
+
+Each visible surface has one optical owner at a time: gentpan's SVG/backdrop `Surface`, Ybouane's shared WebGL2 `GlassSurface`, or the explicitly labelled CSS fallback. Renderer-specific host rules remove duplicate fills and decorative gloss while preserving the host's geometry and readable DOM.
+
+The Account Center is a single glass shell with a 20:80 desktop split. Its inner details are quieter groupings. One `GlassLens` tracks the active navigation item; the real tab buttons remain responsible for semantics, keyboard access and selection. The selected button itself never paints a second pill.
+
+The mobile wordmark remains visible without a surrounding border or extra glass chip. Responsive changes retain the same material hierarchy instead of introducing a second set of theme-specific surfaces.
+
 ## Material hierarchy
 
 - **Floating chrome:** the topbar is a floating element in document flow, not a sticky header. It uses one material sheet, a restrained rim and a soft shadow.
