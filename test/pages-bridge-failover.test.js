@@ -145,6 +145,29 @@ test('Pages bridge retries a mutating request only when Vercel reports function 
   assert.equal(window.HSO_API_ORIGIN, fallback);
 });
 
+test('Pages bridge retries all-session logout after an explicit Vercel function initialization failure', async () => {
+  const calls = [];
+  const window = createBridge(async (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url.origin + url.pathname);
+    if (url.origin === primary) {
+      return new Response('function initialization failed', {
+        status: 500,
+        headers: { 'x-vercel-error': 'FUNCTION_INVOCATION_FAILED' },
+      });
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  const response = await window.fetch(primary + '/auth/logout-all', { method: 'POST' });
+  assert.equal(response.status, 204);
+  assert.deepEqual(calls, [
+    primary + '/auth/logout-all',
+    fallback + '/auth/logout-all',
+  ]);
+  assert.equal(window.HSO_API_ORIGIN, fallback);
+});
+
 test('Pages bridge prefers an exact current-build backup over a healthy stale Vercel deployment', async () => {
   const expectedSha = '1'.repeat(64);
   const calls = [];
