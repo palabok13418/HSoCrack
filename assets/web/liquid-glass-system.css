@@ -41,6 +41,13 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
   --lg-tint: rgba(207, 228, 255, .11);
   --lg-shadow-2: 0 22px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
 }
+/* The Account Center is a floating overlay: frost its outer shell, not its inner sections. */
+.hso-lg-host.account-modal[data-hso-lg-kind="modal"] {
+  --lg-tint: linear-gradient(145deg, rgba(226, 239, 255, .3), rgba(134, 163, 204, .24) 46%, rgba(8, 20, 37, .34));
+  --lg-shadow-2: 0 32px 88px rgba(0, 0, 0, .42),
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    inset 0 0 0 1px rgba(239, 247, 255, .08);
+}
 .hso-lg-host#dashboard-money-jar[data-hso-lg-kind="panel"] {
   --lg-tint: rgba(220, 237, 255, .23);
   --lg-shadow-2: 0 30px 82px rgba(0, 0, 0, .36),
