@@ -80,6 +80,25 @@ function restoreInline(target, property, saved) {
   if (saved.value) target.style.setProperty(property, saved.value, saved.priority);
   else target.style.removeProperty(property);
 }
+function wrapDirectTextNodes(target, wrappers = []) {
+  for (const node of [...target.childNodes]) {
+    if (node.nodeType !== 3 || !node.textContent?.trim()) continue;
+    const wrapper = document.createElement('span');
+    wrapper.className = 'hso-lg-content';
+    target.insertBefore(wrapper, node);
+    wrapper.append(node);
+    wrappers.push(wrapper);
+  }
+  return wrappers;
+}
+function restoreDirectTextNodes(wrappers = []) {
+  for (const wrapper of wrappers) {
+    const parent = wrapper.parentNode;
+    if (!parent) continue;
+    while (wrapper.firstChild) parent.insertBefore(wrapper.firstChild, wrapper);
+    wrapper.remove();
+  }
+}
 function prepareHost(target, kind, wallpaperActive) {
   const previous = {
     position: rememberInline(target, 'position'),
@@ -87,6 +106,7 @@ function prepareHost(target, kind, wallpaperActive) {
     kind: target.getAttribute('data-hso-lg-kind'),
     backdrop: target.getAttribute('backdrop'),
     hadClass: target.classList.contains('hso-lg-host'),
+    contentWrappers: [],
   };
   const computed = getComputedStyle(target);
   if (computed.position === 'static') target.style.setProperty('position', 'relative');
@@ -95,10 +115,14 @@ function prepareHost(target, kind, wallpaperActive) {
   target.setAttribute('data-hso-lg-kind', kind);
   if (wallpaperActive && document.getElementById('hso-wallpaper-layer')) target.setAttribute('backdrop', '#hso-wallpaper-layer');
   else target.removeAttribute('backdrop');
+  wrapDirectTextNodes(target, previous.contentWrappers);
   return previous;
 }
 function restoreHost(target, previous) {
-  if (!target.isConnected) return;
+  if (!target.isConnected) {
+    restoreDirectTextNodes(previous.contentWrappers);
+    return;
+  }
   restoreInline(target, 'position', previous.position);
   restoreInline(target, 'isolation', previous.isolation);
   if (previous.kind === null) target.removeAttribute('data-hso-lg-kind');
@@ -106,6 +130,7 @@ function restoreHost(target, previous) {
   if (previous.backdrop === null) target.removeAttribute('backdrop');
   else target.setAttribute('backdrop', previous.backdrop);
   if (!previous.hadClass) target.classList.remove('hso-lg-host');
+  restoreDirectTextNodes(previous.contentWrappers);
 }
 function attachSurface(target, spec, key, wallpaperActive) {
   if (hosts.has(target)) return hosts.get(target);
@@ -280,7 +305,13 @@ function syncSurfaces() {
     if (!desired.has(target) || state.wallpaperActive !== wallpaperActive) detachSurface(target);
   }
   for (const [target, spec] of desired) {
-    if (hosts.has(target)) continue;
+    const existing = hosts.get(target);
+    if (existing) {
+      // Buttons may update their labels after the first attach. Keep every direct text node above
+      // the decorative surface without changing the control's click target or accessibility name.
+      wrapDirectTextNodes(target, existing.previous.contentWrappers);
+      continue;
+    }
     const state = attachSurface(target, spec, spec.key, wallpaperActive);
     if (state && target.matches('button, a, .grades-upload-label')) attachPressFeedback(target);
   }
