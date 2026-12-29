@@ -235,7 +235,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
     assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' inline design system');
   }
   assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-full-redesign-20261229-r8'));
-  assert.doesNotMatch(dashboard, /body\\.dashboard-page\\[data-hso-theme="liquid-glass"\\]/);
+  assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"]'));
   assert.match(dashboard, /Refractive glass surfaces, live optics and layered depth/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]'));
