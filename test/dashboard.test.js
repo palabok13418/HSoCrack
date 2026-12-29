@@ -11,6 +11,14 @@ test('Pages bootstrap keeps the circular Discord avatar image class so the frame
   assert.match(bootstrap, /image\.className = 'discord-avatar-image dashboard-account-avatar';/);
   assert.doesNotMatch(bootstrap, /image\.className = 'dashboard-account-avatar';/);
   assert.match(bootstrap, /avatar\.replaceWith\(image\)/);
+  assert.ok(bootstrap.includes("querySelectorAll('form.dashboard-logout-form')"));
+  assert.ok(bootstrap.includes('/auth/logout-all'));
+  const pagesBuildScript = fs.readFileSync(new URL('../scripts/prepare-github-pages.mjs', import.meta.url), 'utf8');
+  assert.ok(pagesBuildScript.includes('action="/auth/logout-all"'));
+  assert.ok(pagesBuildScript.includes('logout-forms-routing-20261229-r2'));
+  const vercelConfig = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.ok(vercelConfig.rewrites.some((route) => route.source === '/auth/logout' && route.destination === '/api/auth/logout'));
+  assert.ok(vercelConfig.rewrites.some((route) => route.source === '/auth/logout-all' && route.destination === '/api/auth/logout-all'));
 });
 
 async function listen(server) {
