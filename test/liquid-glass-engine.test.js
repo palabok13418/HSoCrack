@@ -87,6 +87,10 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(system.includes("import { Surface } from './liquid-glass-components.js'"));
   assert.ok(system.includes("import { createSpring, engine, reducedMotion } from './liquid-glass.js'"));
   assert.ok(system.includes('new Surface('));
+  assert.ok(system.includes('function wrapDirectTextNodes(target, wrappers = [])'));
+  assert.ok(system.includes("wrapper.className = 'hso-lg-content'"));
+  assert.ok(system.includes('restoreDirectTextNodes(previous.contentWrappers)'));
+  assert.ok(system.includes('existing.previous.contentWrappers'));
   assert.ok(system.includes("const wallpaperActive = document.body.dataset.hsoWallpaper === 'true'"));
   assert.ok(system.includes("gentpan-chromium-backdrop-refraction"));
   assert.ok(system.includes('data-hso-lg-kind'));
@@ -115,6 +119,11 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(css.includes('transform: translate3d(0, 0, 0)'));
   assert.ok(css.includes('hso-lg-menu-enter'));
   assert.ok(css.includes('dashboard-account-details.hso-account-popover.is-open'));
+  assert.ok(css.includes('.hso-lg-host > .hso-lg-content'));
+  assert.ok(css.includes('#dashboard-account-details.hso-account-popover'));
+  assert.ok(css.includes('#dashboard-account-trigger'));
+  assert.ok(css.includes('border: 1px solid rgba(239, 247, 255, .48) !important'));
+  assert.ok(css.includes('border: 1px solid rgba(245, 250, 255, .58) !important'));
   assert.ok(css.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
   assert.ok(css.includes('data-hso-glass-renderer="css-fallback"'));
   assert.ok(css.includes('.hso-lg-host > .lg-surface {\n  z-index: 0 !important;'));
@@ -128,7 +137,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(!css.includes('perspective('));
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
-  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-full-redesign-20261229-r9'));
+  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-account-rim-label-stack-20261229-r10'));
   assert.ok(css.includes('/* Only one active-tab lens is shown. The selected button never paints a second pill. */'));
   assert.ok(css.includes('border: 1px solid rgba(237, 246, 255, .4) !important'));
   assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-brand'));
