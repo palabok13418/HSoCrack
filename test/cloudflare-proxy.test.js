@@ -38,6 +38,8 @@ function createTestWorker({ assetStatus = 200 } = {}) {
     },
   });
   const env = {
+    WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+    WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
     ASSETS: {
       fetch: async (request) => {
         state.assetRequests.push(request);
