@@ -618,6 +618,7 @@ test('uses one Jupiter save form for initial linking and subsequent credential u
 test('Pages identity, mobile navigation, and account security controls stay in sync', () => {
   const bootstrap = fs.readFileSync(new URL('../assets/web/pages-bootstrap.js', import.meta.url), 'utf8');
   const security = fs.readFileSync(new URL('../assets/web/security.js', import.meta.url), 'utf8');
+  const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
   const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
   const styles = fs.readFileSync(new URL('../src/web/theme-styles.js', import.meta.url), 'utf8');
   assert.match(bootstrap, /avatarDecorationUrl/);
@@ -639,7 +640,8 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(security, /const name = 'This device'/);
   assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
   assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
-  assert.ok(styles.includes('top:auto!important;bottom:calc(100% + 12px)!important'));
+  assert.ok(styles.includes('z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important'));
+  assert.doesNotMatch(styles, /\.dashboard-account-details\{\s*top:auto!important;bottom:calc\(100% \+ 12px\)/);
   assert.ok(styles.includes('body.account-overlay-open #dashboard-topbar{z-index:40!important}'));
   assert.ok(styles.includes('margin-left:0!important;padding:6px 10px!important;gap:0!important'));
   assert.ok(styles.includes('#dashboard-app-icon.dashboard-app-icon{display:none!important}'));
@@ -647,4 +649,18 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.ok(styles.includes('width:38px!important;height:38px!important;flex-basis:38px!important'));
   assert.match(styles, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
   assert.match(styles, /data-hso-theme="frutiger-aero"[\s\S]*?\.account-modal-close:focus-visible[\s\S]*?border:0!important/);
+  assert.match(server, /purpose: 'passkey_authentication'/);
+  assert.doesNotMatch(server, /password_change_passkey/);
+  assert.match(server, /id="hso-background-colors"/);
+  assert.match(server, /id="hso-background-color-add"/);
+  assert.match(account, /backgroundColors: Object\.freeze\(\['#0e1729'\]\)/);
+  assert.match(account, /slice\(0, 8\)/);
+  assert.match(account, /function renderBackgroundColors\(\)/);
+  assert.match(account, /--hso-background-gradient/);
+  assert.match(server, /icons\/close-circle-linear\.svg/);
+  assert.ok(styles.includes('max-height:19.8px!important'));
+  assert.ok(styles.includes('max-height:17.1px!important'));
+  assert.ok(styles.includes('border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important'));
+  assert.ok(styles.includes('body.dashboard-page #hso-passkey-add,'));
+  assert.ok(styles.includes('margin-top:3%!important'));
 });
