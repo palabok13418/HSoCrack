@@ -232,7 +232,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   for (const theme of ['liquid-glass', 'material-3', 'frutiger-aero', 'dorfic', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
     assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' design system');
   }
-  assert.match(dashboard, /Glass navigation over solid content/);
+  assert.match(dashboard, /Refractive glass surfaces, live optics and layered depth/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
   assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]'));
   assert.ok(dashboard.includes('border:0!important;background:transparent!important;box-shadow:none!important'));
