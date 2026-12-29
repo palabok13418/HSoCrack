@@ -1,5 +1,5 @@
 const LOGIN_URL = 'https://login.jupitered.com/login/';
-const TRUSTED_HOST = /(^|\\.)jupitered\\.com$/i;
+const TRUSTED_HOST = /(^|\.)jupitered\.com$/i;
 
 function isTrustedJupiterUrl(value) {
   try {
@@ -11,19 +11,19 @@ function isTrustedJupiterUrl(value) {
 }
 
 function normalizedText(value) {
-  return String(value || '').replace(/\\s+/g, ' ').trim();
+  return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
 function letterFromText(value) {
-  const match = String(value || '').match(/(?:letter\\s+grade|grade)\\s*[:\\-]\\s*(A\\+?|A-|B\\+?|B-|C\\+?|C-|D\\+?|D-|F)(?=$|[^A-Za-z])/i);
+  const match = String(value || '').match(/(?:letter\s+grade|grade)\s*[:\-]\s*(A\+?|A-|B\+?|B-|C\+?|C-|D\+?|D-|F)(?=$|[^A-Za-z])/i);
   return match ? match[1].toUpperCase() : '';
 }
 
 function percentageFromText(value) {
   const text = String(value || '');
-  const labelled = text.match(/(?:current|overall|course|total)\\s+(?:class\\s+)?(?:grade|average|score)[^\\d]{0,32}(100(?:\\.0+)?|\\d{1,2}(?:\\.\\d{1,2})?)\\s*%?/i);
-  const explicit = text.match(/\\b(100(?:\\.0+)?|\\d{1,2}(?:\\.\\d{1,2})?)\\s*%/);
-  const fallback = text.match(/\\b(?:grade|average|score)\\b[^\\d]{0,24}(100(?:\\.\\d+)?|\\d{1,2}(?:\\.\\d+)?)(?!\\d)/i);
+  const labelled = text.match(/(?:current|overall|course|total)\s+(?:class\s+)?(?:grade|average|score)[^\d]{0,32}(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)\s*%?/i);
+  const explicit = text.match(/\b(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)\s*%/);
+  const fallback = text.match(/\b(?:grade|average|score)\b[^\d]{0,24}(100(?:\.0+)?|\d{1,2}(?:\.\d{1,2})?)(?!\d)/i);
   const raw = labelled?.[1] || explicit?.[1] || fallback?.[1] || '';
   const number = Number(raw);
   return raw && Number.isFinite(number) && number >= 0 && number <= 100 ? number : null;
@@ -57,7 +57,7 @@ async function collectCourseNames(page) {
     const names = rows.map((row) => {
       const node = row.querySelector('.classnav');
       if (!node) return '';
-      return (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+      return (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
     }).filter(Boolean);
     return [...new Set(names)];
   });
@@ -69,7 +69,7 @@ async function readCourseGrade(page, courseName) {
     const rows = [...document.querySelectorAll('.navrow')];
     const row = rows.find((item) => {
       const node = item.querySelector('.classnav');
-      return node && (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim() === name;
+      return node && (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim() === name;
     });
     const target = row?.querySelector('.classnav') || row;
     if (!target) return false;
@@ -104,6 +104,8 @@ async function loadRuntime() {
     throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
   }
 
+  // Render ships full Chromium and launches it directly through Puppeteer.
+  // Keep Lightpanda as the smaller optional fallback for local hosts.
   const executablePath = String(process.env.PUPPETEER_EXECUTABLE_PATH || '').trim();
   if (executablePath) return { puppeteer, executablePath };
 
@@ -155,13 +157,11 @@ export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime }
     try {
       if (runtime.executablePath) {
         browserOwned = true;
-        const args = ['--disable-dev-shm-usage', '--disable-gpu'];
-        // Never disable Chromium's sandbox implicitly. Production containers
-        // run as an unprivileged user so Chromium can use its normal sandbox.
         browser = await runtime.puppeteer.launch({
           executablePath: runtime.executablePath,
           headless: true,
-          args,
+          // Keep Chromium's OS sandbox enabled; production containers must run as an unprivileged user.
+          args: ['--disable-dev-shm-usage', '--disable-gpu'],
         });
       } else {
         server = await runtime.CDPServer.launch();
