@@ -145,7 +145,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(designDoc.includes('assets/web/liquid-glass-system.css'));
   assert.ok(designDoc.includes('never paints a second pill'));
 
-  assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-visible-refraction-20261229-r5'));
+  assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-account-label-layering-20261229-r6'));
   assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4'));
   assert.ok(browserBundle.includes('data-hso-glass-mode'));
   assert.ok(browserBundle.includes('glasssurface-webgl2-shared-stage'));
