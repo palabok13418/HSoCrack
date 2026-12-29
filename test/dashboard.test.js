@@ -635,6 +635,8 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(security, /const name = 'This device'/);
   assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
   assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
+  assert.match(styles, /body\\.dashboard-page \\.dashboard-account-details\\{[\\s\\S]*?bottom:calc\\(100% \\+ 12px\\)!important/);
+  assert.match(styles, /body\\.account-overlay-open #dashboard-topbar\\{z-index:40!important\\}/);
   assert.match(styles, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
   assert.match(styles, /data-hso-theme="frutiger-aero"[\s\S]*?\.account-modal-close:focus-visible[\s\S]*?border:0!important/);
 });

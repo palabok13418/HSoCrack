@@ -1646,6 +1646,11 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   width:36px!important;height:36px!important;flex:0 0 36px!important
  }
  body.dashboard-page .dashboard-account-trigger{overflow:visible!important}
+ body.dashboard-page .dashboard-account-details{
+  top:auto!important;bottom:calc(100% + 12px)!important;right:0!important;
+  transform-origin:bottom right!important
+ }
+ body.account-overlay-open #dashboard-topbar{z-index:40!important}
  body.dashboard-page .account-modal-close,
  body.dashboard-page .account-modal-close:hover,
  body.dashboard-page .account-modal-close:active,
