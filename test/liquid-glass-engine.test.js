@@ -122,7 +122,14 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(!css.includes('perspective('));
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
-  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-refresh-20261229-r1'));
+  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-full-redesign-20261229-r6'));
+  assert.ok(css.includes('/* Only one active-tab lens is shown. The selected button never paints a second pill. */'));
+  assert.ok(css.includes('border: 1px solid rgba(237, 246, 255, .4) !important'));
+  assert.ok(css.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-brand'));
+  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr)) !important'));
+  assert.ok(designDoc.includes('assets/web/liquid-glass-system.css'));
+  assert.ok(designDoc.includes('never paints a second pill'));
+
   assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-visible-refraction-20261229-r5'));
   assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4'));
   assert.ok(browserBundle.includes('data-hso-glass-mode'));
@@ -137,11 +144,10 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
     assert.ok(responsive.includes('@media(max-width:' + breakpoint + ')'), breakpoint + ' responsive breakpoint');
   }
   assert.ok(responsive.includes('100svh'));
-  const selectionStart = responsive.indexOf('/* Liquid Glass uses a single refractive GlassLens');
-  const selectionEnd = responsive.indexOf('/* Keep the Account Center shell fixed', selectionStart);
-  const selectionRule = responsive.slice(selectionStart, selectionEnd);
-  assert.ok(selectionRule.includes('data-hso-theme="liquid-glass"'));
-  assert.ok(!selectionRule.includes('body.dashboard-page[data-hso-theme] .account-tab'));
+  assert.ok(!responsive.includes('Liquid Glass uses a single refractive GlassLens'));
+  assert.ok(!responsive.includes('backdrop-filter:blur(42px)'));
+  assert.ok(!responsive.includes('backdrop-filter:blur(44px)'));
+  assert.ok(!responsive.includes('backdrop-filter:blur(26px)'));
   assert.ok(responsive.includes('env(safe-area-inset-left)'));
 });
 test('gentpan spring utility can be created and stopped in a non-browser runtime', () => {
