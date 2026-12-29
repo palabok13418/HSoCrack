@@ -20,7 +20,7 @@ export function createVercelPathHandler({
   segmentNames = ['first'],
   createHandler = createVercelHandler,
 } = {}) {
-  if (!Array.isArray(segmentNames) || segmentNames.length < 1 || segmentNames.length > 4 ||
+  if (!Array.isArray(segmentNames) || segmentNames.length < 1 || segmentNames.length > 5 ||
       segmentNames.some((name) => !/^[A-Za-z][A-Za-z0-9_]*$/.test(name))) {
     throw new TypeError('Vercel route segment names must contain one to four valid parameter names.');
   }
