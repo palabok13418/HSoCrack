@@ -641,6 +641,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
   assert.ok(styles.includes('top:auto!important;bottom:calc(100% + 12px)!important'));
   assert.ok(styles.includes('body.account-overlay-open #dashboard-topbar{z-index:40!important}'));
+  assert.ok(styles.includes('margin-left:0!important;padding:6px 10px!important;gap:0!important'));
   assert.match(styles, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/);
   assert.match(styles, /data-hso-theme="frutiger-aero"[\s\S]*?\.account-modal-close:focus-visible[\s\S]*?border:0!important/);
 });
