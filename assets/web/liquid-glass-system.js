@@ -11,6 +11,11 @@ const CONTROL_OPTICS = Object.freeze({
   refraction: 9, bezel: 0.72, curvature: 3.5, ior: 1.48,
   chroma: 0, blur: 1.2, specular: 0.5, specularWidth: 1.25, lightAngle: -90,
 });
+const MODAL_OPTICS = Object.freeze({
+  ...SURFACE_OPTICS,
+  refraction: 13, chroma: 0.012, blur: 12,
+  specular: 0.48, specularWidth: 1.75,
+});
 const MONEY_JAR_OPTICS = Object.freeze({
   ...SURFACE_OPTICS,
   refraction: 23, bezel: 0.72, curvature: 4.8,
@@ -26,7 +31,7 @@ const PANEL_TARGETS = [
   { selector: '#dashboard-money-jar', kind: 'panel', radius: 28, bleed: 14, optics: MONEY_JAR_OPTICS },
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, bleed: 8, optics: CONTROL_OPTICS },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 25, bleed: 12, optics: SURFACE_OPTICS },
-  { selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: SURFACE_OPTICS },
+  { selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: MODAL_OPTICS },
   { selector: '.wallpaper-modal', kind: 'modal', radius: 25, bleed: 10, optics: SURFACE_OPTICS },
   { selector: '.hso-select-menu', kind: 'menu', radius: 20, bleed: 10, optics: SURFACE_OPTICS },
 ];
