@@ -1151,7 +1151,8 @@ test('lets a signed-in member revoke every web session without affecting another
   store.createSession('second-web-session', userId);
   store.createSession('unrelated-web-session', otherId);
 
-  const server = createWebServer({ env: {}, store, logger: { warn() {} } });
+  const frontendOrigin = 'https://palabok13418.github.io';
+  const server = createWebServer({ env: { WEB_FRONTEND_ORIGINS: frontendOrigin }, store, logger: { warn() {} } });
   const baseUrl = await listen(server);
   context.after(() => {
     server.close();
@@ -1169,13 +1170,13 @@ test('lets a signed-in member revoke every web session without affecting another
     method: 'POST',
     headers: {
       Cookie: '__Host-hso_session=current-web-session',
-      Origin: baseUrl,
-      'X-Forwarded-Proto': 'http',
+      Origin: frontendOrigin,
     },
     redirect: 'manual',
   });
-  assert.equal(response.status, 303);
-  assert.equal(response.headers.get('location'), '/');
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), frontendOrigin);
+  assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
   assert.match(response.headers.get('set-cookie'), /__Host-hso_session=.*Max-Age=0/);
   assert.equal(store.getUserForSession('current-web-session'), null);
   assert.equal(store.getUserForSession('second-web-session'), null);
