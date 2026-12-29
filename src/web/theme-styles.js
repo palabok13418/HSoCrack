@@ -404,8 +404,6 @@ body.dashboard-page[data-hso-theme="retro-terminal"] .grades-button.primary{
 
 /* Match operating-system accessibility preferences. */
 @media(prefers-reduced-transparency:reduce){
- body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
- body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details,
  body.dashboard-page[data-hso-theme="material-3-glass"] .dashboard-topbar,
  body.dashboard-page[data-hso-theme="material-3-glass"] .dashboard-card,
  body.dashboard-page[data-hso-theme="material-3-glass"] .account-modal,
@@ -1115,53 +1113,6 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--font .hso-select-options{m
 
 
 
-/* Liquid Glass is applied to the account popover shell only; its controls remain independent. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details{
- isolation:isolate;
- border:1px solid rgba(244,250,255,.72)!important;
- border-radius:27px;
- background:
-  radial-gradient(115% 78% at 8% 0%,rgba(255,255,255,.29),transparent 56%),
-  radial-gradient(90% 85% at 100% 100%,rgba(123,169,224,.16),transparent 65%),
-  linear-gradient(142deg,rgba(244,249,255,.2),rgba(207,227,251,.085) 38%,rgba(5,15,30,.34) 100%),
-  rgba(18,31,51,.23)!important;
- -webkit-backdrop-filter:blur(42px) saturate(215%) contrast(1.08)!important;
- backdrop-filter:blur(42px) saturate(215%) contrast(1.08)!important;
- box-shadow:
-  0 34px 96px rgba(0,0,0,.46),
-  0 0 0 1px rgba(235,246,255,.14),
-  inset 1.5px 1.5px 2px rgba(255,255,255,.76),
-  inset 0 1px 26px rgba(255,255,255,.15),
-  inset -1px -2px 7px rgba(4,11,22,.28)!important;
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:before{
- content:"";position:absolute;inset:1px;z-index:0;pointer-events:none;
- border:1px solid rgba(255,255,255,.24);border-radius:26px;
- background:
-  radial-gradient(600px circle at var(--hso-glass-pointer-x,50%) var(--hso-glass-pointer-y,22%),rgba(255,255,255,.3),transparent 58%),
-  linear-gradient(118deg,rgba(255,255,255,.2),transparent 34%,transparent 72%,rgba(255,255,255,.075));
- mix-blend-mode:screen;opacity:.94;
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:after{
- content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
- padding:1px;
- background:linear-gradient(142deg,rgba(255,255,255,.92),rgba(235,246,255,.34) 24%,rgba(146,181,225,.2) 58%,rgba(255,255,255,.62));
- -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
- -webkit-mask-composite:xor;mask-composite:exclude;
- box-shadow:0 0 24px rgba(225,240,255,.1);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal{
- background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.045) 42%,rgba(5,14,27,.2)),rgba(15,25,42,.66);
- -webkit-backdrop-filter:blur(32px) saturate(190%);backdrop-filter:blur(32px) saturate(190%);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-body{background:transparent}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content{
- background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar{border-right:1px solid rgba(237,245,255,.12);box-shadow:none}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{border:0;box-shadow:none}
 body.dashboard-page[data-hso-theme] .account-modal-sidebar{
  min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;
  justify-content:flex-start!important;gap:8px!important;background:transparent
@@ -1218,32 +1169,6 @@ body.dashboard-page[data-hso-theme] .wallpaper-choice{
 }
 body.dashboard-page[data-hso-theme] .wallpaper-choice[aria-pressed="true"]{
  border-color:var(--hso-theme-accent-strong);box-shadow:0 0 0 2px color-mix(in srgb,var(--hso-theme-accent) 36%,transparent),0 10px 25px rgba(0,0,0,.24);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal{
- border-color:rgba(238,247,255,.46);
- background:radial-gradient(900px circle at 10% 0%,rgba(255,255,255,.25),transparent 58%),linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.095) 40%,rgba(5,13,25,.16)),rgba(15,27,46,.24);
- -webkit-backdrop-filter:blur(44px) saturate(220%);backdrop-filter:blur(44px) saturate(220%);
- box-shadow:0 38px 110px rgba(0,0,0,.46),inset 1.5px 1.5px 2px rgba(255,255,255,.72),inset 0 1px 28px rgba(255,255,255,.16),inset -1px -2px 8px rgba(4,11,22,.22);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal:before{
- background:radial-gradient(680px circle at 12% 0%,rgba(255,255,255,.22),transparent 52%),linear-gradient(115deg,rgba(255,255,255,.27),transparent 35%,transparent 72%,rgba(255,255,255,.1));box-shadow:inset 1px 1px 0 rgba(255,255,255,.3);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal-close{
- position:absolute;isolation:isolate;overflow:hidden;
- border:1px solid rgba(241,248,255,.55)!important;border-radius:15px!important;
- background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.12) 46%,rgba(255,255,255,.045)),rgba(16,29,48,.18)!important;
- color:#fff!important;
- -webkit-backdrop-filter:blur(26px) saturate(220%)!important;backdrop-filter:blur(26px) saturate(220%)!important;
- box-shadow:0 12px 28px rgba(0,0,0,.24),inset 1px 1px 1px rgba(255,255,255,.76),inset 0 -1px 4px rgba(3,10,22,.24)!important;
- text-shadow:0 1px 8px rgba(0,0,0,.24);
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal-close:before{
- content:"";position:absolute;inset:1px;pointer-events:none;border:1px solid rgba(255,255,255,.23);border-radius:inherit;
- background:linear-gradient(135deg,rgba(255,255,255,.24),transparent 54%,rgba(255,255,255,.05));
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal-close:hover{
- border-color:rgba(255,255,255,.72)!important;background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(255,255,255,.16) 46%,rgba(255,255,255,.06)),rgba(16,29,48,.2)!important;
- transform:translateY(-1px) scale(1.035)!important;
 }
 @media(max-width:560px){
  body.dashboard-page[data-hso-theme] .wallpaper-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr));grid-auto-flow:row;grid-auto-rows:max-content;gap:14px;padding:58px 16px 18px;}
@@ -1362,21 +1287,6 @@ body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card:hover{
 }
 body.dashboard-page[data-hso-theme="dorfic"] .dashboard-card::before{
  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(32,42,52,.018) 8px 9px)
-}
-
-/* Liquid Glass uses a single refractive GlassLens for the selected tab.
-   All other themes retain their own native selected-tab treatment. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-nav{isolation:isolate}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]{
- border:0!important;background:transparent!important;box-shadow:none!important
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]:hover,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]:active{
- border:0!important;background:transparent!important;box-shadow:none!important
-}
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::before,
-body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"]::after{
- display:none!important;content:none!important;opacity:0!important
 }
 
 /* Keep the Account Center shell fixed; long section content scrolls inside its pane. */
