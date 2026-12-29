@@ -664,6 +664,25 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-overlay-backdrop {
     font-size: 9px;
   }
 }
+@media (prefers-reduced-transparency: reduce) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-trigger,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-account-details,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+    border-color: rgba(230, 241, 255, .3) !important;
+    background: #17263d !important;
+    box-shadow: 0 16px 42px rgba(0, 0, 0, .3) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content {
+    background: transparent !important;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .hso-lg-menu-enter,
   .hso-lg-menu-enter.is-open,
