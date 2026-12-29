@@ -87,67 +87,6 @@ test('SupabaseWebStore removes only selected browser and network access bans', a
   store.destroy();
 });
 
-test('SupabaseWebStore removes all verified-owner bans plus the current network and browser bans only', async () => {
-  const calls = [];
-  const ownerId = USER_ID;
-  const otherId = '234567890123456789';
-  const hashes = {
-    ownerIp: '1'.repeat(64),
-    ownerDevice: '2'.repeat(64),
-    currentIp: '3'.repeat(64),
-    currentDevice: '4'.repeat(64),
-    unrelatedIp: '5'.repeat(64),
-    unrelatedDevice: '6'.repeat(64),
-  };
-  const savedRows = [
-    { ban_type: 'ip', value_hash: hashes.ownerIp, discord_id: ownerId },
-    { ban_type: 'device', value_hash: hashes.ownerDevice, discord_id: ownerId },
-    { ban_type: 'ip', value_hash: hashes.currentIp, discord_id: otherId },
-    { ban_type: 'device', value_hash: hashes.currentDevice, discord_id: otherId },
-    { ban_type: 'ip', value_hash: hashes.unrelatedIp, discord_id: otherId },
-    { ban_type: 'device', value_hash: hashes.unrelatedDevice, discord_id: otherId },
-  ];
-  const store = await SupabaseWebStore.create({
-    url: 'https://example.supabase.co',
-    serviceRoleKey: 'server-only-test-key',
-    postQuantumSeed: SEED,
-    fetchImpl: async (url, options = {}) => {
-      const method = options.method || 'GET';
-      calls.push({ url: String(url), method });
-      if (String(url).includes('/hsocrack_web_access_bans?or=')) {
-        if (method === 'DELETE') return new Response(null, { status: 204 });
-        return responses(savedRows.filter((row) =>
-          row.discord_id === ownerId ||
-          (row.ban_type === 'ip' && row.value_hash === hashes.currentIp) ||
-          (row.ban_type === 'device' && row.value_hash === hashes.currentDevice)
-        ));
-      }
-      return responses([]);
-    },
-  });
-
-  assert.deepEqual(await store.removeOwnerAccessBans({
-    discordId: ownerId,
-    ipHash: hashes.currentIp,
-    deviceHash: hashes.currentDevice,
-  }), { ips: 2, devices: 2 });
-
-  const lookup = calls.find((call) => call.method === 'GET' && call.url.includes('/hsocrack_web_access_bans?or='));
-  const deletion = calls.find((call) => call.method === 'DELETE' && call.url.includes('/hsocrack_web_access_bans?or='));
-  assert.ok(lookup);
-  assert.ok(deletion);
-  assert.match(lookup.url, new RegExp('discord_id\\.eq\\.' + ownerId));
-  assert.ok(lookup.url.includes('and(ban_type.eq.ip,value_hash.eq.' + hashes.currentIp + ')'));
-  assert.ok(lookup.url.includes('and(ban_type.eq.device,value_hash.eq.' + hashes.currentDevice + ')'));
-  assert.equal(lookup.url.includes(hashes.unrelatedIp), false);
-  assert.equal(lookup.url.includes(hashes.unrelatedDevice), false);
-
-  const callCount = calls.length;
-  assert.deepEqual(await store.removeOwnerAccessBans({ discordId: 'not-a-discord-id' }), { ips: 0, devices: 0 });
-  assert.equal(calls.length, callCount);
-  store.destroy();
-});
-
 test('SupabaseWebStore rejects missing server-only credentials', async () => {
   await assert.rejects(
     SupabaseWebStore.create({ url: 'https://example.supabase.co', postQuantumSeed: SEED }),

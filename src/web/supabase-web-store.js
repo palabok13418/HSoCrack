@@ -478,28 +478,6 @@ export class SupabaseWebStore {
     };
   }
 
-  async removeOwnerAccessBans({ discordId = '', ipHash = '', deviceHash = '' } = {}) {
-    const ownerId = String(discordId || '').trim();
-    if (!/^[0-9]{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
-
-    // Clear every ban tagged to this verified Discord owner, plus the current
-    // network/browser hashes even when an old record has no owner metadata.
-    const filters = ['discord_id.eq.' + encodeQuery(ownerId)];
-    const currentIpHash = /^[a-f0-9]{64}$/.test(String(ipHash || '')) ? String(ipHash) : '';
-    const currentDeviceHash = /^[a-f0-9]{64}$/.test(String(deviceHash || '')) ? String(deviceHash) : '';
-    if (currentIpHash) filters.push('and(ban_type.eq.ip,value_hash.eq.' + currentIpHash + ')');
-    if (currentDeviceHash) filters.push('and(ban_type.eq.device,value_hash.eq.' + currentDeviceHash + ')');
-
-    const filter = '?or=(' + filters.join(',') + ')';
-    const rows = await this.request('/hsocrack_web_access_bans' + filter + '&select=ban_type,value_hash');
-    if (rows?.length) {
-      await this.request('/hsocrack_web_access_bans' + filter, { method: 'DELETE' });
-    }
-    return {
-      ips: rows.filter((row) => row.ban_type === 'ip').length,
-      devices: rows.filter((row) => row.ban_type === 'device').length,
-    };
-  }
 
   async removeExpiredSessions(now = Date.now()) {
     await this.request('/hsocrack_web_sessions?or=(expires_at_ms.lte.' + now +

@@ -37,8 +37,6 @@ const DEVICE_COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
 const DEFAULT_WEB_ACCESS_ROLE_ID = '1585749786731225138';
 const STATE_COOKIE = '__Host-hso_oauth_state';
 const VERIFIER_COOKIE = '__Host-hso_oauth_verifier';
-const OWNER_UNBAN_STATE_COOKIE = '__Host-hso_owner_unban_state';
-const OWNER_UNBAN_VERIFIER_COOKIE = '__Host-hso_owner_unban_verifier';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SESSION_IDLE_TTL_MS = 12 * 60 * 60 * 1000;
 const SESSION_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -284,10 +282,6 @@ function authConfiguration(env) {
   const greetingNames = approvedGreetingNames(env);
   const moneyJarQrGeneratorUsername = normalizeUsername(env.MONEY_JAR_QR_GENERATOR_DISCORD_USERNAME);
   const ownerDiscordUsername = normalizeUsername(env.WEB_OWNER_DISCORD_USERNAME);
-  const ownerDiscordUserId = String(env.WEB_OWNER_DISCORD_USER_ID || '').trim();
-  if (ownerDiscordUserId && !/^\d{15,25}$/.test(ownerDiscordUserId)) {
-    throw new Error('WEB_OWNER_DISCORD_USER_ID must be a valid Discord user ID.');
-  }
   const frontendOrigins = new Set(String(env.WEB_FRONTEND_ORIGINS || '')
     .split(',').map((value) => value.trim()).filter(Boolean).map((value) => {
       const parsed = new URL(value);
@@ -311,7 +305,7 @@ function authConfiguration(env) {
   return {
     clientId, clientSecret, redirectUri, guildId, botToken, accessRoleId, trustProxy,
     cloudflareProxySecret, usernames, userIds, greetingNames, moneyJarQrGeneratorUsername,
-    ownerDiscordUsername, ownerDiscordUserId, frontendOrigins, frontendUrl,
+    ownerDiscordUsername, frontendOrigins, frontendUrl,
     ready: Boolean(clientId && clientSecret && redirectUri && guildId && botToken && accessRoleId),
   };
 }
@@ -697,33 +691,6 @@ export class WebStore {
     return { ips, devices };
   }
 
-  removeOwnerAccessBans({ discordId = '', ipHash = '', deviceHash = '' } = {}) {
-    const ownerId = String(discordId || '').trim();
-    if (!/^[0-9]{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
-
-    const bans = this.state.securityBans || { ips: {}, devices: {} };
-    let ips = 0;
-    let devices = 0;
-
-    for (const [hash, record] of Object.entries(bans.ips || {})) {
-      if (hash === ipHash || String(record?.discordId || '') === ownerId) {
-        delete bans.ips[hash];
-        ips++;
-      }
-    }
-    for (const [hash, record] of Object.entries(bans.devices || {})) {
-      if (hash === deviceHash || String(record?.discordId || '') === ownerId) {
-        delete bans.devices[hash];
-        devices++;
-      }
-    }
-
-    if (ips || devices) {
-      this.state.securityBans = bans;
-      this.save();
-    }
-    return { ips, devices };
-  }
 }
 function authorizationUrl(config, state, verifier) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -738,18 +705,6 @@ function authorizationUrl(config, state, verifier) {
   return url.toString();
 }
 
-function ownerUnbanAuthorizationUrl(config, state, verifier) {
-  const challenge = createHash('sha256').update(verifier).digest('base64url');
-  const url = new URL('https://discord.com/oauth2/authorize');
-  url.searchParams.set('client_id', config.clientId);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('redirect_uri', config.redirectUri);
-  url.searchParams.set('scope', 'identify');
-  url.searchParams.set('state', state);
-  url.searchParams.set('code_challenge', challenge);
-  url.searchParams.set('code_challenge_method', 'S256');
-  return url.toString();
-}
 
 function verifiedXboxConnection(connections) {
   if (!Array.isArray(connections)) return null;
@@ -1833,96 +1788,6 @@ export function createWebServer({
     return result;
   }
 
-  async function completeOwnerUnbanOAuthCallback(request, requestUrl, cookies, response) {
-    const state = requestUrl.searchParams.get('state') || '';
-    const code = requestUrl.searchParams.get('code') || '';
-    const providerError = requestUrl.searchParams.get('error') || '';
-    const expectedState = cookies[OWNER_UNBAN_STATE_COOKIE] || '';
-    const verifier = cookies[OWNER_UNBAN_VERIFIER_COOKIE] || '';
-    const clearHeaders = {
-      'Set-Cookie': [
-        clearCookie(OWNER_UNBAN_STATE_COOKIE),
-        clearCookie(OWNER_UNBAN_VERIFIER_COOKIE),
-      ],
-      'Cache-Control': 'no-store',
-    };
-    if (!state || !equalSecret(state, expectedState) || !verifier) {
-      sendHtml(response, 400,
-        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recovery expired</title><h2>Recovery request expired</h2><p>Run the temporary HSoCrack owner recovery command again.</p>',
-        clearHeaders);
-      return;
-    }
-    if (providerError || !code) {
-      sendHtml(response, 400,
-        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recovery cancelled</title><h2>Recovery cancelled</h2><p>No bans were changed.</p>',
-        clearHeaders);
-      return;
-    }
-
-    try {
-      const redirectUri = discordOAuthRedirectUri(request, config);
-      const tokenData = await discordFetch('https://discord.com/api/v10/oauth2/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-        body: new URLSearchParams({
-          client_id: config.clientId,
-          client_secret: config.clientSecret,
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: redirectUri,
-          code_verifier: verifier,
-        }),
-      }, fetchImpl);
-      if (!tokenData.access_token) throw new Error('Discord did not return an owner recovery token.');
-
-      const discordUser = await discordFetch('https://discord.com/api/v10/users/@me', {
-        headers: { Authorization: 'Bearer ' + tokenData.access_token },
-      }, fetchImpl);
-      const discordId = String(discordUser.id || '');
-      if (!/^\d{15,25}$/.test(discordId) || discordUser.bot) {
-        sendHtml(response, 403,
-          '<!doctype html><title>Owner verification failed</title><p>This Discord account cannot use owner recovery. No bans were changed.</p>',
-          clearHeaders);
-        return;
-      }
-
-      const existing = await store.getUser(discordId);
-      const isConfiguredOwner =
-        (config.ownerDiscordUserId && config.ownerDiscordUserId === discordId) ||
-        (config.ownerDiscordUsername && config.ownerDiscordUsername === normalizeUsername(discordUser.username));
-      if (!isConfiguredOwner && existing?.isOwner !== true) {
-        sendHtml(response, 403,
-          '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner verification failed</title><h2>Owner verification failed</h2><p>This Discord account is not the configured HSoCrack owner. No bans were changed.</p>',
-          clearHeaders);
-        return;
-      }
-
-      if (typeof store.removeAccessBans !== 'function') {
-        sendJson(response, 503, { ok: false, error: 'OWNER_RECOVERY_UNAVAILABLE' }, clearHeaders);
-        return;
-      }
-      if (typeof store.removeOwnerAccessBans !== 'function') {
-        sendJson(response, 503, { ok: false, error: 'OWNER_RECOVERY_UNAVAILABLE' }, clearHeaders);
-        return;
-      }
-      const keys = accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret);
-      const removed = await store.removeOwnerAccessBans({
-        discordId,
-        ...keys,
-      });
-      logger.warn?.('[web-security] Owner recovery cleared the verified owner account browser bans and current network bans.');
-      sendHtml(response, 200,
-        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HSoCrack access restored</title><h2>HSoCrack access restored</h2><p>Removed ' +
-        String(removed?.ips || 0) + ' network/IP ban(s) and ' + String(removed?.devices || 0) +
-        ' browser/device ban(s) for the verified owner across their devices. The current network ban is cleared too. Other accounts’ bans were left unchanged.</p><p>Return to the HSoCrack site on your devices and reload it. You can close this page.</p>',
-        clearHeaders);
-    } catch (error) {
-      logger.warn?.('[web-security] Owner recovery failed: ' + String(error?.message || error).slice(0, 160));
-      sendHtml(response, 502,
-        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recovery unavailable</title><h2>Recovery unavailable</h2><p>Discord verification could not be completed. No bans were changed. Try again later.</p>',
-        clearHeaders);
-    }
-  }
 
   async function refreshMinecraftXboxConnection(user) {
     const credentials = user?.minecraftOAuthTokens;
@@ -2187,12 +2052,6 @@ export function createWebServer({
       return;
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
-    const minecraftGateState = requestUrl.searchParams.get('state') || '';
-    const minecraftGateCookies = parseCookies(request.headers.cookie);
-    const isOwnerUnbanOAuthCallback =
-      (pathname === '/' || pathname === '/auth/discord/callback') &&
-      Boolean(minecraftGateState && minecraftGateCookies[OWNER_UNBAN_STATE_COOKIE] &&
-        equalSecret(minecraftGateState, minecraftGateCookies[OWNER_UNBAN_STATE_COOKIE]));
     const isLoginAttemptPath = pathname === '/auth/discord' ||
       pathname === '/auth/discord/callback' || isRootOAuthCallback ||
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
@@ -2203,7 +2062,7 @@ export function createWebServer({
     // account check succeeds; existing browser/network bans do not skip those checks.
     const isDiscordOAuthEntry = pathname === '/auth/discord' ||
       pathname === '/auth/discord/callback' || isRootOAuthCallback;
-    if (isLoginAttemptPath && !isDiscordOAuthEntry && !isOwnerUnbanOAuthCallback && await store.isAccessBanned(
+    if (isLoginAttemptPath && !isDiscordOAuthEntry && await store.isAccessBanned(
       accessBanKeys(request, config.trustProxy, config.cloudflareProxySecret)
     )) {
       const message = 'Access from this browser or network has been blocked. You can close this site.';
@@ -4559,38 +4418,6 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/auth/owner-unban' && request.method === 'GET') {
-      if (!config.ready) {
-        sendHtml(response, 503,
-          '<!doctype html><title>Owner recovery unavailable</title><p>Discord owner recovery is not configured on this backend.</p>',
-          { 'Cache-Control': 'no-store' });
-        return;
-      }
-      const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
-      if (!consumeRateLimit('owner-unban:' + ip, 3, 15 * 60_000)) {
-        sendHtml(response, 429,
-          '<!doctype html><title>Recovery rate limited</title><p>Too many recovery attempts. Try again in 15 minutes.</p>',
-          { 'Cache-Control': 'no-store', 'Retry-After': '900' });
-        return;
-      }
-      const cookies = parseCookies(request.headers.cookie);
-      const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
-      const deviceToken = hasDeviceToken ? cookies[DEVICE_COOKIE] : randomBytes(32).toString('base64url');
-      const state = randomBytes(32).toString('hex');
-      const verifier = randomBytes(48).toString('base64url');
-      const redirectUri = discordOAuthRedirectUri(request, config);
-      response.writeHead(302, {
-        Location: ownerUnbanAuthorizationUrl({ ...config, redirectUri }, state, verifier),
-        'Cache-Control': 'no-store',
-        'Set-Cookie': [
-          cookie(OWNER_UNBAN_STATE_COOKIE, state, 600),
-          cookie(OWNER_UNBAN_VERIFIER_COOKIE, verifier, 600),
-          ...(hasDeviceToken ? [] : [cookie(DEVICE_COOKIE, deviceToken, DEVICE_COOKIE_MAX_AGE)]),
-        ],
-      });
-      response.end();
-      return;
-    }
 
     if (pathname === '/auth/discord' && request.method === 'GET') {
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
@@ -4630,13 +4457,6 @@ export function createWebServer({
     }
 
     if ((pathname === '/auth/discord/callback' || isRootOAuthCallback) && request.method === 'GET') {
-      const callbackCookies = parseCookies(request.headers.cookie);
-      const callbackState = requestUrl.searchParams.get('state') || '';
-      const ownerUnbanExpectedState = callbackCookies[OWNER_UNBAN_STATE_COOKIE] || '';
-      if (ownerUnbanExpectedState && callbackState && equalSecret(callbackState, ownerUnbanExpectedState)) {
-        await completeOwnerUnbanOAuthCallback(request, requestUrl, callbackCookies, response);
-        return;
-      }
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       const cookies = parseCookies(request.headers.cookie);
       const hasDeviceToken = validDeviceToken(cookies[DEVICE_COOKIE]);
@@ -5004,7 +4824,6 @@ export function createCloudflareWebStore(namespace, { logger = console } = {}) {
     'isAccessBanned',
     'addAccessBan',
     'getAccessBanCounts',
-    'removeOwnerAccessBans',
     'removeExpiredSessions',
   ];
 

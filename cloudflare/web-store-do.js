@@ -22,6 +22,5 @@ export class HSoCrackWebStore extends DurableObject {
   async addAccessBan(...args) { return this.store.addAccessBan(...args); }
   async getAccessBanCounts(...args) { return this.store.getAccessBanCounts(...args); }
   async removeAccessBans(...args) { return this.store.removeAccessBans(...args); }
-  async removeOwnerAccessBans(...args) { return this.store.removeOwnerAccessBans(...args); }
   async removeExpiredSessions(...args) { return this.store.removeExpiredSessions(...args); }
 }

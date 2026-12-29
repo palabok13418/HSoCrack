@@ -250,37 +250,6 @@ export class HSoCrackWebStoreCore {
     };
   }
 
-  async removeOwnerAccessBans({ discordId = '', ipHash = '', deviceHash = '' } = {}) {
-    await this.ready;
-    const ownerId = String(discordId || '').trim();
-    if (!/^[0-9]{15,25}$/.test(ownerId)) return { ips: 0, devices: 0 };
-
-    const clauses = ['discord_id = ?'];
-    const bindings = [ownerId];
-    const currentIpHash = /^[a-f0-9]{64}$/.test(String(ipHash || '')) ? String(ipHash) : '';
-    const currentDeviceHash = /^[a-f0-9]{64}$/.test(String(deviceHash || '')) ? String(deviceHash) : '';
-    if (currentIpHash) {
-      clauses.push('(ban_type = ? AND value_hash = ?)');
-      bindings.push('ip', currentIpHash);
-    }
-    if (currentDeviceHash) {
-      clauses.push('(ban_type = ? AND value_hash = ?)');
-      bindings.push('device', currentDeviceHash);
-    }
-
-    const where = clauses.join(' OR ');
-    const rows = this.sql.exec(
-      'SELECT ban_type FROM hs_web_access_bans WHERE ' + where,
-      ...bindings,
-    ).toArray();
-    if (rows.length) {
-      this.sql.exec('DELETE FROM hs_web_access_bans WHERE ' + where, ...bindings);
-    }
-    return {
-      ips: rows.filter((row) => row.ban_type === 'ip').length,
-      devices: rows.filter((row) => row.ban_type === 'device').length,
-    };
-  }
 
   async removeExpiredSessions(now = Date.now()) {
     await this.ready;

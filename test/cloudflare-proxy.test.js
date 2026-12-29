@@ -276,7 +276,6 @@ test('the production Cloudflare app can use its external Durable Object store wi
     isAccessBanned() { return false; },
     addAccessBan() {},
     getAccessBanCounts() { return { ips: 0, devices: 0 }; },
-    removeOwnerAccessBans() { return { ips: 0, devices: 0 }; },
     removeExpiredSessions() {},
     destroy() {},
   };
@@ -373,7 +372,6 @@ test('Cloudflare account store uses the named Durable Object RPC stub when confi
     isAccessBanned: async () => true,
     addAccessBan: async () => true,
     getAccessBanCounts: async () => ({ ips: 2, devices: 1 }),
-    removeOwnerAccessBans: async () => ({ ips: 3, devices: 2 }),
     removeExpiredSessions: async () => true,
   };
   const store = createCloudflareWebStore({
@@ -385,10 +383,5 @@ test('Cloudflare account store uses the named Durable Object RPC stub when confi
   assert.deepEqual(await store.getUser('23456789012345678'), { discordId: '23456789012345678' });
   assert.equal(await store.isAccessBanned({ ipHash: 'hash' }), true);
   assert.deepEqual(await store.getAccessBanCounts(), { ips: 2, devices: 1 });
-  assert.deepEqual(await store.removeOwnerAccessBans({
-    discordId: '23456789012345678',
-    ipHash: 'a'.repeat(64),
-    deviceHash: 'b'.repeat(64),
-  }), { ips: 3, devices: 2 });
   assert.ok(calls.every((name) => name === 'hsocrack-primary-web-store-v1'));
 });
