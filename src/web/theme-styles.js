@@ -1020,12 +1020,6 @@ body.dashboard-page[data-hso-theme] .hso-select-option-check{width:19px;height:1
 body.dashboard-page[data-hso-theme] .hso-select-option[aria-selected="true"] .hso-select-option-check{opacity:1;transform:scale(1)}
 body.dashboard-page[data-hso-theme] .hso-select-option-sample{display:block;min-width:72px;color:var(--hso-theme-text);font-size:15px;font-weight:500;line-height:1.25;text-align:right;font-family:var(--hso-preview-font,var(--hso-site-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif))!important}
 
-/* Liquid Glass. */
-body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu{border-color:rgba(240,247,255,.28);background:linear-gradient(145deg,rgba(47,64,88,.88),rgba(11,21,38,.95));box-shadow:0 24px 64px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.3);backdrop-filter:blur(30px) saturate(185%);-webkit-backdrop-filter:blur(30px) saturate(185%)}
-body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-preview{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.07)}
-body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-option[aria-selected="true"]{background:linear-gradient(120deg,rgba(255,255,255,.18),rgba(169,202,255,.12))}
-body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-option-check{border-color:rgba(255,255,255,.5);background:rgba(221,237,255,.9)}
-
 /* Material 3. */
 body.dashboard-page[data-hso-theme="material-3"] .hso-select-menu{border-radius:28px;box-shadow:0 16px 38px rgba(0,0,0,.32)}
 body.dashboard-page[data-hso-theme="material-3"] .hso-select-preview{border-radius:22px;background:#303149}
