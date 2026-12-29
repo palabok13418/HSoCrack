@@ -4957,7 +4957,7 @@ export function createWebServer({
         return;
       }
       const user = await currentUser(request);
-      if (user) store.revokeSessions?.(user.discordId);
+      if (user) await store.revokeSessions?.(user.discordId);
       const clearSessionCookies = [
         clearCookie(SESSION_COOKIE),
         partitionedCookie(SESSION_COOKIE, '', 0),
