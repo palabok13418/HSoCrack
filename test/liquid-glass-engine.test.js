@@ -117,7 +117,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(css.includes('dashboard-account-details.hso-account-popover.is-open'));
   assert.ok(css.includes('data-hso-glass-renderer="glasssurface-webgl2-shared-stage"'));
   assert.ok(css.includes('data-hso-glass-renderer="css-fallback"'));
-  assert.ok(css.includes('.hso-lg-host > .lg-surface { z-index: 0 !important; }'));
+  assert.ok(css.includes('.hso-lg-host > .lg-surface {\\n  z-index: 0 !important;'));
   assert.ok(css.includes('data-hso-glass-mode="svg"'));
   assert.ok(css.includes('.hso-liquid-glass-slot > .glass-surface {\n  z-index: 0 !important;'));
   assert.ok(!css.includes('position:sticky'));
