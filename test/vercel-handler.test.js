@@ -8,6 +8,7 @@ import singleSegmentRoute from '../api/[first].js';
 import twoSegmentRoute from '../api/[first]/[second].js';
 import threeSegmentRoute from '../api/[first]/[second]/[third].js';
 import fourSegmentRoute from '../api/[first]/[second]/[third]/[fourth].js';
+import fiveSegmentRoute from '../api/[first]/[second]/[third]/[fourth]/[fifth].js';
 
 function responseDouble() {
   const response = new EventEmitter();
@@ -142,6 +143,7 @@ test('Vercel matched route parameters reconstruct the original application paths
     { names: ['first', 'second', 'third'], url: '/assets/web/jupiter-icon', query: { first: 'assets', second: 'web', third: 'jupiter-icon' }, expected: '/assets/web/jupiter-icon' },
     { names: ['first', 'second', 'third', 'fourth'], url: '/api/activity/media/static?trackId=one', query: { first: 'api', second: 'activity', third: 'media', fourth: 'static' }, expected: '/api/activity/media/static?trackId=one' },
     { names: ['first', 'second', 'third', 'fourth'], url: '/api/activity/media/motion?trackId=two', query: { first: 'api', second: 'activity', third: 'media', fourth: 'motion' }, expected: '/api/activity/media/motion?trackId=two' },
+    { names: ['first', 'second', 'third', 'fourth', 'fifth'], url: '/api/security/passkeys/register/options', query: { first: 'api', second: 'security', third: 'passkeys', fourth: 'register', fifth: 'options' }, expected: '/api/security/passkeys/register/options' },
   ];
 
   for (const entry of cases) {
@@ -172,11 +174,12 @@ test('Vercel dynamic route handler rejects missing or unsafe path parameters', a
   assert.match(response.body, /INVALID_ROUTE/);
 });
 
-test('Vercel builds function entrypoints for one-, two-, three-, and four-segment routes', () => {
+test('Vercel builds function entrypoints for one- through five-segment routes', () => {
   assert.equal(typeof singleSegmentRoute, 'function');
   assert.equal(typeof twoSegmentRoute, 'function');
   assert.equal(typeof threeSegmentRoute, 'function');
   assert.equal(typeof fourSegmentRoute, 'function');
+  assert.equal(typeof fiveSegmentRoute, 'function');
 });
 
 test('Vercel rewrites reach every nested application route without losing its prefix', async () => {
