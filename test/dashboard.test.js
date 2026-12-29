@@ -664,7 +664,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.ok(styles.includes('max-height:17.1px!important'));
   assert.ok(styles.includes('border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important'));
   assert.ok(styles.includes('body.dashboard-page #hso-passkey-add,'));
-  assert.doesNotMatch(styles, /body\\.dashboard-page \\.account-modal-close,/);
-  assert.match(styles, /body\\.dashboard-page\\[data-hso-theme="frutiger-aero"\\] \\.account-modal-close,/);
+  assert.ok(!styles.includes('body.dashboard-page .account-modal-close,'));
+  assert.ok(styles.includes('body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,'));
   assert.ok(styles.includes('margin-top:3%!important'));
 });
