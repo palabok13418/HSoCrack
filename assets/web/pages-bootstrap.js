@@ -109,30 +109,39 @@
       }).catch(() => {});
     }
 
-    // Wire sign-out before any asynchronous session/profile work. The
-    // account popover can be opened immediately, so waiting until avatar and
-    // dashboard data finish loading leaves a window where the browser submits
-    // the form to GitHub Pages instead of the Vercel API.
-    for (const form of document.querySelectorAll('form[action="/auth/logout"]')) {
+    // Bind both sign-out forms before asynchronous session/profile work. The
+    // Pages build rewrites their actions to absolute API URLs, while direct-host
+    // pages retain relative paths, so resolve each action by pathname.
+    for (const form of document.querySelectorAll('form.dashboard-logout-form')) {
       if (form.dataset.hsoLogoutBound === 'true') continue;
+      let logoutPath = '';
+      try {
+        const actionUrl = new URL(form.action || form.getAttribute('action') || '', window.location.href);
+        if (actionUrl.pathname === '/auth/logout' || actionUrl.pathname === '/auth/logout-all') {
+          logoutPath = actionUrl.pathname;
+        }
+      } catch {}
+      if (!logoutPath) continue;
+
       form.dataset.hsoLogoutBound = 'true';
-      form.action = getApiOrigin() + '/auth/logout';
+      const endpoint = () => getApiOrigin() + logoutPath;
+      form.action = endpoint();
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const button = form.querySelector('button[type="submit"]');
         if (button) button.disabled = true;
         try {
-          const response = await fetch(getApiOrigin() + '/auth/logout', {
+          const response = await fetch(endpoint(), {
             method: 'POST',
             cache: 'no-store',
             credentials: 'include',
             redirect: 'manual',
           });
-          // Cross-origin logout returns 204. A 403 means the backend rejected
-          // the request; keep the session visible and let the user retry.
-          if (response.status === 403) {
+          if (response.status >= 400) {
             if (button) button.disabled = false;
-            showDashboardStatus('Sign out was rejected by the account service. Please try again.');
+            showDashboardStatus(logoutPath === '/auth/logout-all'
+              ? 'All web sessions could not be revoked. Please try again.'
+              : 'Sign out was rejected by the account service. Please try again.');
             return;
           }
         } catch {
