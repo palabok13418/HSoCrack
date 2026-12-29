@@ -25,6 +25,62 @@ function textResponse(message, status) {
   });
 }
 
+function allowedFrontendOrigin(request, env) {
+  const origin = String(request.headers.get('origin') || '').trim();
+  if (!origin) return '';
+  const allowed = new Set();
+  const candidates = [
+    ...String(env?.WEB_FRONTEND_ORIGINS || '').split(','),
+    String(env?.WEB_FRONTEND_URL || ''),
+  ];
+  for (const value of candidates) {
+    const candidate = value.trim();
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+        allowed.add(parsed.origin);
+      }
+    } catch {}
+  }
+  return allowed.has(origin) ? origin : '';
+}
+
+function addCorsHeaders(response, request, env) {
+  const origin = allowedFrontendOrigin(request, env);
+  if (!origin) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Allow-Credentials', 'true');
+  headers.set('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, DELETE, OPTIONS');
+  headers.set('Access-Control-Allow-Headers', 'Accept, Content-Type, Authorization');
+  headers.set('Access-Control-Max-Age', '600');
+  headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  const vary = headers.get('Vary') || '';
+  if (!vary.split(',').some((value) => value.trim().toLowerCase() === 'origin')) {
+    headers.set('Vary', vary ? vary + ', Origin' : 'Origin');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function handleWorkerCorsPreflight(request, env) {
+  const origin = allowedFrontendOrigin(request, env);
+  if (!origin) return textResponse('CORS origin not allowed', 403);
+  const method = String(request.headers.get('access-control-request-method') || '').trim().toUpperCase();
+  const requestedHeaders = String(request.headers.get('access-control-request-headers') || '')
+    .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
+  const allowedMethods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'DELETE']);
+  const allowedHeaders = new Set(['accept', 'content-type', 'authorization']);
+  if (!allowedMethods.has(method) || requestedHeaders.some((header) => !allowedHeaders.has(header))) {
+    return addCorsHeaders(textResponse('CORS preflight denied', 403), request, env);
+  }
+  return addCorsHeaders(new Response(null, { status: 204 }), request, env);
+}
+
 function safeInitializationError(error) {
   const name = String(error?.name || 'Error').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) || 'Error';
   const code = String(error?.code || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80);
@@ -132,15 +188,18 @@ export function createCloudflareApp({
   return {
     async fetch(request, env, ctx) {
       const url = new URL(request.url);
+      if (request.method.toUpperCase() === 'OPTIONS') {
+        return handleWorkerCorsPreflight(request, env);
+      }
       const isActivityPage = (url.pathname === '/activity' || url.pathname === '/activity/') ||
         activityFrameRequest(url);
 
       if (isActivityPage && SAFE_ASSET_METHODS.has(request.method.toUpperCase())) {
-        return fetchAsset(request, env, '/assets/activity/index.html', true);
+        return addCorsHeaders(await fetchAsset(request, env, '/assets/activity/index.html', true), request, env);
       }
 
       if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
-        return fetchAsset(request, env);
+        return addCorsHeaders(await fetchAsset(request, env), request, env);
       }
 
       // Cloudflare overwrites CF-Connecting-IP at the edge. Never trust a
@@ -158,21 +217,21 @@ export function createCloudflareApp({
       try {
         handler = await getAppHandler(env);
       } catch {
-        return textResponse(
+        return addCorsHeaders(textResponse(
           'HSoCrack could not load this page. Please try again shortly.',
           503,
-        );
+        ), request, env);
       }
 
       const nodeRequest = new Request(request, { headers });
       try {
-        return await handler.fetch(nodeRequest, env, ctx);
+        return addCorsHeaders(await handler.fetch(nodeRequest, env, ctx), request, env);
       } catch (error) {
         logger.error?.('[cloudflare] Node HTTP request failed.', safeInitializationError(error));
-        return textResponse(
+        return addCorsHeaders(textResponse(
           'HSoCrack could not complete this request. Please try again.',
           503,
-        );
+        ), request, env);
       }
     },
   };
