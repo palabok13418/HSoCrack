@@ -32,12 +32,15 @@
         response.status === 429 || response.status >= 500 ||
         (method === 'GET' && pathname === '/api/session' && response.status === 401);
     }
-    // A missing route is safe to retry. Logout is idempotent against the shared
-    // session table, so it can also retry after a Vercel platform invocation error.
-    // Never replay password, passkey, TOTP, or Money Jar writes after a failure.
+    // A missing route is safe to retry. Both logout actions are idempotent
+    // against the shared session table, so they can retry after a Vercel
+    // platform invocation error. Never replay password, passkey, TOTP, or
+    // Money Jar writes after a failure.
     if (response.status === 404) return true;
     const platformError = String(response.headers?.get('x-vercel-error') || '').toUpperCase();
-    return pathname === '/auth/logout' && method === 'POST' &&
+    const idempotentLogout = method === 'POST' &&
+      (pathname === '/auth/logout' || pathname === '/auth/logout-all');
+    return idempotentLogout &&
       (platformError === 'FUNCTION_INVOCATION_FAILED' ||
        platformError === 'FUNCTION_THROTTLED' ||
        platformError === 'DEPLOYMENT_NOT_FOUND');
