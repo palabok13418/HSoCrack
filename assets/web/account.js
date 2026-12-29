@@ -10,7 +10,9 @@ const panels = [...document.querySelectorAll('[data-account-panel]')];
 const gradesCard = document.getElementById('dashboard-grades');
 const dashboardShell = document.querySelector('.dashboard-shell');
 const themeChoices = [...document.querySelectorAll('[data-hso-theme-choice]')];
-const backgroundColorInput = document.getElementById('hso-background-color');
+const backgroundColorsContainer = document.getElementById('hso-background-colors');
+const addBackgroundColorButton = document.getElementById('hso-background-color-add');
+const backgroundColorsCount = document.getElementById('hso-background-colors-count');
 const backgroundEffectSelect = document.getElementById('hso-background-effect');
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
@@ -27,6 +29,7 @@ const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
 const DEFAULT_APPEARANCE = Object.freeze({
   theme: 'liquid-glass',
   backgroundColor: '#0e1729',
+  backgroundColors: Object.freeze(['#0e1729']),
   backgroundEffect: 'heatwave',
   wallpaper: '',
   siteFont: 'system',
@@ -750,6 +753,11 @@ function readAppearance() {
     if (typeof stored.backgroundColor === 'string' && /^#[0-9a-f]{6}$/i.test(stored.backgroundColor)) {
       next.backgroundColor = stored.backgroundColor;
     }
+    const savedColors = Array.isArray(stored.backgroundColors)
+      ? stored.backgroundColors.filter((color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)).slice(0, 8)
+      : [next.backgroundColor];
+    next.backgroundColors = savedColors.length ? savedColors : [next.backgroundColor];
+    next.backgroundColor = next.backgroundColors[0];
     if (ALLOWED_BACKGROUNDS.has(stored.backgroundEffect)) next.backgroundEffect = stored.backgroundEffect;
     if (typeof stored.wallpaper === 'string' && ALLOWED_WALLPAPERS.has(stored.wallpaper)) next.wallpaper = stored.wallpaper;
     if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
@@ -777,7 +785,66 @@ function saveAppearance() {
   }
 }
 
-function applyAppearance({ animate = false } = {}) {
+function renderBackgroundColors() {
+  if (!backgroundColorsContainer) return;
+  backgroundColorsContainer.replaceChildren();
+  const colors = Array.isArray(appearance.backgroundColors) && appearance.backgroundColors.length
+    ? appearance.backgroundColors.slice(0, 8)
+    : [appearance.backgroundColor || DEFAULT_APPEARANCE.backgroundColor];
+  for (let index = 0; index < colors.length; index += 1) {
+    const item = document.createElement('div');
+    item.className = 'customization-background-color-item';
+    const label = document.createElement('label');
+    label.className = 'customization-background-color-label';
+    label.textContent = 'Color ' + (index + 1);
+    const input = document.createElement('input');
+    input.className = 'customization-background-color-input';
+    input.type = 'color';
+    input.value = colors[index];
+    input.setAttribute('aria-label', 'Background color ' + (index + 1));
+    input.dataset.backgroundColorIndex = String(index);
+    input.addEventListener('input', () => {
+      const nextColors = [...appearance.backgroundColors];
+      nextColors[index] = input.value;
+      appearance = { ...appearance, backgroundColors: nextColors, backgroundColor: nextColors[0] };
+      applyAppearance({ renderColors: false });
+    });
+    input.addEventListener('change', saveAppearance);
+    item.append(label, input);
+    if (colors.length > 1) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'customization-background-color-remove';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove background color ' + (index + 1));
+      remove.addEventListener('click', () => {
+        const nextColors = appearance.backgroundColors.filter((_, colorIndex) => colorIndex !== index);
+        appearance = { ...appearance, backgroundColors: nextColors, backgroundColor: nextColors[0] };
+        applyAppearance();
+        saveAppearance();
+      });
+      item.append(remove);
+    }
+    backgroundColorsContainer.append(item);
+  }
+  if (backgroundColorsCount) backgroundColorsCount.textContent = colors.length + ' / 8';
+  if (addBackgroundColorButton) {
+    addBackgroundColorButton.disabled = colors.length >= 8;
+    addBackgroundColorButton.textContent = colors.length >= 8 ? 'Maximum of 8 colors' : 'Add color';
+  }
+}
+
+addBackgroundColorButton?.addEventListener('click', () => {
+  const colors = Array.isArray(appearance.backgroundColors) ? appearance.backgroundColors : [appearance.backgroundColor];
+  if (colors.length >= 8) return;
+  const fallbackColors = ['#6b8ecb', '#65b8c9', '#8c79bd', '#c78d93', '#d5b36c', '#6d9a85', '#8c9eaf'];
+  const next = [...colors, fallbackColors[colors.length - 1] || '#6b8ecb'];
+  appearance = { ...appearance, backgroundColors: next, backgroundColor: next[0] };
+  applyAppearance();
+  saveAppearance();
+});
+
+function applyAppearance({ animate = false, renderColors = true } = {}) {
   if (!document.body) return;
   document.body.dataset.hsoTheme = appearance.theme;
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
@@ -786,7 +853,22 @@ function applyAppearance({ animate = false } = {}) {
   document.dispatchEvent(new CustomEvent('hso:background-change', {
     detail: { background: appearance.backgroundEffect },
   }));
+  const colors = Array.isArray(appearance.backgroundColors) && appearance.backgroundColors.length
+    ? appearance.backgroundColors.filter((color) => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 8)
+    : [appearance.backgroundColor || DEFAULT_APPEARANCE.backgroundColor];
+  appearance.backgroundColors = colors.length ? colors : [DEFAULT_APPEARANCE.backgroundColor];
+  appearance.backgroundColor = appearance.backgroundColors[0];
+  const gradientStops = appearance.backgroundColors.map((color, index) => {
+    const stop = appearance.backgroundColors.length > 1 ? (index / (appearance.backgroundColors.length - 1) * 100).toFixed(1) : '0';
+    return color + ' ' + stop + '%';
+  });
+  const backgroundGradient = appearance.backgroundColors.length > 1
+    ? 'linear-gradient(135deg,' + gradientStops.join(',') + ')'
+    : 'linear-gradient(135deg,' + appearance.backgroundColor + ' 0%,' + appearance.backgroundColor + ' 100%)';
   document.body.style.setProperty('--hso-background-color', appearance.backgroundColor);
+  document.body.style.setProperty('--hso-background-gradient', backgroundGradient);
+  document.body.style.backgroundColor = appearance.backgroundColor;
+  document.body.style.backgroundImage = backgroundGradient;
   const hasWallpaper = ALLOWED_WALLPAPERS.has(appearance.wallpaper);
   document.body.dataset.hsoWallpaper = String(hasWallpaper);
   document.body.dataset.hsoWallpaperOverlay = String(hasWallpaper && WALLPAPER_OVERLAY_BACKGROUNDS.has(appearance.backgroundEffect));
@@ -800,11 +882,13 @@ function applyAppearance({ animate = false } = {}) {
   const selectedFont = availableSiteFonts.get(appearance.siteFont);
   document.documentElement.style.setProperty('--hso-site-font',
     selectedFont ? '"' + selectedFont.family.replace(/["\\]/g, '') + '", ' + SITE_FONT_FALLBACK : SITE_FONT_FALLBACK);
-  document.body.dataset.hsoCustomBackground = String(appearance.backgroundColor !== DEFAULT_APPEARANCE.backgroundColor);
+  document.body.dataset.hsoCustomBackground = String(
+    appearance.backgroundColors.length > 1 || appearance.backgroundColor !== DEFAULT_APPEARANCE.backgroundColor
+  );
+  if (renderColors) renderBackgroundColors();
   for (const choice of themeChoices) {
     choice.setAttribute('aria-pressed', String(choice.dataset.hsoThemeChoice === appearance.theme));
   }
-  if (backgroundColorInput) backgroundColorInput.value = appearance.backgroundColor;
   if (backgroundEffectSelect) backgroundEffectSelect.value = appearance.backgroundEffect;
   if (siteFontSelect && (appearance.siteFont === 'system' || availableSiteFonts.has(appearance.siteFont))) siteFontSelect.value = appearance.siteFont;
   for (const state of customDropdowns.values()) refreshCustomDropdown(state);
@@ -834,11 +918,6 @@ for (const choice of themeChoices) {
     updateAppearance({ theme }, { animate: true });
   });
 }
-
-backgroundColorInput?.addEventListener('input', () => {
-  const color = backgroundColorInput.value;
-  if (/^#[0-9a-f]{6}$/i.test(color)) updateAppearance({ backgroundColor: color });
-});
 
 backgroundEffectSelect?.addEventListener('change', () => {
   const backgroundEffect = backgroundEffectSelect.value;
