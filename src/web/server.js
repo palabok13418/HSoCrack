@@ -1176,7 +1176,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="account-overlay" id="manage-account-overlay" hidden aria-hidden="true">' +
     '<div class="account-overlay-backdrop" data-account-close></div>' +
     '<section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="manage-account-title">' +
-    '<button class="account-modal-close" id="account-overlay-close" type="button" aria-label="Close account center"><span aria-hidden="true">×</span></button>' +
+    '<button class="account-modal-close" id="account-overlay-close" type="button" aria-label="Close account center"><img src="icons/close-circle-linear.svg" alt="" aria-hidden="true"></button>' +
     '<div class="account-modal-body"><aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center</h2><nav class="account-modal-nav" role="tablist" aria-label="Account settings sections">' +
     '<button class="account-tab" type="button" id="account-tab-details" data-account-tab="details" role="tab" aria-selected="true" aria-controls="account-panel-details"><img src="icons/user-circle-linear.svg" alt=""><span>Account Details</span></button>' +
     connectionsTabMarkup +
@@ -1221,7 +1221,8 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="customization-group"><div class="customization-group-heading"><h4>Looks</h4></div>' +
     '<div class="customization-controls">' +
     '<label class="customization-field customization-background-field">Background<select class="customization-control" id="hso-background-effect"><option value="heatwave">Heatwave</option><option value="antigravity">Antigravity</option><option value="aero-shards">Aero Shards</option><option value="crt-warp">CRT Warp</option><option value="gradient-waves">Gradient Waves</option><option value="faulty-terminal">Faulty Terminal</option><option value="iridescence">Iridescence</option></select></label>' +
-    '<div class="customization-wallpaper-field"><label class="customization-field" for="hso-background-color">Background color</label><div class="customization-color-row"><input class="customization-control" id="hso-background-color" type="color" value="#0e1729"><button class="customization-wallpaper-button" id="hso-wallpaper-open" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="hso-wallpaper-overlay"><span>Wallpapers</span></button></div></div>' +
+    '<div class="customization-wallpaper-field"><label class="customization-field">Wallpaper</label><div class="customization-color-row"><button class="customization-wallpaper-button" id="hso-wallpaper-open" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="hso-wallpaper-overlay"><span>Wallpapers</span></button></div></div>' +
+    '<section class="customization-background-colors" aria-labelledby="hso-background-colors-title"><div class="customization-background-colors-heading"><div><h5 id="hso-background-colors-title">Background colors</h5><p>Blend up to eight colors into your dashboard background. Wallpapers stay separate.</p></div><span class="customization-background-colors-count" id="hso-background-colors-count">1 / 8</span></div><div class="customization-background-colors-list" id="hso-background-colors" aria-label="Dashboard background color stops"></div><button class="customization-background-add" id="hso-background-color-add" type="button">Add color</button></section>' +
     '<label class="customization-field">Site font<select class="customization-control" id="hso-site-font"><option value="system">System default</option></select></label>' +
     '</div>' +
     '<div class="customization-actions"><button class="customization-reset" id="hso-appearance-reset" type="button">Reset appearance</button></div>' +
@@ -1246,7 +1247,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<p class="hso-security-confirm-status" id="hso-password-confirm-status" role="status" aria-live="polite"></p>' +
     '</section></div>' +
     (qrOnly ? '' : '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>') +
-    '<script type="module" src="/assets/web/account.js?v=account-live-liquid-glass-webgl-refraction-shared-rhythm-v8-20261227"></script><script type="module" src="/assets/web/security.js?v=password-factor-confirmation-modal-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script>' +
+    '<script type="module" src="/assets/web/account.js?v=background-eight-color-palette-frutiger-close-mobile-popover-20261229"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/greeting.js?v=stockton-weather-greetings-200-20261224"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=crystal-glass-savings-vessel-20261229"></script>' +
     (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
     '</body></html>';
@@ -2273,6 +2274,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       const limitKey = 'password-login:' + ip;
       if (!consumeRateLimit(limitKey, 6, 15 * 60_000)) {
@@ -2353,6 +2355,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const ip = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit('password-totp:' + ip, 6, 5 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
@@ -2438,6 +2441,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const context = getWebAuthnContext(request);
       if (!context) {
         sendJson(response, 403, { ok: false, error: 'WEBAUTHN_ORIGIN_NOT_ALLOWED' });
@@ -2509,6 +2513,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const passkeyVerifyIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit('passkey-verify:' + passkeyVerifyIp, 10, 5 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '300' });
@@ -2636,7 +2641,7 @@ export function createWebServer({
           challengeId,
           challenge: options.challenge,
           discordId: user.discordId,
-          purpose: 'password_change_passkey',
+          purpose: 'passkey_authentication',
           context,
           expiresAtMs: Date.now() + 5 * 60_000,
         });
@@ -2673,7 +2678,7 @@ export function createWebServer({
       }
       try {
         const body = await readSecurityJson(request, 16 * 1024);
-        const challenge = await store.takeAuthChallenge(body.challengeId, 'password_change_passkey');
+        const challenge = await store.takeAuthChallenge(body.challengeId, 'passkey_authentication');
         if (!challenge || String(challenge.discordId || '') !== String(user.discordId)) {
           sendJson(response, 400, { ok: false, error: 'AUTH_CHALLENGE_EXPIRED' });
           return;
@@ -2742,6 +2747,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const passwordRateKey = 'security-password:' + user.discordId + ':' +
         getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit(passwordRateKey, 5, 5 * 60_000)) {
@@ -2816,6 +2822,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const context = getWebAuthnContext(request);
       if (!context) {
         sendJson(response, 403, { ok: false, error: 'WEBAUTHN_ORIGIN_NOT_ALLOWED' });
@@ -2879,6 +2886,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       try {
         const body = await readSecurityJson(request, 16 * 1024);
         const challenge = await store.takeAuthChallenge(body.challengeId, 'passkey_registration');
@@ -2960,6 +2968,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       if (!hasRecentStrongAuth(user)) {
         sendJson(response, 403, { ok: false, error: 'RECENT_AUTH_REQUIRED' });
         return;
@@ -2998,6 +3007,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       if (!hasRecentStrongAuth(user)) {
         sendJson(response, 403, { ok: false, error: 'RECENT_AUTH_REQUIRED' });
         return;
@@ -3048,6 +3058,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const totpConfirmRateKey = 'totp-confirm:' + user.discordId + ':' +
         getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit(totpConfirmRateKey, 8, 5 * 60_000)) {
@@ -3101,6 +3112,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
+      if (!securityFeaturesAvailable(response)) return;
       const totpDisableRateKey = 'totp-disable:' + user.discordId + ':' +
         getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit(totpDisableRateKey, 8, 5 * 60_000)) {
