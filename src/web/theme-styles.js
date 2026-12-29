@@ -1659,15 +1659,15 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover {
   z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important
  }
  body.account-overlay-open #dashboard-topbar{z-index:40!important}
- body.dashboard-page .account-modal-close,
- body.dashboard-page .account-modal-close:hover,
- body.dashboard-page .account-modal-close:active,
- body.dashboard-page .account-modal-close:focus{
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:active,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:focus{
   border:0!important;border-width:0!important;border-color:transparent!important;
   outline-offset:3px;box-shadow:none!important;background:transparent!important
  }
- body.dashboard-page .account-modal-close::before,
- body.dashboard-page .account-modal-close::after{display:none!important;content:none!important}
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::before,
+ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close::after{display:none!important;content:none!important}
  body.dashboard-page .account-modal-nav{
   display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
   align-items:stretch!important;width:100%!important;max-width:100%!important;
