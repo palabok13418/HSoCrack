@@ -58,7 +58,8 @@ test('Pages bridge does not probe an unconfigured Worker fallback', async () => 
   }, '', expectedSha, '');
 
   assert.equal(await window.HSO_API_VERSION_READY, true);
-  assert.deepEqual(window.HSO_API_ORIGINS, [primary]);
+  assert.equal(window.HSO_API_ORIGINS.length, 1);
+  assert.equal(window.HSO_API_ORIGINS[0], primary);
   const response = await window.fetch('/api/session');
   assert.equal(response.status, 401);
   assert.deepEqual(calls, [
