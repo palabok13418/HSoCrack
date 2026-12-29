@@ -12,6 +12,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
   --lg-rim-soft: rgba(239, 247, 255, .16);
   --lg-tint: rgba(207, 228, 255, .12);
   --lg-tint-strong: rgba(224, 239, 255, .2);
+  --lg-indicator: rgba(224, 241, 255, .22);
   --lg-shadow-1: 0 5px 18px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .22);
   --lg-shadow-2: 0 25px 70px rgba(0, 0, 0, .34), 0 2px 10px rgba(0, 0, 0, .16);
   --lg-radius-sm: 12px;
@@ -28,7 +29,30 @@ body.dashboard-page[data-hso-theme="liquid-glass"] {
   position: relative;
   isolation: isolate;
 }
-.hso-lg-host > .lg-surface {
+.hso-lg-host > .hso-lg-host[data-hso-lg-kind="chrome"],
+.hso-lg-host[data-hso-lg-kind="panel"],
+.hso-lg-host[data-hso-lg-kind="popover"],
+.hso-lg-host[data-hso-lg-kind="modal"],
+.hso-lg-host[data-hso-lg-kind="menu"] {
+  --lg-tint: rgba(207, 228, 255, .11);
+  --lg-shadow-2: 0 22px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
+}
+.hso-lg-host#dashboard-money-jar[data-hso-lg-kind="panel"] {
+  --lg-tint: rgba(220, 237, 255, .23);
+  --lg-shadow-2: 0 30px 82px rgba(0, 0, 0, .36),
+    inset 0 1px 0 rgba(255, 255, 255, .26),
+    inset 0 -1px 4px rgba(0, 12, 28, .16);
+}
+.hso-lg-host[data-hso-lg-kind="control"],
+.hso-lg-host[data-hso-lg-kind="field"] {
+  --lg-tint: rgba(223, 238, 255, .085);
+  --lg-shadow-2: 0 5px 16px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .19);
+}
+.hso-lg-host[data-hso-lg-kind="navigation"] {
+  --lg-tint: var(--lg-indicator);
+  --lg-shadow-2: 0 7px 18px rgba(0, 0, 0, .23), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+.lg-surface {
   z-index: 0 !important;
   pointer-events: none !important;
 }
