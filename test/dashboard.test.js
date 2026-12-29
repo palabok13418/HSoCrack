@@ -116,7 +116,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\.is-open/);
   assert.ok(!dashboard.includes('backdrop-filter:blur(42px)'));
   assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:after'));
-  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-full-redesign-20261229-r9'));
+  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-account-rim-label-stack-20261229-r10'));
+  for (const controlLabel of ['Add a passkey', 'Set up authenticator app', 'Save Jupiter connection', 'Open Jupiter Ed', 'Reset appearance', 'Save grades']) {
+    assert.ok(dashboard.includes(controlLabel), controlLabel + ' control label');
+  }
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
   assert.match(dashboard, /<aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center<\/h2><nav class="account-modal-nav"/);
   assert.doesNotMatch(dashboard, /account-center-signout/);
