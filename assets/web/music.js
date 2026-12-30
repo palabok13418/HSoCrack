@@ -32,6 +32,7 @@ if (root) {
     settings: { quality: 'high-quality' },
     providerPlaylists: [],
     providerRecentlyPlayed: [],
+    providerRecommendations: [],
     providerConnections: {},
     providerLoaded: {},
     providerLoading: false,
@@ -345,13 +346,16 @@ if (root) {
       const connection = state.providerConnections[provider];
       state.providerPlaylists = [];
       state.providerRecentlyPlayed = [];
+      state.providerRecommendations = [];
       if (connection?.connected && provider === 'spotify') {
-        const [playlists, recent] = await Promise.all([
+        const [playlists, recent, top] = await Promise.all([
           apiJson('/api/music/spotify/playlists'),
           apiJson('/api/music/spotify/recently-played').catch(() => ({ tracks: [] })),
+          apiJson('/api/music/spotify/top-tracks').catch(() => ({ tracks: [] })),
         ]);
         state.providerPlaylists = Array.isArray(playlists.playlists) ? playlists.playlists : [];
         state.providerRecentlyPlayed = Array.isArray(recent.tracks) ? recent.tracks : [];
+        state.providerRecommendations = Array.isArray(top.tracks) ? top.tracks : [];
         void initializeSpotifyPlayer().catch((error) => showStatus(String(error?.message || 'Spotify player is unavailable.'), true));
       } else if (connection?.connected && provider === 'youtube') {
         const playlists = await apiJson('/api/music/youtube/playlists');
@@ -361,10 +365,21 @@ if (root) {
           await window.HSoMusicConnections?.loadMusicKit?.();
           const music = window.MusicKit?.getInstance?.();
           if (music?.isAuthorized && music.api?.library?.playlists) {
-            const [playlistResponse, recentResponse] = await Promise.all([
+            const [playlistResponse, recentResponse, rotationResponse] = await Promise.all([
               music.api.library.playlists({ limit: 50, offset: 0 }),
               music.api.recentPlayed({ limit: 20, offset: 0 }).catch(() => null),
+              music.api.historyHeavyRotation({ limit: 20, offset: 0 }).catch(() => null),
             ]);
+            state.providerRecommendations = musicKitResourceItems(rotationResponse).map((item) => ({
+              id: String(item.id),
+              appleCatalogId: String(item.id),
+              provider: 'apple',
+              title: String(item.attributes?.name || 'Untitled track'),
+              artist: String(item.attributes?.artistName || 'Unknown artist'),
+              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+              durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+              externalUrl: String(item.attributes?.url || ''),
+            }));
             state.providerPlaylists = musicKitResourceItems(playlistResponse).map((item) => ({
               id: String(item.id),
               title: String(item.attributes?.name || 'Apple Music playlist'),
@@ -683,6 +698,27 @@ if (root) {
       }).join('') + '</div></section>';
   }
 
+  function renderRecommendationShelf() {
+    const recommendations = state.providerRecommendations.slice(0, 8);
+    const provider = selectedProviderKey();
+    const label = provider === 'spotify' ? 'Spotify top tracks' : provider === 'apple' ? 'Apple Music Heavy Rotation' : 'YouTube Music';
+    if (!recommendations.length) {
+      return section('Made for you',
+        state.providerLoading ? 'Loading personalized listening data…'
+          : provider === 'youtube' ? 'YouTube Music does not expose personalized recommendations through its public API.'
+            : 'Your provider has not returned personalized listening data yet.');
+    }
+    const cards = recommendations.map((track, index) => {
+      const artwork = imageUrl(track.artworkUrl);
+      return '<button class="hso-music-placeholder" type="button" data-play-recommendation="' + index + '">' +
+        '<span class="hso-music-placeholder-art">' + (artwork
+          ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
+          : '♫') + '</span><strong>' + esc(track.title) + '</strong><small>' + esc(track.artist || 'Unknown artist') + '</small></button>';
+    }).join('');
+    return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Made for you</h2><span>' + esc(label) + '</span></div>' +
+      '<div class="hso-music-shelf">' + cards + '</div></section>';
+  }
+
   function renderHome() {
     const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
     const provider = selectedProviderKey();
@@ -703,7 +739,7 @@ if (root) {
       '<option value="apple-music"' + (chosen === 'apple-music' ? ' selected' : '') + '>Apple Music</option></select>' +
       '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
       renderRecentShelf() +
-      section('Made for you', connected ? 'Recommendations are waiting for the provider recommendation adapter.' : 'Connect a provider to start building your recommendations') +
+      renderRecommendationShelf() +
       section('New Releases', connected ? 'New-release discovery will use your selected provider.' : 'New music will appear after a provider is connected') +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
       '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
@@ -1171,6 +1207,14 @@ if (root) {
         const recent = state.providerRecentlyPlayed[Number(target.dataset.playProviderRecent)];
         if (recent) {
           state.queue = [recent];
+          playQueue(0);
+        }
+        return;
+      }
+      if (target.matches('[data-play-recommendation]')) {
+        const recommended = state.providerRecommendations[Number(target.dataset.playRecommendation)];
+        if (recommended) {
+          state.queue = [recommended];
           playQueue(0);
         }
         return;
