@@ -104,6 +104,58 @@ test('password sign-in rechecks the configured Discord role for non-original mem
 });
 
 
+test('password sign-in reports invalid identifiers separately from invalid passwords', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-password-field-errors-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const validPassword = 'HSoCrack password field test 2026!';
+  store.saveUser({
+    discordId: ROLE_MEMBER_ID,
+    username: 'known-password-member',
+    passwordCredential: await createPasswordCredential(validPassword),
+  });
+  const server = createWebServer({
+    store,
+    env: {
+      DISCORD_OAUTH_CLIENT_SECRET: 'test-oauth-secret',
+      DISCORD_GUILD_ID: '12345678901234567',
+      DISCORD_TOKEN: 'test-bot-token',
+      WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
+    },
+    logger: { info() {}, warn() {}, error() {} },
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const headers = {
+    Origin: 'https://palabok13418.github.io',
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  try {
+    const badIdentifier = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'not-a-member', password: validPassword }),
+    });
+    assert.equal(badIdentifier.status, 401);
+    assert.equal((await badIdentifier.json()).error, 'INVALID_IDENTIFIER');
+
+    const badPassword = await fetch(baseUrl + '/auth/password', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ identifier: 'known-password-member', password: 'wrong password' }),
+    });
+    assert.equal(badPassword.status, 401);
+    assert.equal((await badPassword.json()).error, 'INVALID_PASSWORD');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('an original approved account outside the Discord server is IP-banned', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-missing-guild-member-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
