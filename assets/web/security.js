@@ -79,7 +79,7 @@
     characters.forEach((character, index) => {
       const letter = document.createElement('span');
       letter.className = 'hso-login-letter';
-      letter.textContent = character === ' ' ? '\\u00a0' : character;
+      letter.textContent = character === ' ' ? '\u00a0' : character;
       const order = reverse ? characters.length - index - 1 : index;
       letter.style.setProperty('--letter-delay', (order * 27) + 'ms');
       node.append(letter);
@@ -112,7 +112,7 @@
     Array.from(value).forEach((character, index) => {
       const letter = document.createElement('span');
       letter.className = 'hso-login-field-error-letter';
-      letter.textContent = character === ' ' ? '\\u00a0' : character;
+      letter.textContent = character === ' ' ? '\u00a0' : character;
       letter.style.setProperty('--letter-delay', (index * 18) + 'ms');
       node.append(letter);
     });
