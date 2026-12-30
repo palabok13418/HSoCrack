@@ -94,12 +94,25 @@ function decodeF32(buffer) {
 }
 
 export class AutoMixService {
-  constructor({ enabled = true, modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, adaptive = true, lyricMixer = null }) {
+  constructor({
+    enabled = true,
+    modelPath,
+    ffmpegPath = 'ffmpeg',
+    addon,
+    threads = 1,
+    adaptive = true,
+    lyricMixer = null,
+    resourceBudgetResolver = resolveAutoMixResourceBudget,
+  }) {
     this.modelPath = modelPath;
     this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
-    this.resourceBudget = adaptive
-      ? resolveAutoMixResourceBudget()
+    this.adaptive = adaptive === true;
+    this.resourceBudgetResolver = typeof resourceBudgetResolver === 'function'
+      ? resourceBudgetResolver
+      : resolveAutoMixResourceBudget;
+    this.resourceBudget = this.adaptive
+      ? this.resourceBudgetResolver()
       : { threads: Math.max(1, Math.min(4, Math.trunc(Number(threads) || 1))), profile: 'manual' };
     this.tracker = new BeatTracker({ modelPath, threads: this.resourceBudget.threads });
     this.cache = new Map();
@@ -110,6 +123,17 @@ export class AutoMixService {
     this.available = this.enabled && Boolean(modelPath && fs.existsSync(modelPath));
     this.lastError = null;
     this.lyricMixer = lyricMixer || new LyricMixerService();
+  }
+
+  async refreshResourceBudget() {
+    if (!this.adaptive) return this.resourceBudget;
+    const next = this.resourceBudgetResolver();
+    const nextThreads = Math.max(1, Math.min(4, Math.trunc(Number(next?.threads) || 1)));
+    if (nextThreads !== this.resourceBudget.threads) {
+      await this.tracker.setThreads(nextThreads);
+    }
+    this.resourceBudget = Object.freeze({ ...next, threads: nextThreads });
+    return this.resourceBudget;
   }
 
   get status() {
@@ -273,6 +297,11 @@ export class AutoMixService {
   }
 
   async planPair(outgoingTrack, incomingTrack) {
+    // Re-read host headroom before each serialized transition. If available
+    // resources have changed since startup, recreate the ONNX session with a
+    // conservative thread budget before beginning another analysis.
+    await this.refreshResourceBudget();
+
     // Keep only one analysis decode/inference active at a time. Running two
     // FFmpeg samples and ONNX sessions together can starve the live decoder on
     // smaller hosts and cause audible stutter while a queue item is added.
