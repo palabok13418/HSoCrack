@@ -3434,16 +3434,32 @@ export function createWebServer({
       }
       const qrGenerator = isMoneyJarQrGenerator(user);
       const jupiterStatus = qrGenerator ? { connected: false } : await getJupiterAutomation().status(user.discordId);
-      const minecraftWhitelistNotification = Boolean(
+      const minecraftWhitelistEligible = Boolean(
         user.minecraftXboxConnection?.verified === true &&
         user.minecraftXboxConnection?.revoked !== true &&
         user.minecraftOAuthTokens?.accessToken &&
         user.minecraftOAuthTokens?.needsAuthorization !== true
       );
+      let minecraftWhitelistNotification = false;
+      if (minecraftWhitelistEligible && !Number(user.minecraftWhitelistNoticeShownAtMs) &&
+          typeof store.updateUser === 'function') {
+        let notificationClaimed = false;
+        try {
+          await store.updateUser(user.discordId, (current) => {
+            notificationClaimed = !Number(current.minecraftWhitelistNoticeShownAtMs);
+            return notificationClaimed
+              ? { ...current, minecraftWhitelistNoticeShownAtMs: Date.now() }
+              : current;
+          });
+          minecraftWhitelistNotification = notificationClaimed;
+        } catch (error) {
+          logger.warn?.('[web] Could not save the one-time Minecraft whitelist notice: ' +
+            String(error?.message || error).slice(0, 120));
+        }
+      }
       sendJson(response, 200, {
         ok: true,
         minecraftWhitelistNotification,
-        minecraftWhitelistNoticeKey: String(user.lastLoginAt || user.lastOAuthLoginAt || user.linkedAt || ''),
         user: {
           globalName: String(user.globalName || user.username || 'Member'),
           username: String(user.username || ''),
