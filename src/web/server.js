@@ -1893,6 +1893,111 @@ export function createWebServer({
     return user;
   }
 
+  function musicOAuthConfig(provider) {
+    const selected = String(provider || '').toLowerCase();
+    if (selected === 'spotify') {
+      const clientId = String(env.SPOTIFY_CLIENT_ID || '').trim();
+      const redirectUri = String(env.SPOTIFY_REDIRECT_URI || 'https://hsocrack.vercel.app/auth/music/spotify/callback').trim();
+      let validRedirect = false;
+      try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
+      return {
+        provider: 'spotify',
+        clientId,
+        redirectUri,
+        ready: Boolean(clientId && validRedirect),
+        authorizeUrl: 'https://accounts.spotify.com/authorize',
+        tokenUrl: 'https://accounts.spotify.com/api/token',
+        scopes: [
+          'user-read-private', 'user-read-email', 'playlist-read-private',
+          'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played',
+          'user-read-playback-state', 'user-modify-playback-state', 'streaming',
+        ],
+      };
+    }
+    if (selected === 'youtube') {
+      const clientId = String(env.YOUTUBE_CLIENT_ID || env.GOOGLE_CLIENT_ID || '').trim();
+      const clientSecret = String(env.YOUTUBE_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || '').trim();
+      const redirectUri = String(env.YOUTUBE_REDIRECT_URI || env.GOOGLE_REDIRECT_URI ||
+        'https://hsocrack.vercel.app/auth/music/youtube/callback').trim();
+      let validRedirect = false;
+      try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
+      return {
+        provider: 'youtube',
+        clientId,
+        clientSecret,
+        redirectUri,
+        ready: Boolean(clientId && clientSecret && validRedirect),
+        authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+        tokenUrl: 'https://oauth2.googleapis.com/token',
+        scopes: ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/youtube.readonly'],
+      };
+    }
+    return null;
+  }
+
+  function musicProviderSetupStatus() {
+    const spotify = musicOAuthConfig('spotify');
+    const youtube = musicOAuthConfig('youtube');
+    const appleReady = Boolean(
+      String(env.APPLE_MUSIC_TEAM_ID || '').trim() &&
+      String(env.APPLE_MUSIC_KEY_ID || '').trim() &&
+      String(env.APPLE_MUSIC_PRIVATE_KEY || '').trim()
+    );
+    return {
+      youtube: { configured: youtube.ready, label: 'YouTube Music' },
+      spotify: { configured: spotify.ready, label: 'Spotify' },
+      apple: { configured: appleReady, label: 'Apple Music' },
+    };
+  }
+
+  async function getMusicProviderAccessToken(user, provider) {
+    const selected = String(provider || '').toLowerCase();
+    if (!['spotify', 'youtube'].includes(selected) || !user?.discordId) return '';
+    const connection = user.musicConnections?.[selected];
+    if (!connection?.accessToken) return '';
+    const now = Date.now();
+    if (Number(connection.expiresAtMs || 0) > now + 60_000) return String(connection.accessToken);
+    if (!connection.refreshToken) return '';
+    const oauth = musicOAuthConfig(selected);
+    if (!oauth?.ready) return '';
+    const form = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: String(connection.refreshToken),
+      client_id: oauth.clientId,
+    });
+    if (selected === 'youtube') form.set('client_secret', oauth.clientSecret);
+    let response;
+    try {
+      response = await fetchImpl(oauth.tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: form,
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return '';
+    }
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.access_token) return '';
+    const nextConnection = {
+      ...connection,
+      accessToken: String(payload.access_token),
+      refreshToken: String(payload.refresh_token || connection.refreshToken),
+      expiresAtMs: now + Math.max(60, Number(payload.expires_in) || 3600) * 1000,
+      scope: String(payload.scope || connection.scope || ''),
+      needsAuthorization: false,
+      refreshedAtMs: now,
+    };
+    await store.saveUser({
+      discordId: user.discordId,
+      musicConnections: {
+        ...(user.musicConnections || {}),
+        [selected]: nextConnection,
+      },
+    });
+    return nextConnection.accessToken;
+  }
+
   async function getGuildMember(discordId) {
     const key = String(discordId || '');
     if (!config.guildId || !config.botToken || !/^\d{15,25}$/.test(key)) {
