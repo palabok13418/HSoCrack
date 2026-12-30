@@ -63,6 +63,7 @@ test('media page scripts and stylesheet are served by the dashboard backend', as
     ['app-pages.css', /text\/css/],
     ['app-pages.js', /javascript/],
     ['music.js', /javascript/],
+    ['music-connections.js', /javascript/],
     ['games.js', /javascript/],
     ['movies.js', /javascript/],
     ['audio-settings.js', /javascript/],
