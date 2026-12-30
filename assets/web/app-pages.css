@@ -7,6 +7,9 @@
 .hso-page-link:focus-visible,.hso-media-button:focus-visible,.hso-music-nav-item:focus-visible{outline:2px solid rgba(208,231,255,.94);outline-offset:3px}
 .dashboard-main[data-active-page]:not([data-active-page="home"])>.dashboard-heading,
 .dashboard-main[data-active-page]:not([data-active-page="home"])>.dashboard-widgets{display:none!important}
+/* Let the Music page escape the dashboard's centered 1,100px content cap. */
+body.dashboard-page .dashboard-main:has(#hso-music-page:not([hidden])){width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important}
+
 .hso-app-view{position:relative;z-index:1;width:min(90.4762%,1500px);margin:clamp(22px,3vh,38px) auto 0;min-width:0;color:var(--hso-theme-text,#f5f8ff)}
 .hso-app-view[hidden]{display:none!important}
 /* Give the Music page a full-width canvas so its navigation can sit at the site edge. */
