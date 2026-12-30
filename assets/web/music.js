@@ -1357,10 +1357,27 @@ if (root) {
     try {
       const music = window.MusicKit?.getInstance?.();
       if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
-      const descriptor = track.externalUrl
-        ? { url: track.externalUrl }
-        : { song: track.appleCatalogId };
+      const collection = state.collection;
+      const selectedTrackId = String(track.appleCatalogId || track.id || '');
+      let descriptor;
+      if (collection?.provider === 'apple' && collection.id && collection.type === 'playlist') {
+        descriptor = { playlist: String(collection.id) };
+      } else if (collection?.provider === 'apple' && collection.id && ['album', 'ep'].includes(collection.type)) {
+        descriptor = { album: String(collection.id) };
+      } else if (track.externalUrl) {
+        descriptor = { url: track.externalUrl };
+      } else {
+        descriptor = { song: selectedTrackId };
+      }
       await music.setQueue(descriptor);
+      if (descriptor.album || descriptor.playlist) {
+        const targetIndex = Math.max(0, state.queue.findIndex((item) =>
+          String(item.appleCatalogId || item.id || '') === selectedTrackId));
+        const initialPosition = Math.max(0, Number(music.player.queue?.position) || 0);
+        for (let index = initialPosition; index < targetIndex; index += 1) {
+          await music.player.skipToNextItem();
+        }
+      }
       await music.player.play();
       state.currentTrack = track;
       state.isPlaying = true;
