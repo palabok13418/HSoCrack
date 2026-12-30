@@ -78,9 +78,10 @@ if (root) {
   function featuredNames(track) {
     const names = artistNames(track);
     const title = String(track?.title || track?.name || '');
-    const match = title.match(/(?:\\(|\\[)?\\s*feat(?:uring)?\\.?\\s+([^\\)\\]]+)[\\)\\]]?/i);
+    const match = title.match(/\bfeat(?:uring)?\.?\s+(.+)$/i);
     if (match) {
-      for (const value of match[1].split(/,|\\s+&\\s+|\\s+and\\s+/i).map((item) => item.trim()).filter(Boolean)) {
+      const parsed = match[1].replace(/[)\]]+\s*$/, '').trim();
+      for (const value of parsed.split(/,|\s+&\s+|\s+and\s+/i).map((item) => item.trim()).filter(Boolean)) {
         if (!names.some((name) => name.toLowerCase() === value.toLowerCase())) names.push(value);
       }
     }
