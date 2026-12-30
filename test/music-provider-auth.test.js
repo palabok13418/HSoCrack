@@ -164,7 +164,7 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
     WEB_ACCESS_ROLE_ID: '1585749786731225138',
     SPOTIFY_CLIENT_ID: 'spotify-client-id',
     SPOTIFY_REDIRECT_URI: 'https://hsocrack.vercel.app/auth/music/spotify/callback',
-    WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+    WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack',
     WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { info() {}, warn() {} } });
