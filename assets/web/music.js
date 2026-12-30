@@ -360,51 +360,71 @@ if (root) {
   }
 
   async function loadProviderData(force = false) {
-    const provider = selectedProviderKey();
-    if (!force && state.providerLoaded[provider]) return;
+    if (!force && state.providerLoaded.all) return;
     if (state.providerLoading) return;
     state.providerLoading = true;
+    state.providerPlaylists = [];
+    state.providerRecentlyPlayed = [];
+    state.providerRecommendations = [];
     try {
       const status = await apiJson('/api/music/connections');
-      state.providerConnections = status.providers || {};
-      const connection = state.providerConnections[provider];
-      state.providerPlaylists = [];
-      state.providerRecentlyPlayed = [];
-      state.providerRecommendations = [];
-      if (connection?.connected && provider === 'spotify') {
-        const [playlists, recent, top] = await Promise.all([
-          apiJson('/api/music/spotify/playlists'),
-          apiJson('/api/music/spotify/recently-played').catch(() => ({ tracks: [] })),
-          apiJson('/api/music/spotify/top-tracks').catch(() => ({ tracks: [] })),
-        ]);
-        state.providerPlaylists = Array.isArray(playlists.playlists) ? playlists.playlists : [];
-        state.providerRecentlyPlayed = Array.isArray(recent.tracks) ? recent.tracks : [];
-        state.providerRecommendations = Array.isArray(top.tracks) ? top.tracks : [];
-        void initializeSpotifyPlayer().catch((error) => showStatus(String(error?.message || 'Spotify player is unavailable.'), true));
-      } else if (connection?.connected && provider === 'youtube') {
-        const playlists = await apiJson('/api/music/youtube/playlists');
-        state.providerPlaylists = Array.isArray(playlists.playlists) ? playlists.playlists : [];
-      } else if (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true') {
-        try {
+      const connected = status.providers || {};
+      let appleAuthorized = false;
+      let music = null;
+
+      try {
+        if (localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true') {
           await window.HSoMusicConnections?.loadMusicKit?.();
-          const music = window.MusicKit?.getInstance?.();
-          if (music?.isAuthorized && music.api?.library?.playlists) {
-            const [playlistResponse, recentResponse, rotationResponse] = await Promise.all([
-              music.api.library.playlists({ limit: 50, offset: 0 }),
-              music.api.recentPlayed({ limit: 20, offset: 0 }).catch(() => null),
-              music.api.historyHeavyRotation({ limit: 20, offset: 0 }).catch(() => null),
+          music = window.MusicKit?.getInstance?.();
+          appleAuthorized = Boolean(music?.isAuthorized);
+        }
+      } catch {}
+      state.providerConnections = {
+        ...connected,
+        apple: { ...(connected.apple || {}), connected: appleAuthorized },
+      };
+
+      const playlistGroups = [];
+      const selected = selectedProviderKey();
+      const tasks = [];
+
+      if (connected.spotify?.connected) {
+        tasks.push((async () => {
+          try {
+            const [playlists, recent, top] = await Promise.all([
+              apiJson('/api/music/spotify/playlists'),
+              apiJson('/api/music/spotify/recently-played').catch(() => ({ tracks: [] })),
+              apiJson('/api/music/spotify/top-tracks').catch(() => ({ tracks: [] })),
             ]);
-            state.providerRecommendations = musicKitResourceItems(rotationResponse).map((item) => ({
-              id: String(item.id),
-              appleCatalogId: String(item.id),
-              provider: 'apple',
-              title: String(item.attributes?.name || 'Untitled track'),
-              artist: String(item.attributes?.artistName || 'Unknown artist'),
-              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-              durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
-              externalUrl: String(item.attributes?.url || ''),
-            }));
-            state.providerPlaylists = musicKitResourceItems(playlistResponse).map((item) => ({
+            playlistGroups.push(...(Array.isArray(playlists.playlists) ? playlists.playlists : []));
+            if (selected === 'spotify') {
+              state.providerRecentlyPlayed = Array.isArray(recent.tracks) ? recent.tracks : [];
+              state.providerRecommendations = Array.isArray(top.tracks) ? top.tracks : [];
+              void initializeSpotifyPlayer().catch((error) =>
+                showStatus(String(error?.message || 'Spotify player is unavailable.'), true));
+            }
+          } catch (error) {
+            showStatus('Spotify library could not be loaded. Reconnect Spotify if authorization expired.', true);
+          }
+        })());
+      }
+
+      if (connected.youtube?.connected) {
+        tasks.push((async () => {
+          try {
+            const playlists = await apiJson('/api/music/youtube/playlists');
+            playlistGroups.push(...(Array.isArray(playlists.playlists) ? playlists.playlists : []));
+          } catch (error) {
+            showStatus('YouTube playlists could not be loaded. Reconnect YouTube if authorization expired.', true);
+          }
+        })());
+      }
+
+      if (appleAuthorized && music?.api?.library?.playlists) {
+        tasks.push((async () => {
+          try {
+            const playlistResponse = await music.api.library.playlists({ limit: 50, offset: 0 });
+            playlistGroups.push(...musicKitResourceItems(playlistResponse).map((item) => ({
               id: String(item.id),
               title: String(item.attributes?.name || 'Apple Music playlist'),
               artist: String(item.attributes?.curatorName || 'Apple Music'),
@@ -413,25 +433,45 @@ if (root) {
               externalUrl: String(item.attributes?.url || ''),
               provider: 'apple',
               type: 'playlist',
-            }));
-            state.providerRecentlyPlayed = musicKitResourceItems(recentResponse).map((item) => ({
-              id: String(item.id),
-              appleCatalogId: String(item.id),
-              provider: 'apple',
-              title: String(item.attributes?.name || 'Untitled track'),
-              artist: String(item.attributes?.artistName || 'Unknown artist'),
-              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-              durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
-              externalUrl: String(item.attributes?.url || ''),
-            }));
+            })));
+
+            if (selected === 'apple') {
+              const [recentResponse, rotationResponse] = await Promise.all([
+                music.api.recentPlayed({ limit: 20, offset: 0 }).catch(() => null),
+                music.api.historyHeavyRotation({ limit: 20, offset: 0 }).catch(() => null),
+              ]);
+              state.providerRecommendations = musicKitResourceItems(rotationResponse).map((item) => ({
+                id: String(item.id),
+                appleCatalogId: String(item.id),
+                provider: 'apple',
+                title: String(item.attributes?.name || 'Untitled track'),
+                artist: String(item.attributes?.artistName || 'Unknown artist'),
+                artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+                durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+                externalUrl: String(item.attributes?.url || ''),
+              }));
+              state.providerRecentlyPlayed = musicKitResourceItems(recentResponse).map((item) => ({
+                id: String(item.id),
+                appleCatalogId: String(item.id),
+                provider: 'apple',
+                title: String(item.attributes?.name || 'Untitled track'),
+                artist: String(item.attributes?.artistName || 'Unknown artist'),
+                artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+                durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+                externalUrl: String(item.attributes?.url || ''),
+              }));
+            }
+          } catch (error) {
+            showStatus('Apple Music library could not be loaded. Reconnect Apple Music if authorization expired.', true);
           }
-        } catch (error) {
-          showStatus('Apple Music library could not be loaded. Reconnect Apple Music if authorization expired.', true);
-        }
+        })());
       }
-      state.providerLoaded[provider] = true;
+
+      await Promise.all(tasks);
+      state.providerPlaylists = playlistGroups;
+      state.providerLoaded.all = true;
     } catch (error) {
-      state.providerLoaded[provider] = true;
+      state.providerLoaded.all = false;
       showStatus(String(error?.message || 'Could not load connected music data.'), true);
     } finally {
       state.providerLoading = false;
@@ -1640,7 +1680,7 @@ if (root) {
       state.algorithm = ['youtube-music', 'spotify', 'apple-music'].includes(event.target.value)
         ? event.target.value : 'youtube-music';
       try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
-      state.providerLoaded[selectedProviderKey()] = false;
+      state.providerLoaded.all = false;
       showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
       if (state.route === 'search' && state.query) void searchProvider(state.query);
       else void loadProviderData(true);
@@ -1679,7 +1719,7 @@ if (root) {
   function render() {
     if (!content) return;
     const route = state.route;
-    if ((route === 'home' || route === 'playlists') && !state.providerLoaded[selectedProviderKey()]) {
+    if ((route === 'home' || route === 'playlists') && !state.providerLoaded.all) {
       void loadProviderData();
     }
     if (state.collection) {
