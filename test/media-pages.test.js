@@ -42,6 +42,8 @@ test('dashboard includes the four media pages and the Audio account panel', asyn
   assert.match(markup, /id="account-tab-audio"[^>]*data-account-tab="audio"/);
   assert.match(markup, /id="account-panel-audio"[^>]*data-account-panel="audio"/);
   assert.match(markup, /id="hso-music-providers-title">Music Services/);
+  assert.match(markup, /data-provider-blocked="true" data-provider-connect="spotify"/);
+  assert.match(markup, /disabled data-provider-blocked="true" data-provider-connect="apple"/);
 });
 
 test('media page scripts and stylesheet are served by the dashboard backend', async (context) => {
