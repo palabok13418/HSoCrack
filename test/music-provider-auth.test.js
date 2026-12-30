@@ -46,7 +46,11 @@ test('Apple Music developer token is not returned when server credentials are ab
     fs.mkdtempSync('/tmp/hsocrack-apple-token-'));
   const fs = await import('node:fs').then(({ default: value }) => value);
   const store = new WebStore(directory + '/webapp.json');
-  const user = { discordId: '78901234567890191', username: 'apple-member' };
+  const user = {
+    discordId: '78901234567890191',
+    username: 'apple-member',
+    musicConnections: { youtube: { accessToken: 'youtube-primary-access' } },
+  };
   const session = 'apple-developer-token-session';
   store.saveUser(user);
   store.createSession(session, user.discordId);
@@ -175,6 +179,24 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   });
   const cookie = '__Host-hso_session=' + session;
 
+  const blockedStart = await fetch(base + '/auth/music/spotify/start', {
+    headers: { Cookie: cookie },
+    redirect: 'manual',
+  });
+  assert.equal(blockedStart.status, 403);
+  assert.match(await blockedStart.text(), /YouTube Music must be linked before you can add Spotify/);
+
+  await store.saveUser({
+    discordId: user.discordId,
+    musicConnections: {
+      youtube: {
+        accessToken: 'youtube-primary-access',
+        refreshToken: 'youtube-primary-refresh',
+        expiresAtMs: Date.now() + 3600_000,
+      },
+    },
+  });
+
   const start = await fetch(base + '/auth/music/spotify/start', {
     headers: { Cookie: cookie },
     redirect: 'manual',
@@ -272,4 +294,33 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
     id: '3cEYpjA9oz9GiPac4AsH4n',
     name: 'Renamed from HSoCrack',
   });
+});
+
+
+test('Apple Music developer-token endpoint requires the YouTube primary connection', async (context) => {
+  const fs = await import('node:fs').then(({ default: value }) => value);
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const directory = fs.mkdtempSync('/tmp/hsocrack-apple-primary-gate-');
+  const store = new WebStore(directory + '/webapp.json');
+  const user = { discordId: '78901234567890193', username: 'apple-gated-member' };
+  const session = 'apple-primary-gate-session-token';
+  store.saveUser(user);
+  store.createSession(session, user.discordId);
+  const env = {
+    APPLE_MUSIC_TEAM_ID: 'TEAMID1234',
+    APPLE_MUSIC_KEY_ID: 'KEYID12345',
+    APPLE_MUSIC_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  };
+  const server = createWebServer({ env, store, logger: { info() {}, warn() {} } });
+  const base = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(base + '/api/music/apple/developer-token', {
+    headers: { Cookie: '__Host-hso_session=' + session },
+  });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { ok: false, error: 'YOUTUBE_PRIMARY_REQUIRED' });
 });
