@@ -1085,6 +1085,13 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
     '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
     '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
+    '<section class="hso-provider-connections" aria-labelledby="hso-music-providers-title"><h3 id="hso-music-providers-title">Music Services</h3>' +
+    '<p>Connect services through their supported authorization flows. HSoCrack never asks for browser session cookies such as sp_dc, SAPISID, or __Secure-3PAPISID.</p>' +
+    '<div class="hso-provider-grid">' +
+    '<article class="hso-provider-card"><div><strong>YouTube Music</strong><span class="hso-provider-required">Required source</span></div><p>OAuth-based account access and supported YouTube player integration. Direct CDN extraction from browser cookies is not used.</p><span class="hso-provider-status">OAuth setup required</span></article>' +
+    '<article class="hso-provider-card"><div><strong>Spotify</strong><span>Optional source</span></div><p>Spotify OAuth for playlists and library data. Web Playback requires an eligible Premium account; Canvas is not promised until a supported API is confirmed.</p><span class="hso-provider-status">OAuth app credentials required</span></article>' +
+    '<article class="hso-provider-card"><div><strong>Apple Music</strong><span>Optional source</span></div><p>MusicKit on the Web with a signed developer token and user authorization for library access and Apple-hosted lyrics sources.</p><span class="hso-provider-status">MusicKit developer token required</span></article>' +
+    '</div><div class="hso-provider-addon-note"><strong>BitChord add-ons</strong><p>The existing BitChord-compatible addon client remains the source-adapter foundation. User-managed addon discovery and enable/disable controls will be added with provider playback.</p></div></section>' +
     '</section>';
   const appIconMarkup = appIconUrl
     ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
