@@ -8,7 +8,7 @@ import { LyricMixerService } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
-import { createRemoteJupiterBrowserAdapter } from './jupiter-remote-adapter.js';
+import { createJupiterBrowserAdapter } from './jupiter-browser.js';
 import { PostQuantumVault } from './post-quantum-vault.js';
 import { buildMinecraftAgentManifest } from '../services/minecraft-agent-manifest.js';
 import {
@@ -1346,15 +1346,13 @@ export function createWebServer({
   if (!config.userIds.size && config.usernames.size) {
     logger.warn?.('[web] The enrollment allowlist still uses mutable Discord usernames. Configure WEB_ALLOWED_DISCORD_USER_IDS to use immutable account IDs.');
   }
-  // Vercel delegates browser work to the dedicated Render Chromium service.
-  // Explicit adapters remain available to isolated tests and other deployments.
+  // Vercel connects directly to Cloudflare Browser Run using server-only credentials.
+  // No separate Render browser service or public browser proxy is required.
   const configuredJupiterBrowserAdapter = typeof jupiterBrowserAdapter === 'function'
     ? jupiterBrowserAdapter
-    : createRemoteJupiterBrowserAdapter({
-      endpoint: env.JUPITER_BROWSER_SERVICE_URL,
-      secret: env.JUPITER_BROWSER_SERVICE_SECRET,
-      fetchImpl,
-    });
+    : (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+      ? createJupiterBrowserAdapter({ env })
+      : null);
   let jupiterAutomation = null;
   function getJupiterAutomation() {
     if (!jupiterAutomation) {
