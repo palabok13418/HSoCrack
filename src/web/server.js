@@ -3763,7 +3763,12 @@ export function createWebServer({
         return;
       }
       try {
-        const catalogueFile = path.resolve(process.cwd(), 'games', 'catalog.json');
+        const catalogueCandidates = [
+          path.resolve(process.cwd(), 'games', 'catalog.json'),
+          path.resolve(process.cwd(), 'public', 'games', 'catalog.json'),
+        ];
+        const catalogueFile = catalogueCandidates.find((candidate) => fs.existsSync(candidate));
+        if (!catalogueFile) throw new Error('GAME_CATALOG_NOT_FOUND');
         const raw = fs.readFileSync(catalogueFile, 'utf8');
         if (Buffer.byteLength(raw, 'utf8') > 256 * 1024) throw new Error('GAME_CATALOG_TOO_LARGE');
         const payload = JSON.parse(raw);
