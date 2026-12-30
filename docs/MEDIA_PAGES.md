@@ -6,7 +6,7 @@ The dashboard keeps its existing Home view and adds Music, Games, and Movies rou
 
 ## Music connections and playback
 
-The Connections panel now supports:
+The Connections panel requires YouTube as the primary connection before Spotify or Apple Music can be added. Spotify and Apple Music are optional sources once YouTube is linked. The Connections panel supports:
 
 - **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads and writes, recent listening history, personalized top tracks, playlist-track loading and playlist renaming. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account. Spotify's general Recommendations endpoint is deprecated/restricted for many new applications, so HSoCrack uses the still-supported user's top items endpoint for its personalized shelf.
 - **YouTube:** Google OAuth with PKCE and the YouTube Data API read-only scope for account-owned playlists. Content playback can use the official YouTube embedded player when the content is playable there. YouTube Music does not expose an official public API for direct Music CDN playback.
