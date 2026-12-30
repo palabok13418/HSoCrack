@@ -22,7 +22,7 @@ function statusMessage(code) {
   const messages = {
     needs_school_details: 'Complete your Jupiter school details and save the connection before checking grades.',
     UNAUTHORIZED: 'Your HSoCrack sign-in has expired or is no longer valid. Sign in again, then refresh this page before checking Jupiter.',
-    browser_unavailable: 'The private browser is not available on this server yet. Your saved grades are unchanged.',
+    browser_unavailable: 'The private Jupiter browser service is not available on this server. Your saved grades are unchanged.',
     browser_error: 'The private browser could not complete the check. Your saved grades are unchanged.',
     credentials_unavailable: 'The saved Jupiter login could not be decrypted. Save your Jupiter connection again to replace it.',
     login_failed: 'Jupiter did not accept those login details. Check the username, password, school, and region.',
@@ -54,7 +54,7 @@ function renderConnection(data) {
 
   form.hidden = false;
   disconnectButton.hidden = !connected;
-  checkButton.hidden = !connected || !data.credentialsReady;
+  checkButton.hidden = !connected || !data.credentialsReady || !data.automationEnabled;
   if (!connected) {
     form.hidden = false;
     setStatus('No Jupiter account is connected. Add your school details to enable private browser checks.');
@@ -62,6 +62,8 @@ function renderConnection(data) {
   }
   if (!data.credentialsReady) {
     setStatus('Jupiter is linked. Complete the school details and save the connection to enable checks.', 'warning');
+  } else if (!data.automationEnabled) {
+    setStatus('Your Jupiter login is encrypted and saved, but the private server-side browser service is not configured yet. Your saved grades are unchanged.', 'warning');
   } else if (data.lastCheckStatus === 'success' && data.lastCheckedAt) {
     setStatus('Jupiter is connected. Last successful check: ' + new Date(data.lastCheckedAt).toLocaleString() + '.', 'connected');
   } else if (data.lastCheckStatus) {
@@ -128,7 +130,7 @@ form.addEventListener('submit', async (event) => {
 
 checkButton.addEventListener('click', async () => {
   checkButton.disabled = true;
-  setStatus('Starting your private Jupiter browser…');
+  setStatus('Checking your grades in a private server-side browser…');
   try {
     const response = await fetch('/api/jupiter/check', {
       method: 'POST',

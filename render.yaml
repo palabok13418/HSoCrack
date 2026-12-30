@@ -36,3 +36,21 @@ services:
         sync: false
       - key: ADDON_MANIFEST_URL
         sync: false
+
+  # Isolated Chromium worker for per-account Jupiter Ed grade checks.
+  # Set the same 64-character secret on this service and the Vercel dashboard.
+  - type: web
+    name: hsocrack-jupiter-browser
+    runtime: docker
+    plan: 1c-2g
+    dockerfilePath: ./jupiter-browser/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: JUPITER_BROWSER_SERVICE_SECRET
+        sync: false
