@@ -4115,6 +4115,295 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/music/connections') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      const setup = musicProviderSetupStatus();
+      const connections = user.musicConnections || {};
+      sendJson(response, 200, {
+        ok: true,
+        providers: {
+          youtube: {
+            ...setup.youtube,
+            connected: Boolean(connections.youtube?.accessToken),
+            accountName: String(connections.youtube?.displayName || ''),
+          },
+          spotify: {
+            ...setup.spotify,
+            connected: Boolean(connections.spotify?.accessToken),
+            accountName: String(connections.spotify?.displayName || ''),
+          },
+          apple: {
+            ...setup.apple,
+            connected: false,
+            authorization: 'MusicKit manages the Music User Token in the browser.',
+          },
+        },
+      });
+      return;
+    }
+
+    if (pathname === '/api/music/apple/developer-token') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      try {
+        const token = createAppleMusicDeveloperToken(env);
+        if (!token) {
+          sendJson(response, 503, { ok: false, error: 'APPLE_MUSIC_NOT_CONFIGURED' });
+          return;
+        }
+        sendJson(response, 200, { ok: true, developerToken: token, expiresIn: 3600 });
+      } catch (error) {
+        logger.warn?.('[music] Apple Music developer token could not be signed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 503, { ok: false, error: 'APPLE_MUSIC_TOKEN_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/token') {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) {
+        sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' });
+        return;
+      }
+      // The short-lived bearer token is returned only to the authenticated browser
+      // so the official Spotify Web Playback SDK can initialize its local player.
+      sendJson(response, 200, { ok: true, accessToken: token, expiresAtMs: Number(store.getUser(user.discordId)?.musicConnections?.spotify?.expiresAtMs || 0) });
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/playlists') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/me/playlists?limit=50&offset=0', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_PLAYLISTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const playlists = payload.items.slice(0, 50).filter((item) => item && item.id).map((item) => ({
+          id: String(item.id),
+          title: String(item.name || 'Untitled playlist').slice(0, 200),
+          artist: String(item.owner?.display_name || item.owner?.id || 'Spotify user').slice(0, 120),
+          artworkUrl: String(item.images?.[0]?.url || ''),
+          trackCount: Math.max(0, Number(item.tracks?.total) || 0),
+          externalUrl: String(item.external_urls?.spotify || ''),
+          provider: 'spotify',
+          type: 'playlist',
+        }));
+        sendJson(response, 200, { ok: true, provider: 'spotify', playlists });
+      } catch (error) {
+        logger.warn?.('[music] Spotify playlist request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLISTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/playlist') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const playlistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(playlistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const [playlistResponse, itemsResponse] = await Promise.all([
+          fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId), {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(10000),
+          }),
+          fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId) + '/items?limit=100&offset=0', {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(10000),
+          }),
+        ]);
+        const [playlist, items] = await Promise.all([
+          playlistResponse.json().catch(() => ({})),
+          itemsResponse.json().catch(() => ({})),
+        ]);
+        if (!playlistResponse.ok || !itemsResponse.ok || !Array.isArray(items.items)) {
+          const status = playlistResponse.status === 401 || itemsResponse.status === 401 ? 409 : 502;
+          sendJson(response, status, { ok: false, error: status === 409 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_PLAYLIST_UNAVAILABLE' });
+          return;
+        }
+        const tracks = items.items.map((entry, index) => {
+          const track = entry?.item || entry?.track;
+          if (!track || track.type !== 'track' || !track.id) return null;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track'),
+            artist: String(artists[0]?.name || 'Unknown artist'),
+            artists: artists.map((artist) => ({ name: String(artist?.name || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || playlist.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            trackNumber: Number(track.track_number) || index + 1,
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        }).filter(Boolean);
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: String(playlist.id || playlistId),
+            type: 'playlist',
+            title: String(playlist.name || 'Playlist').slice(0, 200),
+            artist: String(playlist.owner?.display_name || playlist.owner?.id || 'Spotify user').slice(0, 120),
+            artworkUrl: String(playlist.images?.[0]?.url || ''),
+            externalUrl: String(playlist.external_urls?.spotify || ''),
+            description: String(playlist.description || '').slice(0, 1000),
+            tracks,
+            trackCount: Math.max(0, Number(playlist.tracks?.total) || tracks.length),
+            provider: 'spotify',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify playlist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/playlists') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_PLAYLISTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const playlists = payload.items.slice(0, 50).filter((item) => item?.id).map((item) => ({
+          id: String(item.id),
+          title: String(item.snippet?.title || 'Untitled playlist').slice(0, 200),
+          artist: String(item.snippet?.channelTitle || 'YouTube channel').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''),
+          trackCount: Math.max(0, Number(item.contentDetails?.itemCount) || 0),
+          externalUrl: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(String(item.id)),
+          provider: 'youtube',
+          type: 'playlist',
+        }));
+        sendJson(response, 200, { ok: true, provider: 'youtube', playlists });
+      } catch (error) {
+        logger.warn?.('[music] YouTube playlist request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_PLAYLISTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/playlist') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const playlistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9_-]{10,80}$/.test(playlistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=' +
+          encodeURIComponent(playlistId) + '&maxResults=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_PLAYLIST_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.filter((item) => item?.contentDetails?.videoId).map((item, index) => ({
+          id: String(item.contentDetails.videoId),
+          videoId: String(item.contentDetails.videoId),
+          title: String(item.snippet?.title || 'Untitled video').slice(0, 200),
+          artist: String(item.snippet?.videoOwnerChannelTitle || item.snippet?.channelTitle || 'YouTube creator').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''),
+          trackNumber: index + 1,
+          provider: 'youtube',
+          externalUrl: 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(item.contentDetails.videoId)),
+        }));
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: playlistId,
+            type: 'playlist',
+            title: String(payload.items[0]?.snippet?.playlistTitle || 'YouTube playlist').slice(0, 200),
+            artist: String(payload.items[0]?.snippet?.channelTitle || 'YouTube channel').slice(0, 120),
+            artworkUrl: String(payload.items[0]?.snippet?.thumbnails?.high?.url || ''),
+            externalUrl: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(playlistId),
+            tracks,
+            trackCount: tracks.length,
+            provider: 'youtube',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] YouTube playlist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_PLAYLIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/audio/settings') {
       const user = await currentUser(request);
       if (!user) {
