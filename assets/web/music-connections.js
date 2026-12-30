@@ -155,9 +155,12 @@ if (panel) {
       }));
     } catch (error) {
       const message = String(error?.message || '');
-      setStatus('apple', message.includes('NOT_CONFIGURED')
-        ? 'Apple Music developer credentials are not configured on the server'
-        : 'Apple Music authorization was not completed. You can try again.', 'error');
+      setStatus('apple', message.includes('YOUTUBE_PRIMARY_REQUIRED')
+        ? 'Link YouTube Music first to add Apple Music.'
+        : message.includes('NOT_CONFIGURED')
+          ? 'Apple Music developer credentials are not configured on the server'
+          : 'Apple Music authorization was not completed. You can try again.',
+      message.includes('YOUTUBE_PRIMARY_REQUIRED') ? 'warning' : 'error');
     } finally {
       if (button) button.disabled = false;
     }
@@ -225,6 +228,8 @@ if (panel) {
       setStatus(connectionProvider, 'Connected successfully. Refreshing provider details…', 'connected');
     } else if (connectionResult === 'cancelled') {
       setStatus(connectionProvider, 'Authorization was cancelled.', 'warning');
+    } else if (connectionResult === 'primary_required') {
+      setStatus(connectionProvider, 'Link YouTube Music first to add Spotify as an optional source.', 'warning');
     } else {
       setStatus(connectionProvider, 'Could not complete authorization. Check the provider app configuration and try again.', 'error');
     }
