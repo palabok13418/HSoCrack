@@ -288,11 +288,6 @@
 
   passkeyLoginButton?.addEventListener('click', async (event) => {
     const button = event.currentTarget;
-    if (!loginIdentifier?.value.trim()) {
-      setLoginMessage('Enter your Discord username or Email first.');
-      loginIdentifier?.focus();
-      return;
-    }
     if (!window.isSecureContext || !navigator.credentials?.get) {
       setLoginMessage('Passkeys require a supported browser and a secure HTTPS connection.', 'warning');
       return;
@@ -303,7 +298,7 @@
     try {
       const started = await request('/auth/passkey/options', {
         method: 'POST',
-        body: JSON.stringify({ identifier: loginIdentifier.value }),
+        body: JSON.stringify({ identifier: loginIdentifier?.value.trim() || '' }),
       }, true);
       const publicKey = { ...started.options, challenge: base64urlToBytes(started.options.challenge) };
       if (Array.isArray(publicKey.allowCredentials)) {
@@ -349,7 +344,7 @@
           : error.message === 'PASSKEY_CANCELLED'
             ? 'Passkey sign-in was cancelled.'
             : error.code === 'NO_PASSKEY' || error.code === 'PASSKEY_SIGN_IN_UNAVAILABLE'
-              ? 'No passkey is available for that account.'
+              ? 'No passkey was found. Try a discoverable passkey, or enter your username/email for an older passkey.'
               : 'Passkey sign-in could not be verified. Try again or use Discord sign-in.', 'warning');
       }
     } finally {
