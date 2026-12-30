@@ -37,7 +37,7 @@ const PANEL_TARGETS = [
 ];
 const CONTROL_SELECTOR = [
   'button:not(.account-tab):not(#dashboard-account-trigger):not(.wallpaper-modal-close)',
-  '.grades-upload-label', 'a.dashboard-grade-open', 'a.account-footer-button',
+  'a.dashboard-grade-open', 'a.account-footer-button',
   '.customization-theme-choice', '.customization-wallpaper-button', '.wallpaper-choice',
   '.customization-control',
   'input:not([type="checkbox"]):not([type="radio"]):not([type="file"])',
@@ -323,7 +323,7 @@ function syncSurfaces() {
       continue;
     }
     const state = attachSurface(target, spec, spec.key, wallpaperActive);
-    if (state && target.matches('button, a, .grades-upload-label')) attachPressFeedback(target);
+    if (state && target.matches('button, a')) attachPressFeedback(target);
   }
   const nav = document.querySelector('.account-modal-nav');
   if (nav && isRenderable(nav)) {
