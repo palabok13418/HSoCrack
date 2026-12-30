@@ -1291,7 +1291,7 @@ const DEFAULT_AUDIO_SETTINGS = Object.freeze({
   crossfadeSeconds: 0,
   lyricProviders: Object.freeze([
     'Apple Music', 'lrc.red', 'LastWave', 'BetterLyrics Portato', 'BetterLyrics',
-    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
+    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE FORMAT)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
   ]),
 });
 
