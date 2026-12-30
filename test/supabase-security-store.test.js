@@ -112,5 +112,18 @@ test('Supabase security store indexes normalized identifiers with keyed hashes a
   assert.equal(await store.takeAuthChallenge(challengeId, 'passkey_registration'), null);
   assert.ok(calls.some((call) => call.options.method === 'DELETE'));
 
+  const discoverableChallengeId = 'b'.repeat(48);
+  await store.createAuthChallenge({
+    challengeId: discoverableChallengeId,
+    challenge: challengeValue + '-discoverable',
+    discordId: '',
+    purpose: 'passkey_authentication',
+    context: { origin: 'https://palabok13418.github.io', rpId: 'palabok13418.github.io' },
+    expiresAtMs: Date.now() + 5 * 60_000,
+  });
+  assert.equal(challengeRow.discord_id, null);
+  const discoverableChallenge = await store.takeAuthChallenge(discoverableChallengeId, 'passkey_authentication');
+  assert.equal(discoverableChallenge.discordId, '');
+
   store.destroy();
 });
