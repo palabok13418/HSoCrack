@@ -304,6 +304,36 @@ if (root) {
     }
   }
 
+  function musicKitResourceItems(response) {
+    const candidates = [
+      response?.data?.data,
+      response?.data,
+      response?.results?.data,
+      response?.results,
+      response,
+    ];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate)) return candidate;
+    }
+    return [];
+  }
+
+  function musicKitSearchGroups(response) {
+    const candidates = [
+      response?.data?.results,
+      response?.results,
+      response?.data?.data?.results,
+      response?.data?.data,
+      response?.data,
+      response,
+    ];
+    for (const candidate of candidates) {
+      if (candidate && typeof candidate === 'object' &&
+          (candidate.songs || candidate.albums || candidate.artists || candidate.playlists)) return candidate;
+    }
+    return {};
+  }
+
   async function loadProviderData(force = false) {
     const provider = selectedProviderKey();
     if (!force && state.providerLoaded[provider]) return;
@@ -331,8 +361,11 @@ if (root) {
           await window.HSoMusicConnections?.loadMusicKit?.();
           const music = window.MusicKit?.getInstance?.();
           if (music?.isAuthorized && music.api?.library?.playlists) {
-            const response = await music.api.library.playlists({ limit: 50, offset: 0 });
-            state.providerPlaylists = (response?.data || []).map((item) => ({
+            const [playlistResponse, recentResponse] = await Promise.all([
+              music.api.library.playlists({ limit: 50, offset: 0 }),
+              music.api.recentPlayed({ limit: 20, offset: 0 }).catch(() => null),
+            ]);
+            state.providerPlaylists = musicKitResourceItems(playlistResponse).map((item) => ({
               id: String(item.id),
               title: String(item.attributes?.name || 'Apple Music playlist'),
               artist: String(item.attributes?.curatorName || 'Apple Music'),
@@ -341,6 +374,16 @@ if (root) {
               externalUrl: String(item.attributes?.url || ''),
               provider: 'apple',
               type: 'playlist',
+            }));
+            state.providerRecentlyPlayed = musicKitResourceItems(recentResponse).map((item) => ({
+              id: String(item.id),
+              appleCatalogId: String(item.id),
+              provider: 'apple',
+              title: String(item.attributes?.name || 'Untitled track'),
+              artist: String(item.attributes?.artistName || 'Unknown artist'),
+              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+              durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+              externalUrl: String(item.attributes?.url || ''),
             }));
           }
         } catch (error) {
@@ -372,10 +415,15 @@ if (root) {
         const music = window.MusicKit?.getInstance?.();
         if (!music?.isAuthorized) throw new Error('APPLE_MUSIC_REAUTHORIZE_REQUIRED');
         const response = playlist.source === 'catalog'
-          ? await music.api.catalog.playlist(playlist.id, { include: 'tracks' })
+          ? await music.api.playlist(playlist.id)
           : await music.api.library.playlist(playlist.id, { include: 'tracks' });
-        const item = response?.data?.[0];
-        const tracks = item?.relationships?.tracks?.data || [];
+        const item = musicKitResourceItems(response)[0];
+        const relationshipResponse = playlist.source === 'catalog'
+          ? await music.api.playlistRelationship(playlist.id, 'tracks')
+          : item?.relationships?.tracks?.data
+            ? { data: item.relationships.tracks.data }
+            : await music.api.library.playlistRelationship(playlist.id, 'tracks');
+        const tracks = musicKitResourceItems(relationshipResponse);
         renderCollection({
           id: playlist.id,
           type: 'playlist',
@@ -436,10 +484,11 @@ if (root) {
         const music = window.MusicKit?.getInstance?.();
         if (!music?.isAuthorized) throw new Error('Connect Apple Music in Account Center → Connections to search its catalogue.');
         const payload = await music.api.search(clean, {
-          types: ['songs', 'albums', 'artists', 'playlists'],
+          types: 'songs,albums,artists,playlists',
           limit: 20,
+          offset: 0,
         });
-        const rows = payload?.data || {};
+        const rows = musicKitSearchGroups(payload);
         for (const item of rows.songs?.data || []) results.push({
           id: String(item.id), type: 'track', provider: 'apple',
           title: String(item.attributes?.name || 'Untitled track'),
@@ -538,10 +587,11 @@ if (root) {
       if (item.type === 'album' && item.provider === 'apple') {
         const music = window.MusicKit?.getInstance?.();
         if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this album.');
-        const payload = await music.api.catalog.album(item.id, { include: 'tracks' });
-        const album = payload?.data?.[0];
+        const payload = await music.api.album(item.id);
+        const album = musicKitResourceItems(payload)[0];
         if (!album) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
-        const tracks = album.relationships?.tracks?.data || [];
+        const relationship = await music.api.albumRelationship(item.id, 'tracks');
+        const tracks = musicKitResourceItems(relationship);
         renderCollection({
           id: item.id, type: 'album', provider: 'apple', title: item.title, artist: item.artist,
           artworkUrl: item.artworkUrl, releaseDate: item.releaseDate, externalUrl: item.externalUrl,
@@ -564,10 +614,11 @@ if (root) {
       if (item.type === 'artist' && item.provider === 'apple') {
         const music = window.MusicKit?.getInstance?.();
         if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this artist.');
-        const payload = await music.api.catalog.artist(item.id, { include: 'albums' });
-        const artist = payload?.data?.[0];
+        const payload = await music.api.artist(item.id);
+        const artist = musicKitResourceItems(payload)[0];
         if (!artist) throw new Error('APPLE_MUSIC_ARTIST_UNAVAILABLE');
-        const albums = artist.relationships?.albums?.data || [];
+        const albumRelationship = await music.api.artistRelationship(item.id, 'albums');
+        const albums = musicKitResourceItems(albumRelationship);
         renderArtist({
           id: item.id,
           name: String(artist.attributes?.name || item.title),
@@ -1129,10 +1180,11 @@ if (root) {
         } else if (album?.provider === 'apple') {
           const music = window.MusicKit?.getInstance?.();
           if (!music?.isAuthorized) { showStatus('Reconnect Apple Music to open this album.', true); return; }
-          void music.api.catalog.album(album.id, { include: 'tracks' }).then((payload) => {
-            const item = payload?.data?.[0];
+          void music.api.album(album.id).then(async (payload) => {
+            const item = musicKitResourceItems(payload)[0];
             if (!item) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
-            const tracks = item.relationships?.tracks?.data || [];
+            const relationship = await music.api.albumRelationship(album.id, 'tracks');
+            const tracks = musicKitResourceItems(relationship);
             renderCollection({
               ...album,
               artist: state.artist.name,
