@@ -340,7 +340,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /height:100dvh/);
   assert.match(dashboard, /\.dashboard-heading h1\{[^}]*text-align:left/);
   assert.doesNotMatch(dashboard, /dashboard-weather|dashboard-local-update/);
-  assert.ok(dashboard.includes("greeting.js?v=stockton-weather-greetings-200-20261224"));
+  assert.ok(dashboard.includes("greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"));
   assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden>/);
   assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
   assert.match(dashboard, /id="dashboard-grades-status">No grades saved<\/span>/);
