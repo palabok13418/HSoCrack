@@ -6,6 +6,14 @@
   const loginIdentifier = document.getElementById('hso-login-identifier');
   const loginPassword = document.getElementById('hso-login-password');
   const loginStatus = document.getElementById('hso-login-status');
+  const passwordLoginButton = loginForm?.querySelector('button[type="submit"]');
+  const passkeyLoginButton = document.getElementById('hso-passkey-login');
+  const identifierLabel = document.getElementById('hso-login-identifier-label');
+  const identifierLabelText = document.getElementById('hso-login-identifier-label-text');
+  const identifierLabelError = document.getElementById('hso-login-identifier-error');
+  const passwordLabel = document.getElementById('hso-login-password-label');
+  const passwordLabelText = document.getElementById('hso-login-password-label-text');
+  const passwordLabelError = document.getElementById('hso-login-password-error');
   const loginTotp = document.getElementById('hso-login-totp');
   const loginTotpCode = document.getElementById('hso-login-totp-code');
   const loginOverlay = document.getElementById('hso-login-overlay');
@@ -64,6 +72,88 @@
     if (loginStatus) loginStatus.dataset.state = state;
   }
 
+  function prepareButtonLetters(node, reverse = false) {
+    if (!node) return;
+    const characters = Array.from(node.textContent || '');
+    node.replaceChildren();
+    characters.forEach((character, index) => {
+      const letter = document.createElement('span');
+      letter.className = 'hso-login-letter';
+      letter.textContent = character === ' ' ? '\\u00a0' : character;
+      const order = reverse ? characters.length - index - 1 : index;
+      letter.style.setProperty('--letter-delay', (order * 27) + 'ms');
+      node.append(letter);
+    });
+  }
+
+  prepareButtonLetters(document.getElementById('hso-password-login-label'));
+  prepareButtonLetters(document.getElementById('hso-passkey-login-label'), true);
+
+  function setLoginButtonState(button, state = 'idle') {
+    if (!button) return;
+    button.classList.remove('is-loading', 'is-error');
+    if (state === 'loading') {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.classList.add('is-loading');
+    } else if (state === 'error') {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.classList.add('is-error');
+    } else {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+  }
+
+  function animateFieldErrorSuffix(node, value) {
+    if (!node) return;
+    node.replaceChildren();
+    Array.from(value).forEach((character, index) => {
+      const letter = document.createElement('span');
+      letter.className = 'hso-login-field-error-letter';
+      letter.textContent = character === ' ' ? '\\u00a0' : character;
+      letter.style.setProperty('--letter-delay', (index * 18) + 'ms');
+      node.append(letter);
+    });
+  }
+
+  function showLoginFieldError(field) {
+    if (field === 'identifier') {
+      identifierLabel?.classList.add('is-invalid');
+      loginIdentifier?.setAttribute('aria-invalid', 'true');
+      setText(identifierLabelText, 'Discord username or verified email');
+      animateFieldErrorSuffix(identifierLabelError, ' is incorrect');
+      return;
+    }
+    passwordLabel?.classList.add('is-invalid');
+    loginPassword?.setAttribute('aria-invalid', 'true');
+    setText(passwordLabelText, 'Password');
+    animateFieldErrorSuffix(passwordLabelError, ' is incorrect');
+  }
+
+  function clearLoginFieldErrors() {
+    identifierLabel?.classList.remove('is-invalid');
+    passwordLabel?.classList.remove('is-invalid');
+    loginIdentifier?.removeAttribute('aria-invalid');
+    loginPassword?.removeAttribute('aria-invalid');
+    setText(identifierLabelText, 'Discord username or Email');
+    setText(passwordLabelText, 'Password');
+    identifierLabelError?.replaceChildren();
+    passwordLabelError?.replaceChildren();
+  }
+
+  loginIdentifier?.addEventListener('input', () => {
+    clearLoginFieldErrors();
+    setLoginMessage('');
+    setLoginButtonState(passwordLoginButton);
+  });
+  loginPassword?.addEventListener('input', () => {
+    clearLoginFieldErrors();
+    setLoginMessage('');
+    setLoginButtonState(passwordLoginButton);
+  });
+
   function openLoginOverlay() {
     if (!loginOverlay) return;
     window.clearTimeout(loginOverlayCloseTimer);
@@ -119,9 +209,11 @@
   if (loginForm) {
     loginForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const button = loginForm.querySelector('button[type="submit"]');
-      if (button) button.disabled = true;
+      const button = passwordLoginButton;
+      clearLoginFieldErrors();
+      setLoginButtonState(button, 'loading');
       setLoginMessage('Checking your account…');
+      let navigating = false;
       try {
         const data = await request('/auth/password', {
           method: 'POST',
@@ -131,13 +223,24 @@
           pendingTotpChallenge = String(data.challengeId || '');
           if (loginTotp) loginTotp.hidden = false;
           if (loginPassword) loginPassword.value = '';
+          setLoginButtonState(button);
           setLoginMessage('Enter the current authenticator code or an unused recovery code.');
           loginTotpCode?.focus();
           return;
         }
+        navigating = true;
+        setLoginMessage('Signing you in…');
         completeLogin(data);
       } catch (error) {
-        if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') {
+        if (error.code === 'INVALID_IDENTIFIER') {
+          showLoginFieldError('identifier');
+          setLoginButtonState(button, 'error');
+          setLoginMessage('');
+        } else if (error.code === 'INVALID_PASSWORD') {
+          showLoginFieldError('password');
+          setLoginButtonState(button, 'error');
+          setLoginMessage('');
+        } else if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') {
           redirectToXboxConnections();
         } else if (error.code === 'MINECRAFT_XBOX_CHECK_UNAVAILABLE') {
           setLoginMessage('Xbox account verification is temporarily unavailable. Please try again.', 'warning');
@@ -153,7 +256,7 @@
                 : 'The username, email, or password could not be verified.', 'warning');
         }
       } finally {
-        if (button) button.disabled = false;
+        if (!navigating && !button?.classList.contains('is-error')) setLoginButtonState(button);
       }
     });
   }
@@ -183,10 +286,10 @@
     }
   });
 
-  document.getElementById('hso-passkey-login')?.addEventListener('click', async (event) => {
+  passkeyLoginButton?.addEventListener('click', async (event) => {
     const button = event.currentTarget;
     if (!loginIdentifier?.value.trim()) {
-      setLoginMessage('Enter your Discord username or verified email first.');
+      setLoginMessage('Enter your Discord username or Email first.');
       loginIdentifier?.focus();
       return;
     }
@@ -194,8 +297,9 @@
       setLoginMessage('Passkeys require a supported browser and a secure HTTPS connection.', 'warning');
       return;
     }
-    button.disabled = true;
+    setLoginButtonState(button, 'loading');
     setLoginMessage('Looking for a passkey…');
+    let navigating = false;
     try {
       const started = await request('/auth/passkey/options', {
         method: 'POST',
@@ -229,6 +333,8 @@
       const result = await request('/auth/passkey/verify', {
         method: 'POST', body: JSON.stringify(body),
       }, true);
+      navigating = true;
+      setLoginMessage('Signing you in…');
       completeLogin(result);
     } catch (error) {
       if (error.code === 'MINECRAFT_XBOX_LINK_REQUIRED') {
@@ -247,7 +353,7 @@
               : 'Passkey sign-in could not be verified. Try again or use Discord sign-in.', 'warning');
       }
     } finally {
-      if (button.isConnected) button.disabled = false;
+      if (!navigating && button.isConnected) setLoginButtonState(button);
     }
   });
 
