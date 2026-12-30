@@ -21,6 +21,8 @@ if (panel) {
       if (name === 'apple') {
         connect.disabled = !configured;
       } else if (configured) {
+        const apiOrigin = String(window.HSO_API_ORIGIN || window.location.origin).replace(/\\/$/, '');
+        connect.href = apiOrigin + '/auth/music/' + name + '/start';
         connect.hidden = false;
         connect.removeAttribute('aria-disabled');
         connect.textContent = connected ? 'Reconnect' : 'Connect';
