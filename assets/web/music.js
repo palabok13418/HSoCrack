@@ -101,14 +101,23 @@ if (root) {
     ).join(', ') + '</span>';
   }
 
+  function toSeconds(value) {
+    if (typeof value === 'string' && /^\d{1,3}:\d{2}(?::\d{2})?$/.test(value.trim())) {
+      const parts = value.trim().split(':').map(Number);
+      return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+  }
+
   function formatDuration(seconds) {
-    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    const value = toSeconds(seconds);
     return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
   }
 
   function totalDuration(tracks) {
     const seconds = (Array.isArray(tracks) ? tracks : []).reduce((sum, track) =>
-      sum + Math.max(0, Number(track.durationSeconds ?? track.duration ?? 0) || 0), 0);
+      sum + toSeconds(track.durationSeconds ?? track.duration ?? track.length), 0);
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     return hours ? hours + ' hr ' + minutes + ' min' : minutes + ' min';
@@ -248,8 +257,13 @@ if (root) {
     const isPlaylist = kind === 'playlist';
     const tracks = Array.isArray(collection.tracks) ? collection.tracks : [];
     const image = imageUrl(collection.artworkUrl || collection.cover);
-    const author = String(collection.artist || collection.author || 'Unknown artist');
-    const avatar = imageUrl(collection.artistAvatar || collection.authorAvatar);
+    const authorValue = collection.artist || collection.author || 'Unknown artist';
+    const author = String(typeof authorValue === 'object' ? authorValue?.name || 'Unknown artist' : authorValue);
+    const avatar = imageUrl(collection.artistAvatar || collection.authorAvatar || collection.artist?.avatarUrl);
+    const releaseDate = collection.releaseDate || collection.release_date || 'Release date unavailable';
+    const labels = (Array.isArray(collection.labels) ? collection.labels : [collection.label])
+      .map((label) => typeof label === 'string' ? label : label?.name)
+      .filter(Boolean);
     const controls = isPlaylist
       ? '<button class="hso-media-button" type="button" data-shuffle>Shuffle</button><button class="hso-media-button primary" type="button" data-play-collection>Play</button><button class="hso-media-button" type="button" data-edit-playlist>Edit</button>'
       : '<button class="hso-media-button" type="button" data-shuffle>Shuffle</button><button class="hso-media-button primary" type="button" data-play-collection>Play</button><button class="hso-media-button" type="button" data-add-collection>Add to library</button>';
@@ -265,9 +279,9 @@ if (root) {
       '<div role="list">' + tracks.map((track, index) => trackRow(track, index, isPlaylist ? 'playlist' : 'album', collection)).join('') + '</div></section>' +
       '<footer class="hso-music-detail-footer">' + (isPlaylist
         ? '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>'
-        : '<span><strong>' + esc(collection.releaseDate || 'Release date unavailable') + '</strong></span>' +
-          '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>' +
-          '<span>Record label(s): <strong>' + esc((Array.isArray(collection.labels) ? collection.labels : [collection.label]).filter(Boolean).join(', ') || 'Not listed') + '</strong></span>'
+        : '<span>Release date: <strong>' + esc(releaseDate) + '</strong></span>' +
+          '<span>' + tracks.length + ' songs · <strong>' + esc(totalDuration(tracks)) + '</strong></span>' +
+          '<span>Record label(s): <strong>' + esc(labels.join(', ') || 'Not listed') + '</strong></span>'
       ) + '</footer></div>';
   }
 
@@ -325,7 +339,7 @@ if (root) {
         ? '<img src="' + asset + '" alt="' + esc(value.replaceAll('-', ' ')) + '">'
         : '<span class="hso-music-quality-text">HIGH QUALITY</span>';
     }
-    const duration = Number(track?.durationSeconds ?? track?.duration ?? 0);
+    const duration = toSeconds(track?.durationSeconds ?? track?.duration ?? track?.length);
     const timeline = mini.querySelector('[data-player-timeline]');
     if (timeline) {
       timeline.max = String(Math.max(1, duration));
@@ -384,7 +398,7 @@ if (root) {
         title: cleanAlbumTitle(track),
         artist: mainArtist(track),
         artworkUrl: track.artworkUrl || track.cover || track.albumArt || '',
-        durationSeconds: Number(track.durationSeconds ?? track.duration ?? 0) || 0,
+        durationSeconds: toSeconds(track.durationSeconds ?? track.duration ?? track.length),
         provider: String(track.provider || ''),
       };
       state.library.recentlyPlayed = [recent, ...state.library.recentlyPlayed.filter((value) =>
