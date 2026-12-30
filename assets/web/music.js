@@ -718,6 +718,7 @@ if (root) {
             artist: String(track.attributes?.artistName || item.artist),
             artworkUrl: String(track.attributes?.artwork?.url || item.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
             durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
+            hasLyrics: track.attributes?.hasLyrics === true,
             externalUrl: String(track.attributes?.url || ''),
           })),
         });
@@ -1116,6 +1117,22 @@ if (root) {
     const track = state.currentTrack;
     if (!track) {
       showStatus('Choose a song before opening lyrics.', true);
+      return;
+    }
+    const provider = String(track.provider || '').toLowerCase();
+    if (['spotify', 'apple', 'youtube'].includes(provider)) {
+      state.lyricsRequestSeq += 1;
+      state.lyricsOpen = true;
+      state.lyricsLoading = false;
+      state.lyricsResult = null;
+      state.lyricsStatus = provider === 'apple' && track.hasLyrics === true
+        ? 'Apple Music reports lyrics are available for this song, but MusicKit does not provide the lyric text to HSoCrack. Use the lyrics experience in Apple Music.'
+        : provider === 'apple'
+          ? 'MusicKit content cannot be synchronized with third-party lyric text unless Apple permits it. HSoCrack does not overlay external lyrics on Apple Music playback.'
+          : provider === 'spotify'
+            ? 'Spotify does not permit integrating its audio streams with third-party lyric content. HSoCrack does not synchronize external lyrics with Spotify playback.'
+            : 'Third-party synchronized lyrics are not loaded over YouTube playback. Use the playback source’s own lyric controls where available.';
+      renderLyricsPanel();
       return;
     }
     const requestId = ++state.lyricsRequestSeq;
