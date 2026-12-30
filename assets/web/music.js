@@ -812,7 +812,9 @@ if (root) {
     if (track.inLibrary || state.library.tracks.includes(String(track.id))) {
       markers.push('<span title="In your library" aria-label="In your library">＋</span>');
     }
-    const playlists = Array.isArray(track.playlists) ? track.playlists : [];
+    const playlists = Array.isArray(track.playlists) && track.playlists.length
+      ? track.playlists
+      : state.collection?.type === 'playlist' ? [{ title: state.collection.title }] : [];
     for (const playlist of playlists.slice(0, 2)) {
       markers.push('<span title="In ' + esc(playlist.title || playlist.name || 'a playlist') +
         '" aria-label="In a playlist">▤</span>');
