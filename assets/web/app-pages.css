@@ -13,7 +13,7 @@ body.dashboard-page .dashboard-main:has(#hso-music-page:not([hidden])){width:100
 .hso-app-view{position:relative;z-index:1;width:min(90.4762%,1500px);margin:clamp(22px,3vh,38px) auto 0;min-width:0;color:var(--hso-theme-text,#f5f8ff)}
 .hso-app-view[hidden]{display:none!important}
 /* Give the Music page a full-width canvas so its navigation can sit at the site edge. */
-.hso-app-view:has(.hso-music-layout){width:calc(100% - 32px);margin:clamp(22px,3vh,38px) 16px 0}
+.hso-app-view:has(.hso-music-layout){width:100%;margin:clamp(22px,3vh,38px) 0 0}
 
 .hso-page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:0 0 22px}
 .hso-page-heading h1{margin:0;color:var(--hso-theme-text,#f5f8ff);font-size:clamp(30px,4vw,44px);font-weight:760;letter-spacing:-.055em}
