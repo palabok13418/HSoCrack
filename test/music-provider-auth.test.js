@@ -164,6 +164,8 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
     WEB_ACCESS_ROLE_ID: '1585749786731225138',
     SPOTIFY_CLIENT_ID: 'spotify-client-id',
     SPOTIFY_REDIRECT_URI: 'https://hsocrack.vercel.app/auth/music/spotify/callback',
+    WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack/',
+    WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
   };
   const server = createWebServer({ env, store, fetchImpl, logger: { info() {}, warn() {} } });
   const base = await listen(server);
@@ -195,7 +197,12 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
     redirect: 'manual',
   });
   assert.equal(callback.status, 302);
-  assert.match(callback.headers.get('location'), /music_connection=connected/);
+  const callbackDestination = new URL(callback.headers.get('location'));
+  assert.equal(callbackDestination.origin, 'https://palabok13418.github.io');
+  assert.equal(callbackDestination.pathname, '/HSoCrack/dashboard.html');
+  assert.equal(callbackDestination.searchParams.get('music_connection'), 'connected');
+  assert.equal(callbackDestination.searchParams.get('provider'), 'spotify');
+  assert.equal(callbackDestination.hash, '#music');
   assert.ok(receivedVerifier.length >= 43);
   const connected = store.getUser(user.discordId).musicConnections.spotify;
   assert.equal(connected.accessToken, 'spotify-access-initial');
