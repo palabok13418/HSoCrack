@@ -4549,6 +4549,32 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/assets/web/money-jar.css' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const moneyJarStylesheetFile = path.resolve(process.cwd(), 'assets', 'web', 'money-jar.css');
+      try {
+        const stats = fs.statSync(moneyJarStylesheetFile);
+        if (!stats.isFile() || stats.size > 512 * 1024) throw new Error('Money Jar stylesheet is invalid.');
+        response.writeHead(200, {
+          'Content-Type': 'text/css; charset=utf-8',
+          'Content-Length': stats.size,
+          'Cache-Control': 'public, max-age=300',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(moneyJarStylesheetFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read Money Jar stylesheet: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Money Jar stylesheet not found');
+      }
+      return;
+    }
+
+    if (pathname === '/assets/web/money-jar.css' && request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Method not allowed');
+      return;
+    }
+
     if ((pathname === '/assets/web/backgrounds.bundle.js' || pathname === '/assets/web/backgrounds.bundle.css') &&
         (request.method === 'GET' || request.method === 'HEAD')) {
       const isStyle = pathname.endsWith('.css');
