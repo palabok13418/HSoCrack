@@ -176,7 +176,8 @@ export function createJupiterBrowserAdapter({ env = process.env, loadBrowserRunt
         browser = await runtime.puppeteer.launch({
           executablePath: runtime.executablePath,
           headless: true,
-          args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+          // Keep Chromium's OS sandbox enabled; production containers must run as an unprivileged user.
+          args: ['--disable-dev-shm-usage', '--disable-gpu'],
         });
       } else {
         server = await runtime.CDPServer.launch();

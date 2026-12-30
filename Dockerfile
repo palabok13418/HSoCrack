@@ -4,12 +4,10 @@ ENV NODE_ENV=production
 ENV PORT=10000
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-# Deplexo's writable persistent volume is mounted at /data.
 ENV STATE_FILE=/data/state.json
 ENV WEB_APP_DATA_FILE=/data/webapp.json
 WORKDIR /app
 
-# Install system FFmpeg and full headless Chromium.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg ca-certificates chromium fonts-liberation \
     && rm -rf /var/lib/apt/lists/* \
@@ -17,8 +15,6 @@ RUN apt-get update \
     && ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=48000:cl=stereo -t 0.1 -ac 2 -ar 48000 -f s16le - >/dev/null \
     && chromium --version
 
-# Avoid downloading the redundant ffmpeg-static binary or running postinstall
-# before application files have been copied into the image.
 COPY package*.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund \
     && npm install --no-save --no-package-lock --omit=dev --ignore-scripts --no-audit --no-fund puppeteer-core@26.3.0 \
@@ -26,8 +22,6 @@ RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund \
 
 COPY . .
 
-# Build the supplied ReactBits backgrounds for the standalone web app.
-# Keep React and esbuild in a temporary build directory, not production dependencies.
 RUN mkdir -p /tmp/hso-background-build \
     && printf '%s' '{"private":true,"overrides":{"@modelcontextprotocol/server":"2.6.0"}}' > /tmp/hso-background-build/package.json \
     && npm install --prefix /tmp/hso-background-build --no-save --no-audit --no-fund esbuild@0.28.2 react@19.3.1 react-dom@19.3.1 vgpu@0.7.1 @vgpu/wgsl@0.7.1 html-to-image@1.11.13 \
@@ -41,7 +35,11 @@ RUN mkdir -p /tmp/hso-background-build \
 RUN node scripts/patch-text2wav.js \
     && node --input-type=module -e "const p = await import('puppeteer-core'); if (typeof (p.default || p).launch !== 'function') throw new Error('Puppeteer Core runtime unavailable');" \
     && npm run check \
-    && mkdir -p /data /var/data
+    && mkdir -p /data /var/data \
+    && chown -R node:node /data /var/data
+
+# Run the web server and Chromium as an unprivileged user.
+USER node
 
 EXPOSE 10000
 CMD ["npm", "start"]
