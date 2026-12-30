@@ -591,6 +591,25 @@ if (root) {
     return '<div class="hso-music-shelf hso-music-search-results">' + cards + '</div>';
   }
 
+  async function getAppleAlbumArtistIdentity(albumId, fallbackName = 'Unknown artist') {
+    const music = window.MusicKit?.getInstance?.();
+    if (!music?.isAuthorized) return { name: fallbackName };
+    try {
+      const relationship = await music.api.albumRelationship(String(albumId), 'artists');
+      const relationArtist = musicKitResourceItems(relationship)[0];
+      if (!relationArtist?.id) return { name: fallbackName };
+      const profilePayload = await music.api.artist(String(relationArtist.id)).catch(() => null);
+      const profile = musicKitResourceItems(profilePayload)[0] || relationArtist;
+      return {
+        id: String(relationArtist.id),
+        name: String(profile.attributes?.name || relationArtist.attributes?.name || fallbackName),
+        avatarUrl: String(profile.attributes?.artwork?.url || '').replace('{w}', '240').replace('{h}', '240'),
+      };
+    } catch {
+      return { name: fallbackName };
+    }
+  }
+
   async function openSearchResult(index, expectedType) {
     const item = state.searchResults[Number(index)];
     if (!item || item.type !== expectedType) return;
@@ -624,8 +643,10 @@ if (root) {
         if (!album) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
         const relationship = await music.api.albumRelationship(item.id, 'tracks');
         const tracks = musicKitResourceItems(relationship);
+        const artistIdentity = await getAppleAlbumArtistIdentity(item.id, item.artist);
         renderCollection({
-          id: item.id, type: 'album', provider: 'apple', title: item.title, artist: item.artist,
+          id: item.id, type: 'album', provider: 'apple', title: item.title,
+          artist: artistIdentity, artistAvatar: artistIdentity.avatarUrl || '',
           artworkUrl: item.artworkUrl, releaseDate: item.releaseDate, externalUrl: item.externalUrl,
           tracks: tracks.map((track) => ({
             id: String(track.id), appleCatalogId: String(track.id), provider: 'apple',
@@ -1505,7 +1526,12 @@ if (root) {
             const tracks = musicKitResourceItems(relationship);
             renderCollection({
               ...album,
-              artist: state.artist.name,
+              artist: {
+                name: state.artist.name,
+                id: state.artist.id || '',
+                avatarUrl: state.artist.image || '',
+              },
+              artistAvatar: state.artist.image || '',
               tracks: tracks.map((track) => ({
                 id: String(track.id), appleCatalogId: String(track.id), provider: 'apple',
                 title: String(track.attributes?.name || 'Untitled track'),
