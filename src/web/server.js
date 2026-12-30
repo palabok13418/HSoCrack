@@ -2315,7 +2315,12 @@ export function createWebServer({
       return;
     }
 
-    const musicAuthMatch = /^\\/auth\\/music\\/(spotify|youtube)\\/(start|callback)$/.exec(pathname);
+    const musicAuthSegments = pathname.split('/');
+    const musicAuthMatch = musicAuthSegments.length === 5 &&
+      musicAuthSegments[1] === 'auth' && musicAuthSegments[2] === 'music' &&
+      ['spotify', 'youtube'].includes(musicAuthSegments[3]) &&
+      ['start', 'callback'].includes(musicAuthSegments[4])
+      ? [null, musicAuthSegments[3], musicAuthSegments[4]] : null;
     if (musicAuthMatch) {
       if (request.method !== 'GET') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
@@ -4152,7 +4157,12 @@ export function createWebServer({
       return;
     }
 
-    const musicDisconnectMatch = /^\\/api\\/music\\/connections\\/(spotify|youtube)$/.exec(pathname);
+    const musicDisconnectSegments = pathname.split('/');
+    const musicDisconnectMatch = musicDisconnectSegments.length === 5 &&
+      musicDisconnectSegments[1] === 'api' && musicDisconnectSegments[2] === 'music' &&
+      musicDisconnectSegments[3] === 'connections' &&
+      ['spotify', 'youtube'].includes(musicDisconnectSegments[4])
+      ? [null, musicDisconnectSegments[4]] : null;
     if (musicDisconnectMatch) {
       if (request.method !== 'DELETE') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'DELETE' });
