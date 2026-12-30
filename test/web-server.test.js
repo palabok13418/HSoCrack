@@ -355,7 +355,16 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
   assert.doesNotMatch(pageMarkup.slice(pageMarkup.indexOf('id="hso-login-overlay"')), /class="button discord-button"/);
   assert.ok(pageMarkup.includes('<img class="discord-icon" src="/assets/web/5abc27131b4da101245e010771dff1cdbefd7f38.svg"'));
   assert.match(pageMarkup, /#5865f2/);
-  assert.match(pageMarkup, /<button class="button hso-password-login" type="submit">Sign In<\/button>/);
+  assert.ok(pageMarkup.includes('Discord username or Email'));
+  assert.ok(pageMarkup.includes('hso-login-identifier-error'));
+  assert.ok(pageMarkup.includes('hso-login-password-error'));
+  assert.ok(pageMarkup.includes('hso-login-button-label'));
+  assert.ok(pageMarkup.includes('hso-login-failure-mark'));
+  assert.ok(pageMarkup.includes('hso-login-field-error-in'));
+  assert.ok(pageMarkup.includes('hso-login-dot-pulse'));
+  assert.ok(pageMarkup.includes('hso-passkey-login.is-loading .hso-passkey-icon'));
+  assert.ok(pageMarkup.includes('hso-passkey-login.is-loading .hso-passkey-label'));
+  assert.ok(pageMarkup.includes('hso-passkey-login::before'));
   assert.doesNotMatch(pageMarkup, /Sign in with password/);
   assert.match(pageMarkup, /hso-passkey-icon" aria-hidden="true">passkey<\/span><span>Sign in with passkey/);
   assert.match(pageMarkup, /fonts\.googleapis\.com\/css2\?family=Material\+Symbols\+Outlined/);
