@@ -111,19 +111,32 @@ if (root) {
     return name.replace(/\s*[\[(]?\s*feat(?:uring)?\.?\s+[^)\]]+[\])]?/i, '').trim();
   }
 
-  function featureMarkup(names) {
+  function artistButton(name, track, indexHint = -1) {
+    const candidates = Array.isArray(track?.artists) ? track.artists : [];
+    const artist = indexHint >= 0
+      ? candidates[indexHint]
+      : candidates.find((entry) => String(typeof entry === 'object' ? entry?.name : entry).toLowerCase() === String(name).toLowerCase());
+    const id = typeof artist === 'object' ? String(artist?.id || '') : '';
+    const provider = String(track?.provider || '');
+    return '<button type="button" data-music-artist="' + esc(name) + '"' +
+      (id ? ' data-music-artist-id="' + esc(id) + '"' : '') +
+      (provider ? ' data-music-provider="' + esc(provider) + '"' : '') + '>' + esc(name) + '</button>';
+  }
+
+  function featureMarkup(track) {
+    const names = featuredNames(track);
     if (!names.length) return '';
     return '<span class="hso-music-track-subtitle">Featuring ' + names.map((name) =>
-      '<button type="button" data-music-artist="' + esc(name) + '">' + esc(name) + '</button>'
+      artistButton(name, track)
     ).join(', ') + '</span>';
   }
 
   function playlistArtistLine(track) {
     const names = [mainArtist(track), ...featuredNames(track)];
-    const main = '<button type="button" data-music-artist="' + esc(names[0]) + '">' + esc(names[0]) + '</button>';
+    const main = artistButton(names[0], track, 0);
     if (names.length === 1) return '<span class="hso-music-track-subtitle">' + main + '</span>';
     return '<span class="hso-music-track-subtitle">' + main + ' w/ ' + names.slice(1).map((name) =>
-      '<button type="button" data-music-artist="' + esc(name) + '">' + esc(name) + '</button>'
+      artistButton(name, track)
     ).join(', ') + '</span>';
   }
 
@@ -807,7 +820,7 @@ if (root) {
     const isPlaylist = mode === 'playlist';
     const id = String(track.id || track.videoId || index);
     const title = cleanAlbumTitle(track);
-    const subtitle = isPlaylist ? playlistArtistLine(track) : featureMarkup(featuredNames(track));
+    const subtitle = isPlaylist ? playlistArtistLine(track) : featureMarkup(track);
     const cover = imageUrl(track.artworkUrl || track.cover || track.albumArt || collection?.artworkUrl);
     const leading = isPlaylist
       ? '<img class="hso-music-track-cover" src="' + esc(cover || '') + '" alt="" loading="lazy">'
@@ -843,6 +856,7 @@ if (root) {
     const image = imageUrl(collection.artworkUrl || collection.cover);
     const authorValue = collection.artist || collection.author || 'Unknown artist';
     const author = String(typeof authorValue === 'object' ? authorValue?.name || 'Unknown artist' : authorValue);
+    const authorId = String(typeof authorValue === 'object' ? authorValue?.id || '' : collection.artistId || '');
     const avatar = imageUrl(collection.artistAvatar || collection.authorAvatar || collection.artist?.avatarUrl);
     const releaseDate = collection.releaseDate || collection.release_date || 'Release date unavailable';
     const labels = (Array.isArray(collection.labels) ? collection.labels : [collection.label])
@@ -856,7 +870,10 @@ if (root) {
       '<div class="hso-music-detail-copy"><span class="hso-music-eyebrow">' + esc(isPlaylist ? 'Playlist' : kind === 'ep' ? 'EP' : 'Album') + '</span>' +
       '<h1>' + esc(collection.title || 'Untitled') + '</h1><div class="hso-music-detail-creator">' +
       (avatar ? '<img src="' + esc(avatar) + '" alt="">' : '<span class="hso-music-artist-avatar">' + esc(author.slice(0, 1)) + '</span>') +
-      '<button type="button" data-music-artist="' + esc(author) + '">' + esc(author) + '</button></div>' +
+      '<button type="button" data-music-artist="' + esc(author) + '"' +
+      (authorId ? ' data-music-artist-id="' + esc(authorId) + '"' : '') +
+      (collection.provider ? ' data-music-provider="' + esc(collection.provider) + '"' : '') +
+      '>' + esc(author) + '</button></div>' +
       '<div class="hso-music-detail-actions">' + controls + '</div></div></header>' +
       '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + tracks.length + ' tracks</span></div>' +
       (isPlaylist
@@ -1191,8 +1208,41 @@ if (root) {
       }
       if (target.matches('[data-music-artist]')) {
         const name = target.dataset.musicArtist || '';
-        renderArtist({ name });
-        showStatus('Artist profile opened. Connect a catalogue to load the artist discography.');
+        const artistId = target.dataset.musicArtistId || '';
+        const provider = target.dataset.musicProvider || state.collection?.provider || state.artist?.provider || '';
+        if (artistId && provider === 'spotify') {
+          void apiJson('/api/music/spotify/artist?id=' + encodeURIComponent(artistId))
+            .then((payload) => renderArtist(payload.artist))
+            .catch((error) => showStatus(String(error?.message || 'Could not open this Spotify artist.'), true));
+        } else if (artistId && provider === 'apple') {
+          const music = window.MusicKit?.getInstance?.();
+          if (!music?.isAuthorized) { showStatus('Reconnect Apple Music to open this artist.', true); return; }
+          void music.api.artist(artistId).then(async (payload) => {
+            const artist = musicKitResourceItems(payload)[0];
+            if (!artist) throw new Error('APPLE_MUSIC_ARTIST_UNAVAILABLE');
+            const relation = await music.api.artistRelationship(artistId, 'albums');
+            const albums = musicKitResourceItems(relation);
+            renderArtist({
+              id: artistId,
+              name: String(artist.attributes?.name || name),
+              image: String(artist.attributes?.artwork?.url || '').replace('{w}', '800').replace('{h}', '800'),
+              externalUrl: String(artist.attributes?.url || ''),
+              provider: 'apple',
+              albums: albums.map((album) => ({
+                id: String(album.id),
+                title: String(album.attributes?.name || 'Album'),
+                type: String(album.attributes?.isSingle ? 'ep' : 'album'),
+                artworkUrl: String(album.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+                releaseDate: String(album.attributes?.releaseDate || ''),
+                externalUrl: String(album.attributes?.url || ''),
+                provider: 'apple',
+              })),
+            });
+          }).catch((error) => showStatus(String(error?.message || 'Could not open this Apple Music artist.'), true));
+        } else {
+          renderArtist({ name, provider });
+          showStatus('Artist profile opened. Connect the matching music service to load the full artist catalogue.');
+        }
         return;
       }
       if (target.matches('[data-play-recent]')) {
