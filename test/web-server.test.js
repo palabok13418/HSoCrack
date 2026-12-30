@@ -361,6 +361,7 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
   assert.ok(pageMarkup.includes('hso-login-button-label'));
   assert.ok(pageMarkup.includes('hso-login-failure-mark'));
   assert.ok(pageMarkup.includes('hso-login-field-error-in'));
+  assert.match(pageMarkup, /\.hso-login-label-row\{[^}]*column-gap:0(?:px)?;/);
   assert.ok(pageMarkup.includes('hso-login-dot-pulse'));
   assert.ok(pageMarkup.includes('hso-passkey-login.is-loading .hso-passkey-icon'));
   assert.ok(pageMarkup.includes('hso-passkey-login.is-loading .hso-passkey-label'));
