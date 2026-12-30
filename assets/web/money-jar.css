@@ -689,3 +689,97 @@ body.dashboard-page[data-hso-theme] .money-jar-card {
   .money-jar-amount,
   .money-jar-contribute-button { border-width: 2px; }
 }
+/* 2026-12-30: centered composition, quiet contribution rows, and individual digit focus. */
+.money-jar-title { width: 100%; margin-inline: auto; text-align: center; }
+.money-jar-name-initials { transform: translateX(-2%); }
+.money-jar-title-initial,
+.money-jar-title-initial:hover,
+.money-jar-title-initial[aria-expanded="true"] {
+  border: 0 !important; outline: 0 !important; box-shadow: none !important;
+  border-radius: 0; padding: 0; background: transparent !important;
+}
+.money-jar-title-initial:focus-visible {
+  outline: 0 !important; text-decoration: underline;
+  text-decoration-color: var(--hso-theme-accent-strong, #c5efff);
+  text-decoration-thickness: 1px; text-underline-offset: 5px;
+}
+.money-jar-stage {
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 410px) minmax(0, 1fr);
+  align-items: center; gap: clamp(12px, 2vw, 24px);
+}
+.money-jar-total { grid-column: 1; grid-row: 1; justify-self: end; }
+.money-jar-illustration {
+  grid-column: 2; grid-row: 1; width: min(100%, 390px);
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, .22));
+}
+.money-jar-members {
+  grid-column: 3; grid-row: 1; justify-self: start;
+  width: 100%; margin: 0; gap: 12px;
+}
+.money-jar-member {
+  grid-template-columns: minmax(0, 1fr) 40px; gap: 9px; padding: 5px 0;
+  border: 0 !important; border-radius: 0; background: transparent !important;
+  box-shadow: none !important;
+}
+.money-jar-member-amount { text-align: right; }
+.money-jar-contribute {
+  display: grid; justify-items: center; align-content: start; gap: 12px;
+  width: min(100%, 320px); margin: 8px auto 0; text-align: center;
+}
+.money-jar-amount-shell {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: min(100%, 280px); margin-inline: auto;
+}
+.money-jar-amount {
+  flex: 0 1 190px; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1%;
+  width: min(100%, 190px); min-width: 0; height: 62px; overflow: visible;
+  padding: 0; border: 0 !important; border-radius: 0;
+  background: transparent !important; box-shadow: none !important;
+}
+.money-jar-digit {
+  box-sizing: border-box; display: block; width: 100%; min-width: 0; height: 100%;
+  padding: 0; border: 1px solid transparent; border-radius: 11px; outline: 0;
+  background: transparent; color: var(--hso-theme-control-text, #fff);
+  font: 760 30px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .2);
+  caret-color: var(--hso-theme-accent-strong, #c5f0ff); box-shadow: none;
+  transition: border-color .16s ease, background .16s ease;
+}
+.money-jar-digit + .money-jar-digit { border-left: 1px solid transparent; }
+.money-jar-digit:focus {
+  border: 1px solid var(--hso-theme-accent-strong, #bfe9ff); outline: 0;
+  background: color-mix(in srgb, var(--hso-theme-accent, #8fb8ee) 16%, transparent);
+  box-shadow: none !important;
+}
+.money-jar-digit:focus-visible { outline: 0; box-shadow: none !important; }
+.money-jar-digit::selection { background: rgba(142, 212, 255, .45); }
+@media (max-width: 760px) {
+  .money-jar-stage { min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .money-jar-total { grid-column: 1; grid-row: 1; justify-self: center; align-self: center; }
+  .money-jar-members { grid-column: 2; grid-row: 1; align-self: center; gap: 7px; margin: 0; }
+  .money-jar-member { grid-template-columns: minmax(0, 1fr) 34px; gap: 5px; padding: 4px 0; }
+  .money-jar-member-avatar { width: 32px; height: 32px; }
+  .money-jar-member-amount { font-size: clamp(10px, 2vw, 13px); }
+  .money-jar-illustration { grid-column: 1 / -1; grid-row: 2; width: min(76vw, 300px); margin: -2px auto 0; }
+  .money-jar-contribute { margin-top: 12px; }
+}
+@media (max-width: 430px) {
+  .money-jar-stage { gap: 8px; }
+  .money-jar-illustration { width: min(74vw, 270px); }
+  .money-jar-member { grid-template-columns: minmax(0, 1fr) 29px; gap: 4px; }
+  .money-jar-member-avatar { width: 27px; height: 27px; }
+  .money-jar-amount-shell { width: min(100%, 264px); gap: 9px; }
+  .money-jar-amount { height: 54px; }
+  .money-jar-digit { font-size: 25px; }
+  .money-jar-currency { font-size: 24px; }
+  .money-jar-contribute { width: min(100%, 270px); }
+  .money-jar-contribute-button { height: 50px; }
+}
+@media (max-width: 360px) {
+  .money-jar-stage { gap: 6px; }
+  .money-jar-amount-shell { width: min(100%, 245px); }
+  .money-jar-amount { height: 50px; }
+  .money-jar-digit { font-size: 23px; }
+}
