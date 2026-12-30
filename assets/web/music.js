@@ -1,0 +1,593 @@
+const root = document.getElementById('hso-music-page');
+if (root) {
+  const content = document.getElementById('hso-music-content');
+  const mini = document.getElementById('hso-music-mini-player');
+  const expanded = document.getElementById('hso-music-expanded-player');
+  const statusRoot = document.getElementById('hso-music-status');
+  const STORAGE_KEY = 'hsocrack:music-library:v1';
+  const QUALITY_ASSETS = {
+    lossless: '/assets/web/lossless.svg',
+    'hi-res-lossless': '/assets/web/hi-res_lossless.svg',
+    'dolby-atmos': '/assets/web/dolby_atmos.svg',
+  };
+  const state = {
+    route: 'home',
+    query: '',
+    currentTrack: null,
+    queue: [],
+    queueIndex: -1,
+    isPlaying: false,
+    shuffle: false,
+    repeat: 'off',
+    collection: null,
+    artist: null,
+    library: readLibrary(),
+    status: '',
+    seek: 0,
+    menuTrackId: '',
+    editingPlaylist: false,
+    expanded: false,
+    settings: { quality: 'high-quality' },
+  };
+
+  function readLibrary() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return {
+        tracks: Array.isArray(value.tracks) ? value.tracks : [],
+        pins: Array.isArray(value.pins) ? value.pins : [],
+        playlists: Array.isArray(value.playlists) ? value.playlists : [],
+        recentlyPlayed: Array.isArray(value.recentlyPlayed) ? value.recentlyPlayed : [],
+      };
+    } catch {
+      return { tracks: [], pins: [], playlists: [], recentlyPlayed: [] };
+    }
+  }
+
+  function persistLibrary() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.library)); } catch {}
+  }
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character]);
+  }
+
+  function imageUrl(value) {
+    try {
+      const url = new URL(String(value || ''), location.href);
+      if (url.protocol !== 'https:' && url.origin !== location.origin) return '';
+      return url.href;
+    } catch { return ''; }
+  }
+
+  function artistNames(track) {
+    const values = Array.isArray(track?.featuredArtists)
+      ? track.featuredArtists
+      : Array.isArray(track?.artists) ? track.artists.slice(1) : [];
+    return values.map((artist) => typeof artist === 'string' ? artist : artist?.name)
+      .map((value) => String(value || '').trim()).filter(Boolean);
+  }
+
+  function mainArtist(track) {
+    const value = track?.artist || track?.mainArtist || track?.artists?.[0];
+    return String(typeof value === 'object' ? value?.name : value || 'Unknown artist').trim();
+  }
+
+  function cleanAlbumTitle(track) {
+    const name = String(track?.title || track?.name || 'Untitled track');
+    return name.replace(/\s*[\[(]?\s*feat(?:uring)?\.?\s+[^)\]]+[\])]?/i, '').trim();
+  }
+
+  function featureMarkup(names) {
+    if (!names.length) return '';
+    return '<span class="hso-music-track-subtitle">Featuring ' + names.map((name) =>
+      '<button type="button" data-music-artist="' + esc(name) + '">' + esc(name) + '</button>'
+    ).join(', ') + '</span>';
+  }
+
+  function playlistArtistLine(track) {
+    const names = [mainArtist(track), ...artistNames(track)];
+    const main = '<button type="button" data-music-artist="' + esc(names[0]) + '">' + esc(names[0]) + '</button>';
+    if (names.length === 1) return '<span class="hso-music-track-subtitle">' + main + '</span>';
+    return '<span class="hso-music-track-subtitle">' + main + ' w/ ' + names.slice(1).map((name) =>
+      '<button type="button" data-music-artist="' + esc(name) + '">' + esc(name) + '</button>'
+    ).join(', ') + '</span>';
+  }
+
+  function formatDuration(seconds) {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
+  }
+
+  function totalDuration(tracks) {
+    const seconds = (Array.isArray(tracks) ? tracks : []).reduce((sum, track) =>
+      sum + Math.max(0, Number(track.durationSeconds ?? track.duration ?? 0) || 0), 0);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return hours ? hours + ' hr ' + minutes + ' min' : minutes + ' min';
+  }
+
+  function showStatus(message, isError = false) {
+    state.status = String(message || '');
+    if (statusRoot) {
+      statusRoot.textContent = state.status;
+      statusRoot.dataset.state = isError ? 'error' : 'info';
+    }
+  }
+
+  function connectServices() {
+    const trigger = document.getElementById('manage-account-trigger');
+    trigger?.click();
+    window.setTimeout(() => {
+      document.querySelector('[data-account-tab="connections"]')?.click();
+    }, 120);
+  }
+
+  function section(title, description, count = 5) {
+    return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>' + esc(title) +
+      '</h2><span>' + esc(description || '') + '</span></div><div class="hso-music-shelf">' +
+      Array.from({ length: count }, (_, index) =>
+        '<div class="hso-music-placeholder"><div class="hso-music-placeholder-art" aria-hidden="true">' +
+        ['♫', '◌', '♪', '✧', '◈'][index % 5] + '</div><strong>Waiting for a music connection</strong>' +
+        '<small>Your library and listening history will appear here.</small></div>'
+      ).join('') + '</div></section>';
+  }
+
+  function renderHome() {
+    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
+      '<span class="hso-music-eyebrow">HSoCrack Music</span><h1>All your music.<br>One place.</h1>' +
+      '<p>Connect YouTube Music to get started. Spotify and Apple Music can be added as optional sources.</p>' +
+      '<button class="hso-media-button primary" type="button" data-music-connect>Connect a music service</button>' +
+      '</div><div class="hso-music-hero-art" aria-hidden="true"></div></div>' +
+      section('Recently Played', 'Your listening history') +
+      section('Made for you', 'Recommendations from your selected algorithm') +
+      section('New Releases', 'New music from your library and followed artists') +
+      '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>Choose your music source</strong>' +
+      '<p>Use YouTube Music as your required source, or connect Spotify and Apple Music too.</p></div>' +
+      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
+  }
+
+  function renderLanding(route) {
+    const titles = {
+      new: ['New', 'New releases from your connected services.'],
+      radio: ['Radio', 'Stations and mixes will appear after a music service is connected.'],
+      pins: ['Pins', 'Your pinned albums, artists, and playlists.'],
+      playlists: ['Playlists', 'Your playlists from connected services and HSoCrack.'],
+      search: ['Search', 'Search across your connected music sources.'],
+    };
+    const [title, description] = titles[route] || titles.home;
+    if (route === 'pins' && state.library.pins.length) {
+      return '<div class="hso-music-section-head"><h2>Pins</h2></div>' +
+        '<div class="hso-empty-state"><strong>' + state.library.pins.length + ' pinned item(s)</strong>' +
+        '<p>Pinned items are kept in this browser until a provider library is linked.</p></div>';
+    }
+    if (route === 'playlists' && state.library.playlists.length) {
+      return '<div class="hso-music-section-head"><h2>Playlists</h2></div>' +
+        state.library.playlists.map((playlist, index) =>
+          '<button class="hso-media-button" type="button" data-open-playlist="' + index + '">' + esc(playlist.title) + '</button>'
+        ).join('');
+    }
+    return '<div class="hso-page-heading"><div><h1>' + esc(title) + '</h1><p>' + esc(description) + '</p></div></div>' +
+      '<div class="hso-empty-state"><strong>' +
+      (route === 'search' ? 'No connected catalogue to search' : 'Your music will appear here') +
+      '</strong><p>Connect YouTube Music to make your library available. Spotify and Apple Music are optional.</p>' +
+      '<button class="hso-media-button primary" type="button" data-music-connect>Open Connections</button></div>';
+  }
+
+  function trackMarkers(track) {
+    const markers = [];
+    if (track.popular) markers.push('<span title="Popular track" aria-label="Popular track">↗</span>');
+    if (track.inLibrary || state.library.tracks.includes(String(track.id))) {
+      markers.push('<span title="In your library" aria-label="In your library">＋</span>');
+    }
+    const playlists = Array.isArray(track.playlists) ? track.playlists : [];
+    for (const playlist of playlists.slice(0, 2)) {
+      markers.push('<span title="In ' + esc(playlist.title || playlist.name || 'a playlist') +
+        '" aria-label="In a playlist">▤</span>');
+    }
+    return markers.join('');
+  }
+
+  function trackRow(track, index, mode, collection) {
+    const id = String(track.id || track.videoId || index);
+    const title = mode === 'playlist' ? String(track.title || 'Untitled track') : cleanAlbumTitle(track);
+    const subtitle = mode === 'playlist' ? playlistArtistLine(track) : featureMarkup(artistNames(track));
+    const cover = imageUrl(track.artworkUrl || track.cover || track.albumArt || collection?.artworkUrl);
+    const left = mode === 'playlist'
+      ? '<img class="hso-music-track-cover" src="' + esc(cover || '') + '" alt="" loading="lazy">'
+      : '<span class="hso-music-track-markers">' + trackMarkers(track) + '</span><span class="hso-music-track-index">' + (index + 1) + '</span>';
+    const meta = [track.bpm ? Math.round(Number(track.bpm)) + ' BPM' : '', track.key || ''].filter(Boolean).join(' · ');
+    return '<div class="hso-music-track" data-track-id="' + esc(id) + '" style="position:relative" role="listitem">' +
+      '<div class="hso-music-track-index">' + (mode === 'playlist' ? left : trackMarkers(track) + '<span>' + (index + 1) + '</span>') + '</div>' +
+      '<div class="hso-music-track-main"><div class="hso-music-track-copy"><span class="hso-music-track-title">' +
+      '<button type="button" data-play-track="' + esc(id) + '" style="padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer">' +
+      esc(title) + '</button></span>' + (subtitle || '') + '</div></div>' +
+      '<span class="hso-music-track-meta hso-track-audio-meta">' + esc(meta || '—') + '</span>' +
+      '<span class="hso-music-track-meta">' + esc(formatDuration(track.durationSeconds ?? track.duration)) + '</span>' +
+      '<div class="hso-music-track-tools"><button class="hso-music-icon-button" type="button" data-add-track="' + esc(id) +
+      '" aria-label="Add ' + esc(title) + ' to library" title="Add to library">＋</button>' +
+      '<button class="hso-music-icon-button" type="button" data-track-menu="' + esc(id) +
+      '" aria-label="More actions for ' + esc(title) + '" title="More actions">···</button></div>' +
+      (state.menuTrackId === id ? '<div class="hso-music-track-menu" role="menu">' +
+        '<button type="button" data-add-track="' + esc(id) + '">Add to library</button>' +
+        '<button type="button" data-pin-track="' + esc(id) + '">Pin track</button>' +
+        '<button type="button" data-artist-track="' + esc(mainArtist(track)) + '">Go to artist</button>' +
+      '</div>' : '') + '</div>';
+  }
+
+  function renderCollection(collection) {
+    state.collection = collection;
+    state.artist = null;
+    state.route = 'collection';
+    const kind = String(collection.type || 'album').toLowerCase();
+    const isPlaylist = kind === 'playlist';
+    const tracks = Array.isArray(collection.tracks) ? collection.tracks : [];
+    const image = imageUrl(collection.artworkUrl || collection.cover);
+    const author = String(collection.artist || collection.author || 'Unknown artist');
+    const avatar = imageUrl(collection.artistAvatar || collection.authorAvatar);
+    const controls = isPlaylist
+      ? '<button class="hso-media-button" type="button" data-shuffle>Shuffle</button><button class="hso-media-button primary" type="button" data-play-collection>Play</button><button class="hso-media-button" type="button" data-edit-playlist>Edit</button>'
+      : '<button class="hso-media-button" type="button" data-shuffle>Shuffle</button><button class="hso-media-button primary" type="button" data-play-collection>Play</button><button class="hso-media-button" type="button" data-add-collection>Add to library</button>';
+    content.innerHTML = '<div class="hso-music-detail"><header class="hso-music-detail-hero">' +
+      '<img class="hso-music-detail-cover" src="' + esc(image || '') + '" alt="' + esc(collection.title || '') + ' artwork">' +
+      '<div class="hso-music-detail-copy"><span class="hso-music-eyebrow">' + esc(isPlaylist ? 'Playlist' : kind === 'ep' ? 'EP' : 'Album') + '</span>' +
+      '<h1>' + esc(collection.title || 'Untitled') + '</h1><div class="hso-music-detail-creator">' +
+      (avatar ? '<img src="' + esc(avatar) + '" alt="">' : '<span class="hso-music-artist-avatar">' + esc(author.slice(0, 1)) + '</span>') +
+      '<button type="button" data-music-artist="' + esc(author) + '">' + esc(author) + '</button></div>' +
+      '<div class="hso-music-detail-actions">' + controls + '</div></div></header>' +
+      '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + tracks.length + ' tracks</span></div>' +
+      '<div class="hso-music-track-head"><span>' + (isPlaylist ? 'ARTWORK' : 'IN YOUR MUSIC') + '</span><span>TRACK</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span><span></span></div>' +
+      '<div role="list">' + tracks.map((track, index) => trackRow(track, index, isPlaylist ? 'playlist' : 'album', collection)).join('') + '</div></section>' +
+      '<footer class="hso-music-detail-footer">' + (isPlaylist
+        ? '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>'
+        : '<span><strong>' + esc(collection.releaseDate || 'Release date unavailable') + '</strong></span>' +
+          '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>' +
+          '<span>Record label(s): <strong>' + esc((Array.isArray(collection.labels) ? collection.labels : [collection.label]).filter(Boolean).join(', ') || 'Not listed') + '</strong></span>'
+      ) + '</footer></div>';
+  }
+
+  function renderArtist(artist) {
+    state.artist = artist;
+    state.collection = null;
+    state.route = 'artist';
+    const image = imageUrl(artist.image || artist.artworkUrl);
+    const tracks = Array.isArray(artist.topTracks) ? artist.topTracks : [];
+    const albums = Array.isArray(artist.albums) ? artist.albums : [];
+    content.innerHTML = '<div class="hso-music-detail"><header class="hso-music-detail-hero">' +
+      '<img class="hso-music-detail-cover" src="' + esc(image || '') + '" alt="' + esc(artist.name || 'Artist') + '" style="border-radius:50%">' +
+      '<div class="hso-music-detail-copy"><span class="hso-music-eyebrow">Artist</span><h1>' + esc(artist.name || 'Artist') +
+      '</h1><p>' + esc(artist.description || '') + '</p><div class="hso-music-detail-actions">' +
+      '<button class="hso-media-button primary" type="button" data-play-artist>Play</button>' +
+      '<button class="hso-media-button" type="button" data-shuffle>Shuffle</button>' +
+      '<button class="hso-media-button" type="button" data-pin-artist>Pin artist</button></div></div></header>' +
+      '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Top Songs</h2></div>' +
+      '<div role="list">' + tracks.map((track, index) => trackRow(track, index, 'playlist', artist)).join('') +
+      '</div></section><section class="hso-music-section"><div class="hso-music-section-head"><h2>Albums</h2></div>' +
+      (albums.length ? '<div class="hso-music-shelf">' + albums.map((album, index) =>
+        '<button class="hso-music-placeholder" type="button" data-open-artist-album="' + index + '">' +
+        '<span class="hso-music-placeholder-art">' + (imageUrl(album.artworkUrl) ? '<img src="' + esc(imageUrl(album.artworkUrl)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') +
+        '</span><strong>' + esc(album.title || 'Album') + '</strong><small>' + esc(album.releaseDate || '') + '</small></button>'
+      ).join('') + '</div>' : '<div class="hso-empty-state"><strong>No albums available</strong><p>Albums will appear when the artist catalogue is connected.</p></div>') +
+      '</section></div>';
+  }
+
+  function updatePlayer() {
+    if (!mini) return;
+    const track = state.currentTrack;
+    const title = track ? cleanAlbumTitle(track) : 'Choose a song to begin';
+    const artist = track ? mainArtist(track) : 'Your connected music will appear here';
+    const cover = imageUrl(track?.artworkUrl || track?.cover || track?.albumArt);
+    const titleNode = mini.querySelector('[data-now-title]');
+    const artistNode = mini.querySelector('[data-now-artist]');
+    const coverNode = mini.querySelector('[data-now-cover]');
+    if (titleNode) titleNode.textContent = title;
+    if (artistNode) artistNode.textContent = artist;
+    if (coverNode && coverNode.src !== (cover || '')) coverNode.src = cover || '';
+    const play = mini.querySelector('[data-player-play]');
+    if (play) {
+      play.textContent = state.isPlaying ? 'Ⅱ' : '▶';
+      play.setAttribute('aria-label', state.isPlaying ? 'Pause' : 'Play');
+    }
+    const shuffle = mini.querySelector('[data-player-shuffle]');
+    if (shuffle) shuffle.setAttribute('aria-pressed', String(state.shuffle));
+    const repeat = mini.querySelector('[data-player-repeat]');
+    if (repeat) repeat.setAttribute('aria-pressed', String(state.repeat !== 'off'));
+    const quality = mini.querySelector('[data-player-quality]');
+    if (quality) {
+      const value = state.settings.quality || 'high-quality';
+      const asset = QUALITY_ASSETS[value];
+      quality.innerHTML = asset
+        ? '<img src="' + asset + '" alt="' + esc(value.replaceAll('-', ' ')) + '">'
+        : '<span class="hso-music-quality-text">HIGH QUALITY</span>';
+    }
+    const duration = Number(track?.durationSeconds ?? track?.duration ?? 0);
+    const timeline = mini.querySelector('[data-player-timeline]');
+    if (timeline) {
+      timeline.max = String(Math.max(1, duration));
+      timeline.value = String(Math.min(duration, state.seek));
+    }
+    const fill = mini.querySelector('.hso-music-timeline-fill');
+    if (fill) fill.style.width = duration ? (Math.min(1, state.seek / duration) * 100) + '%' : '0%';
+  }
+
+  function renderMiniPlayer() {
+    if (!mini) return;
+    mini.innerHTML = '<div class="hso-music-player-controls">' +
+      '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" aria-pressed="false">⤨</button>' +
+      '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track">|◀</button>' +
+      '<button class="hso-music-icon-button hso-music-player-control-main" data-player-play type="button" aria-label="Play">▶</button>' +
+      '<button class="hso-music-icon-button" data-player-next type="button" aria-label="Next track">▶|</button>' +
+      '<button class="hso-music-icon-button" data-player-repeat type="button" aria-label="Repeat" aria-pressed="false">↻</button></div>' +
+      '<div class="hso-music-now-playing"><button class="hso-music-now-cover" data-expand-player type="button" aria-label="Expand player"><img data-now-cover alt="" src="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></button>' +
+      '<div class="hso-music-now-copy"><strong data-now-title>Choose a song to begin</strong><span data-now-artist>Your connected music will appear here</span></div>' +
+      '<span class="hso-music-quality" data-player-quality><span class="hso-music-quality-text">HIGH QUALITY</span></span></div>' +
+      '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More actions">···</button></div>' +
+      '<div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div><input type="range" min="0" max="1" step="1" value="0" data-player-timeline aria-label="Track timeline"></div>';
+    updatePlayer();
+  }
+
+  function renderExpandedPlayer() {
+    if (!expanded) return;
+    const track = state.currentTrack;
+    const cover = imageUrl(track?.artworkUrl || track?.cover || track?.albumArt);
+    expanded.innerHTML = '<header class="hso-music-expanded-head"><span class="hso-music-eyebrow">Now Playing</span>' +
+      '<button class="hso-media-button" type="button" data-close-expanded>Close</button></header>' +
+      '<div class="hso-music-expanded-stage"><img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">' +
+      '<div class="hso-music-expanded-info"><span class="hso-music-eyebrow">HSoCrack Music</span>' +
+      '<h1>' + esc(track ? cleanAlbumTitle(track) : 'Choose a song') + '</h1>' +
+      '<p>' + esc(track ? mainArtist(track) : 'Connect a music service to start listening.') + '</p>' +
+      '<div class="hso-music-detail-actions"><button class="hso-media-button" type="button" data-expanded-prev>Previous</button>' +
+      '<button class="hso-media-button primary" type="button" data-expanded-play>' + (state.isPlaying ? 'Pause' : 'Play') + '</button>' +
+      '<button class="hso-media-button" type="button" data-expanded-next>Next</button></div>' +
+      '<p class="hso-status-line">Audio source: ' + (track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
+      '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
+  }
+
+  function setTrack(track) {
+    state.currentTrack = track;
+    state.seek = 0;
+    state.isPlaying = false;
+    if (track) {
+      state.queue = [...(state.queue.length ? state.queue : [track])];
+      state.queueIndex = Math.max(0, state.queue.findIndex((item) => String(item.id) === String(track.id)));
+      const id = String(track.id || track.videoId || '');
+      state.library.recentlyPlayed = [id, ...state.library.recentlyPlayed.filter((value) => value !== id)].slice(0, 30);
+      persistLibrary();
+    }
+    updatePlayer();
+    if (state.expanded) renderExpandedPlayer();
+    if (track) showStatus('Track selected. Connect an authorised playback source to start audio.', true);
+  }
+
+  function playQueue(index = state.queueIndex) {
+    if (!state.queue.length || index < 0 || index >= state.queue.length) {
+      showStatus('Choose a track from an album or playlist first.');
+      return;
+    }
+    setTrack(state.queue[index]);
+    showStatus('Track selected. Playback is waiting for an authorised provider connection.', true);
+  }
+
+  function getTrack(id) {
+    const collectionTracks = Array.isArray(state.collection?.tracks) ? state.collection.tracks : [];
+    const artistTracks = Array.isArray(state.artist?.topTracks) ? state.artist.topTracks : [];
+    return [...collectionTracks, ...artistTracks].find((track, index) =>
+      String(track.id || track.videoId || index) === String(id));
+  }
+
+  function addTrack(id) {
+    const track = getTrack(id);
+    if (!track) return;
+    const key = String(track.id || track.videoId);
+    if (!state.library.tracks.includes(key)) state.library.tracks.push(key);
+    persistLibrary();
+    showStatus('Added to this browser’s HSoCrack music library.');
+    if (state.collection) renderCollection(state.collection);
+    else if (state.artist) renderArtist(state.artist);
+  }
+
+  function pinTrack(id) {
+    const track = getTrack(id);
+    if (!track) return;
+    const key = String(track.id || track.videoId);
+    if (!state.library.pins.includes(key)) state.library.pins.push(key);
+    persistLibrary();
+    showStatus('Track pinned in this browser.');
+  }
+
+  function toggleTrackMenu(id) {
+    state.menuTrackId = state.menuTrackId === id ? '' : id;
+    if (state.collection) renderCollection(state.collection);
+    else if (state.artist) renderArtist(state.artist);
+  }
+
+  function playCollection() {
+    const tracks = state.collection?.tracks || state.artist?.topTracks || [];
+    if (!tracks.length) { showStatus('There are no tracks to play yet.'); return; }
+    state.queue = [...tracks];
+    playQueue(state.shuffle ? Math.floor(Math.random() * state.queue.length) : 0);
+  }
+
+  function bindEvents() {
+    root.addEventListener('click', (event) => {
+      const target = event.target?.closest?.('button');
+      if (!target) return;
+      if (target.matches('[data-music-connect]')) { connectServices(); return; }
+      if (target.matches('[data-music-route]')) {
+        state.route = target.dataset.musicRoute;
+        state.collection = null;
+        state.artist = null;
+        render();
+        return;
+      }
+      if (target.matches('[data-play-track]')) {
+        const track = getTrack(target.dataset.playTrack);
+        if (track) {
+          state.queue = [...(state.collection?.tracks || state.artist?.topTracks || [track])];
+          playQueue(state.queue.findIndex((item) => String(item.id) === String(track.id)));
+        }
+        return;
+      }
+      if (target.matches('[data-add-track]')) { addTrack(target.dataset.addTrack); return; }
+      if (target.matches('[data-pin-track]')) { pinTrack(target.dataset.pinTrack); return; }
+      if (target.matches('[data-track-menu]')) { toggleTrackMenu(target.dataset.trackMenu); return; }
+      if (target.matches('[data-play-collection], [data-play-artist]')) { playCollection(); return; }
+      if (target.matches('[data-shuffle]')) {
+        state.shuffle = !state.shuffle;
+        playCollection();
+        showStatus(state.shuffle ? 'Shuffle is on.' : 'Shuffle is off.');
+        return;
+      }
+      if (target.matches('[data-add-collection]') && state.collection) {
+        const key = String(state.collection.id || state.collection.title);
+        if (!state.library.pins.includes(key)) state.library.pins.push(key);
+        persistLibrary();
+        showStatus('Added to your pinned library.');
+        return;
+      }
+      if (target.matches('[data-edit-playlist]') && state.collection) {
+        const title = window.prompt('Playlist name', state.collection.title || '');
+        if (title?.trim()) {
+          state.collection = { ...state.collection, title: title.trim() };
+          renderCollection(state.collection);
+        }
+        return;
+      }
+      if (target.matches('[data-music-artist]')) {
+        const name = target.dataset.musicArtist || '';
+        window.dispatchEvent(new CustomEvent('hso:music-artist-request', { detail: { name } }));
+        showStatus('Artist catalogue lookup is waiting for a connected provider.');
+        return;
+      }
+      if (target.matches('[data-expand-player]')) {
+        state.expanded = true;
+        renderExpandedPlayer();
+        expanded.hidden = false;
+        expanded.setAttribute('aria-hidden', 'false');
+        return;
+      }
+      if (target.matches('[data-close-expanded]')) {
+        state.expanded = false;
+        expanded.hidden = true;
+        expanded.setAttribute('aria-hidden', 'true');
+        return;
+      }
+      if (target.matches('[data-expanded-play], [data-player-play]')) {
+        state.isPlaying = false;
+        updatePlayer();
+        showStatus('Playback needs a connected provider. Open Account Center → Connections.');
+        return;
+      }
+      if (target.matches('[data-player-shuffle]')) {
+        state.shuffle = !state.shuffle;
+        updatePlayer();
+        showStatus(state.shuffle ? 'Shuffle is on.' : 'Shuffle is off.');
+        return;
+      }
+      if (target.matches('[data-player-repeat]')) {
+        state.repeat = state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off';
+        updatePlayer();
+        showStatus('Repeat: ' + state.repeat + '.');
+        return;
+      }
+      if (target.matches('[data-player-prev], [data-expanded-prev]')) {
+        if (state.queue.length) playQueue(Math.max(0, state.queueIndex - 1));
+        else showStatus('There is no previous track.');
+        return;
+      }
+      if (target.matches('[data-player-next], [data-expanded-next]')) {
+        if (state.queue.length) playQueue(Math.min(state.queue.length - 1, state.queueIndex + 1));
+        else showStatus('There is no next track.');
+      }
+    });
+
+    const search = root.querySelector('[data-music-search]');
+    search?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      state.query = String(new FormData(search).get('q') || '').trim();
+      state.route = 'search';
+      state.collection = null;
+      state.artist = null;
+      render();
+    });
+
+    mini?.addEventListener('input', (event) => {
+      if (!event.target.matches('[data-player-timeline]')) return;
+      state.seek = Math.max(0, Number(event.target.value) || 0);
+      mini.classList.add('is-seeking');
+      updatePlayer();
+    });
+    mini?.addEventListener('change', () => mini.classList.remove('is-seeking'));
+  }
+
+  function render() {
+    if (!content) return;
+    const route = state.route;
+    if (state.collection) {
+      renderCollection(state.collection);
+    } else if (state.artist) {
+      renderArtist(state.artist);
+    } else if (route === 'home') {
+      content.innerHTML = renderHome();
+    } else {
+      content.innerHTML = renderLanding(route);
+    }
+    root.querySelectorAll('[data-music-route]').forEach((button) => {
+      if (button.dataset.musicRoute === route) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    if (statusRoot) statusRoot.textContent = state.status;
+    renderMiniPlayer();
+  }
+
+  root.innerHTML = '<div class="hso-music-layout"><aside class="hso-music-sidebar" aria-label="Music navigation">' +
+    '<form class="hso-music-search" data-music-search role="search"><span aria-hidden="true">⌕</span>' +
+    '<input name="q" type="search" placeholder="Search music" aria-label="Search music"></form>' +
+    '<ul class="hso-music-nav-group"><li><button class="hso-music-nav-item" type="button" data-music-route="home" aria-current="page">⌂　Home</button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="new">✧　New</button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="radio">◉　Radio</button></li></ul>' +
+    '<ul class="hso-music-nav-group"><li class="hso-music-nav-label">Your Library</li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="pins">⌑　Pins</button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="playlists">▤　Playlists</button></li></ul>' +
+    '<p id="hso-music-status" class="hso-status-line" role="status" aria-live="polite"></p></aside>' +
+    '<section class="hso-music-content" id="hso-music-content" aria-live="polite"></section></div>' +
+    '<section class="hso-music-player" id="hso-music-mini-player" aria-label="Music player"></section>' +
+    '<section class="hso-music-expanded" id="hso-music-expanded-player" role="dialog" aria-modal="true" aria-label="Expanded music player" hidden aria-hidden="true"></section>';
+
+  bindEvents();
+  render();
+
+  window.HSoMusic = Object.freeze({
+    activate() { renderMiniPlayer(); },
+    openCollection(collection) {
+      if (!collection || typeof collection !== 'object') return;
+      state.collection = collection;
+      state.artist = null;
+      state.route = 'collection';
+      if (window.HSoCrackPages?.current() !== 'music') window.HSoCrackPages?.set('music');
+      render();
+    },
+    openArtist(artist) {
+      if (!artist || typeof artist !== 'object') return;
+      state.artist = artist;
+      state.collection = null;
+      state.route = 'artist';
+      if (window.HSoCrackPages?.current() !== 'music') window.HSoCrackPages?.set('music');
+      render();
+    },
+    addProviderData(collections) {
+      window.dispatchEvent(new CustomEvent('hso:music-catalog-loaded', { detail: { collections } }));
+    },
+    getState() {
+      return {
+        route: state.route,
+        currentTrack: state.currentTrack,
+        shuffle: state.shuffle,
+        repeat: state.repeat,
+        library: state.library,
+      };
+    },
+  });
+}
