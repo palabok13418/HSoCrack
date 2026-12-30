@@ -117,6 +117,16 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
         email: 'spotify@example.invalid',
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/library' && options.method === 'PUT') {
+      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
+      assert.equal(url.searchParams.get('uris'), 'spotify:track:1234567890123456789012');
+      return new Response(null, { status: 204 });
+    }
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/playlists/playlist-1234567890' && options.method === 'PUT') {
+      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
+      assert.deepEqual(JSON.parse(options.body), { name: 'Renamed from HSoCrack' });
+      return new Response(null, { status: 204 });
+    }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/playlists') {
       assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
       return new Response(JSON.stringify({
@@ -201,4 +211,35 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   assert.equal(playlistsBody.playlists[0].provider, 'spotify');
   assert.equal(refreshed, true);
   assert.equal(store.getUser(user.discordId).musicConnections.spotify.accessToken, 'spotify-access-refreshed');
+
+  const librarySave = await fetch(base + '/api/music/spotify/library', {
+    method: 'PUT',
+    headers: {
+      Cookie: cookie,
+      Origin: base,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ uri: 'spotify:track:1234567890123456789012' }),
+  });
+  assert.equal(librarySave.status, 200);
+  assert.deepEqual(await librarySave.json(), {
+    ok: true,
+    saved: 'spotify:track:1234567890123456789012',
+  });
+
+  const playlistUpdate = await fetch(base + '/api/music/spotify/playlist?id=playlist-1234567890', {
+    method: 'PUT',
+    headers: {
+      Cookie: cookie,
+      Origin: base,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ name: 'Renamed from HSoCrack' }),
+  });
+  assert.equal(playlistUpdate.status, 200);
+  assert.deepEqual(await playlistUpdate.json(), {
+    ok: true,
+    id: 'playlist-1234567890',
+    name: 'Renamed from HSoCrack',
+  });
 });
