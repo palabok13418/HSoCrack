@@ -4,7 +4,7 @@ let savedGrades = [];
 function normalizeGrade(entry = {}) {
   return {
     letter: String(entry.letter || '').trim().toUpperCase(),
-    percentage: String(entry.percentage || '').replace(/\\s/g, ''),
+    percentage: String(entry.percentage || '').replace(/\s/g, ''),
     className: String(entry.className || '').trim(),
   };
 }
