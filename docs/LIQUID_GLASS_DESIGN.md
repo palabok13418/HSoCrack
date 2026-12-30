@@ -46,3 +46,18 @@ Theme, wallpaper, overlay, selected-tab, resize, scroll and visual-viewport chan
 ## Responsive behavior
 
 The desktop Account Center uses a 20:80 sidebar/content layout. At the tablet breakpoint the sidebar becomes a top section and its tab row scrolls horizontally; the single active lens continues to track the selected tab. Safe-area and compact-screen sizing remain controlled by the dashboard's shared responsive layout.
+
+
+## Engine decision and material refresh (2026-12-30)
+
+The selected primary engine is **gentpan/liquidglass (liquidglass.dev)**. It is the owner of the SVG displacement map, browser-specific scaling and filter lifecycle. Do not add a second general-purpose glass engine to compete for the same DOM surfaces.
+
+Renderer policy:
+- Chromium + live DOM/canvas: gentpan's upstream backdrop-refraction path.
+- Still wallpaper or a known static backdrop: gentpan SVG displacement-map surface.
+- WebKit/Gecko live canvas/video: use a WebGL scene renderer only where the SVG filter cannot see the media; never create a competing glass layer over a surface already owned by gentpan.
+- Unsupported renderer or reduced transparency: explicit frosted/opaque fallback, never label blur as real refraction.
+
+The visual material uses five roles: floating chrome, primary panel, modal sheet, compact control, and selection lens. Optical intensity is restrained: low chromatic fringe, curved edge-only refraction, directional specular rim, and a readable flat center. The material tint is deliberately darker and less luminous than the prior pass to prevent bright, washed-out glass. Account Center is one frosted overlay shell; inner sections remain quiet and do not receive independent heavy glass rims.
+
+Keep the engine files vendored locally. Do not load the runtime from a CDN in production. Keep native controls and text in the DOM, preserve focus rings, and detach renderer resources when surfaces are hidden or the page is unloaded.
