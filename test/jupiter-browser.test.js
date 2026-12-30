@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJupiterBrowserAdapter, parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
+import { createJupiterBrowserAdapter, loadJupiterBrowserRuntime, parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
 import { CredentialVault, JupiterAutomationService } from '../src/web/credential-vault.js';
 
 const KEY = 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
@@ -103,8 +103,8 @@ test('Jupiter check serializes browser use and reports another active check', as
   }
 });
 
-test('Render Chromium launches headlessly through Puppeteer and closes after a Jupiter check', async () => {
-  let launchOptions;
+test('Cloudflare Browser Run connects over CDP and closes its session after a Jupiter check', async () => {
+  let connectOptions;
   let browserClosed = false;
   let studentInputLookups = 0;
   const inputNode = {
@@ -146,10 +146,11 @@ test('Render Chromium launches headlessly through Puppeteer and closes after a J
   };
   const adapter = createJupiterBrowserAdapter({
     loadBrowserRuntime: async () => ({
-      executablePath: '/usr/bin/chromium',
+      browserWSEndpoint: 'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000',
+      headers: { Authorization: 'Bearer test-cloudflare-token' },
       puppeteer: {
-        async launch(options) {
-          launchOptions = options;
+        async connect(options) {
+          connectOptions = options;
           return browser;
         },
       },
@@ -168,9 +169,28 @@ test('Render Chromium launches headlessly through Puppeteer and closes after a J
   });
 
   assert.deepEqual(result, { status: 'no_courses_found' });
-  assert.equal(launchOptions.executablePath, '/usr/bin/chromium');
-  assert.equal(launchOptions.headless, true);
-  assert.ok(launchOptions.args.includes('--no-sandbox'));
-  assert.ok(launchOptions.args.includes('--disable-dev-shm-usage'));
+  assert.equal(connectOptions.browserWSEndpoint, 'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000');
+  assert.equal(connectOptions.headers.Authorization, 'Bearer test-cloudflare-token');
   assert.equal(browserClosed, true);
+});
+
+
+test('Cloudflare Browser Run runtime uses the account API token and managed CDP endpoint', async () => {
+  const runtime = await loadJupiterBrowserRuntime({
+    CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
+    CLOUDFLARE_API_TOKEN: 'cloudflare-browser-run-test-token',
+  });
+  assert.equal(
+    runtime.browserWSEndpoint,
+    'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000',
+  );
+  assert.equal(runtime.headers.Authorization, 'Bearer cloudflare-browser-run-test-token');
+  assert.equal(typeof runtime.puppeteer.connect, 'function');
+});
+
+test('Cloudflare Browser Run refuses incomplete credentials instead of falling back to a local browser', async () => {
+  await assert.rejects(
+    loadJupiterBrowserRuntime({ CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }),
+    { message: 'JUPITER_BROWSER_RUNTIME_UNAVAILABLE' },
+  );
 });
