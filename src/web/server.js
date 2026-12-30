@@ -3741,6 +3741,44 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/games/catalog') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      try {
+        const catalogueFile = path.resolve(process.cwd(), 'games', 'catalog.json');
+        const raw = fs.readFileSync(catalogueFile, 'utf8');
+        if (Buffer.byteLength(raw, 'utf8') > 256 * 1024) throw new Error('GAME_CATALOG_TOO_LARGE');
+        const payload = JSON.parse(raw);
+        const rows = Array.isArray(payload) ? payload : payload.games;
+        if (!Array.isArray(rows)) throw new Error('GAME_CATALOG_INVALID');
+        const games = rows.slice(0, 120).filter((item) => item && typeof item === 'object' &&
+          /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(String(item.id || '')) &&
+          typeof item.entry === 'string').map((item) => ({
+          id: String(item.id),
+          title: String(item.title || item.name || 'Untitled game').slice(0, 100),
+          genre: String(item.genre || 'Uncategorized').slice(0, 80),
+          icon: String(item.icon || '').slice(0, 220),
+          entry: String(item.entry || '').slice(0, 220),
+        }));
+        sendJson(response, 200, { ok: true, games });
+      } catch (error) {
+        logger.warn('[games] Catalogue could not be loaded: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 503, { ok: false, error: 'GAME_CATALOG_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/audio/settings') {
       const user = await currentUser(request);
       if (!user) {
