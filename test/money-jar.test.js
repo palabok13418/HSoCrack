@@ -173,9 +173,13 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /money-jar-members/);
   assert.match(markup, /money-jar-illustration/);
   assert.match(markup, /class="money-jar-metal-lid"/);
+  assert.match(markup, /class="money-jar-vessel"/);
   assert.match(markup, /class="money-jar-cash-note"/);
   assert.match(markup, /class="money-jar-coin-stack"/);
+  assert.match(markup, /class="money-jar-liquid-wave"/);
+  assert.match(markup, /class="money-jar-glass-glint"/);
   assert.match(markup, /id="money-jar-water-gradient"/);
+  assert.match(markup, /money-jar.css\?v=money-jar-liquid-vessel-redesign-20261230-r1/);
   assert.equal((markup.match(/data-money-jar-digit/g) || []).length, 3);
   assert.match(markup, /money-jar-currency/);
   assert.match(markup, /money-jar-contribute-button/);
@@ -189,6 +193,15 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(script, /setJarFill/);
   assert.match(script, /renderJarNames/);
   assert.match(script, /data-money-jar-digit/);
+  assert.ok(script.includes('324-height'));
+  assert.ok(script.includes('jarAnimationTimer'));
+  assert.ok(script.includes('clearTimeout(jarAnimationTimer)'));
+  assert.ok(script.includes("prefers-reduced-motion: reduce"));
+  const moneyJarStyles = fs.readFileSync(path.join(process.cwd(), 'assets', 'web', 'money-jar.css'), 'utf8');
+  assert.match(moneyJarStyles, /@keyframes money-jar-idle/);
+  assert.match(moneyJarStyles, /@keyframes money-jar-impact/);
+  assert.match(moneyJarStyles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(moneyJarStyles, /@media \(max-width: 760px\)/);
   assert.match(script, /function readAmount\(\).*join\(''\)/);
   assert.match(script, /Enter an amount/);
   assert.doesNotMatch(script, /Enter an amount from 1 to 999\./);
@@ -213,4 +226,17 @@ test('QR-only dashboard does not render Jupiter Ed account linking controls', ()
   });
   const renderedUi = markup.replace(/<script\b[\s\S]*?<\/script>/gi, '');
   assert.doesNotMatch(renderedUi, /id="account-tab-connections"|id="account-panel-connections"|id="jupiter-connection-form"/);
+});
+
+
+test('Money Jar redesign stylesheet is available from the dashboard asset route', async () => {
+  await withServer(async ({ base }) => {
+    const response = await fetch(base + '/assets/web/money-jar.css');
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') || '', /text\/css/);
+    const css = await response.text();
+    assert.match(css, /money-jar-liquid-surface/);
+    assert.match(css, /money-jar-coins-hop/);
+    assert.match(css, /money-jar-member-avatar/);
+  });
 });
