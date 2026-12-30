@@ -215,3 +215,19 @@ test('passkey sign-in label animates from left to right', () => {
   assert.match(script, /prepareButtonLetters\(document\.getElementById\('hso-passkey-login-label'\)\);/);
   assert.doesNotMatch(script, /prepareButtonLetters\(document\.getElementById\('hso-passkey-login-label'\),\s*true\)/);
 });
+
+
+test('passkey sign-in supports discoverable credentials without a username or email', () => {
+  const client = fs.readFileSync(new URL('../assets/web/security.js', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+  const supabaseStore = fs.readFileSync(new URL('../src/web/supabase-web-store.js', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(client, /Enter your Discord username or Email first/);
+  assert.match(client, /identifier: loginIdentifier\?\.value\.trim\(\) \|\| ''/);
+  assert.match(server, /residentKey: 'required'/);
+  assert.match(server, /authenticationOptions\.allowCredentials = passkeys\.map/);
+  assert.match(server, /responseBody\.response\?\.userHandle/);
+  assert.match(server, /canonicalUserHandle === userHandle/);
+  assert.match(server, /discordId: user\?\.discordId \|\| ''/);
+  assert.match(supabaseStore, /discord_id: accountId \|\| null/);
+});
