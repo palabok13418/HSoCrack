@@ -702,7 +702,8 @@ if (root) {
       return section('Recently Played', state.providerLoading ? 'Loading your listening history…' : 'Your listening history');
     }
     return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Recently Played</h2>' +
-      (remote.length ? '<span>From ' + esc(state.providerConnections.spotify?.accountName || 'Spotify') + '</span>' : '') + '</div>' +
+      (remote.length ? '<span>From ' + esc(state.providerConnections[selectedProviderKey()]?.accountName ||
+        (selectedProviderKey() === 'apple' ? 'Apple Music' : selectedProviderKey() === 'youtube' ? 'YouTube' : 'Spotify')) + '</span>' : '') + '</div>' +
       '<div class="hso-music-shelf">' + recent.map((track, index) => {
         const item = typeof track === 'object' ? track : { id: track, title: 'Previously played track', artist: 'Unknown artist' };
         const art = imageUrl(item.artworkUrl);
@@ -1261,6 +1262,20 @@ if (root) {
         showStatus('Added to your Spotify library and HSoCrack library.');
       } catch (error) {
         showStatus(String(error?.message || 'Could not add this track to Spotify.'), true);
+      }
+    } else if (track.provider === 'apple') {
+      try {
+        const music = window.MusicKit?.getInstance?.();
+        if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
+        const songId = String(track.appleCatalogId || track.id || '').trim();
+        if (!songId) throw new Error('APPLE_MUSIC_SONG_ID_MISSING');
+        await music.api.music('/v1/me/library', { 'ids[songs]': [songId] }, {
+          fetchOptions: { method: 'POST' },
+        });
+        track.inLibrary = true;
+        showStatus('Added to your Apple Music library and HSoCrack library.');
+      } catch (error) {
+        showStatus(String(error?.message || 'Could not add this song to Apple Music.'), true);
       }
     } else {
       showStatus('Added to this browser’s HSoCrack music library.');
