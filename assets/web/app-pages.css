@@ -333,3 +333,7 @@
  .hso-movie-detail-copy>p{margin:10px 0 12px;font-size:11px;line-height:1.5}
 }
 @media(prefers-reduced-motion:reduce){.hso-movie-card{transition:none}.hso-movie-card:hover{transform:none}}
+
+.hso-music-detail-creator button{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hso-music-detail-creator button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.hso-music-artist-avatar{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.12);color:rgba(245,249,255,.8);font-size:13px;font-weight:750}
