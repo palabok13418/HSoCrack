@@ -109,7 +109,7 @@ test('Audio settings are authenticated, normalized, and persisted to the signed-
         normalize: true,
         gapless: false,
         crossfadeSeconds: 40,
-        lyricProviders: ['Genius', 'LRCLIB (LYRICSFILE)', 'Genius', 'Unknown provider'],
+        lyricProviders: ['Genius', 'LRCLIB (LYRICSFILE FORMAT)', 'Genius', 'Unknown provider'],
       },
     }),
   });
@@ -117,7 +117,7 @@ test('Audio settings are authenticated, normalized, and persisted to the signed-
   const changedPayload = await changed.json();
   assert.deepEqual(changedPayload.settings.eq, [-12, -4, 0, 8, 12]);
   assert.equal(changedPayload.settings.crossfadeSeconds, 12);
-  assert.deepEqual(changedPayload.settings.lyricProviders.slice(0, 2), ['Genius', 'LRCLIB (LYRICSFILE)']);
+  assert.deepEqual(changedPayload.settings.lyricProviders.slice(0, 2), ['Genius', 'LRCLIB (LYRICSFILE FORMAT)']);
   assert.equal(changedPayload.settings.lyricProviders.includes('Unknown provider'), false);
   assert.equal(store.getUser(user.discordId).someExistingValue, 'keep-me');
   assert.deepEqual(store.getUser(user.discordId).audioSettings, changedPayload.settings);
