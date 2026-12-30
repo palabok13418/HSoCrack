@@ -17,7 +17,7 @@ if (panel) {
   function setButtons(name, { connected = false, configured = true, blocked = false } = {}) {
     const connect = panel.querySelector('[data-provider-connect="' + name + '"]');
     const disconnect = panel.querySelector('[data-provider-disconnect="' + name + '"]');
-    const blockedUntilYouTube = blocked && !connected;
+    const blockedUntilYouTube = blocked;
     if (connect) {
       connect.dataset.providerBlocked = String(blockedUntilYouTube);
       if (name === 'apple') {
