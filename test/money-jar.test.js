@@ -188,6 +188,8 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /\.money-jar-amount-shell\{[^}]*width:min\(100%,280px\)/);
   assert.match(markup, /column-gap:\s*1%/);
   assert.match(markup, /money-jar-digit:focus\s*\{[^}]*border:\s*1px solid[^}]*box-shadow:\s*none/);
+  assert.match(markup, /body\.dashboard-page\[data-hso-theme\] \.money-jar-amount \.money-jar-digit:focus-visible\s*\{/);
+  assert.match(markup, /outline:\s*0 !important/);
   assert.match(markup, /money-jar-member\s*\{[^}]*border:\s*0 !important[^}]*background:\s*transparent !important/);
   assert.match(markup, /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(270px, 410px\) minmax\(0, 1fr\)/);
   assert.match(markup, /\.money-jar-contribute-button\{[^}]*justify-self:center/);

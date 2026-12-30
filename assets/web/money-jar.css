@@ -783,3 +783,11 @@ body.dashboard-page[data-hso-theme] .money-jar-card {
   .money-jar-amount { height: 50px; }
   .money-jar-digit { font-size: 23px; }
 }
+
+body.dashboard-page[data-hso-theme] .money-jar-amount .money-jar-digit:focus,
+body.dashboard-page[data-hso-theme] .money-jar-amount .money-jar-digit:focus-visible {
+  border: 1px solid var(--hso-theme-accent-strong, #bfe9ff) !important;
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
