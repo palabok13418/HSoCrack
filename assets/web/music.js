@@ -36,6 +36,12 @@ if (root) {
     providerConnections: {},
     providerLoaded: {},
     providerLoading: false,
+    lyricsResult: null,
+    lyricsLoading: false,
+    lyricsOpen: false,
+    lyricsStatus: '',
+    lyricsLastActive: -1,
+    lyricsProgressTimer: null,
     searchResults: [],
     searchLoading: false,
     spotifyPlayer: null,
@@ -1045,6 +1051,93 @@ if (root) {
     }
     const fill = mini.querySelector('.hso-music-timeline-fill');
     if (fill) fill.style.width = duration ? (Math.min(1, state.seek / duration) * 100) + '%' : '0%';
+    updateLyricsHighlight();
+  }
+
+  function renderLyricsPanel() {
+    const panel = root.querySelector('#hso-music-lyrics-panel');
+    if (!panel) return;
+    panel.hidden = !state.lyricsOpen;
+    panel.setAttribute('aria-hidden', String(!state.lyricsOpen));
+    if (!state.lyricsOpen) return;
+    const track = state.currentTrack;
+    const lines = Array.isArray(state.lyricsResult?.lines) ? state.lyricsResult.lines : [];
+    panel.innerHTML = '<header class="hso-music-lyrics-head"><div><span class="hso-music-eyebrow">Synced Lyrics</span>' +
+      '<h2>' + esc(track ? cleanAlbumTitle(track) : 'Lyrics') + '</h2><p>' +
+      esc(track ? mainArtist(track) : '') + (state.lyricsResult?.provider ? ' · ' + esc(state.lyricsResult.provider) : '') +
+      '</p></div><button class="hso-media-button" type="button" data-close-lyrics aria-label="Close lyrics">Close</button></header>' +
+      (state.lyricsLoading
+        ? '<div class="hso-empty-state"><strong>Finding synchronized lyrics</strong><p>Checking the providers in your saved order…</p></div>'
+        : lines.length
+          ? '<div class="hso-music-lyrics-lines" role="list">' + lines.map((line, index) =>
+              '<div class="hso-music-lyrics-line" role="listitem" data-lyric-line="' + index + '" data-start-ms="' +
+              Math.max(0, Number(line.startMs) || 0) + '" data-end-ms="' + Math.max(0, Number(line.endMs) || 0) + '">' +
+              esc(line.text || '') + '</div>'
+            ).join('') + '</div>'
+          : '<div class="hso-empty-state"><strong>' + esc(state.lyricsStatus || 'Synchronized lyrics were not found') +
+            '</strong><p>Apple Music, Spotify and YouTube Music do not expose public lyric text through their standard playback APIs. HSoCrack checks the supported synced-lyrics providers configured in Account Center → Audio.</p></div>');
+    state.lyricsLastActive = -1;
+    updateLyricsHighlight(true);
+  }
+
+  function updateLyricsHighlight(force = false) {
+    if (!state.lyricsOpen) return;
+    const panel = root.querySelector('#hso-music-lyrics-panel');
+    if (!panel) return;
+    const positionMs = Math.max(0, Number(state.seek) || 0) * 1000;
+    const nodes = [...panel.querySelectorAll('[data-lyric-line]')];
+    let active = -1;
+    for (let index = 0; index < nodes.length; index += 1) {
+      const start = Number(nodes[index].dataset.startMs) || 0;
+      const end = Number(nodes[index].dataset.endMs) || 0;
+      if (positionMs >= start && positionMs < end) { active = index; break; }
+    }
+    if (active !== state.lyricsLastActive || force) {
+      nodes.forEach((node, index) => node.classList.toggle('is-active', index === active));
+      if (active >= 0 && (force || state.lyricsLastActive !== active)) {
+        nodes[active].scrollIntoView?.({ block: 'center', behavior: force ? 'auto' : 'smooth' });
+      }
+      state.lyricsLastActive = active;
+    }
+  }
+
+  async function openLyrics() {
+    const track = state.currentTrack;
+    if (!track) {
+      showStatus('Choose a song before opening lyrics.', true);
+      return;
+    }
+    state.lyricsOpen = true;
+    state.lyricsLoading = true;
+    state.lyricsResult = null;
+    state.lyricsStatus = '';
+    renderLyricsPanel();
+    try {
+      const payload = await apiJson('/api/music/lyrics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          trackId: String(track.id || track.videoId || ''),
+          videoId: String(track.videoId || ''),
+          title: cleanAlbumTitle(track),
+          artist: mainArtist(track),
+          album: String(track.albumName || track.album?.name || state.collection?.title || ''),
+          durationSeconds: toSeconds(track.durationSeconds ?? track.duration ?? track.length),
+        }),
+      });
+      state.lyricsResult = payload;
+      state.lyricsStatus = '';
+    } catch (error) {
+      state.lyricsResult = null;
+      state.lyricsStatus = error.status === 404
+        ? 'No synchronized lyrics were found in your enabled providers.'
+        : error.status === 429
+          ? 'Lyrics are being requested too quickly. Try again shortly.'
+          : 'The lyrics providers are temporarily unavailable.';
+    } finally {
+      state.lyricsLoading = false;
+      renderLyricsPanel();
+    }
   }
 
   function renderMiniPlayer() {
@@ -1060,7 +1153,7 @@ if (root) {
       '<span class="hso-music-quality" data-player-quality><span class="hso-music-quality-text">HIGH QUALITY</span></span></div>' +
       '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More actions" aria-expanded="' + String(state.playerMenuOpen) + '">···</button>' +
       '<div class="hso-music-track-menu" data-player-menu' + (state.playerMenuOpen ? '' : ' hidden') + '>' +
-      '<button type="button" data-player-audio>Audio settings</button><button type="button" data-music-connect>Music connections</button></div></div>' +
+      '<button type="button" data-player-lyrics>Lyrics</button><button type="button" data-player-audio>Audio settings</button><button type="button" data-music-connect>Music connections</button></div></div>' +
       '<div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div><input type="range" min="0" max="1" step="1" value="0" data-player-timeline aria-label="Track timeline"></div>';
     updatePlayer();
   }
@@ -1633,6 +1726,17 @@ if (root) {
         renderMiniPlayer();
         return;
       }
+      if (target.matches('[data-player-lyrics]')) {
+        state.playerMenuOpen = false;
+        renderMiniPlayer();
+        void openLyrics();
+        return;
+      }
+      if (target.matches('[data-close-lyrics]')) {
+        state.lyricsOpen = false;
+        renderLyricsPanel();
+        return;
+      }
       if (target.matches('[data-player-audio]')) {
         state.playerMenuOpen = false;
         document.querySelector('#manage-account-trigger')?.click();
@@ -1752,7 +1856,8 @@ if (root) {
     '<p id="hso-music-status" class="hso-status-line" role="status" aria-live="polite"></p></aside>' +
     '<section class="hso-music-content" id="hso-music-content" aria-live="polite"></section></div>' +
     '<section class="hso-music-player" id="hso-music-mini-player" aria-label="Music player"></section>' +
-    '<section class="hso-music-expanded" id="hso-music-expanded-player" role="dialog" aria-modal="true" aria-label="Expanded music player" hidden aria-hidden="true"></section>';
+    '<section class="hso-music-expanded" id="hso-music-expanded-player" role="dialog" aria-modal="true" aria-label="Expanded music player" hidden aria-hidden="true"></section>' +
+    '<section class="hso-music-lyrics-panel" id="hso-music-lyrics-panel" role="dialog" aria-modal="true" aria-label="Synchronized lyrics" hidden aria-hidden="true"></section>';
 
   try {
     const savedAlgorithm = localStorage.getItem('hsocrack:music-algorithm:v1');
