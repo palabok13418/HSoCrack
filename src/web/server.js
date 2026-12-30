@@ -2293,7 +2293,7 @@ export function createWebServer({
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
     const isLoginAttemptPath = pathname === '/auth/discord' ||
-      pathname === '/auth/discord/callback' || isRootOAuthCallback ||
+      pathname === '/auth/discord/callback' || pathname.startsWith('/auth/music/') || isRootOAuthCallback ||
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
       pathname === '/auth/passkey/options' || pathname === '/auth/passkey/verify' ||
       pathname === '/auth/session/activate';
@@ -2310,6 +2310,174 @@ export function createWebServer({
         sendHtml(response, 403, page(null, false, message), { 'Cache-Control': 'no-store' });
       } else {
         sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
+      }
+      return;
+    }
+
+    const musicAuthMatch = /^\\/auth\\/music\\/(spotify|youtube)\\/(start|callback)$/.exec(pathname);
+    if (musicAuthMatch) {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const provider = musicAuthMatch[1];
+      const action = musicAuthMatch[2];
+      const user = await currentUser(request);
+      if (!user) {
+        response.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+        response.end();
+        return;
+      }
+      const eligibility = await getLoginEligibility(user);
+      if (!eligibility.allowed || isMoneyJarQrGenerator(user)) {
+        sendHtml(response, eligibility.unavailable ? 503 : 403,
+          page(null, false, eligibility.unavailable
+            ? 'Discord membership verification is temporarily unavailable. Try again.'
+            : 'Music connections are available only to approved HSoCrack members.'));
+        return;
+      }
+      const oauth = musicOAuthConfig(provider);
+      if (!oauth?.ready) {
+        sendHtml(response, 503, page(null, false,
+          provider === 'spotify'
+            ? 'Spotify linking is not configured yet. The server needs its Spotify Client ID and registered callback URL.'
+            : 'YouTube linking is not configured yet. The server needs its Google OAuth Client ID, Client Secret, and registered callback URL.'));
+        return;
+      }
+
+      if (action === 'start') {
+        const state = randomBytes(32).toString('base64url');
+        const verifier = randomBytes(48).toString('base64url');
+        const challenge = createHash('sha256').update(verifier).digest('base64url');
+        const pending = {
+          state,
+          verifier,
+          redirectUri: oauth.redirectUri,
+          expiresAtMs: Date.now() + 10 * 60_000,
+          startedAtMs: Date.now(),
+        };
+        await store.saveUser({
+          discordId: user.discordId,
+          providerOAuthPending: {
+            ...(user.providerOAuthPending || {}),
+            [provider]: pending,
+          },
+        });
+        const authorize = new URL(oauth.authorizeUrl);
+        authorize.searchParams.set('client_id', oauth.clientId);
+        authorize.searchParams.set('response_type', 'code');
+        authorize.searchParams.set('redirect_uri', oauth.redirectUri);
+        authorize.searchParams.set('scope', oauth.scopes.join(' '));
+        authorize.searchParams.set('state', state);
+        authorize.searchParams.set('code_challenge_method', 'S256');
+        authorize.searchParams.set('code_challenge', challenge);
+        if (provider === 'spotify') {
+          authorize.searchParams.set('show_dialog', 'true');
+        } else {
+          authorize.searchParams.set('access_type', 'offline');
+          authorize.searchParams.set('prompt', 'consent');
+          authorize.searchParams.set('include_granted_scopes', 'true');
+        }
+        response.writeHead(302, {
+          Location: authorize.toString(),
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end();
+        return;
+      }
+
+      const state = String(requestUrl.searchParams.get('state') || '');
+      const code = String(requestUrl.searchParams.get('code') || '');
+      const providerError = String(requestUrl.searchParams.get('error') || '');
+      const pending = user.providerOAuthPending?.[provider];
+      const pendingValid = pending &&
+        Number(pending.expiresAtMs) > Date.now() &&
+        equalSecret(state, pending.state) &&
+        equalSecret(String(pending.redirectUri || ''), oauth.redirectUri);
+      const clearPending = async () => {
+        const remaining = { ...(user.providerOAuthPending || {}) };
+        delete remaining[provider];
+        await store.saveUser({ discordId: user.discordId, providerOAuthPending: remaining });
+      };
+      const finish = (result) => {
+        response.writeHead(302, {
+          Location: '/?music_connection=' + encodeURIComponent(result) + '&provider=' + encodeURIComponent(provider),
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end();
+      };
+      if (!pendingValid || providerError || !code) {
+        await clearPending();
+        finish(providerError ? 'cancelled' : 'invalid');
+        return;
+      }
+
+      try {
+        const form = new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: oauth.redirectUri,
+          client_id: oauth.clientId,
+          code_verifier: String(pending.verifier),
+        });
+        if (provider === 'youtube') form.set('client_secret', oauth.clientSecret);
+        const tokenResponse = await fetchImpl(oauth.tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: form,
+          signal: AbortSignal.timeout(12000),
+        });
+        const tokenData = await tokenResponse.json().catch(() => ({}));
+        if (!tokenResponse.ok || !tokenData.access_token) {
+          throw new Error('MUSIC_PROVIDER_TOKEN_EXCHANGE_FAILED');
+        }
+
+        let profile = {};
+        const profileUrl = provider === 'spotify'
+          ? 'https://api.spotify.com/v1/me'
+          : 'https://openidconnect.googleapis.com/v1/userinfo';
+        try {
+          const profileResponse = await fetchImpl(profileUrl, {
+            headers: { Authorization: 'Bearer ' + String(tokenData.access_token), Accept: 'application/json' },
+            signal: AbortSignal.timeout(9000),
+          });
+          if (profileResponse.ok) profile = await profileResponse.json().catch(() => ({}));
+        } catch { /* Account linking does not depend on optional profile metadata. */ }
+
+        const now = Date.now();
+        const existing = user.musicConnections?.[provider] || {};
+        const connection = {
+          accessToken: String(tokenData.access_token),
+          refreshToken: String(tokenData.refresh_token || existing.refreshToken || ''),
+          tokenType: String(tokenData.token_type || 'Bearer'),
+          scope: String(tokenData.scope || oauth.scopes.join(' ')),
+          expiresAtMs: now + Math.max(60, Number(tokenData.expires_in) || 3600) * 1000,
+          displayName: String(profile.display_name || profile.name || profile.given_name || '').slice(0, 120),
+          email: String(profile.email || '').slice(0, 254),
+          providerUserId: String(profile.id || profile.sub || '').slice(0, 128),
+          linkedAtMs: existing.linkedAtMs || now,
+          lastAuthorizedAtMs: now,
+          needsAuthorization: false,
+        };
+        await store.saveUser({
+          discordId: user.discordId,
+          musicConnections: {
+            ...(user.musicConnections || {}),
+            [provider]: connection,
+          },
+          providerOAuthPending: (() => {
+            const next = { ...(user.providerOAuthPending || {}) };
+            delete next[provider];
+            return next;
+          })(),
+        });
+        finish('connected');
+      } catch (error) {
+        await clearPending();
+        logger.warn?.('[music] ' + provider + ' authorization failed: ' + String(error?.message || error).slice(0, 120));
+        finish('failed');
       }
       return;
     }
