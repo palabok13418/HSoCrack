@@ -407,13 +407,17 @@ if (root) {
   }
 
   function renderRecentShelf() {
-    const recent = state.library.recentlyPlayed.slice(0, 8);
-    if (!recent.length) return section('Recently Played', 'Your listening history');
-    return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Recently Played</h2></div>' +
+    const remote = state.providerRecentlyPlayed.slice(0, 8);
+    const recent = remote.length ? remote : state.library.recentlyPlayed.slice(0, 8);
+    if (!recent.length) {
+      return section('Recently Played', state.providerLoading ? 'Loading your listening history…' : 'Your listening history');
+    }
+    return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Recently Played</h2>' +
+      (remote.length ? '<span>From ' + esc(state.providerConnections.spotify?.accountName || 'Spotify') + '</span>' : '') + '</div>' +
       '<div class="hso-music-shelf">' + recent.map((track, index) => {
         const item = typeof track === 'object' ? track : { id: track, title: 'Previously played track', artist: 'Unknown artist' };
         const art = imageUrl(item.artworkUrl);
-        return '<button class="hso-music-placeholder" type="button" data-play-recent="' + index + '">' +
+        return '<button class="hso-music-placeholder" type="button" ' + (remote.length ? 'data-play-provider-recent="' : 'data-play-recent="') + index + '">' +
           '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
           '<strong>' + esc(item.title || 'Previously played track') + '</strong><small>' + esc(item.artist || 'Unknown artist') + '</small></button>';
       }).join('') + '</div></section>';
@@ -421,21 +425,28 @@ if (root) {
 
   function renderHome() {
     const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
+    const provider = selectedProviderKey();
+    const connected = Boolean(state.providerConnections[provider]?.connected) ||
+      (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true');
+    const providerTitle = chosen === 'spotify' ? 'Spotify' : chosen === 'apple-music' ? 'Apple Music' : 'YouTube Music';
+    const intro = connected
+      ? providerTitle + ' is linked. Your available library data is loading into HSoCrack Music.'
+      : 'Connect your preferred music account. YouTube account linking is the primary source; Spotify and Apple Music are optional.';
     return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
       '<span class="hso-music-eyebrow">HSoCrack Music</span><h1>All your music.<br>One place.</h1>' +
-      '<p>Connect YouTube Music to get started. Spotify and Apple Music can be added as optional sources.</p>' +
-      '<button class="hso-media-button primary" type="button" data-music-connect>Connect a music service</button>' +
+      '<p>' + esc(intro) + '</p>' +
+      '<button class="hso-media-button primary" type="button" data-music-connect>' + (connected ? 'Manage connections' : 'Connect a music service') + '</button>' +
       '</div><div class="hso-music-hero-art" aria-hidden="true"></div></div>' +
       '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-music-algorithm">Recommendation algorithm</label>' +
       '<select id="hso-music-algorithm" data-music-algorithm><option value="youtube-music"' + (chosen === 'youtube-music' ? ' selected' : '') + '>YouTube Music</option>' +
       '<option value="spotify"' + (chosen === 'spotify' ? ' selected' : '') + '>Spotify</option>' +
       '<option value="apple-music"' + (chosen === 'apple-music' ? ' selected' : '') + '>Apple Music</option></select>' +
-      '<span>Recommendations become available after the selected provider is connected.</span></section>' +
+      '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
       renderRecentShelf() +
-      section('Made for you', 'Recommendations from your selected algorithm') +
-      section('New Releases', 'New music from your library and followed artists') +
+      section('Made for you', connected ? 'Recommendations are waiting for the provider recommendation adapter.' : 'Connect a provider to start building your recommendations') +
+      section('New Releases', connected ? 'New-release discovery will use your selected provider.' : 'New music will appear after a provider is connected') +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
-      '<p>BitChord-compatible addons can supply catalogue and stream metadata after an addon is installed and trusted.</p></div>' +
+      '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
       '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
   }
   function renderLanding(route) {
@@ -452,16 +463,30 @@ if (root) {
         '<div class="hso-empty-state"><strong>' + state.library.pins.length + ' pinned item(s)</strong>' +
         '<p>Pinned items are kept in this browser until a provider library is linked.</p></div>';
     }
-    if (route === 'playlists' && state.library.playlists.length) {
-      return '<div class="hso-music-section-head"><h2>Playlists</h2></div>' +
-        state.library.playlists.map((playlist, index) =>
-          '<button class="hso-media-button" type="button" data-open-playlist="' + index + '">' + esc(playlist.title) + '</button>'
-        ).join('');
+    if (route === 'playlists') {
+      const providerCards = state.providerPlaylists.map((playlist, index) => {
+        const artwork = imageUrl(playlist.artworkUrl);
+        return '<button class="hso-music-placeholder" type="button" data-open-provider-playlist="' + index + '">' +
+          '<span class="hso-music-placeholder-art">' + (artwork ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<strong>' + esc(playlist.title) + '</strong><small>' + esc(playlist.artist || 'Playlist') + ' · ' + esc(playlist.trackCount || 0) + ' songs</small></button>';
+      }).join('');
+      const localCards = state.library.playlists.map((playlist, index) =>
+        '<button class="hso-media-button" type="button" data-open-playlist="' + index + '">' + esc(playlist.title) + '</button>'
+      ).join('');
+      if (providerCards || localCards) {
+        return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Playlists</h2>' +
+          '<span>' + esc(state.providerConnections[selectedProviderKey()]?.label || 'Your library') + '</span></div>' +
+          (providerCards ? '<div class="hso-music-shelf">' + providerCards + '</div>' : '') + localCards +
+          '</section>';
+      }
+      if (state.providerLoading) {
+        return '<div class="hso-empty-state"><strong>Loading your playlists</strong><p>Checking the selected music provider…</p></div>';
+      }
     }
     return '<div class="hso-page-heading"><div><h1>' + esc(title) + '</h1><p>' + esc(description) + '</p></div></div>' +
       '<div class="hso-empty-state"><strong>' +
-      (route === 'search' ? 'No connected catalogue to search' : 'Your music will appear here') +
-      '</strong><p>Connect YouTube Music to make your library available. Spotify and Apple Music are optional.</p>' +
+      (route === 'search' ? 'Search needs a connected catalogue' : 'Your music will appear here') +
+      '</strong><p>Link a music service in Account Center → Connections to load your playlists and listening history.</p>' +
       '<button class="hso-media-button primary" type="button" data-music-connect>Open Connections</button></div>';
   }
 
