@@ -404,7 +404,7 @@ export class LyricMixerService {
     const durationMs = Math.max(0, Number(context.duration) * 1000 || 0);
     const tokens = rows.map((row, index) => {
       const next = rows[index + 1];
-      const endMs = next?.startMs || durationMs;
+      const endMs = next?.startMs || (durationMs > row.startMs ? durationMs : row.startMs + 5000);
       return endMs > row.startMs ? { ...row, endMs } : null;
     }).filter(Boolean);
     return tokens.length >= 3 ? { tokens } : null;
