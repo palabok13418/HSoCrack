@@ -138,7 +138,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(!css.includes('backdrop-filter: blur(34px)'));
   assert.ok(componentLibrary.includes('Surface };'));
   assert.ok(system.includes("const MODAL_OPTICS = Object.freeze({"));
-  assert.ok(system.includes("refraction: 13, chroma: 0.012, blur: 12"));
+  assert.ok(system.includes("refraction: 11, chroma: 0.008, blur: 8"));
   assert.ok(system.includes("selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: MODAL_OPTICS"));
   assert.ok(css.includes('.hso-lg-host.account-modal[data-hso-lg-kind="modal"]'));
   assert.ok(css.includes('--lg-tint: linear-gradient(145deg, rgba(226, 239, 255, .3)'));
