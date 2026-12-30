@@ -1414,7 +1414,7 @@ if (root) {
     updatePlayer();
     if (state.expanded) renderExpandedPlayer();
     if (trackChanged && state.lyricsOpen) void openLyrics();
-    if (track && !['spotify', 'apple'].includes(String(track.provider || ''))) {
+    if (track && !['spotify', 'apple', 'youtube'].includes(String(track.provider || ''))) {
       showStatus('This source does not expose an authorized audio playback adapter in HSoCrack yet.', true);
     }
   }
