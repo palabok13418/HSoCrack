@@ -125,7 +125,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(!dashboard.includes('backdrop-filter:blur(42px)'));
   assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:after'));
   assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13'));
-  for (const controlLabel of ['Add a passkey', 'Set up authenticator app', 'Save Jupiter connection', 'Open Jupiter Ed', 'Reset appearance', 'Save grades']) {
+  for (const controlLabel of ['Add a passkey', 'Set up authenticator app', 'Save Jupiter connection', 'Open Jupiter Ed', 'Reset appearance']) {
     assert.ok(dashboard.includes(controlLabel), controlLabel + ' control label');
   }
   assert.doesNotMatch(dashboard, /<header class="account-modal-header"|class="account-modal-topline"|account-modal-header/);
@@ -343,13 +343,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes("greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"));
   assert.match(dashboard, /<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title" hidden>/);
   assert.match(dashboard, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\/h2>/);
-  assert.match(dashboard, /id="dashboard-grades-status">No grades saved<\/span>/);
-  assert.match(dashboard, /id="grades-screenshots" type="file"[^>]*multiple/);
-  assert.match(dashboard, /id="grades-manual"/);
-  assert.match(dashboard, /id="grades-save"/);
-  assert.match(dashboard, /tesseract\.js@5/);
-  assert.match(dashboard, /Screenshots are read in your browser and are not sent to HSoCrack/);
-  assert.match(dashboard, /Only the corrected grade text is sent to the HSoCrack server/);
+  assert.match(dashboard, /id="grades-results" class="grades-list"/);
+  assert.doesNotMatch(dashboard, /Academics|No grades saved|grades-screenshots|grades-manual|grades-editor|grades-save|tesseract\.js|screenshot import/i);
   assert.match(dashboard, /href="https:\/\/login\.jupitered\.com\/"[^>]*>Open Jupiter Ed<\/a>/);
   assert.match(dashboard, /id="jupiter-school"[^>]*value="Edison High School"/);
   assert.match(dashboard, /id="jupiter-city"[^>]*value="Stockton"/);
