@@ -1338,11 +1338,30 @@ if (root) {
         return;
       }
       if (target.matches('[data-add-collection]') && state.collection) {
-        const key = String(state.collection.id || state.collection.title);
+        const collection = state.collection;
+        const key = String(collection.id || collection.title);
         const albums = Array.isArray(state.library.albums) ? state.library.albums : (state.library.albums = []);
         if (!albums.includes(key)) albums.push(key);
         persistLibrary();
-        showStatus('Added to your music library.');
+        if (collection.provider === 'spotify' && collection.id) {
+          void apiJson('/api/music/spotify/library', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uri: 'spotify:album:' + collection.id }),
+          }).then(() => showStatus('Added this album to your Spotify library.'))
+            .catch((error) => showStatus(String(error?.message || 'Could not save this album to Spotify.'), true));
+        } else if (collection.provider === 'apple' && collection.id) {
+          void window.HSoMusicConnections?.loadMusicKit?.().then(() => {
+            const music = window.MusicKit?.getInstance?.();
+            if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
+            return music.api.music('/v1/me/library', { 'ids[albums]': [String(collection.id)] }, {
+              fetchOptions: { method: 'POST' },
+            });
+          }).then(() => showStatus('Added this album to your Apple Music library.'))
+            .catch((error) => showStatus(String(error?.message || 'Could not save this album to Apple Music.'), true));
+        } else {
+          showStatus('Added to your HSoCrack music library in this browser.');
+        }
         return;
       }
       if (target.matches('[data-edit-playlist]') && state.collection) {
