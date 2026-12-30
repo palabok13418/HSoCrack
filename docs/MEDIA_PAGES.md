@@ -31,7 +31,7 @@ The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure
 
 `/api/audio/settings` reads and saves the signed-in account's quality preference, five EQ gain values, AutoMix toggles, playback options, and lyrics-provider order. Values are stored with the existing encrypted web-user record.
 
-The AutoMix ONNX model is currently run by the HSoCrack backend process, not in the user's browser. The adaptive budget therefore measures the backend host's CPU and memory headroom to select 1–4 ONNX threads. Browser `deviceMemory` or `hardwareConcurrency` values cannot safely change a remote Node process. The EQ and quality preferences are persisted now; actual DSP and provider format selection require the later authorized playback pipeline.
+The AutoMix ONNX model runs in the HSoCrack backend process, not in the user's browser. Its adaptive resource budget measures the backend host's available CPU and memory and selects 1–4 ONNX threads. The budget is re-evaluated before each serialized transition; when the selected thread count changes, the previous ONNX session is released and recreated with the new count. Browser `deviceMemory` or `hardwareConcurrency` values cannot safely change a remote Node process. Manual thread settings remain fixed. The EQ and quality preferences are persisted, but they are not yet applied as DSP or provider-native format changes to protected SDK playback.
 
 The Lyrics action in the Music player calls the authenticated `/api/music/lyrics` endpoint. It uses the saved Audio → Lyrics provider order and the existing HSoCrack timed-lyrics resolver. Current server-side adapters include lrc.red, LRCLIB, BetterLyrics, LyricsPlus, and Unison; BetterLyrics Portato is currently routed through the BetterLyrics adapter. LRCLIB returns line-synchronized LRC timing, while TTML-backed sources may return finer-grained timing. The player highlights and scrolls the active line in sync with playback.
 
@@ -47,6 +47,16 @@ The Movies UI calls `/api/movies/search`, which authenticates the signed-in HSoC
 
 The Mus-API origin can be overridden with `MUS_API_BASE_URL`; it must be HTTPS. The default is `https://mus-api.palabokmagtiis.workers.dev`.
 
-## Remaining provider work
+## Remaining integration boundaries
 
-The next integration phase needs provider developer credentials, registered callback URLs, and provider-specific authorization handling. Keep all client secrets server-side, encrypt refresh tokens through the existing vault, refresh tokens server-side, and never ask users to paste session cookies into Account Center. The BitChord addon protocol client already exists in HSoCrack; expose a user-managed allowlisted addon catalogue in a separate integration step.
+Provider authorization and the initial playback adapters are implemented, but the provider applications still need to be configured with the environment variables and exact callback URLs above. Until those credentials are present on the deployed backend, the Connections panel correctly reports that a provider is not configured.
+
+The following items remain intentionally separate from this first integration:
+
+- **BitChord add-ons:** HSoCrack preserves its existing BitChord-compatible addon foundation. A user-managed, allowlisted add-on catalogue and enable/disable controls still need a dedicated integration step.
+- **Audio processing:** the selected quality label and five-band EQ are saved preferences. The current protected Spotify, Apple Music, and YouTube player SDKs do not expose their underlying audio streams for arbitrary HSoCrack DSP, so the UI does not claim that EQ, normalization, gapless playback, or lossless/Atmos forcing is already applied.
+- **Spotify Canvas:** Canvas is not exposed by the public Spotify Web Playback SDK/API used here.
+- **Additional lyric sources:** Apple Music, Spotify, YouTube Music, Genius, LastWave and KuGou remain in the user-visible priority list, but are skipped until a supported lyric-text adapter is available. The existing providers described above are the active server-side adapters.
+- **Games:** the grid and secure same-origin launcher are ready, but `games/catalog.json` remains empty until game files and catalogue entries are added.
+
+All provider client secrets, Google refresh tokens, Spotify refresh tokens and Apple Music signing keys remain server-side. HSoCrack never requests or stores `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser-session cookies.
