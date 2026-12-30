@@ -35,6 +35,8 @@ if (root) {
     providerConnections: {},
     providerLoaded: {},
     providerLoading: false,
+    searchResults: [],
+    searchLoading: false,
     spotifyPlayer: null,
     spotifyDeviceId: '',
     spotifySdkPromise: null,
@@ -397,6 +399,184 @@ if (root) {
     }
   }
 
+  function normalizeSearchResult(item) {
+    return {
+      ...item,
+      id: String(item?.id || item?.videoId || ''),
+      title: String(item?.title || item?.name || 'Untitled'),
+      provider: String(item?.provider || ''),
+      type: String(item?.type || 'track'),
+    };
+  }
+
+  async function searchProvider(query = state.query) {
+    const clean = String(query || '').trim().slice(0, 100);
+    state.query = clean;
+    state.searchResults = [];
+    if (clean.length < 2) {
+      state.searchLoading = false;
+      render();
+      return;
+    }
+    state.searchLoading = true;
+    render();
+    try {
+      const provider = selectedProviderKey();
+      let results = [];
+      if (provider === 'spotify') {
+        const payload = await apiJson('/api/music/spotify/search?q=' + encodeURIComponent(clean));
+        results = Array.isArray(payload.results) ? payload.results : [];
+      } else if (provider === 'youtube') {
+        const payload = await apiJson('/api/music/youtube/search?q=' + encodeURIComponent(clean));
+        results = Array.isArray(payload.results) ? payload.results : [];
+      } else {
+        await window.HSoMusicConnections?.loadMusicKit?.();
+        const music = window.MusicKit?.getInstance?.();
+        if (!music?.isAuthorized) throw new Error('Connect Apple Music in Account Center → Connections to search its catalogue.');
+        const payload = await music.api.search(clean, {
+          types: ['songs', 'albums', 'artists', 'playlists'],
+          limit: 20,
+        });
+        const rows = payload?.data || {};
+        for (const item of rows.songs?.data || []) results.push({
+          id: String(item.id), type: 'track', provider: 'apple',
+          title: String(item.attributes?.name || 'Untitled track'),
+          artist: String(item.attributes?.artistName || 'Unknown artist'),
+          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+          durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+          externalUrl: String(item.attributes?.url || ''),
+        });
+        for (const item of rows.albums?.data || []) results.push({
+          id: String(item.id), type: 'album', provider: 'apple',
+          title: String(item.attributes?.name || 'Album'),
+          artist: String(item.attributes?.artistName || 'Unknown artist'),
+          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+          releaseDate: String(item.attributes?.releaseDate || ''),
+          trackCount: Number(item.attributes?.trackCount) || 0,
+          externalUrl: String(item.attributes?.url || ''),
+        });
+        for (const item of rows.artists?.data || []) results.push({
+          id: String(item.id), type: 'artist', provider: 'apple',
+          title: String(item.attributes?.name || 'Artist'),
+          artist: String(item.attributes?.name || 'Artist'),
+          externalUrl: String(item.attributes?.url || ''),
+        });
+        for (const item of rows.playlists?.data || []) results.push({
+          id: String(item.id), type: 'playlist', provider: 'apple',
+          title: String(item.attributes?.name || 'Playlist'),
+          artist: String(item.attributes?.curatorName || 'Apple Music'),
+          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+          trackCount: Number(item.attributes?.trackCount) || 0,
+          externalUrl: String(item.attributes?.url || ''),
+        });
+      }
+      state.searchResults = results.map(normalizeSearchResult).filter((item) => item.id).slice(0, 60);
+    } catch (error) {
+      state.searchResults = [];
+      showStatus(String(error?.message || 'Music search is unavailable.'), true);
+    } finally {
+      state.searchLoading = false;
+      if (state.route === 'search') render();
+    }
+  }
+
+  function renderSearchResults() {
+    if (state.searchLoading) {
+      return '<div class="hso-empty-state"><strong>Searching ' + esc(state.algorithm === 'spotify' ? 'Spotify' : state.algorithm === 'apple-music' ? 'Apple Music' : 'YouTube') + '</strong><p>Loading matching tracks, albums, artists and playlists…</p></div>';
+    }
+    if (!state.searchResults.length) {
+      return '<div class="hso-empty-state"><strong>' + (state.query ? 'No matching music found' : 'Search your connected music') + '</strong>' +
+        '<p>Search the selected provider. Results are loaded from its supported catalogue API.</p></div>';
+    }
+    const cards = state.searchResults.map((item, index) => {
+      const artwork = imageUrl(item.artworkUrl);
+      const action = item.type === 'track' ? 'data-open-search-track'
+        : item.type === 'album' ? 'data-open-search-album'
+        : item.type === 'artist' ? 'data-open-search-artist' : 'data-open-search-playlist';
+      const description = item.type === 'track'
+        ? item.artist || 'Track'
+        : item.type === 'album' ? (item.artist || 'Album') + (item.releaseDate ? ' · ' + item.releaseDate.slice(0, 4) : '')
+        : item.type === 'artist' ? 'Artist'
+        : (item.artist || 'Playlist') + (item.trackCount ? ' · ' + item.trackCount + ' songs' : '');
+      return '<button class="hso-music-placeholder" type="button" ' + action + '="' + index + '">' +
+        '<span class="hso-music-placeholder-art">' + (artwork
+          ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
+          : item.type === 'artist' ? '◉' : '♫') + '</span>' +
+        '<strong>' + esc(item.title) + '</strong><small>' + esc(description) + '</small></button>';
+    }).join('');
+    return '<div class="hso-music-shelf hso-music-search-results">' + cards + '</div>';
+  }
+
+  async function openSearchResult(index, expectedType) {
+    const item = state.searchResults[Number(index)];
+    if (!item || item.type !== expectedType) return;
+    try {
+      if (item.type === 'track') {
+        state.queue = [item];
+        state.queueIndex = 0;
+        playQueue(0);
+        return;
+      }
+      if (item.type === 'album' && item.provider === 'spotify') {
+        const payload = await apiJson('/api/music/spotify/album?id=' + encodeURIComponent(item.id));
+        renderCollection(payload.collection);
+        return;
+      }
+      if (item.type === 'artist' && item.provider === 'spotify') {
+        const payload = await apiJson('/api/music/spotify/artist?id=' + encodeURIComponent(item.id));
+        renderArtist(payload.artist);
+        return;
+      }
+      if (item.type === 'playlist' && item.provider === 'spotify') {
+        const payload = await apiJson('/api/music/spotify/playlist?id=' + encodeURIComponent(item.id));
+        renderCollection(payload.collection);
+        return;
+      }
+      if (item.type === 'album' && item.provider === 'apple') {
+        const music = window.MusicKit?.getInstance?.();
+        if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this album.');
+        const payload = await music.api.catalog.album(item.id, { include: 'tracks' });
+        const album = payload?.data?.[0];
+        if (!album) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
+        const tracks = album.relationships?.tracks?.data || [];
+        renderCollection({
+          id: item.id, type: 'album', provider: 'apple', title: item.title, artist: item.artist,
+          artworkUrl: item.artworkUrl, releaseDate: item.releaseDate, externalUrl: item.externalUrl,
+          tracks: tracks.map((track) => ({
+            id: String(track.id), appleCatalogId: String(track.id), provider: 'apple',
+            title: String(track.attributes?.name || 'Untitled track'),
+            artist: String(track.attributes?.artistName || item.artist),
+            artworkUrl: String(track.attributes?.artwork?.url || item.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
+            durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
+            externalUrl: String(track.attributes?.url || ''),
+          })),
+        });
+        return;
+      }
+      if (item.type === 'playlist' && item.provider === 'apple') {
+        state.providerPlaylists = [item];
+        await openProviderPlaylist(0);
+        return;
+      }
+      if (item.type === 'artist') {
+        renderArtist({ name: item.title, image: item.artworkUrl, externalUrl: item.externalUrl });
+        showStatus('Artist profile opened. This provider has not supplied a complete artist discography adapter yet.');
+        return;
+      }
+      if (item.type === 'album') {
+        renderCollection({ ...item, type: 'album', tracks: [] });
+        showStatus('Album details opened. Track catalogue data is not available from this source yet.');
+        return;
+      }
+      if (item.type === 'playlist') {
+        state.providerPlaylists = [item];
+        await openProviderPlaylist(0);
+      }
+    } catch (error) {
+      showStatus(String(error?.message || 'Could not open this music item.'), true);
+    }
+  }
+
   function section(title, description, count = 5) {
     return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>' + esc(title) +
       '</h2><span>' + esc(description || '') + '</span></div><div class="hso-music-shelf">' +
@@ -484,10 +664,13 @@ if (root) {
         return '<div class="hso-empty-state"><strong>Loading your playlists</strong><p>Checking the selected music provider…</p></div>';
       }
     }
+    if (route === 'search') {
+      return '<div class="hso-page-heading"><div><h1>Search</h1><p>Results from the selected music provider.</p></div></div>' +
+        (state.query ? '<p class="hso-status-line">Results for “' + esc(state.query) + '”</p>' : '') + renderSearchResults();
+    }
     return '<div class="hso-page-heading"><div><h1>' + esc(title) + '</h1><p>' + esc(description) + '</p></div></div>' +
-      '<div class="hso-empty-state"><strong>' +
-      (route === 'search' ? 'Search needs a connected catalogue' : 'Your music will appear here') +
-      '</strong><p>Link a music service in Account Center → Connections to load your playlists and listening history.</p>' +
+      '<div class="hso-empty-state"><strong>Your music will appear here</strong>' +
+      '<p>Link a music service in Account Center → Connections to load your playlists and listening history.</p>' +
       '<button class="hso-media-button primary" type="button" data-music-connect>Open Connections</button></div>';
   }
 
