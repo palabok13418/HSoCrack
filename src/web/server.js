@@ -4379,6 +4379,20 @@ export function createWebServer({
           return;
         }
         const artists = Array.isArray(album.artists) ? album.artists : [];
+        let artistAvatar = '';
+        const leadArtistId = String(artists[0]?.id || '');
+        if (leadArtistId) {
+          try {
+            const artistResponse = await fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(leadArtistId), {
+              headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (artistResponse.ok) {
+              const artistProfile = await artistResponse.json().catch(() => ({}));
+              artistAvatar = String(artistProfile.images?.[0]?.url || '');
+            }
+          } catch { /* Artist artwork is optional; the album artwork remains available. */ }
+        }
         const tracks = album.tracks.items.filter((track) => track?.id).map((track, index) => {
           const trackArtists = Array.isArray(track.artists) ? track.artists : artists;
           return {
@@ -4404,7 +4418,8 @@ export function createWebServer({
             type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
             title: String(album.name || 'Album').slice(0, 200),
             artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
-            artistId: String(artists[0]?.id || ''),
+            artistId: leadArtistId,
+            artistAvatar,
             artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
             artworkUrl: String(album.images?.[0]?.url || ''),
             releaseDate: String(album.release_date || ''),
