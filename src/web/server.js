@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, createSign, r
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { LyricMixerService } from '../services/lyric-mixer.js';
+import { LyricMixerService, formatLiveLyricLines } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
@@ -4989,6 +4989,82 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[music] YouTube playlist details failed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 502, { ok: false, error: 'YOUTUBE_PLAYLIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/lyrics') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      const rateKey = 'music-lyrics:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 12, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 8192); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false,
+          error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const title = String(body.title || '').trim().slice(0, 180);
+      const artist = String(body.artist || '').trim().slice(0, 180);
+      const album = String(body.album || '').trim().slice(0, 180);
+      const duration = Number(body.durationSeconds || body.duration);
+      const videoId = String(body.videoId || '').trim().slice(0, 24);
+      const trackId = String(body.trackId || body.id || videoId || '').trim().slice(0, 100);
+      if (!title || !artist || !trackId ||
+          (Number.isFinite(duration) && (duration < 0 || duration > 4 * 60 * 60))) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_TRACK_METADATA' });
+        return;
+      }
+      const savedSettings = store.getUser(user.discordId)?.audioSettings || {};
+      const providerOrder = Array.isArray(savedSettings.lyricProviders)
+        ? savedSettings.lyricProviders.slice(0, 24).map((provider) => String(provider).slice(0, 80))
+        : null;
+      try {
+        const record = await getActivityLyricsService().fetchTrack({
+          id: trackId,
+          title,
+          artist,
+          album,
+          duration: Number.isFinite(duration) ? duration : 0,
+          videoId,
+        }, { providerOrder });
+        const lines = formatLiveLyricLines(record);
+        if (!record?.tokens?.length || !lines.length) {
+          sendJson(response, 404, {
+            ok: false,
+            error: 'SYNCED_LYRICS_NOT_FOUND',
+            message: 'No synchronized lyrics were found in the configured public providers.',
+          });
+          return;
+        }
+        sendJson(response, 200, {
+          ok: true,
+          provider: String(record.provider || 'Synced lyrics'),
+          timingFormat: String(record.timingFormat || 'ttml'),
+          lines,
+          attribution: record.attribution || null,
+        });
+      } catch (error) {
+        logger.warn?.('[music] Timed lyric lookup failed: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 502, { ok: false, error: 'LYRICS_PROVIDER_UNAVAILABLE' });
       }
       return;
     }
