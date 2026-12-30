@@ -815,3 +815,127 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .preview-neumorphism:after {
     padding: 54px 14px 16px;
   }
 }
+
+
+/* ─────────────────────────────────────────────────────────────────────────
+   HSoCrack Liquid Glass · unified material pass
+   One engine (gentpan), five restrained material roles, no stacked gloss.
+   ───────────────────────────────────────────────────────────────────────── */
+body.dashboard-page[data-hso-theme="liquid-glass"] {
+  color-scheme: dark;
+  --lg-text: rgba(246, 250, 255, .96);
+  --lg-text-muted: rgba(219, 231, 247, .72);
+  --lg-surface: rgba(19, 31, 49, .62);
+  --lg-panel: rgba(17, 29, 47, .64);
+  --lg-panel-soft: rgba(201, 222, 249, .055);
+  --lg-control: rgba(218, 234, 255, .075);
+  --lg-rim: rgba(231, 243, 255, .22);
+  --lg-rim-soft: rgba(231, 243, 255, .11);
+  --lg-tint: rgba(189, 216, 249, .075);
+  --lg-tint-strong: rgba(201, 225, 252, .12);
+  --lg-indicator: rgba(193, 220, 250, .14);
+  --lg-shadow-1: 0 3px 12px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .13);
+  --lg-shadow-2: 0 18px 52px rgba(0, 0, 0, .30), 0 2px 8px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .12);
+  --lg-radius-sm: 11px;
+  --lg-radius: 17px;
+  --lg-radius-lg: 23px;
+  --lg-radius-xl: 28px;
+  --lg-fallback: blur(18px) saturate(1.3);
+}
+
+/* Primary chrome: a quiet floating pane, not a glowing capsule. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar {
+  border-color: rgba(228, 241, 255, .20);
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(218, 235, 255, .105), rgba(133, 166, 207, .035) 52%, rgba(4, 13, 26, .34));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .27), inset 0 1px 0 rgba(255,255,255,.16);
+}
+
+/* Cards share one cool, low-luminance material. The optical layer supplies the rim. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-money-jar {
+  border: 1px solid rgba(226, 240, 255, .17);
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(194, 219, 250, .095), rgba(101, 135, 181, .035) 48%, rgba(3, 13, 27, .31));
+  box-shadow: 0 20px 54px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255,255,255,.13);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-money-jar {
+  border-radius: 27px;
+  background: linear-gradient(150deg, rgba(198, 224, 255, .12), rgba(106, 147, 194, .045) 50%, rgba(4, 15, 30, .34));
+}
+
+/* Account Center: one substantial, genuinely frosted sheet with quieter inner groups. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal {
+  border: 1px solid rgba(231, 243, 255, .24);
+  background: linear-gradient(145deg, rgba(155, 185, 222, .19), rgba(54, 78, 111, .20) 48%, rgba(5, 15, 30, .72));
+  box-shadow: 0 34px 92px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.19), inset 0 0 0 1px rgba(235,245,255,.045);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-sidebar {
+  background: rgba(5, 15, 29, .12);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-content {
+  background: rgba(5, 15, 29, .075);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-section,
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-detail-card {
+  border-color: rgba(228, 241, 255, .10);
+  background: rgba(205, 226, 252, .045);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055);
+}
+
+/* Controls are glass accents, not miniature copies of the large panels. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host[data-hso-lg-kind="control"],
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host[data-hso-lg-kind="field"] {
+  border-color: rgba(228, 241, 255, .16);
+  background: linear-gradient(145deg, rgba(218, 235, 255, .09), rgba(113, 146, 187, .035));
+  box-shadow: 0 4px 14px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.11);
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .account-tab[aria-selected="true"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(207, 231, 255, .9);
+  outline-offset: 3px;
+}
+
+/* Floating secondary surfaces use the same tint and light direction. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details.hso-account-popover.is-open,
+body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+  border-color: rgba(229, 242, 255, .20);
+  background: linear-gradient(145deg, rgba(155, 184, 222, .17), rgba(57, 81, 115, .16) 48%, rgba(4, 13, 27, .74));
+  box-shadow: 0 26px 76px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.15);
+}
+
+/* Avoid bright filter halos on cards; a single optical rim is enough. */
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::before,
+body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card::after {
+  content: none !important;
+  display: none !important;
+}
+body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host > .lg-surface {
+  filter: none;
+}
+
+/* Stronger material when transparency is disabled or unavailable. */
+@media (prefers-reduced-transparency: reduce) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-topbar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-card,
+  body.dashboard-page[data-hso-theme="liquid-glass"] #dashboard-money-jar,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-modal,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .hso-select-menu {
+    background: #142237 !important;
+    border-color: rgba(231,243,255,.2) !important;
+    box-shadow: 0 12px 34px rgba(0,0,0,.3) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.dashboard-page[data-hso-theme="liquid-glass"] .hso-lg-host,
+  body.dashboard-page[data-hso-theme="liquid-glass"] .lg-surface {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
