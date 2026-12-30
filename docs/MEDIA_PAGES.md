@@ -8,9 +8,9 @@ The dashboard keeps its existing Home view and adds Music, Games, and Movies rou
 
 The Connections panel now supports:
 
-- **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads, recent listening history, and playlist-track loading. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account.
+- **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads and writes, recent listening history, personalized top tracks, playlist-track loading and playlist renaming. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account. Spotify's general Recommendations endpoint is deprecated/restricted for many new applications, so HSoCrack uses the still-supported user's top items endpoint for its personalized shelf.
 - **YouTube:** Google OAuth with PKCE and the YouTube Data API read-only scope for account-owned playlists. Content playback can use the official YouTube embedded player when the content is playable there. YouTube Music does not expose an official public API for direct Music CDN playback.
-- **Apple Music:** MusicKit on the Web authorizes the subscriber in the browser and manages its Music User Token. HSoCrack signs short-lived Apple Music developer tokens on the server. The Music User Token is not uploaded to HSoCrack.
+- **Apple Music:** MusicKit on the Web authorizes the subscriber in the browser and manages its Music User Token. HSoCrack signs short-lived Apple Music developer tokens on the server. The Music User Token is not uploaded to HSoCrack. The Music page uses Apple Music's library, recently played and Heavy Rotation catalogue methods where the user has authorized the library.
 
 Spotify and Google refresh tokens are saved in the encrypted per-account web store. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect Spotify or YouTube from the Connections panel. Apple Music authorization is managed by MusicKit in the current browser.
 
