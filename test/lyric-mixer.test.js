@@ -209,3 +209,86 @@ test('compares shared and unique lyric words and derives beat-aware phrase cues'
   assert.equal(result.outgoingProvider, 'lrc.red');
   assert.equal(result.incomingProvider, 'Unison');
 });
+
+
+test('uses the selected LRCLIB provider and converts synced LRC lines into timed lyric rows', async () => {
+  const calls = [];
+  const fetchImpl = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url.toString());
+    if (url.hostname === 'lrclib.net' && url.pathname === '/api/get') {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({
+          id: 123,
+          trackName: 'Test Song',
+          artistName: 'Test Artist',
+          albumName: 'Test Album',
+          duration: 180,
+          syncedLyrics: '[00:01.000]First line\\n[00:03.250]Second line\\n[00:05.500]Third line',
+          plainLyrics: 'First line\\nSecond line\\nThird line',
+        }),
+      };
+    }
+    throw new Error('Unexpected lyrics provider request: ' + url.toString());
+  };
+
+  const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
+  const result = await mixer.fetchTrack({
+    id: 'lrclib-test-track',
+    title: 'Test Song',
+    artist: 'Test Artist',
+    album: 'Test Album',
+    duration: 180,
+  }, {
+    providerOrder: ['LRCLIB (LYRICSFILE FORMAT)', 'lrc.red'],
+  });
+
+  assert.equal(result.provider, 'LRCLIB (LYRICSFILE FORMAT)');
+  assert.equal(result.timingFormat, 'line-synced');
+  assert.deepEqual(formatLiveLyricLines(result).map((line) => line.text), [
+    'First line', 'Second line', 'Third line',
+  ]);
+  assert.deepEqual(formatLiveLyricLines(result).map((line) => line.startMs), [
+    1000, 3250, 5500,
+  ]);
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0]).hostname, 'lrclib.net');
+});
+
+test('skips unavailable or unsupported lyric providers in the saved priority order', async () => {
+  const calls = [];
+  const fetchImpl = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url.hostname + url.pathname);
+    if (url.hostname === 'lrclib.net' && url.pathname === '/api/get') {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({
+          trackName: 'Test Song',
+          artistName: 'Test Artist',
+          duration: 180,
+          syncedLyrics: '[00:01.000]First line\\n[00:03.000]Second line\\n[00:05.000]Third line',
+        }),
+      };
+    }
+    throw new Error('Unexpected provider call: ' + url.toString());
+  };
+
+  const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
+  const result = await mixer.fetchTrack({
+    id: 'lrclib-priority-track',
+    title: 'Test Song',
+    artist: 'Test Artist',
+    duration: 180,
+  }, {
+    providerOrder: ['Apple Music', 'Spotify', 'LRCLIB (LYRICSFILE)'],
+  });
+
+  assert.equal(result.provider, 'LRCLIB (LYRICSFILE)');
+  assert.deepEqual(calls, ['lrclib.net/api/get']);
+});
