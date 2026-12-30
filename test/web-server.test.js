@@ -360,6 +360,7 @@ test("uses the Vercel URL as the default Discord OAuth callback despite a legacy
   assert.ok(pageMarkup.includes('hso-login-password-error'));
   assert.ok(pageMarkup.includes('hso-login-button-label'));
   assert.ok(pageMarkup.includes('hso-login-failure-mark'));
+  assert.ok(pageMarkup.includes('hso-password-error-flash'));
   assert.ok(pageMarkup.includes('hso-login-field-error-in'));
   assert.match(pageMarkup, /\.hso-login-label-row\{[^}]*column-gap:0(?:px)?;/);
   assert.ok(pageMarkup.includes('hso-login-dot-pulse'));
@@ -1284,4 +1285,30 @@ test('rate-limits rapid Activity polling while allowing the normal one-second re
   });
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get('retry-after'), '10');
+});
+
+
+test('memory store permits unbound passkey authentication challenges only', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-discoverable-passkey-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const context = { origin: 'https://palabok13418.github.io', rpId: 'palabok13418.github.io' };
+  const base = {
+    challengeId: 'c'.repeat(48),
+    challenge: 'unpredictable-discoverable-passkey-challenge',
+    discordId: '',
+    context,
+    expiresAtMs: Date.now() + 5 * 60_000,
+  };
+  try {
+    await store.createAuthChallenge({ ...base, purpose: 'passkey_authentication' });
+    const challenge = await store.takeAuthChallenge(base.challengeId, 'passkey_authentication');
+    assert.equal(challenge.discordId, '');
+    await assert.rejects(
+      store.createAuthChallenge({ ...base, challengeId: 'd'.repeat(48), purpose: 'passkey_registration' }),
+      /INVALID_AUTH_CHALLENGE/,
+    );
+  } finally {
+    store.destroy();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
