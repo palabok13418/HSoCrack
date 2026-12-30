@@ -359,3 +359,15 @@
 
 .hso-music-hero-art.has-image:before,.hso-music-hero-art.has-image:after{display:none}
 .hso-music-hero-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+.hso-music-lyrics-panel{position:fixed;z-index:145;right:clamp(14px,3vw,38px);bottom:clamp(14px,3vh,34px);width:min(520px,calc(100vw - 28px));height:min(72dvh,740px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(239,248,255,.24);border-radius:22px;background:linear-gradient(145deg,rgba(232,244,255,.20),rgba(11,23,40,.96) 48%,rgba(5,13,24,.98));color:#fff;backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);box-shadow:0 28px 90px rgba(0,0,0,.48),inset 1px 1px 1px rgba(255,255,255,.23)}
+.hso-music-lyrics-panel[hidden]{display:none!important}
+.hso-music-lyrics-head{flex:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:20px 21px;border-bottom:1px solid rgba(238,247,255,.12)}
+.hso-music-lyrics-head h2{margin:3px 0 4px;color:#fff;font-size:19px;font-weight:760;letter-spacing:-.035em}
+.hso-music-lyrics-head p{margin:0;color:rgba(232,242,254,.56);font-size:10px}
+.hso-music-lyrics-lines{flex:1 1 auto;min-height:0;overflow:auto;display:grid;align-content:start;gap:16px;padding:25px 24px 32px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.17) transparent}
+.hso-music-lyrics-line{color:rgba(235,244,255,.46);font-size:clamp(17px,2vw,23px);font-weight:690;letter-spacing:-.025em;line-height:1.42;transition:color .2s ease,transform .2s ease,text-shadow .2s ease}
+.hso-music-lyrics-line.is-active{color:#fff;transform:translateX(4px);text-shadow:0 0 22px rgba(186,220,255,.24)}
+.hso-music-lyrics-panel .hso-empty-state{margin:18px;border-color:rgba(236,246,255,.15);background:rgba(255,255,255,.035)}
+@media(max-width:560px){.hso-music-lyrics-panel{right:8px;bottom:calc(104px + env(safe-area-inset-bottom));width:calc(100vw - 16px);height:min(67dvh,620px);border-radius:18px}.hso-music-lyrics-head{padding:15px}.hso-music-lyrics-lines{padding:20px 17px 26px;gap:13px}}
+@media(prefers-reduced-motion:reduce){.hso-music-lyrics-line{transition:none}}
