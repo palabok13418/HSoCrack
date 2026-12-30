@@ -1910,7 +1910,8 @@ export function createWebServer({
         tokenUrl: 'https://accounts.spotify.com/api/token',
         scopes: [
           'user-read-private', 'user-read-email', 'playlist-read-private',
-          'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played',
+          'playlist-read-collaborative', 'playlist-modify-private', 'playlist-modify-public',
+          'user-library-read', 'user-read-recently-played',
           'user-read-playback-state', 'user-modify-playback-state', 'streaming',
         ],
       };
@@ -4243,7 +4244,7 @@ export function createWebServer({
       const token = await getMusicProviderAccessToken(user, 'spotify');
       if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
       const rateKey = 'music-search:spotify:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
-      if (!consumeRateLimit(rateKey, 40, 60_000)) {
+      if (!consumeRateLimit(rateKey, 20, 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
       }
@@ -4251,7 +4252,7 @@ export function createWebServer({
         const url = new URL('https://api.spotify.com/v1/search');
         url.searchParams.set('q', query);
         url.searchParams.set('type', 'track,album,artist,playlist');
-        url.searchParams.set('limit', '20');
+        url.searchParams.set('limit', '10');
         url.searchParams.set('market', 'US');
         const upstream = await fetchImpl(url, {
           headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
@@ -4482,7 +4483,8 @@ export function createWebServer({
       const token = await getMusicProviderAccessToken(user, 'youtube');
       if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
       const rateKey = 'music-search:youtube:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
-      if (!consumeRateLimit(rateKey, 40, 60_000)) {
+      if (!consumeRateLimit(rateKey, 3, 60_000) ||
+          !consumeRateLimit('music-search:youtube:daily:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret), 20, 24 * 60 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
       }
