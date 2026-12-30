@@ -803,7 +803,8 @@ if (root) {
   }
 
   function renderFeaturedHero(connected, providerTitle) {
-    const featured = state.providerRecommendations[0] || state.providerPlaylists[0] || state.providerRecentlyPlayed[0] || null;
+    const selectedPlaylist = state.providerPlaylists.find((playlist) => playlist.provider === selectedProviderKey());
+    const featured = state.providerRecommendations[0] || selectedPlaylist || state.providerRecentlyPlayed[0] || null;
     const artwork = imageUrl(featured?.artworkUrl);
     const isPlaylist = featured?.type === 'playlist';
     const title = featured?.title || (connected ? providerTitle + ' listening' : 'All your music. One place.');
@@ -1682,8 +1683,8 @@ if (root) {
       try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
       state.providerLoaded.all = false;
       showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
+      void loadProviderData(true);
       if (state.route === 'search' && state.query) void searchProvider(state.query);
-      else void loadProviderData(true);
     });
 
     const search = root.querySelector('[data-music-search]');
