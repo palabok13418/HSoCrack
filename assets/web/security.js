@@ -87,7 +87,7 @@
   }
 
   prepareButtonLetters(document.getElementById('hso-password-login-label'));
-  prepareButtonLetters(document.getElementById('hso-passkey-login-label'), true);
+  prepareButtonLetters(document.getElementById('hso-passkey-login-label'));
 
   function setLoginButtonState(button, state = 'idle') {
     if (!button) return;
