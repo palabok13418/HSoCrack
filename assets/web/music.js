@@ -75,6 +75,18 @@ if (root) {
       .map((value) => String(value || '').trim()).filter(Boolean);
   }
 
+  function featuredNames(track) {
+    const names = artistNames(track);
+    const title = String(track?.title || track?.name || '');
+    const match = title.match(/(?:\\(|\\[)?\\s*feat(?:uring)?\\.?\\s+([^\\)\\]]+)[\\)\\]]?/i);
+    if (match) {
+      for (const value of match[1].split(/,|\\s+&\\s+|\\s+and\\s+/i).map((item) => item.trim()).filter(Boolean)) {
+        if (!names.some((name) => name.toLowerCase() === value.toLowerCase())) names.push(value);
+      }
+    }
+    return names;
+  }
+
   function mainArtist(track) {
     const value = track?.artist || track?.mainArtist || track?.artists?.[0];
     return String(typeof value === 'object' ? value?.name : value || 'Unknown artist').trim();
@@ -93,7 +105,7 @@ if (root) {
   }
 
   function playlistArtistLine(track) {
-    const names = [mainArtist(track), ...artistNames(track)];
+    const names = [mainArtist(track), ...featuredNames(track)];
     const main = '<button type="button" data-music-artist="' + esc(names[0]) + '">' + esc(names[0]) + '</button>';
     if (names.length === 1) return '<span class="hso-music-track-subtitle">' + main + '</span>';
     return '<span class="hso-music-track-subtitle">' + main + ' w/ ' + names.slice(1).map((name) =>
@@ -226,7 +238,7 @@ if (root) {
     const isPlaylist = mode === 'playlist';
     const id = String(track.id || track.videoId || index);
     const title = cleanAlbumTitle(track);
-    const subtitle = isPlaylist ? playlistArtistLine(track) : featureMarkup(artistNames(track));
+    const subtitle = isPlaylist ? playlistArtistLine(track) : featureMarkup(featuredNames(track));
     const cover = imageUrl(track.artworkUrl || track.cover || track.albumArt || collection?.artworkUrl);
     const leading = isPlaylist
       ? '<img class="hso-music-track-cover" src="' + esc(cover || '') + '" alt="" loading="lazy">'
