@@ -1912,7 +1912,7 @@ export function createWebServer({
           'user-read-private', 'user-read-email', 'playlist-read-private',
           'playlist-read-collaborative', 'playlist-modify-private', 'playlist-modify-public',
           'user-library-read', 'user-library-modify', 'user-read-recently-played',
-          'user-read-playback-state', 'user-modify-playback-state', 'streaming',
+          'user-top-read', 'user-read-playback-state', 'user-modify-playback-state', 'streaming',
         ],
       };
     }
@@ -4506,6 +4506,53 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[music] YouTube search failed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 502, { ok: false, error: 'YOUTUBE_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/top-tracks') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const url = new URL('https://api.spotify.com/v1/me/top/tracks');
+        url.searchParams.set('limit', '12');
+        url.searchParams.set('time_range', 'medium_term');
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_TOP_TRACKS_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.filter((track) => track?.id).map((track) => {
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        });
+        sendJson(response, 200, { ok: true, provider: 'spotify', tracks, timeRange: 'medium_term' });
+      } catch (error) {
+        logger.warn?.('[music] Spotify top tracks failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_TOP_TRACKS_UNAVAILABLE' });
       }
       return;
     }
