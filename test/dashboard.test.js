@@ -187,7 +187,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.doesNotMatch(wallpaperPreviewScript, /fit: 'cover'/);
   const pagesBuildScript = fs.readFileSync(new URL('../scripts/prepare-github-pages.mjs', import.meta.url), 'utf8');
   assert.match(pagesBuildScript, /prepare-wallpaper-thumbnails\.mjs/);
-  assert.match(pagesBuildScript, /pages-bootstrap\.js\?v=discord-avatar-decoration-dual-stack-20261229/);
+  assert.match(pagesBuildScript, /pages-bootstrap\.js\?v=logout-forms-routing-20261229-r2/);
   assert.match(wallpaperAccountSource, /WALLPAPER_OVERLAY_BACKGROUNDS = new Set\(\['antigravity', 'aero-shards'\]\)/);
   assert.match(wallpaperAccountSource, /image.fetchPriority = index < 4 \? 'high' : 'low'/);
   assert.match(wallpaperAccountSource, /image.dataset.originalFallback = 'true'/);
