@@ -356,3 +356,6 @@
 .hso-music-source-attribution{display:block}
 .hso-music-source-attribution a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:560px){.hso-music-youtube-stage{width:100%;min-height:220px;border-radius:13px}}
+
+.hso-music-hero-art.has-image:before,.hso-music-hero-art.has-image:after{display:none}
+.hso-music-hero-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
