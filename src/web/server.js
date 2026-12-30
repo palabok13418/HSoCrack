@@ -1154,11 +1154,12 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
     '<a class="dashboard-brand" href="/" aria-label="HSoCrack dashboard home"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></a>' +
+    (qrOnly ? '' :
     '<nav class="hso-page-nav" aria-label="Main navigation">' +
     '<a class="hso-page-link" href="#home" data-hso-page-link="home" aria-current="page">Home</a>' +
     '<a class="hso-page-link" href="#music" data-hso-page-link="music">Music</a>' +
     '<a class="hso-page-link" href="#games" data-hso-page-link="games">Games</a>' +
-    '<a class="hso-page-link" href="#movies" data-hso-page-link="movies">Movies</a></nav>' +
+    '<a class="hso-page-link" href="#movies" data-hso-page-link="movies">Movies</a></nav>') +
     '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
     '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
     discordAvatarMarkup(user, { id: 'dashboard-account-avatar', variant: 'dashboard-account-avatar-stack' }) +
