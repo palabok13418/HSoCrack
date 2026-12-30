@@ -1955,6 +1955,7 @@ export function createWebServer({
   async function getMusicProviderAccessToken(user, provider) {
     const selected = String(provider || '').toLowerCase();
     if (!['spotify', 'youtube'].includes(selected) || !user?.discordId) return '';
+    if (selected === 'spotify' && !user.musicConnections?.youtube?.accessToken) return '';
     const connection = user.musicConnections?.[selected];
     if (!connection?.accessToken) return '';
     const now = Date.now();
@@ -2365,6 +2366,11 @@ export function createWebServer({
             : 'Music connections are available only to approved HSoCrack members.'));
         return;
       }
+      if (provider === 'spotify' && action === 'start' && !user.musicConnections?.youtube?.accessToken) {
+        sendHtml(response, 403, page(null, false,
+          'YouTube Music must be linked before you can add Spotify as an optional music source.'));
+        return;
+      }
       const oauth = musicOAuthConfig(provider);
       if (!oauth?.ready) {
         sendHtml(response, 503, page(null, false,
@@ -2448,6 +2454,11 @@ export function createWebServer({
         });
         response.end();
       };
+      if (provider === 'spotify' && !user.musicConnections?.youtube?.accessToken) {
+        await clearPending();
+        finish('primary_required');
+        return;
+      }
       if (!pendingValid || providerError || !code) {
         await clearPending();
         finish(providerError ? 'cancelled' : 'invalid');
@@ -4231,6 +4242,10 @@ export function createWebServer({
       if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
       if (isMoneyJarQrGenerator(user)) {
         sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      if (!user.musicConnections?.youtube?.accessToken) {
+        sendJson(response, 403, { ok: false, error: 'YOUTUBE_PRIMARY_REQUIRED' });
         return;
       }
       try {
