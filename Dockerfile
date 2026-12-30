@@ -17,7 +17,7 @@ RUN apt-get update \
 
 COPY package*.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund --legacy-peer-deps \
-    && npm install --no-save --no-package-lock --omit=dev --ignore-scripts --no-audit --no-fund --legacy-peer-deps puppeteer-core@26.3.0 \
+    && npm install --no-save --no-package-lock --include=dev --ignore-scripts --no-audit --no-fund --legacy-peer-deps puppeteer-core@26.3.0 \
     && npm cache clean --force
 
 COPY . .
