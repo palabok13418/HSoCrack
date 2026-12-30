@@ -2000,6 +2000,28 @@ export function createWebServer({
     return nextConnection.accessToken;
   }
 
+  async function enrichSpotifyLibraryFlags(accessToken, tracks) {
+    const rows = Array.isArray(tracks) ? tracks : [];
+    const ids = rows.filter((track) => /^spotify:track:[A-Za-z0-9]{10,40}$/.test(String(track?.uri || '')));
+    if (!ids.length || !accessToken) return rows;
+    for (let offset = 0; offset < ids.length; offset += 40) {
+      const batch = ids.slice(offset, offset + 40);
+      try {
+        const url = new URL('https://api.spotify.com/v1/me/library/contains');
+        url.searchParams.set('uris', batch.map((track) => String(track.uri)).join(','));
+        const response = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) continue;
+        const flags = await response.json().catch(() => []);
+        if (!Array.isArray(flags)) continue;
+        batch.forEach((track, index) => { track.inLibrary = flags[index] === true; });
+      } catch { /* Missing library flags should not block a playlist or album from opening. */ }
+    }
+    return rows;
+  }
+
   async function getGuildMember(discordId) {
     const key = String(discordId || '');
     if (!config.guildId || !config.botToken || !/^\d{15,25}$/.test(key)) {
@@ -4277,6 +4299,7 @@ export function createWebServer({
             featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
             artworkUrl: String(track.album?.images?.[0]?.url || ''),
             durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
             uri: String(track.uri || ''),
             externalUrl: String(track.external_urls?.spotify || ''),
           });
@@ -4360,12 +4383,14 @@ export function createWebServer({
             featuredArtists: trackArtists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
             artworkUrl: String(album.images?.[0]?.url || ''),
             durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
             trackNumber: Number(track.track_number) || index + 1,
             uri: String(track.uri || ''),
             externalUrl: String(track.external_urls?.spotify || ''),
             provider: 'spotify',
           };
         });
+        await enrichSpotifyLibraryFlags(token, tracks);
         sendJson(response, 200, {
           ok: true,
           collection: {
@@ -4820,6 +4845,8 @@ export function createWebServer({
             provider: 'spotify',
           };
         }).filter(Boolean);
+        for (const track of tracks) track.playlists = [{ title: String(playlist.name || 'Playlist') }];
+        await enrichSpotifyLibraryFlags(token, tracks);
         sendJson(response, 200, {
           ok: true,
           collection: {
