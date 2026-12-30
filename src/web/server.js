@@ -4404,7 +4404,7 @@ export function createWebServer({
       const token = await getMusicProviderAccessToken(user, 'spotify');
       if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
       try {
-        const [artistResponse, albumsResponse, topResponse] = await Promise.all([
+        const [artistResponse, albumsResponse] = await Promise.all([
           fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId), {
             headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
             signal: AbortSignal.timeout(12000),
@@ -4413,35 +4413,21 @@ export function createWebServer({
             headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
             signal: AbortSignal.timeout(12000),
           }),
-          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId) + '/top-tracks?market=US', {
-            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-            signal: AbortSignal.timeout(12000),
-          }),
         ]);
-        const [artist, albums, top] = await Promise.all([
+        const [artist, albums] = await Promise.all([
           artistResponse.json().catch(() => ({})),
           albumsResponse.json().catch(() => ({})),
-          topResponse.json().catch(() => ({})),
         ]);
-        if (!artistResponse.ok || !albumsResponse.ok || !topResponse.ok || !artist?.id) {
-          const authFailure = [artistResponse.status, albumsResponse.status, topResponse.status].includes(401);
+        if (!artistResponse.ok || !albumsResponse.ok || !artist?.id) {
+          const authFailure = [artistResponse.status, albumsResponse.status].includes(401);
           sendJson(response, authFailure ? 409 : 502, {
             ok: false, error: authFailure ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_ARTIST_UNAVAILABLE',
           });
           return;
         }
-        const topTracks = (Array.isArray(top.tracks) ? top.tracks : []).filter((track) => track?.id).map((track) => ({
-          id: String(track.id),
-          title: String(track.name || 'Untitled track').slice(0, 200),
-          artist: String(track.artists?.[0]?.name || artist.name || 'Unknown artist').slice(0, 120),
-          artists: Array.isArray(track.artists) ? track.artists.map((item) => ({ name: String(item?.name || ''), id: String(item?.id || '') })).filter((item) => item.name) : [],
-          featuredArtists: (track.artists || []).slice(1).map((item) => String(item?.name || '')).filter(Boolean),
-          artworkUrl: String(track.album?.images?.[0]?.url || artist.images?.[0]?.url || ''),
-          durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
-          uri: String(track.uri || ''),
-          externalUrl: String(track.external_urls?.spotify || ''),
-          provider: 'spotify',
-        }));
+        // Spotify removed the artist top-tracks endpoint in its February 2026 API update.
+        // Keep the profile and albums intact without calling that retired route.
+        const topTracks = [];
         const artistAlbums = (Array.isArray(albums.items) ? albums.items : []).filter((album) => album?.id).map((album) => ({
           id: String(album.id),
           title: String(album.name || 'Album').slice(0, 200),
