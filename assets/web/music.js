@@ -43,6 +43,9 @@ if (root) {
     spotifySdkPromise: null,
     spotifyReadyPromise: null,
     spotifyReadyResolve: null,
+    youtubePlayer: null,
+    youtubeApiPromise: null,
+    youtubeProgressTimer: null,
   };
 
   function readLibrary() {
@@ -291,6 +294,7 @@ if (root) {
   }
 
   async function playSpotifyTrack(track) {
+    stopYouTubePlayer();
     if (!track?.uri || !String(track.uri).startsWith('spotify:track:')) {
       showStatus('This playlist item cannot be played through Spotify Web Playback.', true);
       return;
@@ -978,11 +982,8 @@ if (root) {
     if (!expanded) return;
     const track = state.currentTrack;
     const cover = imageUrl(track?.artworkUrl || track?.cover || track?.albumArt);
-    const stageMarkup = track?.provider === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(String(track.videoId || track.id || ''))
-      ? '<div class="hso-music-youtube-stage"><iframe title="' + esc(track.title || 'YouTube music video') +
-        '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(String(track.videoId || track.id)) +
-        '?autoplay=1&playsinline=1&rel=0' +
-        '" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>'
+    const stageMarkup = track?.provider === 'youtube'
+      ? '<div class="hso-music-youtube-stage"><div id="hso-youtube-player" aria-label="' + esc(track.title || 'YouTube music video') + '"></div></div>'
       : '<img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">';
     expanded.innerHTML = '<header class="hso-music-expanded-head"><span class="hso-music-eyebrow">Now Playing</span>' +
       '<button class="hso-media-button" type="button" data-close-expanded>Close</button></header>' +
@@ -997,7 +998,140 @@ if (root) {
       '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
   }
 
+  async function loadYouTubeIframeApi() {
+    if (window.YT?.Player) return window.YT;
+    if (!state.youtubeApiPromise) {
+      state.youtubeApiPromise = new Promise((resolve, reject) => {
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          try { previous?.(); } catch {}
+          if (window.YT?.Player) resolve(window.YT);
+          else reject(new Error('YOUTUBE_PLAYER_API_UNAVAILABLE'));
+        };
+        let script = document.querySelector('script[data-hso-youtube-iframe-api]');
+        if (!script) {
+          script = document.createElement('script');
+          script.dataset.hsoYoutubeIframeApi = 'true';
+          script.src = 'https://www.youtube.com/iframe_api';
+          script.async = true;
+          script.onerror = () => reject(new Error('YOUTUBE_PLAYER_API_LOAD_FAILED'));
+          document.head.appendChild(script);
+        }
+      }).catch((error) => {
+        state.youtubeApiPromise = null;
+        throw error;
+      });
+    }
+    return state.youtubeApiPromise;
+  }
+
+  function clearYouTubeProgressTimer() {
+    if (state.youtubeProgressTimer) window.clearInterval(state.youtubeProgressTimer);
+    state.youtubeProgressTimer = null;
+  }
+
+  function stopYouTubePlayer() {
+    clearYouTubeProgressTimer();
+    try { state.youtubePlayer?.destroy?.(); } catch {}
+    state.youtubePlayer = null;
+  }
+
+  function advanceYouTubeQueue() {
+    if (!state.queue.length) return;
+    if (state.repeat === 'one') {
+      try {
+        state.youtubePlayer?.seekTo?.(0, true);
+        state.youtubePlayer?.playVideo?.();
+      } catch {}
+      return;
+    }
+    let nextIndex = state.queueIndex + 1;
+    if (state.shuffle && state.queue.length > 1) {
+      const choices = state.queue.map((_, index) => index).filter((index) => index !== state.queueIndex);
+      nextIndex = choices[Math.floor(Math.random() * choices.length)];
+    }
+    if (nextIndex >= state.queue.length && state.repeat === 'all') nextIndex = 0;
+    if (nextIndex >= 0 && nextIndex < state.queue.length) playQueue(nextIndex);
+    else {
+      state.isPlaying = false;
+      updatePlayer();
+    }
+  }
+
+  async function playYouTubeTrack(track) {
+    const videoId = String(track?.videoId || track?.id || '');
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+      showStatus('This YouTube result does not have a valid video ID.', true);
+      return;
+    }
+    try {
+      const YT = await loadYouTubeIframeApi();
+      stopYouTubePlayer();
+      state.expanded = true;
+      renderExpandedPlayer();
+      expanded.hidden = false;
+      expanded.setAttribute('aria-hidden', 'false');
+      const mount = expanded.querySelector('#hso-youtube-player');
+      if (!mount) throw new Error('YOUTUBE_PLAYER_CONTAINER_UNAVAILABLE');
+      state.youtubePlayer = new YT.Player(mount, {
+        width: '100%',
+        height: '100%',
+        videoId,
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          rel: 0,
+          origin: window.location.origin,
+          enablejsapi: 1,
+        },
+        events: {
+          onReady: (event) => {
+            try { event.target.playVideo(); } catch {}
+            clearYouTubeProgressTimer();
+            state.youtubeProgressTimer = window.setInterval(() => {
+              if (!state.youtubePlayer || state.currentTrack?.provider !== 'youtube') return;
+              try {
+                state.seek = Math.max(0, Math.floor(state.youtubePlayer.getCurrentTime() || 0));
+                const duration = Math.max(0, Math.floor(state.youtubePlayer.getDuration() || 0));
+                const timeline = mini?.querySelector('[data-player-timeline]');
+                if (timeline && duration) timeline.max = String(duration);
+                updatePlayer();
+              } catch {}
+            }, 750);
+          },
+          onStateChange: (event) => {
+            const playing = YT.PlayerState.PLAYING;
+            const paused = YT.PlayerState.PAUSED;
+            const ended = YT.PlayerState.ENDED;
+            if (event.data === playing) {
+              state.isPlaying = true;
+              showStatus('Playing through the official YouTube player.');
+            } else if (event.data === paused || event.data === ended) {
+              state.isPlaying = false;
+            }
+            updatePlayer();
+            if (event.data === ended) advanceYouTubeQueue();
+          },
+          onError: (event) => {
+            state.isPlaying = false;
+            updatePlayer();
+            showStatus(event.data === 101 || event.data === 150
+              ? 'This video owner does not allow playback in embedded players.'
+              : 'YouTube could not play this video (' + event.data + ').', true);
+          },
+        },
+      });
+      state.currentTrack = { ...track, provider: 'youtube', videoId };
+      state.isPlaying = true;
+      updatePlayer();
+      showStatus('Opening the official YouTube player. Direct Music CDN extraction is not used.');
+    } catch (error) {
+      showStatus(String(error?.message || 'YouTube playback could not start.'), true);
+    }
+  }
+
   async function playAppleTrack(track) {
+    stopYouTubePlayer();
     try {
       const music = window.MusicKit?.getInstance?.();
       if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
@@ -1080,11 +1214,7 @@ if (root) {
     if (track.provider === 'spotify') void playSpotifyTrack(track);
     else if (track.provider === 'apple') void playAppleTrack(track);
     else if (track.provider === 'youtube') {
-      state.expanded = true;
-      renderExpandedPlayer();
-      expanded.hidden = false;
-      expanded.setAttribute('aria-hidden', 'false');
-      showStatus('YouTube content is playing in the official visible player. Direct YouTube Music CDN playback is not used.');
+      void playYouTubeTrack(track);
     } else {
       showStatus('No authorized playback provider is attached to this track.', true);
     }
@@ -1328,6 +1458,11 @@ if (root) {
       }
       if (target.matches('[data-expand-player]')) {
         state.expanded = true;
+        if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer && expanded.querySelector('#hso-youtube-player')) {
+          expanded.hidden = false;
+          expanded.setAttribute('aria-hidden', 'false');
+          return;
+        }
         renderExpandedPlayer();
         expanded.hidden = false;
         expanded.setAttribute('aria-hidden', 'false');
@@ -1346,6 +1481,9 @@ if (root) {
           const music = window.MusicKit?.getInstance?.();
           if (state.isPlaying) void music?.player?.pause?.();
           else void music?.player?.play?.();
+        } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
+          if (state.isPlaying) state.youtubePlayer.pauseVideo();
+          else state.youtubePlayer.playVideo();
         } else {
           showStatus('Choose a track from a connected playback provider first.', true);
         }
@@ -1385,6 +1523,7 @@ if (root) {
       if (target.matches('[data-player-prev], [data-expanded-prev]')) {
         if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) void state.spotifyPlayer.previousTrack();
         else if (state.currentTrack?.provider === 'apple') void window.MusicKit?.getInstance?.().player?.skipToPreviousItem?.();
+        else if (state.currentTrack?.provider === 'youtube' && state.queue.length) playQueue(Math.max(0, state.queueIndex - 1));
         else if (state.queue.length) playQueue(Math.max(0, state.queueIndex - 1));
         else showStatus('There is no previous track.');
         return;
@@ -1392,6 +1531,7 @@ if (root) {
       if (target.matches('[data-player-next], [data-expanded-next]')) {
         if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) void state.spotifyPlayer.nextTrack();
         else if (state.currentTrack?.provider === 'apple') void window.MusicKit?.getInstance?.().player?.skipToNextItem?.();
+        else if (state.currentTrack?.provider === 'youtube' && state.queue.length) playQueue(Math.min(state.queue.length - 1, state.queueIndex + 1));
         else if (state.queue.length) playQueue(Math.min(state.queue.length - 1, state.queueIndex + 1));
         else showStatus('There is no next track.');
       }
@@ -1432,6 +1572,8 @@ if (root) {
       } else if (state.currentTrack?.provider === 'apple') {
         const player = window.MusicKit?.getInstance?.().player;
         if (player?.seekToTime) void player.seekToTime(state.seek);
+      } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
+        state.youtubePlayer.seekTo(state.seek, true);
       }
     });
   }
