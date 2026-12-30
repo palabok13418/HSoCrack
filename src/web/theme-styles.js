@@ -529,8 +529,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover{
  box-shadow:0 7px 18px rgba(0,54,102,.32),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(0,48,91,.28);
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button.primary:hover,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save:hover,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #grades-save:hover{background:linear-gradient(180deg,#fff,#edffd8 14%,#d5fa92 48%,#8bd747 52%,#4ba736);color:#174d31}
+body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save:hover{background:linear-gradient(180deg,#fff,#edffd8 14%,#d5fa92 48%,#8bd747 52%,#4ba736);color:#174d31}
 body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button:active,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button:active,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab:active{transform:translateY(1px) scale(.985);box-shadow:inset 0 2px 4px rgba(0,48,91,.28),0 1px 3px rgba(0,45,84,.16)}
@@ -1227,7 +1226,6 @@ body.dashboard-page[data-hso-theme="dorfic"] .account-modal-close{
  color:#27323c;box-shadow:0 2px 4px rgba(32,44,56,.08),inset 0 1px 0 #fff
 }
 body.dashboard-page[data-hso-theme="dorfic"] .grades-button.primary,
-body.dashboard-page[data-hso-theme="dorfic"] #grades-save,
 body.dashboard-page[data-hso-theme="dorfic"] #jupiter-save{
  border-color:#e84a16;background:linear-gradient(180deg,#ff7b29,#ff6500 60%,#e84a16);
  color:#fff;box-shadow:0 4px 9px rgba(232,74,22,.2),inset 0 1px 0 rgba(255,255,255,.3)
