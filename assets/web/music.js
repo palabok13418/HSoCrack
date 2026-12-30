@@ -30,6 +30,16 @@ if (root) {
     editingPlaylist: false,
     expanded: false,
     settings: { quality: 'high-quality' },
+    providerPlaylists: [],
+    providerRecentlyPlayed: [],
+    providerConnections: {},
+    providerLoaded: {},
+    providerLoading: false,
+    spotifyPlayer: null,
+    spotifyDeviceId: '',
+    spotifySdkPromise: null,
+    spotifyReadyPromise: null,
+    spotifyReadyResolve: null,
   };
 
   function readLibrary() {
@@ -150,6 +160,240 @@ if (root) {
     window.setTimeout(() => {
       document.querySelector('[data-account-tab="connections"]')?.click();
     }, 120);
+  }
+
+  async function apiJson(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { accept: 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.ok === false) {
+      const error = new Error(payload?.error || 'MUSIC_PROVIDER_REQUEST_FAILED');
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
+  }
+
+  function selectedProviderKey() {
+    return state.algorithm === 'spotify' ? 'spotify'
+      : state.algorithm === 'apple-music' ? 'apple' : 'youtube';
+  }
+
+  async function loadSpotifySdk() {
+    if (window.Spotify) return window.Spotify;
+    if (!state.spotifySdkPromise) {
+      state.spotifySdkPromise = new Promise((resolve, reject) => {
+        const previous = window.onSpotifyWebPlaybackSDKReady;
+        window.onSpotifyWebPlaybackSDKReady = () => {
+          try { previous?.(); } catch {}
+          if (window.Spotify) resolve(window.Spotify);
+          else reject(new Error('SPOTIFY_WEB_PLAYBACK_SDK_UNAVAILABLE'));
+        };
+        const script = document.createElement('script');
+        script.src = 'https://sdk.scdn.co/spotify-player.js';
+        script.async = true;
+        script.onerror = () => reject(new Error('SPOTIFY_WEB_PLAYBACK_SDK_LOAD_FAILED'));
+        document.head.appendChild(script);
+      }).catch((error) => {
+        state.spotifySdkPromise = null;
+        throw error;
+      });
+    }
+    return state.spotifySdkPromise;
+  }
+
+  async function initializeSpotifyPlayer() {
+    if (state.spotifyPlayer && state.spotifyDeviceId) return state.spotifyPlayer;
+    if (!state.spotifyReadyPromise) {
+      state.spotifyReadyPromise = new Promise((resolve, reject) => {
+        state.spotifyReadyResolve = resolve;
+        window.setTimeout(() => {
+          if (!state.spotifyDeviceId) reject(new Error('SPOTIFY_PLAYER_NOT_READY'));
+        }, 16000);
+      });
+    }
+    const Spotify = await loadSpotifySdk();
+    if (!state.spotifyPlayer) {
+      state.spotifyPlayer = new Spotify.Player({
+        name: 'HSoCrack Music',
+        volume: 0.8,
+        getOAuthToken: async (callback) => {
+          try {
+            const payload = await apiJson('/api/music/spotify/token');
+            callback(payload.accessToken);
+          } catch {
+            showStatus('Spotify needs to be reconnected. Open Account Center → Connections.', true);
+          }
+        },
+      });
+      state.spotifyPlayer.addListener('ready', ({ device_id: deviceId }) => {
+        state.spotifyDeviceId = String(deviceId || '');
+        state.spotifyReadyResolve?.(state.spotifyPlayer);
+        state.spotifyReadyResolve = null;
+        showStatus('Spotify player is ready in this browser.');
+      });
+      state.spotifyPlayer.addListener('not_ready', () => {
+        state.spotifyDeviceId = '';
+        showStatus('Spotify playback device went offline.', true);
+      });
+      state.spotifyPlayer.addListener('initialization_error', ({ message }) => showStatus('Spotify player could not initialize: ' + String(message || 'Unknown error'), true));
+      state.spotifyPlayer.addListener('authentication_error', () => showStatus('Spotify authorization expired. Reconnect Spotify in Account Center.', true));
+      state.spotifyPlayer.addListener('account_error', () => showStatus('Spotify Web Playback requires an eligible Premium account.', true));
+      state.spotifyPlayer.addListener('playback_error', ({ message }) => showStatus('Spotify could not play this track: ' + String(message || 'Playback error'), true));
+      state.spotifyPlayer.addListener('player_state_changed', (playerState) => {
+        if (!playerState) return;
+        state.isPlaying = !playerState.paused;
+        state.seek = Math.max(0, Math.floor((Number(playerState.position) || 0) / 1000));
+        const track = playerState.track_window?.current_track;
+        if (track?.id) {
+          const mapped = {
+            id: String(track.id),
+            uri: String(track.uri || ''),
+            provider: 'spotify',
+            title: String(track.name || 'Untitled track'),
+            artist: String(track.artists?.[0]?.name || 'Unknown artist'),
+            artists: (track.artists || []).map((artist) => ({ name: String(artist.name || '') })),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            externalUrl: String(track.external_urls?.spotify || ''),
+          };
+          state.currentTrack = mapped;
+          state.queueIndex = Math.max(0, state.queue.findIndex((item) => String(item.id) === mapped.id));
+        }
+        updatePlayer();
+        if (state.expanded) renderExpandedPlayer();
+      });
+      const connected = await state.spotifyPlayer.connect();
+      if (!connected) throw new Error('SPOTIFY_PLAYER_CONNECTION_FAILED');
+    }
+    if (!state.spotifyDeviceId) await state.spotifyReadyPromise;
+    return state.spotifyPlayer;
+  }
+
+  async function playSpotifyTrack(track) {
+    if (!track?.uri || !String(track.uri).startsWith('spotify:track:')) {
+      showStatus('This playlist item cannot be played through Spotify Web Playback.', true);
+      return;
+    }
+    try {
+      const player = await initializeSpotifyPlayer();
+      await player.activateElement?.();
+      const token = await apiJson('/api/music/spotify/token');
+      const response = await fetch('https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(state.spotifyDeviceId), {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + token.accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uris: [track.uri] }),
+      });
+      if (!response.ok && response.status !== 204) {
+        if (response.status === 403) throw new Error('Spotify requires a Premium account for browser playback.');
+        throw new Error('Spotify playback request failed (' + response.status + ').');
+      }
+      state.currentTrack = track;
+      state.isPlaying = true;
+      updatePlayer();
+      if (state.expanded) renderExpandedPlayer();
+      showStatus('Playing through Spotify.');
+    } catch (error) {
+      showStatus(String(error?.message || 'Spotify playback could not start.'), true);
+    }
+  }
+
+  async function loadProviderData(force = false) {
+    const provider = selectedProviderKey();
+    if (!force && state.providerLoaded[provider]) return;
+    if (state.providerLoading) return;
+    state.providerLoading = true;
+    try {
+      const status = await apiJson('/api/music/connections');
+      state.providerConnections = status.providers || {};
+      const connection = state.providerConnections[provider];
+      state.providerPlaylists = [];
+      state.providerRecentlyPlayed = [];
+      if (connection?.connected && provider === 'spotify') {
+        const [playlists, recent] = await Promise.all([
+          apiJson('/api/music/spotify/playlists'),
+          apiJson('/api/music/spotify/recently-played').catch(() => ({ tracks: [] })),
+        ]);
+        state.providerPlaylists = Array.isArray(playlists.playlists) ? playlists.playlists : [];
+        state.providerRecentlyPlayed = Array.isArray(recent.tracks) ? recent.tracks : [];
+        void initializeSpotifyPlayer().catch((error) => showStatus(String(error?.message || 'Spotify player is unavailable.'), true));
+      } else if (connection?.connected && provider === 'youtube') {
+        const playlists = await apiJson('/api/music/youtube/playlists');
+        state.providerPlaylists = Array.isArray(playlists.playlists) ? playlists.playlists : [];
+      } else if (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true') {
+        try {
+          await window.HSoMusicConnections?.loadMusicKit?.();
+          const music = window.MusicKit?.getInstance?.();
+          if (music?.isAuthorized && music.api?.library?.playlists) {
+            const response = await music.api.library.playlists({ limit: 50, offset: 0 });
+            state.providerPlaylists = (response?.data || []).map((item) => ({
+              id: String(item.id),
+              title: String(item.attributes?.name || 'Apple Music playlist'),
+              artist: String(item.attributes?.curatorName || 'Apple Music'),
+              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+              trackCount: Number(item.attributes?.trackCount) || 0,
+              externalUrl: String(item.attributes?.url || ''),
+              provider: 'apple',
+              type: 'playlist',
+            }));
+          }
+        } catch (error) {
+          showStatus('Apple Music library could not be loaded. Reconnect Apple Music if authorization expired.', true);
+        }
+      }
+      state.providerLoaded[provider] = true;
+    } catch (error) {
+      state.providerLoaded[provider] = true;
+      showStatus(String(error?.message || 'Could not load connected music data.'), true);
+    } finally {
+      state.providerLoading = false;
+      if (state.route === 'home' || state.route === 'playlists') render();
+    }
+  }
+
+  async function openProviderPlaylist(index) {
+    const playlist = state.providerPlaylists[Number(index)];
+    if (!playlist) return;
+    try {
+      if (playlist.provider === 'spotify') {
+        const payload = await apiJson('/api/music/spotify/playlist?id=' + encodeURIComponent(playlist.id));
+        renderCollection(payload.collection);
+      } else if (playlist.provider === 'youtube') {
+        const payload = await apiJson('/api/music/youtube/playlist?id=' + encodeURIComponent(playlist.id));
+        renderCollection(payload.collection);
+        showStatus('YouTube playlist loaded. Playback uses official YouTube embeds, not private Music CDN streams.');
+      } else if (playlist.provider === 'apple') {
+        const music = window.MusicKit?.getInstance?.();
+        if (!music?.isAuthorized) throw new Error('APPLE_MUSIC_REAUTHORIZE_REQUIRED');
+        const response = await music.api.library.playlist(playlist.id, { include: 'tracks' });
+        const item = response?.data?.[0];
+        const tracks = item?.relationships?.tracks?.data || [];
+        renderCollection({
+          id: playlist.id,
+          type: 'playlist',
+          title: playlist.title,
+          artist: playlist.artist,
+          artworkUrl: playlist.artworkUrl,
+          externalUrl: playlist.externalUrl,
+          provider: 'apple',
+          tracks: tracks.map((track, index) => ({
+            id: String(track.id || index),
+            title: String(track.attributes?.name || 'Untitled track'),
+            artist: String(track.attributes?.artistName || playlist.artist),
+            artworkUrl: String(track.attributes?.artwork?.url || playlist.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
+            durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
+            provider: 'apple',
+            appleCatalogId: String(track.id || ''),
+          })),
+        });
+      }
+    } catch (error) {
+      showStatus(String(error?.message || 'Could not load this playlist.'), true);
+    }
   }
 
   function section(title, description, count = 5) {
