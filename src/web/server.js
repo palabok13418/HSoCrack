@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, createSign, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -1317,6 +1317,57 @@ function normalizeAudioSettings(value = {}) {
       : 0,
     lyricProviders: lyrics,
   };
+}
+
+function derEcdsaSignatureToJose(signature, coordinateBytes = 32) {
+  const bytes = Buffer.from(signature || []);
+  let offset = 0;
+  if (bytes[offset++] !== 0x30) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  let sequenceLength = bytes[offset++];
+  if (sequenceLength & 0x80) {
+    const count = sequenceLength & 0x7f;
+    if (count < 1 || count > 2 || offset + count > bytes.length) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+    sequenceLength = 0;
+    for (let index = 0; index < count; index += 1) sequenceLength = (sequenceLength << 8) | bytes[offset++];
+  }
+  if (offset + sequenceLength !== bytes.length || bytes[offset++] !== 0x02) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const rLength = bytes[offset++];
+  const r = bytes.subarray(offset, offset + rLength);
+  offset += rLength;
+  if (bytes[offset++] !== 0x02) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const sLength = bytes[offset++];
+  const s = bytes.subarray(offset, offset + sLength);
+  if (offset + sLength !== bytes.length || !r.length || !s.length) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const trimInteger = (value) => {
+    let result = Buffer.from(value);
+    while (result.length > coordinateBytes && result[0] === 0) result = result.subarray(1);
+    if (result.length > coordinateBytes) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+    return Buffer.concat([Buffer.alloc(coordinateBytes - result.length), result]);
+  };
+  return Buffer.concat([trimInteger(r), trimInteger(s)]);
+}
+
+export function createAppleMusicDeveloperToken(env = process.env, nowMs = Date.now()) {
+  const teamId = String(env.APPLE_MUSIC_TEAM_ID || '').trim();
+  const keyId = String(env.APPLE_MUSIC_KEY_ID || '').trim();
+  const privateKey = String(env.APPLE_MUSIC_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+  if (!teamId || !keyId || !privateKey) return '';
+  if (!/^[A-Za-z0-9]{10}$/.test(teamId) || !/^[A-Za-z0-9]{10}$/.test(keyId) ||
+      !privateKey.includes('BEGIN PRIVATE KEY')) throw new Error('APPLE_MUSIC_CREDENTIALS_INVALID');
+  const issuedAt = Math.floor(Number(nowMs) / 1000);
+  if (!Number.isSafeInteger(issuedAt) || issuedAt <= 0) throw new Error('APPLE_MUSIC_CLOCK_INVALID');
+  const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    iss: teamId,
+    iat: issuedAt,
+    exp: issuedAt + 60 * 60,
+  })).toString('base64url');
+  const signingInput = header + '.' + payload;
+  const signer = createSign('SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = derEcdsaSignatureToJose(signer.sign(privateKey));
+  return signingInput + '.' + signature.toString('base64url');
 }
 
 function parseAvatarUrl(user) {
