@@ -91,7 +91,7 @@ async function readCourseGrade(page, courseName) {
   return parseJupiterCourseGrade(courseName, gradeText);
 }
 
-async function loadRuntime(env = process.env) {
+export async function loadJupiterBrowserRuntime(env = process.env) {
   let puppeteerModule;
   try {
     puppeteerModule = await import('puppeteer-core');
@@ -124,15 +124,10 @@ async function loadRuntime(env = process.env) {
   const executablePath = String(env.PUPPETEER_EXECUTABLE_PATH || '').trim();
   if (executablePath) return { puppeteer, executablePath };
 
-  process.env.LIGHTPANDA_DISABLE_TELEMETRY = 'true';
-  const browserModule = await import('@lightpanda/browser').catch(() => null);
-  if (typeof browserModule?.CDPServer?.launch !== 'function') {
-    throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
-  }
-  return { CDPServer: browserModule.CDPServer, puppeteer };
+  throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
 }
 
-export function createJupiterBrowserAdapter({ env = process.env, loadBrowserRuntime = () => loadRuntime(env) } = {}) {
+export function createJupiterBrowserAdapter({ env = process.env, loadBrowserRuntime = () => loadJupiterBrowserRuntime(env) } = {}) {
   return async ({ credentials, signal }) => {
     if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
     const runtime = await loadBrowserRuntime();
