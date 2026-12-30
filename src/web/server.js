@@ -1251,7 +1251,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section></div>' +
     '<script type="module" src="/assets/web/account.js?v=background-eight-color-palette-frutiger-close-mobile-popover-20261229"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=money-jar-fill-animation-rebuild-20261230-r2"></script>' +
-    (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
+    (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
     '</body></html>';
 }
 
