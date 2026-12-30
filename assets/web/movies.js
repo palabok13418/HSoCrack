@@ -13,8 +13,14 @@ if (root) {
     if (!raw) return '';
     try {
       const url = new URL(raw, 'https://image.tmdb.org');
-      if (url.origin !== 'https://image.tmdb.org' || !url.pathname.startsWith('/t/p/')) return '';
-      return url.href.replace('/t/p/original/', '/t/p/' + size + '/');
+      if (url.protocol !== 'https:') return '';
+      if (url.origin === 'https://image.tmdb.org' && url.pathname.startsWith('/t/p/')) {
+        return url.href.replace('/t/p/original/', '/t/p/' + size + '/');
+      }
+      if (['https://m.media-amazon.com', 'https://images-na.ssl-images-amazon.com'].includes(url.origin)) {
+        return url.href;
+      }
+      return '';
     } catch { return ''; }
   }
 
@@ -64,9 +70,11 @@ if (root) {
       '</p><p>' + esc(item.overview || item.description || 'No overview is available for this title.') + '</p>' +
       '<div class="hso-music-detail-actions"><a class="hso-media-button primary" href="' + esc(watchUrl) +
       '" target="_blank" rel="noopener noreferrer">Find where to watch</a>' +
-      (item.id ? '<a class="hso-media-button" href="https://www.themoviedb.org/' +
-        (item.media_type === 'tv' ? 'tv/' : 'movie/') + encodeURIComponent(String(item.id)) +
-        '" target="_blank" rel="noopener noreferrer">More details</a>' : '') +
+      (item.id ? (/^tt\d{7,10}$/.test(String(item.id))
+        ? '<a class="hso-media-button" href="https://www.imdb.com/title/' + encodeURIComponent(String(item.id)) + '/" target="_blank" rel="noopener noreferrer">More details</a>'
+        : '<a class="hso-media-button" href="https://www.themoviedb.org/' +
+          (item.media_type === 'tv' ? 'tv/' : 'movie/') + encodeURIComponent(String(item.id)) +
+          '" target="_blank" rel="noopener noreferrer">More details</a>') : '') +
       '</div><p class="hso-movie-platform-note">HSoCrack provides discovery and title information here. Playback uses the streaming services you subscribe to; this page does not proxy third-party video streams.</p></div></div></div></section>';
   }
 
