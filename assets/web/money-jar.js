@@ -7,7 +7,7 @@
   const camera=document.getElementById('money-jar-camera'),cameraStart=document.getElementById('money-jar-camera-start'),cameraStop=document.getElementById('money-jar-camera-stop'),codeForm=document.getElementById('money-jar-code-form'),codeInput=document.getElementById('money-jar-code'),review=document.getElementById('money-jar-review'),preview=document.getElementById('money-jar-preview'),previewAmount=document.getElementById('money-jar-preview-amount'),previewGenerator=document.getElementById('money-jar-preview-generator'),confirm=document.getElementById('money-jar-confirm');
   let role='',pendingToken='',manualCode='',qrUrl='',stream=null,barcodeDetector=null,jsQR=null,decoderPromise=null,scanTimer=null,scanBusy=false;
   const scanCanvas=document.createElement('canvas'),scanContext=scanCanvas.getContext('2d',{willReadFrequently:true});
-  let expiresAt=0,lastBalance=0,hasLoadedSummary=false,refreshing=false,expiryTimer=null;
+  let expiresAt=0,lastBalance=0,hasLoadedSummary=false,refreshing=false,expiryTimer=null,jarAnimationTimer=null;
   const money=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(cents||0)/100);
   function parseAmount(value){const text=String(value||'').trim();if(!/^\d{1,3}$/.test(text))return null;const n=Number(text);return Number.isInteger(n)&&n>=1&&n<=999?n*100:null;}
   function readAmount(){return digitInputs.map(input=>input.value).join('');}
@@ -33,14 +33,25 @@
   async function post(path,payload){const r=await fetch(path,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},cache:'no-store',credentials:'include',body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'MONEY_JAR_REQUEST_FAILED');return d;}
   function renderMembers(list){membersRoot.replaceChildren();const profiles=Array.isArray(list)?list.slice(0,4):[];for(let i=0;i<4;i++){const m=profiles[i]||null,row=document.createElement('div'),amountEl=document.createElement('span'),avatar=document.createElement('span');row.className='money-jar-member'+(m?'':' money-jar-member-empty');amountEl.className='money-jar-member-amount';amountEl.textContent=money(m?.amountCents||0);avatar.className='money-jar-member-avatar';avatar.title=m?.displayName||'Member';if(m?.avatarUrl){const img=document.createElement('img');img.src=m.avatarUrl;img.alt=m.displayName||'Member';img.loading='lazy';img.referrerPolicy='no-referrer';avatar.append(img);}else avatar.textContent=String(m?.displayName||'M').slice(0,1).toUpperCase();row.append(amountEl,avatar);membersRoot.append(row);}}
   function setJarFill(cents,animate=false,contributionCents=0){
-    const total=Math.max(0,Number(cents||0)),height=Math.min(248,248*total/(total+25000));
-    liquid.style.transform='translateY('+(268-height).toFixed(2)+'px)';
-    const intensity=Math.min(.075,Math.max(.018,Number(contributionCents||0)/99900*.075));
-    jar.style.setProperty('--jar-impact-x',(1+intensity).toFixed(3));
-    jar.style.setProperty('--jar-impact-y',(1-intensity*.82).toFixed(3));
-    jar.style.setProperty('--jar-impact-tilt',(intensity*-18).toFixed(2)+'deg');
-    jar.style.setProperty('--jar-impact-duration',(.9-intensity*2).toFixed(2)+'s');
-    if(animate){jar.classList.remove('is-contributing');void jar.getBoundingClientRect();jar.classList.add('is-contributing');window.setTimeout(()=>jar.classList.remove('is-contributing'),950);}
+    const parsedTotal=Number(cents||0),total=Number.isFinite(parsedTotal)?Math.max(0,parsedTotal):0;
+    const height=total>0?Math.min(242,242*total/(total+25000)):0;
+    liquid.style.transform='translateY('+(324-height).toFixed(2)+'px)';
+    if(!animate)return;
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+      if(jarAnimationTimer!==null){window.clearTimeout(jarAnimationTimer);jarAnimationTimer=null;}
+      jar.classList.remove('is-contributing');
+      return;
+    }
+    if(jarAnimationTimer!==null)window.clearTimeout(jarAnimationTimer);
+    const amount=Math.max(0,Number(contributionCents)||0);
+    jar.style.setProperty('--jar-impact-duration',(1.02+Math.min(1,amount/99900)*.2).toFixed(2)+'s');
+    jar.classList.remove('is-contributing');
+    void jar.getBoundingClientRect().width;
+    jar.classList.add('is-contributing');
+    jarAnimationTimer=window.setTimeout(()=>{
+      jar.classList.remove('is-contributing');
+      jarAnimationTimer=null;
+    },1350);
   }
   function configureNameReveal(button){
     const initial=String(button.dataset.jarNameInitial||'').toUpperCase(),tail=button.querySelector('.money-jar-title-tail');
@@ -93,7 +104,7 @@
   function stopCamera(){if(scanTimer){clearInterval(scanTimer);scanTimer=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}camera.pause();camera.srcObject=null;camera.hidden=true;cameraStart.hidden=false;cameraStop.hidden=true;barcodeDetector=null;jsQR=null;}
   cameraStop.addEventListener('click',stopCamera);
   confirm.addEventListener('click',async()=>{if(!pendingToken||role!=='contributor')return;confirm.disabled=true;try{await post('/api/money-jar/approve',{token:pendingToken});pendingToken='';digitInputs.forEach(input=>{input.value='';});closeOverlay();await refresh();message('Contribution confirmed.','success');}catch{pendingToken='';message('Could not confirm contribution.','error',true);}finally{confirm.disabled=false;}});
-  window.addEventListener('pagehide',()=>{stopCamera();if(qrUrl)URL.revokeObjectURL(qrUrl);if(expiryTimer)clearTimeout(expiryTimer);});
+  window.addEventListener('pagehide',()=>{stopCamera();if(qrUrl)URL.revokeObjectURL(qrUrl);if(expiryTimer)clearTimeout(expiryTimer);if(jarAnimationTimer!==null)clearTimeout(jarAnimationTimer);jarAnimationTimer=null;});
   void refresh().catch(()=>message('Money Jar unavailable.','error'));
   const timer=setInterval(()=>{if(!document.hidden)void refresh().catch(()=>{});},12000);window.addEventListener('focus',()=>void refresh().catch(()=>{}));document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh().catch(()=>{});});window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
 })();
