@@ -464,6 +464,7 @@ if (root) {
                 title: String(item.attributes?.name || 'Untitled track'),
                 artist: String(item.attributes?.artistName || 'Unknown artist'),
                 artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+                hasLyrics: item.attributes?.hasLyrics === true,
                 durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
                 externalUrl: String(item.attributes?.url || ''),
               }));
@@ -533,6 +534,7 @@ if (root) {
             title: String(track.attributes?.name || 'Untitled track'),
             artist: String(track.attributes?.artistName || playlist.artist),
             artworkUrl: String(track.attributes?.artwork?.url || playlist.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
+            hasLyrics: track.attributes?.hasLyrics === true,
             durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
             provider: 'apple',
             appleCatalogId: String(track.id || ''),
@@ -590,6 +592,7 @@ if (root) {
           title: String(item.attributes?.name || 'Untitled track'),
           artist: String(item.attributes?.artistName || 'Unknown artist'),
           artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+          hasLyrics: item.attributes?.hasLyrics === true,
           durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
           externalUrl: String(item.attributes?.url || ''),
         });
