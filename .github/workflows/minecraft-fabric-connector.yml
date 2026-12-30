@@ -29,7 +29,7 @@ jobs:
         working-directory: minecraft-fabric-connector
         run: gradle --no-daemon clean build
       - name: Upload distributable Fabric mod JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hsocrack-fabric-connector-minecraft-26.4.1
           path: |
