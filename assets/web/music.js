@@ -1044,13 +1044,26 @@ if (root) {
       String(track.id || track.videoId || index) === String(id));
   }
 
-  function addTrack(id) {
+  async function addTrack(id) {
     const track = getTrack(id);
     if (!track) return;
     const key = String(track.id || track.videoId);
     if (!state.library.tracks.includes(key)) state.library.tracks.push(key);
     persistLibrary();
-    showStatus('Added to this browser’s HSoCrack music library.');
+    if (track.provider === 'spotify' && track.uri) {
+      try {
+        await apiJson('/api/music/spotify/library', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uri: track.uri }),
+        });
+        showStatus('Added to your Spotify library and HSoCrack library.');
+      } catch (error) {
+        showStatus(String(error?.message || 'Could not add this track to Spotify.'), true);
+      }
+    } else {
+      showStatus('Added to this browser’s HSoCrack music library.');
+    }
     if (state.collection) renderCollection(state.collection);
     else if (state.artist) renderArtist(state.artist);
   }
@@ -1119,8 +1132,24 @@ if (root) {
       if (target.matches('[data-edit-playlist]') && state.collection) {
         const title = window.prompt('Playlist name', state.collection.title || '');
         if (title?.trim()) {
-          state.collection = { ...state.collection, title: title.trim() };
-          renderCollection(state.collection);
+          const nextTitle = title.trim().slice(0, 100);
+          if (state.collection.provider === 'spotify') {
+            void apiJson('/api/music/spotify/playlist?id=' + encodeURIComponent(state.collection.id), {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: nextTitle }),
+            }).then(() => {
+              state.collection = { ...state.collection, title: nextTitle };
+              const playlist = state.providerPlaylists.find((item) => item.id === state.collection.id);
+              if (playlist) playlist.title = nextTitle;
+              renderCollection(state.collection);
+              showStatus('Spotify playlist updated.');
+            }).catch((error) => showStatus(String(error?.message || 'Could not update this Spotify playlist.'), true));
+          } else {
+            state.collection = { ...state.collection, title: nextTitle };
+            renderCollection(state.collection);
+            showStatus('Playlist name changed in this browser. This provider does not support editing from HSoCrack.');
+          }
         }
         return;
       }
