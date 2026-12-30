@@ -303,10 +303,17 @@ if (root) {
       const player = await initializeSpotifyPlayer();
       await player.activateElement?.();
       const token = await apiJson('/api/music/spotify/token');
+      const queueUris = state.queue
+        .filter((item) => item?.provider === 'spotify' && /^spotify:track:[A-Za-z0-9]{10,40}$/.test(String(item.uri || '')))
+        .map((item) => String(item.uri))
+        .slice(0, 100);
+      const selectedUri = String(track.uri);
+      const queue = queueUris.includes(selectedUri) ? queueUris : [selectedUri];
+      const offset = Math.max(0, queue.indexOf(selectedUri));
       const response = await fetch('https://api.spotify.com/v1/me/player/play?device_id=' + encodeURIComponent(state.spotifyDeviceId), {
         method: 'PUT',
         headers: { Authorization: 'Bearer ' + token.accessToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uris: [track.uri] }),
+        body: JSON.stringify({ uris: queue, offset: { position: offset } }),
       });
       if (!response.ok && response.status !== 204) {
         if (response.status === 403) throw new Error('Spotify requires a Premium account for browser playback.');
