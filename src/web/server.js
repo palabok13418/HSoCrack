@@ -1166,13 +1166,8 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
 
     '<style>\n/* 2026-12-30: smoked-glass coin-bank redesign. */\nbody.dashboard-page[data-hso-theme] .money-jar-card { width:min(1100px,calc(100% - 28px)); padding:clamp(22px,3vw,34px) clamp(16px,2.8vw,30px) 26px; border-radius:clamp(26px,3vw,34px); background:linear-gradient(145deg,color-mix(in srgb,var(--hso-theme-glass,rgba(230,245,255,.12)) 76%,transparent),var(--hso-theme-surface,rgba(10,25,42,.2))); border-color:var(--hso-theme-border,rgba(235,246,255,.22)); box-shadow:0 24px 66px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.16); }\n.money-jar-inner::before { inset:5% 20% 9%; background:radial-gradient(ellipse,rgba(191,150,83,.12),rgba(91,135,164,.06) 44%,transparent 74%); filter:blur(28px); }\n.money-jar-title { margin-bottom:clamp(14px,2vh,21px); color:var(--hso-theme-text,#f5f9fc); font-size:clamp(26px,3.1vw,36px); letter-spacing:-.06em; text-shadow:0 2px 18px rgba(0,0,0,.18); }\n.money-jar-total { gap:7px; color:var(--hso-theme-text,#f5f9fc); }\n.money-jar-total-value { color:var(--hso-theme-accent-strong,#e9d09d); font-size:clamp(31px,3.8vw,47px); letter-spacing:-.075em; text-shadow:0 5px 22px rgba(0,0,0,.18); }\n.money-jar-total-label { color:var(--hso-theme-muted,rgba(228,239,252,.7)); font-size:10px; font-weight:720; letter-spacing:.13em; text-transform:uppercase; }\n.money-jar-illustration { width:min(100%,410px); filter:drop-shadow(0 26px 38px rgba(0,0,0,.24)); }\n.money-jar-liquid-body { fill:url(#money-jar-water-gradient); opacity:.91; }\n.money-jar-liquid-surface { stroke:rgba(255,231,185,.9); stroke-width:2.7; filter:drop-shadow(0 0 4px rgba(234,190,116,.24)); }\n.money-jar-liquid-wave { stroke:rgba(255,235,197,.26); }\n.money-jar-liquid-shine { stroke:rgba(255,246,221,.46); opacity:.54; }\n.money-jar-coin-stack { filter:drop-shadow(0 4px 6px rgba(58,35,12,.22)); transform-box:fill-box; transform-origin:center bottom; }\n.money-jar-coin { stroke-linejoin:round; }\n.money-jar-particle { opacity:0; }\n.money-jar-illustration.is-contributing .money-jar-coin-stack { animation:money-jar-coins-hop .82s cubic-bezier(.2,.8,.2,1); }\n.money-jar-illustration.is-contributing .money-jar-liquid-surface { animation:money-jar-impact-ripple .9s ease-out; }\n.money-jar-member { grid-template-columns:minmax(0,1fr) 40px; padding:6px 0; border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important; }\n.money-jar-member-amount { color:var(--hso-theme-text,#f5f9fc); text-shadow:0 1px 10px rgba(0,0,0,.18); }\n.money-jar-member-avatar { width:38px; height:38px; border:1px solid color-mix(in srgb,var(--hso-theme-border,rgba(240,248,255,.42)) 78%,transparent); background:linear-gradient(145deg,rgba(239,247,252,.22),rgba(100,143,171,.12)); box-shadow:0 5px 15px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.2); }\n.money-jar-amount-shell { gap:12px; }\n.money-jar-amount { column-gap:1%; }\n.money-jar-digit { border-radius:12px; font-size:31px; text-shadow:none; }\n.money-jar-digit:focus { background:color-mix(in srgb,var(--hso-theme-accent,#c8dff0) 18%,transparent); }\n.money-jar-contribute-button { border-color:color-mix(in srgb,var(--hso-theme-accent,#b9d6e9) 44%,transparent); background:linear-gradient(140deg,color-mix(in srgb,var(--hso-theme-accent,#b9d6e9) 74%,white),var(--hso-theme-accent,#b9d6e9)); box-shadow:0 10px 25px rgba(18,83,125,.17),inset 0 1px 0 rgba(255,255,255,.5); color:var(--hso-theme-on-accent,#10283c); }\n.money-jar-status { color:var(--hso-theme-muted,rgba(230,240,250,.72)); }\n@media(max-width:760px) { body.dashboard-page[data-hso-theme] .money-jar-card { width:calc(100% - 20px); padding:20px 14px 22px; } .money-jar-stage { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); min-height:0; gap:12px; } .money-jar-total { grid-column:1; grid-row:1; justify-self:center; } .money-jar-members { grid-column:2; grid-row:1; gap:8px; } .money-jar-member { grid-template-columns:minmax(0,1fr) 32px; gap:6px; padding:4px 0; } .money-jar-member-avatar { width:30px; height:30px; } .money-jar-illustration { grid-column:1/-1; grid-row:2; width:min(76vw,300px); margin:0 auto; } .money-jar-contribute { margin-top:10px; } }\n@media(max-width:430px) { .money-jar-stage { gap:8px; } .money-jar-illustration { width:min(74vw,270px); } .money-jar-total-value { font-size:clamp(22px,6vw,29px); } .money-jar-member { grid-template-columns:minmax(0,1fr) 27px; gap:4px; } .money-jar-member-avatar { width:26px; height:26px; } .money-jar-amount-shell { width:min(100%,260px); } .money-jar-digit { font-size:24px; } }\n@media(prefers-reduced-motion:reduce) { .money-jar-illustration,.money-jar-liquid,.money-jar-liquid-surface,.money-jar-liquid-wave,.money-jar-liquid-shine,.money-jar-coin-stack,.money-jar-particle { animation:none!important; transition:none!important; } }</style>' +    '<div class="dashboard-widgets" aria-label="Dashboard containers">' +
     '<section class="dashboard-card" id="dashboard-grades" aria-labelledby="dashboard-grades-title"' + (gradesVisible ? '' : ' hidden') + '>' +
-    '<div class="dashboard-card-header"><div class="dashboard-card-heading"><span class="dashboard-card-kicker">Academics</span><h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2></div><span class="dashboard-card-status" id="dashboard-grades-status">No grades saved</span></div>' +
-    '<p class="grades-empty-note" id="grades-intro">Upload a screenshot of your Jupiter Ed grades. You can add multiple screenshots if all four classes do not fit on one page.</p>' +
-    '<div class="grades-toolbar"><label class="grades-upload-label">Upload screenshot(s)<input id="grades-screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><button class="grades-button" id="grades-manual" type="button">Enter manually</button></div>' +
-    '<p class="grades-status-message" id="grades-message" role="status" aria-live="polite">Screenshots are read in your browser and are not sent to HSoCrack.</p>' +
-    '<div id="grades-editor" class="grades-editor" hidden><div id="grades-edit-rows"></div><div class="grades-actions"><button class="grades-button primary" id="grades-save" type="button">Save grades</button><button class="grades-button" id="grades-cancel" type="button">Cancel</button></div></div>' +
+    '<div class="dashboard-card-header"><div class="dashboard-card-heading"><h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2></div></div>' +
     '<div id="grades-results" class="grades-list" aria-live="polite"></div>' +
-    '<details class="dashboard-grade-details"><summary>How screenshot import works</summary><p>Choose one or more screenshots from Jupiter Ed. HSoCrack reads the images locally in your browser, then lets you review and correct each class, letter grade, and percentage before saving. Only the corrected grade text is sent to the HSoCrack server.</p><p><a href="https://login.jupitered.com/" target="_blank" rel="noopener noreferrer">Open Jupiter Ed</a></p></details>' +
     '</section>' +
 
     '<style>' +
@@ -1254,7 +1249,6 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<button class="grades-button primary" id="hso-password-confirm-current" type="button" hidden>Confirm with current password</button>' +
     '<p class="hso-security-confirm-status" id="hso-password-confirm-status" role="status" aria-live="polite"></p>' +
     '</section></div>' +
-    (qrOnly ? '' : '<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>') +
     '<script type="module" src="/assets/web/account.js?v=background-eight-color-palette-frutiger-close-mobile-popover-20261229"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=money-jar-fill-animation-rebuild-20261230-r2"></script>' +
     (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-screenshot-import-20261223"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
@@ -3708,55 +3702,7 @@ export function createWebServer({
         });
         return;
       }
-      if (request.method === 'PUT') {
-        const rateKey = 'grades:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
-        if (!sameOriginRequest(request, config.frontendOrigins)) {
-          sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
-          return;
-        }
-        if (!consumeRateLimit(rateKey, 30, 60_000)) {
-          sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
-          return;
-        }
-        if (!/^application\/json(?:\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
-          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
-          return;
-        }
-        try {
-          const body = await readActivityJsonBody(request, 12_000);
-          if (!Array.isArray(body.grades) || body.grades.length !== 4) {
-            sendJson(response, 400, { ok: false, error: 'FOUR_CLASSES_REQUIRED' });
-            return;
-          }
-          const grades = body.grades.map((entry) => ({
-            letter: String(entry?.letter || '').trim().toUpperCase().slice(0, 3),
-            percentage: String(entry?.percentage || '').trim().slice(0, 8),
-            className: String(entry?.className || '').trim().replace(/\s+/g, ' ').slice(0, 80),
-          }));
-          const validLetter = /^(A\+?|A-|B\+?|B-|C\+?|C-|D\+?|D-|F|P|I|W)$/;
-          const validPercentage = /^(?:100(?:\.0)?|\d{1,2}(?:\.\d{1,2})?)%?$/;
-          if (grades.some((grade) => !validLetter.test(grade.letter) ||
-              !validPercentage.test(grade.percentage) || !grade.className)) {
-            sendJson(response, 400, { ok: false, error: 'INVALID_GRADE_ENTRY' });
-            return;
-          }
-          for (const grade of grades) {
-            const number = Number(grade.percentage.replace('%', ''));
-            grade.percentage = number + '%';
-          }
-          const gradesUpdatedAt = new Date().toISOString();
-          await store.saveUser({ discordId: user.discordId, grades, gradesUpdatedAt });
-          sendJson(response, 200, { ok: true, grades, updatedAt: gradesUpdatedAt });
-        } catch (error) {
-          const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
-          sendJson(response, tooLarge ? 413 : 400, {
-            ok: false,
-            error: tooLarge ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_REQUEST',
-          });
-        }
-        return;
-      }
-      sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
+      sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
       return;
     }
 
