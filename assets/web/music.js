@@ -848,7 +848,10 @@ if (root) {
       (state.menuTrackId === id ? '<div class="hso-music-track-menu" role="menu">' +
         '<button type="button" data-add-track="' + esc(id) + '">Add to library</button>' +
         '<button type="button" data-pin-track="' + esc(id) + '">Pin track</button>' +
-        '<button type="button" data-music-artist="' + esc(mainArtist(track)) + '">Go to artist</button>' +
+        '<button type="button" data-music-artist="' + esc(mainArtist(track)) + '"' +
+        (track.artists?.[0]?.id ? ' data-music-artist-id="' + esc(track.artists[0].id) + '"' : '') +
+        (track.provider ? ' data-music-provider="' + esc(track.provider) + '"' : '') +
+        '>Go to artist</button>' +
       '</div>' : '') + '</div>';
   }
 
