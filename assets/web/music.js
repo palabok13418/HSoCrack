@@ -371,7 +371,9 @@ if (root) {
       } else if (playlist.provider === 'apple') {
         const music = window.MusicKit?.getInstance?.();
         if (!music?.isAuthorized) throw new Error('APPLE_MUSIC_REAUTHORIZE_REQUIRED');
-        const response = await music.api.library.playlist(playlist.id, { include: 'tracks' });
+        const response = playlist.source === 'catalog'
+          ? await music.api.catalog.playlist(playlist.id, { include: 'tracks' })
+          : await music.api.library.playlist(playlist.id, { include: 'tracks' });
         const item = response?.data?.[0];
         const tracks = item?.relationships?.tracks?.data || [];
         renderCollection({
@@ -468,6 +470,7 @@ if (root) {
           artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
           trackCount: Number(item.attributes?.trackCount) || 0,
           externalUrl: String(item.attributes?.url || ''),
+          source: 'catalog',
         });
       }
       state.searchResults = results.map(normalizeSearchResult).filter((item) => item.id).slice(0, 60);
@@ -556,6 +559,31 @@ if (root) {
       if (item.type === 'playlist' && item.provider === 'apple') {
         state.providerPlaylists = [item];
         await openProviderPlaylist(0);
+        return;
+      }
+      if (item.type === 'artist' && item.provider === 'apple') {
+        const music = window.MusicKit?.getInstance?.();
+        if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this artist.');
+        const payload = await music.api.catalog.artist(item.id, { include: 'albums' });
+        const artist = payload?.data?.[0];
+        if (!artist) throw new Error('APPLE_MUSIC_ARTIST_UNAVAILABLE');
+        const albums = artist.relationships?.albums?.data || [];
+        renderArtist({
+          id: item.id,
+          name: String(artist.attributes?.name || item.title),
+          image: String(artist.attributes?.artwork?.url || item.artworkUrl || '').replace('{w}', '800').replace('{h}', '800'),
+          externalUrl: String(artist.attributes?.url || item.externalUrl || ''),
+          provider: 'apple',
+          albums: albums.map((album) => ({
+            id: String(album.id),
+            title: String(album.attributes?.name || 'Album'),
+            type: String(album.attributes?.isSingle ? 'ep' : 'album'),
+            artworkUrl: String(album.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+            releaseDate: String(album.attributes?.releaseDate || ''),
+            externalUrl: String(album.attributes?.url || ''),
+            provider: 'apple',
+          })),
+        });
         return;
       }
       if (item.type === 'artist') {
@@ -1094,7 +1122,33 @@ if (root) {
       }
       if (target.matches('[data-open-artist-album]')) {
         const album = state.artist?.albums?.[Number(target.dataset.openArtistAlbum)];
-        if (album) renderCollection({ ...album, type: album.type || 'album', artist: state.artist.name });
+        if (album?.provider === 'spotify') {
+          void apiJson('/api/music/spotify/album?id=' + encodeURIComponent(album.id))
+            .then((payload) => renderCollection(payload.collection))
+            .catch((error) => showStatus(String(error?.message || 'Could not load this album.'), true));
+        } else if (album?.provider === 'apple') {
+          const music = window.MusicKit?.getInstance?.();
+          if (!music?.isAuthorized) { showStatus('Reconnect Apple Music to open this album.', true); return; }
+          void music.api.catalog.album(album.id, { include: 'tracks' }).then((payload) => {
+            const item = payload?.data?.[0];
+            if (!item) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
+            const tracks = item.relationships?.tracks?.data || [];
+            renderCollection({
+              ...album,
+              artist: state.artist.name,
+              tracks: tracks.map((track) => ({
+                id: String(track.id), appleCatalogId: String(track.id), provider: 'apple',
+                title: String(track.attributes?.name || 'Untitled track'),
+                artist: String(track.attributes?.artistName || state.artist.name),
+                artworkUrl: String(track.attributes?.artwork?.url || album.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
+                durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
+                externalUrl: String(track.attributes?.url || ''),
+              })),
+            });
+          }).catch((error) => showStatus(String(error?.message || 'Could not load this album.'), true));
+        } else if (album) {
+          renderCollection({ ...album, type: album.type || 'album', artist: state.artist.name, tracks: [] });
+        }
         return;
       }
       if (target.matches('[data-expand-player]')) {
