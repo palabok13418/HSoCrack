@@ -3,6 +3,11 @@
   "regions": [
     "sfo1"
   ],
+  "functions": {
+    "api/[first]/[second].js": {
+      "maxDuration": 120
+    }
+  },
   "rewrites": [
     {
       "source": "/auth/logout-all",
