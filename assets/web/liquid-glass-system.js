@@ -4,26 +4,26 @@ import { createSpring, engine, reducedMotion } from './liquid-glass.js';
 const BODY_SELECTOR = 'body.dashboard-page';
 const REDUCED_TRANSPARENCY = window.matchMedia('(prefers-reduced-transparency: reduce)');
 const SURFACE_OPTICS = Object.freeze({
-  refraction: 18, bezel: 0.6, curvature: 4, ior: 1.5,
-  chroma: 0.035, blur: 1.6, specular: 0.58, specularWidth: 1.5, lightAngle: -90,
+  refraction: 14, bezel: 0.68, curvature: 3.8, ior: 1.5,
+  chroma: 0.018, blur: 1.15, specular: 0.46, specularWidth: 1.35, lightAngle: -90,
 });
 const CONTROL_OPTICS = Object.freeze({
-  refraction: 9, bezel: 0.72, curvature: 3.5, ior: 1.48,
-  chroma: 0, blur: 1.2, specular: 0.5, specularWidth: 1.25, lightAngle: -90,
+  refraction: 6, bezel: 0.82, curvature: 3.2, ior: 1.48,
+  chroma: 0, blur: 0.9, specular: 0.42, specularWidth: 1.15, lightAngle: -90,
 });
 const MODAL_OPTICS = Object.freeze({
   ...SURFACE_OPTICS,
-  refraction: 13, chroma: 0.012, blur: 12,
-  specular: 0.48, specularWidth: 1.75,
+  refraction: 11, chroma: 0.008, blur: 8,
+  specular: 0.42, specularWidth: 1.5,
 });
 const MONEY_JAR_OPTICS = Object.freeze({
   ...SURFACE_OPTICS,
-  refraction: 23, bezel: 0.72, curvature: 4.8,
-  chroma: 0.055, blur: 2.4, specular: 0.74, specularWidth: 1.9,
+  refraction: 17, bezel: 0.76, curvature: 4.2,
+  chroma: 0.028, blur: 1.8, specular: 0.58, specularWidth: 1.65,
 });
 const LENS_OPTICS = Object.freeze({
-  refraction: 13, bezel: 0.72, curvature: 3, ior: 1.5,
-  chroma: 0.02, blur: 0.7, specular: 0.7, specularWidth: 1.7, lightAngle: -90,
+  refraction: 9, bezel: 0.82, curvature: 3, ior: 1.5,
+  chroma: 0.012, blur: 0.55, specular: 0.58, specularWidth: 1.4, lightAngle: -90,
 });
 const PANEL_TARGETS = [
   { selector: '#dashboard-topbar', kind: 'chrome', radius: 28, bleed: 12, optics: SURFACE_OPTICS },
