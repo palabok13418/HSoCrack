@@ -3,6 +3,8 @@ name: Node checks
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -41,7 +43,7 @@ jobs:
           test -s assets/web/backgrounds.bundle.js
           test -s assets/web/backgrounds.bundle.css
       - name: Commit built browser bundles
-        if: matrix.node-version == 22
+        if: matrix.node-version == 22 && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
