@@ -2,305 +2,305 @@ const TIME_PERIODS = Object.freeze(['morning', 'afternoon', 'evening', 'late']);
 const WEATHER_CATEGORIES = Object.freeze(['clear', 'cloudy', 'rain', 'snow', 'storm']);
 
 const WEATHER_GREETING_VARIANTS = Object.freeze({
-  morning: Object.freeze({
-    clear: Object.freeze([
-      "Sunrise paints the valley in soft amber",
-      "Golden light gathers along the Delta horizon",
-      "Fresh daylight slips between quiet neighborhood trees",
-      "Blue skies open gently over the Central Valley",
-      "Warm sun finds rooftops before the morning rush",
-      "Clear air gives distant hills a crisp outline",
-      "Sunlit windows catch the first golden light",
-      "An easy breeze moves through the waking city",
-      "Daybreak puts a bright edge on familiar streets",
-      "Pale sunshine brightens the fields beyond town"
-    ]),
-    cloudy: Object.freeze([
-      "Silver cloud cover softens the waking valley",
-      "Muted skies turn sunrise into quiet watercolor",
-      "Low clouds leave morning light beautifully diffused",
-      "Cloud shadows drift across neighborhood rooftops",
-      "Soft gray light settles over the Delta",
-      "Overcast skies lend the streets a gentle hush",
-      "Layered clouds widen the early skyline",
-      "Cool daylight filters through a pearl-colored sky",
-      "Clouded hills fade into the distance",
-      "Morning unfolds beneath a blanket of clouds"
-    ]),
-    rain: Object.freeze([
-      "Rain stipples sidewalks with tiny silver reflections",
-      "Fresh showers perfume the cool morning air",
-      "Water threads quietly along the curbside gutters",
-      "Raindrops bead across windshields beneath pale skies",
-      "Wet pavement mirrors the first passing headlights",
-      "A passing shower freshens the garden paths",
-      "Rain whispers against windows overlooking quiet streets",
-      "Damp leaves shine beneath the softened daylight",
-      "Small puddles gather beside the waking sidewalks",
-      "Drizzle draws silver lines across the windshield"
-    ]),
-    snow: Object.freeze([
-      "A rare dusting brightens the valley rooftops",
-      "Frost feathers the lawns before sunrise",
-      "Pale flakes settle across the quiet sidewalks",
-      "Winter air gives the morning a crystalline stillness",
-      "Frosted branches catch the first cool light",
-      "A thin white veil softens distant fields",
-      "Ice crystals glimmer along shaded garden edges",
-      "Snowfall hushes streets before the commute begins",
-      "Cold rooftops shine beneath a pearl-gray sky",
-      "Flurries drift past the waking neighborhood trees"
-    ]),
-    storm: Object.freeze([
-      "Dark thunderheads gather beyond the Delta fields",
-      "Gusts push restless branches across the morning sky",
-      "Distant thunder rolls over the waking streets",
-      "Heavy clouds press low above the rooftops",
-      "Wind sweeps dry leaves into sudden spirals",
-      "Lightning briefly outlines the eastern hills",
-      "A rumbling sky unsettles the early quiet",
-      "Storm light turns familiar blocks a deep blue",
-      "Rain curtains move across the valley horizon",
-      "The morning breaks beneath restless storm clouds"
-    ])
-  }),
-  afternoon: Object.freeze({
-    clear: Object.freeze([
-      "Bright sun warms the riverfront and streets",
-      "High blue skies stretch above the valley",
-      "Sunlight sharpens every edge along the levees",
-      "Warm afternoons make the orchards shimmer",
-      "Clear light spills across the city rooftops",
-      "The Delta glitters beneath an open sky",
-      "Sunlit fields glow beyond the neighborhood",
-      "A dry breeze crosses the sunlit sidewalks",
-      "Bright daylight lingers across familiar corners",
-      "Afternoon warmth settles over the valley"
-    ]),
-    cloudy: Object.freeze([
-      "Broad clouds soften the afternoon's sharp edges",
-      "Gray light drifts across the river bends",
-      "The sun hides behind a layered ceiling",
-      "Muted daylight gives the valley a quiet tone",
-      "Cloud cover cools the exposed streets",
-      "The skyline fades beneath a soft gray veil",
-      "Passing shadows move across the open fields",
-      "A subdued sky stretches over the Delta",
-      "Silver light rests on the afternoon rooftops",
-      "Clouds gather without dimming the day's calm"
-    ]),
-    rain: Object.freeze([
-      "Showers bead across the riverfront railings",
-      "Rain darkens pavement into a glossy ribbon",
-      "Water ripples through shallow roadside pools",
-      "A cool shower interrupts the afternoon bustle",
-      "Raindrops trace bright paths down the glass",
-      "Wet branches sparkle beneath passing clouds",
-      "Rainfall softens the distant traffic sounds",
-      "Puddles catch fragments of the shifting sky",
-      "A steady drizzle cools the warm sidewalks",
-      "Rain sweeps gently across the valley"
-    ]),
-    snow: Object.freeze([
-      "Sparse flakes wander through the mild daylight",
-      "A brief flurry dusts the shaded lawns",
-      "Cold air sharpens the afternoon horizon",
-      "Frosty branches stand against a pale sky",
-      "Snow grains scatter over quiet garden beds",
-      "Winter clouds release a delicate white veil",
-      "Fresh flakes brighten the darker rooftops",
-      "Rare snowfall muffles the neighborhood traffic",
-      "Ice-blue light settles across the distant fields",
-      "Soft flurries drift above the afternoon streets"
-    ]),
-    storm: Object.freeze([
-      "Thunderheads stack above the western valley",
-      "Sudden gusts rattle the sun-baked leaves",
-      "Dark skies gather over the afternoon commute",
-      "Lightning flickers beyond the low rooftops",
-      "A sharp wind races down the streets",
-      "Heavy rain marches across the open fields",
-      "The air turns still before another rumble",
-      "Storm shadows sweep across the Delta horizon",
-      "Distant thunder deepens the afternoon quiet",
-      "Rain bands approach beneath a charcoal sky"
-    ])
-  }),
-  evening: Object.freeze({
-    clear: Object.freeze([
-      "Amber light settles along the river bends",
-      "Sunset warms the brickwork with copper tones",
-      "The western sky glows above the Delta",
-      "Long shadows stretch across familiar front porches",
-      "Golden rooftops catch the last clear sunlight",
-      "Evening air carries the day's warmth gently",
-      "Peach light fades behind the distant hills",
-      "Clear dusk leaves the horizon beautifully open",
-      "Windows glow as sunlight slips away",
-      "The valley holds one final ribbon of gold"
-    ]),
-    cloudy: Object.freeze([
-      "Violet clouds gather above the evening rooftops",
-      "Twilight dims beneath a layered gray sky",
-      "Cloudbanks soften the last light over town",
-      "The horizon fades into muted lavender",
-      "Evening shadows deepen under quiet cloud cover",
-      "A silver dusk settles along the river",
-      "The sky turns slate beyond the rooftops",
-      "Dimming light brushes the clouds with mauve",
-      "Evening arrives beneath a soft charcoal veil",
-      "Low clouds blur the last distant colors"
-    ]),
-    rain: Object.freeze([
-      "Evening showers turn streetlights into soft halos",
-      "Rain glosses the sidewalks beneath amber lamps",
-      "Droplets shimmer along the quiet windowpanes",
-      "Wet asphalt reflects the fading peach sky",
-      "Passing rain cools the evening air",
-      "Water murmurs through the roadside drains",
-      "Rain settles over the riverfront in silver threads",
-      "A damp breeze carries the scent of pavement",
-      "Fine drizzle blurs the far streetlights",
-      "Puddles mirror the first lights of evening"
-    ]),
-    snow: Object.freeze([
-      "Rare flakes drift beneath the fading amber sky",
-      "Frost gathers quietly along the garden fences",
-      "Snow dusts the rooftops in soft blue light",
-      "Evening cold gives the valley a glassy calm",
-      "Pale flakes cross the last lighted windows",
-      "Winter dusk lays silver over the fields",
-      "A powdery hush settles across shaded paths",
-      "Snowfall softens the streetlights into halos",
-      "The evening sky frames a few drifting flakes",
-      "Ice-blue twilight rests on the rooftops"
-    ]),
-    storm: Object.freeze([
-      "Thunder rolls beyond the darkening riverfront",
-      "Storm clouds swallow the last orange light",
-      "Wind pushes rain beneath the porch lights",
-      "Distant lightning flashes across the eastern sky",
-      "Evening gusts shake the tall roadside trees",
-      "Heavy clouds press against the purple horizon",
-      "Rain sweeps through the amber streetlight glow",
-      "A storm builds beyond the quiet neighborhoods",
-      "The sky rumbles while windows turn golden",
-      "Dark rain bands cross the evening horizon"
-    ])
-  }),
-  late: Object.freeze({
-    clear: Object.freeze([
-      "Stars emerge above the quiet valley rooftops",
-      "Moonlight lays a cool path across the river",
-      "The night sky opens over sleeping streets",
-      "Distant lights glimmer beneath crisp constellations",
-      "A clear horizon frames the late-night calm",
-      "Silver moonlight touches the silent gardens",
-      "Cool air drifts beneath a wide dark sky",
-      "Starlight gathers over the Delta after midnight",
-      "Rooftops rest beneath an endless indigo sky",
-      "Night settles with the stars sharply visible"
-    ]),
-    cloudy: Object.freeze([
-      "Clouds veil the moon above the sleeping valley",
-      "Dim skies blur the faraway city lights",
-      "A low ceiling hides the brightest stars",
-      "Night clouds drift over silent neighborhood blocks",
-      "The moon fades behind a slate-colored veil",
-      "Soft cloud cover mutes the distant glow",
-      "Darkness gathers beneath a quiet overcast sky",
-      "Passing clouds soften the midnight skyline",
-      "Low clouds merge with the distant hills",
-      "The night feels hushed beneath heavy clouds"
-    ]),
-    rain: Object.freeze([
-      "Night rain threads silver through the streetlights",
-      "Drops tap softly against the sleeping windows",
-      "Wet pavement holds the glow of passing lamps",
-      "A late shower cools the quiet streets",
-      "Rain gathers along the empty curbside channels",
-      "Midnight drizzle blurs the distant headlights",
-      "Water glimmers beneath the neighborhood lamps",
-      "Rainfall settles into a steady nighttime rhythm",
-      "Thin rivulets trace the roadside after dark",
-      "Showers move quietly beyond the closed storefronts"
-    ]),
-    snow: Object.freeze([
-      "Moonlight turns the rare snowfall pale blue",
-      "Frost silvers the fences beneath quiet stars",
-      "Snowflakes drift across the sleeping rooftops",
-      "A cold hush blankets the empty sidewalks",
-      "Ice crystals sparkle beneath the porch lights",
-      "Fresh flakes soften the distant streetlights",
-      "Winter air sharpens the midnight skyline",
-      "Snow settles where sidewalks meet gardens",
-      "The valley glows beneath a thin white veil",
-      "Quiet flurries cross the darkened Delta fields"
-    ]),
-    storm: Object.freeze([
-      "Thunder rolls above the sleeping neighborhoods",
-      "Lightning stitches the clouds with brief silver",
-      "Heavy rain drums against the darkened windows",
-      "Wind rattles branches beneath the midnight sky",
-      "A distant storm flashes beyond the river",
-      "Low thunder shakes the silence after midnight",
-      "Rain lashes the empty streets in waves",
-      "Dark clouds obscure the moon between flashes",
-      "Gusts sweep through the quiet valley blocks",
-      "The storm recedes beyond the sleeping fields"
-    ])
-  })
+  "morning": {
+    "clear": [
+      "The first sunlight makes this morning feel new",
+      "Blue skies brought a little luck this morning",
+      "The Delta looks generous in the morning light",
+      "Sunlit windows make an early start worthwhile",
+      "Morning brightness suits your side of town",
+      "Clear air gives the morning rooftops clean edges",
+      "A calm sunrise leaves room for good things",
+      "Even the levee paths look inviting at daybreak",
+      "The valley woke up wearing its brightest blue",
+      "Daybreak has lifted the whole neighborhood already"
+    ],
+    "cloudy": [
+      "Clouds are keeping this morning beautifully quiet",
+      "Soft gray light makes waking up gentler today",
+      "That silver sky gives familiar morning streets new character",
+      "Low clouds tucked the hills away before breakfast",
+      "Morning feels unhurried beneath this soft ceiling",
+      "Muted daylight is taking the edge off everything",
+      "The neighborhood looks lovely under pearl-gray morning skies",
+      "Clouds turned sunrise into something quieter today",
+      "Today arrived wrapped in a thoughtful morning shade",
+      "There is comfort in this clouded morning"
+    ],
+    "rain": [
+      "Rain is giving the morning sidewalks their own sparkle",
+      "Your morning comes with a softer rainy soundtrack",
+      "Fresh showers polished the streets overnight",
+      "Raindrops are keeping the morning rooftops company",
+      "The pavement is catching scraps of sunrise",
+      "Take the slow lane; morning streets are shining",
+      "That drizzle makes morning coffee sound even better",
+      "The valley smells freshly washed this morning",
+      "Little puddles are holding pieces of dawn",
+      "Rain gave the early commute a glow"
+    ],
+    "snow": [
+      "A rare dusting makes this morning feel cinematic",
+      "Frost left the lawns wearing silver at sunrise",
+      "Those pale flakes make morning rooftops look softer",
+      "Cold morning light is sparkling along the fences",
+      "Winter found a quiet way into the valley",
+      "Your morning arrives with a little winter magic",
+      "Flurries sketch slow patterns past the breakfast windows",
+      "The sidewalks borrowed a touch of white overnight",
+      "Frosty branches are catching the earliest light",
+      "Snowfall hushed the neighborhood for a moment"
+    ],
+    "storm": [
+      "Those thunderclouds are making quite an entrance",
+      "Morning thunder gave the valley a pulse",
+      "Stay cozy; morning skies are putting on a show",
+      "Dark clouds are gathering beyond the levees",
+      "That restless wind has everyone looking skyward",
+      "Rain bands are rolling toward the waking city",
+      "Lightning briefly turned the morning hills into silhouettes",
+      "The storm made this morning feel dramatic",
+      "Heavy skies deserve a slower start today",
+      "Thunder is rumbling beyond your neighborhood this morning"
+    ]
+  },
+  "afternoon": {
+    "clear": [
+      "Afternoon sunshine has saved its best for you",
+      "These blue skies make the afternoon feel generous",
+      "Sunlit streets are giving the city a lift",
+      "Warm light is stretching across the Delta",
+      "There is still plenty of brightness outside",
+      "Clear skies make this afternoon break well earned",
+      "The riverfront is sparkling in afternoon sunlight",
+      "Today looks good beneath this afternoon blue",
+      "Even the open fields seem brighter this afternoon",
+      "Your afternoon found its golden hour early"
+    ],
+    "cloudy": [
+      "Clouds softened the busiest part of this afternoon",
+      "That overcast sky makes an easy afternoon",
+      "Silver daylight is settling over the river bends",
+      "Cloud cover cooled the exposed afternoon sidewalks",
+      "There is quiet charm in this gray afternoon",
+      "Passing clouds keep changing the valley's expression",
+      "The hills are fading gently this afternoon",
+      "Muted skies offer a pause from the glare",
+      "Afternoon light has turned wonderfully understated",
+      "Cloud shadows are drifting across the levees"
+    ],
+    "rain": [
+      "Afternoon showers are cooling the warm pavement",
+      "Rain polished the storefront glass beautifully",
+      "Those puddles are carrying little pieces of sky",
+      "Your afternoon has a steady, calming rhythm",
+      "The riverfront looks different beneath the rain",
+      "Showers are giving the city a welcome reset",
+      "That rain-cooled air must feel refreshing",
+      "Wet streets are catching every passing color",
+      "The clouds brought a welcome pause to today",
+      "Rain is moving across the valley in silver"
+    ],
+    "snow": [
+      "A few flakes changed this afternoon completely",
+      "Winter light is resting softly on the rooftops",
+      "Those scattered flakes make the levees look distant",
+      "Cold air sharpened the afternoon view",
+      "Snow showers are softening the city's edges",
+      "An early dusk arrived beneath these flakes",
+      "Your afternoon carries a rare winter calm",
+      "Frost is holding onto the shaded lawns",
+      "The valley looks quietly different under snowfall",
+      "Small flurries drift above the afternoon riverfront"
+    ],
+    "storm": [
+      "Thunderheads are building over the western fields",
+      "That gusty afternoon calls for a little shelter",
+      "The sky turned the commute a shade darker",
+      "Rain is approaching with a low rolling soundtrack",
+      "Lightning flickered beyond the distant rooftops",
+      "The wind has given the trees plenty to say",
+      "Storm clouds are folding over the Delta",
+      "Your afternoon has a dramatic sky overhead",
+      "A sudden rumble makes the day feel cinematic",
+      "The valley is waiting out another passing storm"
+    ]
+  },
+  "evening": {
+    "clear": [
+      "Sunset has left a little gold for you",
+      "Evening light is turning the rooftops copper",
+      "The Delta horizon is glowing just for a moment",
+      "Those long shadows make the streets feel peaceful",
+      "Your evening begins beneath an open sky",
+      "Peach-colored light is lingering beyond the levees",
+      "The last sunshine is making everything softer",
+      "Clear dusk gives the hills a lovely outline",
+      "Windows are glowing as daylight slips away",
+      "The valley is holding its final ribbon of light"
+    ],
+    "cloudy": [
+      "Violet clouds are gathering above the evening rooftops",
+      "That slate-colored sky makes dusk feel slower",
+      "Cloudbanks softened the last light outside",
+      "Evening is settling beneath a gray-blue ceiling",
+      "Muted twilight gives the river a quieter mood",
+      "The horizon has faded into gentle lavender",
+      "Low clouds are keeping the stars to themselves",
+      "Your evening has a softer edge under these clouds",
+      "Shadows are deepening beneath that layered sky",
+      "The last evening colors are hiding behind clouds"
+    ],
+    "rain": [
+      "Streetlights are drawing gold lines through evening rain",
+      "Evening showers turned every window luminous",
+      "Wet pavement is holding onto sunset colors",
+      "That rain-softened hush suits this hour",
+      "Your evening comes with a silver drizzle",
+      "Raindrops are tracing quiet paths down the glass",
+      "The sidewalks glow beneath the amber lamps",
+      "Rain made the riverfront shimmer after dark",
+      "Passing showers are cooling the evening air",
+      "Those reflections make the wet streets beautiful"
+    ],
+    "snow": [
+      "A few snowflakes are catching the last light",
+      "Winter dusk is giving the rooftops a glow",
+      "Frost is gathering along the garden fences",
+      "Evening air feels crisp beneath those pale flakes",
+      "Snow softened the streetlights into halos",
+      "That powdery hush makes dusk feel special",
+      "Cold blue light is settling over the lawns",
+      "Your evening has a rare winter sparkle",
+      "Flurries are drifting past the amber windows",
+      "The rooftops are wearing a thin silver veil"
+    ],
+    "storm": [
+      "Thunder is rolling beyond the darkening riverfront",
+      "Storm clouds swallowed the last orange light",
+      "Evening wind is stirring every roadside tree",
+      "Lightning briefly brightened the eastern horizon",
+      "Rain is sweeping through the streetlight glow",
+      "Those heavy clouds changed the whole skyline",
+      "Your evening arrives with a distant rumble",
+      "The sky is flashing beyond the levees",
+      "Dark rain bands are closing in over town",
+      "The storm is moving past the neighborhoods"
+    ]
+  },
+  "late": {
+    "clear": [
+      "Moonlight has found the quiet side of town",
+      "Stars are showing off above the Delta tonight",
+      "That clear sky makes staying up worthwhile",
+      "The river is holding a little moonlight",
+      "Your night begins beneath a generous scatter of stars",
+      "Cool air and clear skies make a lovely pairing",
+      "Rooftops look peaceful under this open night sky",
+      "The constellations are brighter than the streetlights",
+      "Night arrived with every star in place",
+      "Silver moonlight is finding its way indoors"
+    ],
+    "cloudy": [
+      "Clouds tucked the moon out of sight",
+      "Those low clouds are keeping the valley company",
+      "The midnight sky is softer than usual tonight",
+      "City lights are blurring beneath the cloud cover",
+      "Your night settled under a quiet gray canopy",
+      "The stars can wait behind these clouds",
+      "Passing clouds are muting the distant glow",
+      "Dark skies made the neighborhood feel smaller",
+      "Moonlight is taking the night off tonight",
+      "That overcast hush suits the late hours"
+    ],
+    "rain": [
+      "Night rain is threading silver through the streetlights",
+      "Raindrops are keeping time against the windows",
+      "Wet pavement is glowing beneath the lamps",
+      "Your late hours have a gentle rainy rhythm",
+      "Showers are moving quietly beyond the storefronts",
+      "The empty streets are shining after the rain",
+      "Midnight drizzle softened the distant headlights",
+      "Water is murmuring along the quiet curbside",
+      "Rain is drawing delicate lines against the dark",
+      "Those late showers make the city feel hushed"
+    ],
+    "snow": [
+      "Moonlight turns the drifting flakes pale blue",
+      "Frost is silvering the fences beneath the stars",
+      "Snowflakes are crossing the sleeping rooftops",
+      "Your night carries a little winter hush",
+      "Ice crystals are sparkling beneath the porch lights",
+      "Fresh snow is softening the distant streetlamps",
+      "Winter air has sharpened the midnight sky",
+      "Quiet flurries are crossing the Delta fields",
+      "The sidewalks are fading beneath a white blanket",
+      "That slow snowfall makes the city feel dreamlike"
+    ],
+    "storm": [
+      "Thunder is moving beyond the sleeping neighborhoods",
+      "Lightning is stitching silver across the clouds",
+      "Heavy rain is drumming against the darkened windows",
+      "Wind keeps the tree branches restless tonight",
+      "A distant storm is flashing beyond the river",
+      "Low thunder interrupted the midnight quiet",
+      "Rain is moving through the empty streets",
+      "Dark clouds are hiding the moon between flashes",
+      "Gusts are sweeping across the sleeping valley",
+      "The storm is rumbling somewhere beyond the fields"
+    ]
+  }
 });
 
 const UNKNOWN_WEATHER_VARIANTS = Object.freeze({
-  morning: Object.freeze([
-    "The valley wakes beneath a fresh quiet sky",
-    "A new day opens across familiar streets",
-    "First light finds the river moving slowly",
-    "The neighborhood stirs as daylight arrives",
-    "Morning offers a clean slate and breathing room",
-    "Early calm makes space for good things",
-    "A steady start leaves the day wide open",
-    "The city eases into its morning rhythm",
-    "Light spreads gently across the waking valley",
-    "A quiet beginning gives today room to unfold"
-  ]),
-  afternoon: Object.freeze([
-    "The afternoon still has room for discovery",
-    "Daylight holds steady above the valley",
-    "Familiar streets look different in afternoon light",
-    "There's plenty of day left to enjoy",
-    "Time moves easily through the afternoon hours",
-    "An open afternoon invites a thoughtful pause",
-    "The day keeps unfolding beyond the rooftops",
-    "A calm stretch of daylight lies ahead",
-    "Let the afternoon find its own pace",
-    "The bright hours leave room to reset"
-  ]),
-  evening: Object.freeze([
-    "Evening opens a quieter chapter of the day",
-    "The river settles beneath the fading light",
-    "Daylight gives way to slower moments",
-    "A peaceful dusk creates room to unwind",
-    "The sky softens as the city slows",
-    "Evening leaves space for a gentle reset",
-    "The day's edges blur into a calmer pace",
-    "Quiet hours gather around the neighborhood",
-    "A slower rhythm begins across the valley",
-    "Let the evening settle at its own pace"
-  ]),
-  late: Object.freeze([
-    "Midnight leaves the valley wrapped in quiet",
-    "Night stretches softly beyond the rooftops",
-    "Late hours bring room to breathe",
-    "The city rests beneath a deep sky",
-    "Quiet streets make space for reflection",
-    "The night unfolds without asking much",
-    "Stillness settles over the sleeping neighborhood",
-    "There's time to let today drift away",
-    "Moonless hours hold their own kind of calm",
-    "The valley slows beneath the distant lights"
-  ])
+  "morning": [
+    "Hope the morning is treating you kindly so far",
+    "There is room for a good start today",
+    "May this early hour feel entirely yours",
+    "Ease into the morning at your own pace",
+    "The day is opening with possibilities ahead",
+    "Here is to a morning that feels like yours",
+    "Take a breath; the morning can wait",
+    "May today's first hours bring something good",
+    "Your morning has space for a fresh beginning",
+    "Let the day arrive without any hurry"
+  ],
+  "afternoon": [
+    "Hope the afternoon has left room for you",
+    "There is still time to make today your own",
+    "Take a moment to enjoy this stretch of day",
+    "The afternoon can unfold at your own pace",
+    "May the remaining daylight be kind to you",
+    "Here is a little pause in the busy hours",
+    "Your day still has a few good turns ahead",
+    "Let this afternoon feel lighter than expected",
+    "Give yourself a moment between the moving parts",
+    "There is no rush to finish the whole day"
+  ],
+  "evening": [
+    "Hope the evening gives you room to unwind",
+    "Let the day's noise settle somewhere behind you",
+    "May the coming hours feel comfortably yours",
+    "Evening is a good time to take stock",
+    "You have made it to a softer part of today",
+    "Let the evening meet you where you are",
+    "There is comfort in slowing down for a while",
+    "May tonight leave you feeling a little lighter",
+    "Take the evening at a pace that fits",
+    "Give yourself permission to call it a day"
+  ],
+  "late": [
+    "Hope the quiet hours are treating you gently",
+    "Let tonight move at a slower pace",
+    "May the late hours bring you some peace",
+    "There is no need to hurry through the night",
+    "Take a breath; the day can rest now",
+    "Your night has room for a quieter thought",
+    "Let the world wait while you recharge",
+    "May midnight find you feeling settled",
+    "Give yourself a softer ending to today",
+    "Rest easy; tomorrow can introduce itself later"
+  ]
 });
 
 export const DASHBOARD_GREETING_VARIANT_COUNT =
