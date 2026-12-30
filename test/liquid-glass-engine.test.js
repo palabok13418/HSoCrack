@@ -182,3 +182,21 @@ test('gentpan spring utility can be created and stopped in a non-browser runtime
   spring.stop();
   assert.equal(spring.value, 0);
 });
+
+
+test('unified Liquid Glass optics use restrained Apple-like material profiles', () => {
+  const system = read('assets/web/liquid-glass-system.js');
+  const css = read('assets/web/liquid-glass-system.css');
+  const design = read('docs/LIQUID_GLASS_DESIGN.md');
+  assert.match(system, /refraction: 14, bezel: 0\.68, curvature: 3\.8/);
+  assert.match(system, /chroma: 0\.018, blur: 1\.15, specular: 0\.46/);
+  assert.match(system, /refraction: 6, bezel: 0\.82/);
+  assert.match(system, /refraction: 11, chroma: 0\.008, blur: 8/);
+  assert.match(system, /refraction: 17, bezel: 0\.76/);
+  assert.match(css, /--lg-surface: rgba\(19, 31, 49, \.62\)/);
+  assert.match(css, /--lg-rim: rgba\(231, 243, 255, \.22\)/);
+  assert.match(css, /\.account-modal \{/);
+  assert.match(css, /prefers-reduced-transparency: reduce/);
+  assert.match(design, /gentpan\/liquidglass/);
+  assert.match(design, /Do not add a second general-purpose glass engine/);
+});
