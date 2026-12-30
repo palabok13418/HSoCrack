@@ -18,13 +18,13 @@ Configure these environment variables on the HSoCrack backend:
 
 | Provider | Environment variables | Callback / setup |
 | --- | --- | --- |
-| Spotify | `SPOTIFY_CLIENT_ID` | Register `https://hsocrack.vercel.app/auth/music/spotify/callback` as a redirect URI in the Spotify developer app. |
+| Spotify | `SPOTIFY_CLIENT_ID` | Register `https://hsocrack.vercel.app/auth/music/spotify/callback` as a redirect URI in the Spotify developer app. HSoCrack requests playlist read/edit, library read/write, recently played and Web Playback SDK scopes. |
 | YouTube / Google | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Register `https://hsocrack.vercel.app/auth/music/youtube/callback` as an authorized redirect URI in the Google OAuth client and enable YouTube Data API v3. |
 | Apple Music | `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY` | Create a MusicKit key in the Apple Developer account. Store the complete private key on the backend; multiline PEM or literal `\\n` newlines are accepted. |
 
 Optional `SPOTIFY_REDIRECT_URI`, `YOUTUBE_REDIRECT_URI`, and `GOOGLE_REDIRECT_URI` values can override the defaults, but must match the provider-console callback exactly. No provider client secret or signing key belongs in browser code.
 
-The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser cookies and does not extract private CDN stream URLs. Those cookies are browser sessions, not a supported authorization contract. Spotify Canvas availability is not promised because it is not exposed through the public playback API.
+The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser cookies and does not extract private CDN stream URLs. Those cookies are browser sessions, not a supported authorization contract. Spotify Canvas availability is not promised because it is not exposed through the public playback API. Spotify artist pages list the artist profile and albums; the February 2026 platform update removed the former artist top-tracks endpoint, so HSoCrack does not call it.
 
 
 ## Audio preferences and AutoMix
