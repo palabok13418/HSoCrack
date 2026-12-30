@@ -4373,6 +4373,7 @@ export function createWebServer({
             type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
             title: String(album.name || 'Album').slice(0, 200),
             artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artistId: String(artists[0]?.id || ''),
             artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
             artworkUrl: String(album.images?.[0]?.url || ''),
             releaseDate: String(album.release_date || ''),
@@ -4425,9 +4426,35 @@ export function createWebServer({
           });
           return;
         }
-        // Spotify removed the artist top-tracks endpoint in its February 2026 API update.
-        // Keep the profile and albums intact without calling that retired route.
-        const topTracks = [];
+        // Spotify retired the artist top-tracks route in February 2026.
+        // Search the artist's catalogue instead of calling the removed endpoint.
+        const topSearchUrl = new URL('https://api.spotify.com/v1/search');
+        topSearchUrl.searchParams.set('q', 'artist:' + String(artist.name || '').slice(0, 100));
+        topSearchUrl.searchParams.set('type', 'track');
+        topSearchUrl.searchParams.set('limit', '10');
+        topSearchUrl.searchParams.set('market', 'US');
+        const topResponse = await fetchImpl(topSearchUrl, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const top = await topResponse.json().catch(() => ({}));
+        const topTracks = (topResponse.ok && Array.isArray(top.tracks?.items) ? top.tracks.items : [])
+          .filter((track) => track?.id)
+          .map((track) => {
+            const trackArtists = Array.isArray(track.artists) ? track.artists : [];
+            return {
+              id: String(track.id),
+              title: String(track.name || 'Untitled track').slice(0, 200),
+              artist: String(trackArtists[0]?.name || artist.name || 'Unknown artist').slice(0, 120),
+              artists: trackArtists.map((item) => ({ name: String(item?.name || ''), id: String(item?.id || '') })).filter((item) => item.name),
+              featuredArtists: trackArtists.slice(1).map((item) => String(item?.name || '')).filter(Boolean),
+              artworkUrl: String(track.album?.images?.[0]?.url || artist.images?.[0]?.url || ''),
+              durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+              uri: String(track.uri || ''),
+              externalUrl: String(track.external_urls?.spotify || ''),
+              provider: 'spotify',
+            };
+          });
         const artistAlbums = (Array.isArray(albums.items) ? albums.items : []).filter((album) => album?.id).map((album) => ({
           id: String(album.id),
           title: String(album.name || 'Album').slice(0, 200),
@@ -4625,7 +4652,7 @@ export function createWebServer({
             id: String(track.id),
             title: String(track.name || 'Untitled track'),
             artist: String(artists[0]?.name || 'Unknown artist'),
-            artists: artists.map((artist) => ({ name: String(artist?.name || '') })).filter((artist) => artist.name),
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
             featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
             artworkUrl: String(track.album?.images?.[0]?.url || ''),
             durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
