@@ -199,7 +199,7 @@ if (root) {
       ? '<img class="hso-music-track-cover" src="' + esc(cover || '') + '" alt="" loading="lazy">'
       : '<span class="hso-music-track-markers">' + trackMarkers(track) + '</span><span class="hso-music-track-index">' + (index + 1) + '</span>';
     const meta = [track.bpm ? Math.round(Number(track.bpm)) + ' BPM' : '', track.key || ''].filter(Boolean).join(' · ');
-    return '<div class="hso-music-track" data-track-id="' + esc(id) + '" style="position:relative" role="listitem">' +
+    return '<div class="hso-music-track" data-track-mode="' + esc(mode) + '" data-track-id="' + esc(id) + '" style="position:relative" role="listitem">' +
       '<div class="hso-music-track-index">' + (mode === 'playlist' ? left : trackMarkers(track) + '<span>' + (index + 1) + '</span>') + '</div>' +
       '<div class="hso-music-track-main"><div class="hso-music-track-copy"><span class="hso-music-track-title">' +
       '<button type="button" data-play-track="' + esc(id) + '" style="padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer">' +
@@ -238,7 +238,7 @@ if (root) {
       '<button type="button" data-music-artist="' + esc(author) + '">' + esc(author) + '</button></div>' +
       '<div class="hso-music-detail-actions">' + controls + '</div></div></header>' +
       '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + tracks.length + ' tracks</span></div>' +
-      '<div class="hso-music-track-head"><span>' + (isPlaylist ? 'ARTWORK' : 'IN YOUR MUSIC') + '</span><span>TRACK</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span><span></span></div>' +
+      '<div class="hso-music-track-head"><span>' + (isPlaylist ? 'ARTWORK' : 'LIBRARY / TRACK') + '</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>' +
       '<div role="list">' + tracks.map((track, index) => trackRow(track, index, isPlaylist ? 'playlist' : 'album', collection)).join('') + '</div></section>' +
       '<footer class="hso-music-detail-footer">' + (isPlaylist
         ? '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>'
@@ -559,8 +559,20 @@ if (root) {
   bindEvents();
   render();
 
+  window.addEventListener('hso:audio-settings-changed', (event) => {
+    const next = event.detail && typeof event.detail === 'object' ? event.detail : {};
+    state.settings.quality = ['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(next.quality)
+      ? next.quality : 'high-quality';
+    updatePlayer();
+  });
+
   window.HSoMusic = Object.freeze({
     activate() { renderMiniPlayer(); },
+    setQuality(quality) {
+      if (!['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(quality)) return;
+      state.settings.quality = quality;
+      updatePlayer();
+    },
     openCollection(collection) {
       if (!collection || typeof collection !== 'object') return;
       state.collection = collection;
