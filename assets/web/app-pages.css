@@ -259,6 +259,13 @@
 .hso-provider-card>div span{color:rgba(226,238,252,.48);font-size:9px}
 .hso-provider-card>div .hso-provider-required{color:#bfe2ff}
 .hso-provider-status{align-self:end;color:rgba(237,225,184,.78);font-size:9px;font-weight:730;letter-spacing:.045em}
+.hso-provider-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:2px}
+.hso-provider-actions .grades-button{min-height:34px;padding:0 11px;font-size:10px;text-decoration:none}
+.hso-provider-actions .grades-button[aria-disabled="true"]{opacity:.48;pointer-events:none}
+.hso-provider-status[data-state="connected"]{color:#a8e8c1}
+.hso-provider-status[data-state="warning"]{color:#f3d49a}
+.hso-provider-status[data-state="error"]{color:#ffb9c0}
+
 .hso-provider-addon-note{display:grid;gap:5px;margin-top:5px;padding:13px 15px;border-radius:13px;background:rgba(255,255,255,.035)}
 .hso-provider-addon-note strong{color:#f3f7ff;font-size:11px;font-weight:690}
 .hso-eq-graph{overflow:visible}
