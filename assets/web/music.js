@@ -846,9 +846,15 @@ if (root) {
     if (!expanded) return;
     const track = state.currentTrack;
     const cover = imageUrl(track?.artworkUrl || track?.cover || track?.albumArt);
+    const stageMarkup = track?.provider === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(String(track.videoId || track.id || ''))
+      ? '<div class="hso-music-youtube-stage"><iframe title="' + esc(track.title || 'YouTube music video') +
+        '" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(String(track.videoId || track.id)) +
+        '?autoplay=1&playsinline=1&rel=0' +
+        '" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>'
+      : '<img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">';
     expanded.innerHTML = '<header class="hso-music-expanded-head"><span class="hso-music-eyebrow">Now Playing</span>' +
       '<button class="hso-media-button" type="button" data-close-expanded>Close</button></header>' +
-      '<div class="hso-music-expanded-stage"><img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">' +
+      '<div class="hso-music-expanded-stage">' + stageMarkup +
       '<div class="hso-music-expanded-info"><span class="hso-music-eyebrow">HSoCrack Music</span>' +
       '<h1>' + esc(track ? cleanAlbumTitle(track) : 'Choose a song') + '</h1>' +
       '<p>' + esc(track ? mainArtist(track) : 'Connect a music service to start listening.') + '</p>' +
@@ -942,7 +948,11 @@ if (root) {
     if (track.provider === 'spotify') void playSpotifyTrack(track);
     else if (track.provider === 'apple') void playAppleTrack(track);
     else if (track.provider === 'youtube') {
-      showStatus('This YouTube playlist item needs the official YouTube player. Direct YouTube Music CDN playback is not available.', true);
+      state.expanded = true;
+      renderExpandedPlayer();
+      expanded.hidden = false;
+      expanded.setAttribute('aria-hidden', 'false');
+      showStatus('YouTube content is playing in the official visible player. Direct YouTube Music CDN playback is not used.');
     } else {
       showStatus('No authorized playback provider is attached to this track.', true);
     }
@@ -1061,6 +1071,22 @@ if (root) {
         void openProviderPlaylist(target.dataset.openProviderPlaylist);
         return;
       }
+      if (target.matches('[data-open-search-track]')) {
+        void openSearchResult(target.dataset.openSearchTrack, 'track');
+        return;
+      }
+      if (target.matches('[data-open-search-album]')) {
+        void openSearchResult(target.dataset.openSearchAlbum, 'album');
+        return;
+      }
+      if (target.matches('[data-open-search-artist]')) {
+        void openSearchResult(target.dataset.openSearchArtist, 'artist');
+        return;
+      }
+      if (target.matches('[data-open-search-playlist]')) {
+        void openSearchResult(target.dataset.openSearchPlaylist, 'playlist');
+        return;
+      }
       if (target.matches('[data-open-playlist]')) {
         const playlist = state.library.playlists[Number(target.dataset.openPlaylist)];
         if (playlist) renderCollection({ ...playlist, type: 'playlist', tracks: Array.isArray(playlist.tracks) ? playlist.tracks : [] });
@@ -1149,7 +1175,8 @@ if (root) {
       try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
       state.providerLoaded[selectedProviderKey()] = false;
       showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
-      void loadProviderData(true);
+      if (state.route === 'search' && state.query) void searchProvider(state.query);
+      else void loadProviderData(true);
     });
 
     const search = root.querySelector('[data-music-search]');
@@ -1160,6 +1187,7 @@ if (root) {
       state.collection = null;
       state.artist = null;
       render();
+      void searchProvider(state.query);
     });
 
     mini?.addEventListener('input', (event) => {
