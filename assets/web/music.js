@@ -42,6 +42,7 @@ if (root) {
     lyricsStatus: '',
     lyricsLastActive: -1,
     lyricsProgressTimer: null,
+    lyricsRequestSeq: 0,
     searchResults: [],
     searchLoading: false,
     spotifyPlayer: null,
@@ -275,6 +276,8 @@ if (root) {
         state.seek = Math.max(0, Math.floor((Number(playerState.position) || 0) / 1000));
         const track = playerState.track_window?.current_track;
         if (track?.id) {
+          const previousKey = String(state.currentTrack?.provider || '') + ':' +
+            String(state.currentTrack?.id || state.currentTrack?.videoId || '');
           const mapped = {
             id: String(track.id),
             uri: String(track.uri || ''),
@@ -287,6 +290,14 @@ if (root) {
             externalUrl: String(track.external_urls?.spotify || ''),
           };
           state.currentTrack = mapped;
+          const nextKey = 'spotify:' + mapped.id;
+          if (previousKey !== nextKey) {
+            state.lyricsRequestSeq += 1;
+            state.lyricsResult = null;
+            state.lyricsStatus = '';
+            state.lyricsLastActive = -1;
+            if (state.lyricsOpen) void openLyrics();
+          }
           state.queueIndex = Math.max(0, state.queue.findIndex((item) => String(item.id) === mapped.id));
         }
         updatePlayer();
@@ -1107,6 +1118,8 @@ if (root) {
       showStatus('Choose a song before opening lyrics.', true);
       return;
     }
+    const requestId = ++state.lyricsRequestSeq;
+    const trackKey = String(track.provider || '') + ':' + String(track.id || track.videoId || '');
     state.lyricsOpen = true;
     state.lyricsLoading = true;
     state.lyricsResult = null;
@@ -1125,9 +1138,15 @@ if (root) {
           durationSeconds: toSeconds(track.durationSeconds ?? track.duration ?? track.length),
         }),
       });
+      const currentKey = String(state.currentTrack?.provider || '') + ':' +
+        String(state.currentTrack?.id || state.currentTrack?.videoId || '');
+      if (requestId !== state.lyricsRequestSeq || currentKey !== trackKey) return;
       state.lyricsResult = payload;
       state.lyricsStatus = '';
     } catch (error) {
+      const currentKey = String(state.currentTrack?.provider || '') + ':' +
+        String(state.currentTrack?.id || state.currentTrack?.videoId || '');
+      if (requestId !== state.lyricsRequestSeq || currentKey !== trackKey) return;
       state.lyricsResult = null;
       state.lyricsStatus = error.status === 404
         ? 'No synchronized lyrics were found in your enabled providers.'
@@ -1135,8 +1154,10 @@ if (root) {
           ? 'Lyrics are being requested too quickly. Try again shortly.'
           : 'The lyrics providers are temporarily unavailable.';
     } finally {
-      state.lyricsLoading = false;
-      renderLyricsPanel();
+      if (requestId === state.lyricsRequestSeq) {
+        state.lyricsLoading = false;
+        renderLyricsPanel();
+      }
     }
   }
 
@@ -1358,9 +1379,21 @@ if (root) {
   }
 
   function setTrack(track) {
+    const previousKey = String(state.currentTrack?.provider || '') + ':' +
+      String(state.currentTrack?.id || state.currentTrack?.videoId || '');
+    const nextKey = String(track?.provider || '') + ':' +
+      String(track?.id || track?.videoId || '');
+    const trackChanged = Boolean(track && previousKey !== nextKey);
     state.currentTrack = track;
     state.seek = 0;
     state.isPlaying = false;
+    if (trackChanged) {
+      state.lyricsRequestSeq += 1;
+      state.lyricsResult = null;
+      state.lyricsStatus = '';
+      state.lyricsLoading = false;
+      state.lyricsLastActive = -1;
+    }
     if (track) {
       state.queue = [...(state.queue.length ? state.queue : [track])];
       const trackKey = (item) => String(item?.id || item?.videoId || '');
@@ -1380,6 +1413,7 @@ if (root) {
     }
     updatePlayer();
     if (state.expanded) renderExpandedPlayer();
+    if (trackChanged && state.lyricsOpen) void openLyrics();
     if (track && !['spotify', 'apple'].includes(String(track.provider || ''))) {
       showStatus('This source does not expose an authorized audio playback adapter in HSoCrack yet.', true);
     }
