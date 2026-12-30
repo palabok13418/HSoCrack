@@ -87,14 +87,14 @@ if (panel) {
 
   function render() {
     panel.innerHTML = '<h3 class="account-section-heading">Audio</h3>' +
-      '<p class="account-section-description">Set your preferred quality, spatial audio mode, AutoMix behavior, equalizer, and playback processing.</p>' +
+      '<p class="account-section-description">Set saved playback preferences, AutoMix behavior, equalizer values, and lyrics-provider order. Actual audio processing depends on the active playback source.</p>' +
       '<div class="hso-audio-panel">' +
       '<section class="hso-audio-group"><h4>Playback quality</h4><p>The available formats depend on the connected service, track master, device, and provider playback support.</p>' +
       '<div class="hso-audio-setting-row"><span><strong>Preferred quality</strong><small>Use the highest format your source can actually provide.</small></span>' +
       '<select id="hso-audio-quality"><option value="high-quality">High Quality</option><option value="lossless">Lossless</option><option value="hi-res-lossless">Hi-Res Lossless</option><option value="dolby-atmos">Dolby Atmos</option></select></div></section>' +
-      '<section class="hso-audio-group"><h4>AutoMix</h4><p>Beat-aware transition analysis uses the existing ONNX AutoMix service when it is enabled and its model is installed.</p>' +
-      '<div class="hso-audio-setting-row"><span><strong>Enable AutoMix</strong><small>Allow AutoMix to build beat-aligned transitions.</small></span><input id="hso-audio-automix" type="checkbox"></div>' +
-      '<div class="hso-audio-setting-row"><span><strong>Adaptive compute budget</strong><small>Adjusts ONNX work to resources available on the host running AutoMix. Browser device metrics cannot tune a remote server process.</small></span><input id="hso-audio-adaptive" type="checkbox"></div></section>' +
+      '<section class="hso-audio-group"><h4>AutoMix</h4><p>The ONNX AutoMix engine currently runs on the HSoCrack backend for supported addon/Discord audio sources. Protected Spotify, Apple Music, and YouTube SDK streams cannot be processed by that engine yet.</p>' +
+      '<div class="hso-audio-setting-row"><span><strong>Enable AutoMix for supported sources</strong><small>Save your per-account preference for a compatible web playback adapter. This does not change the Discord bot's server-level AutoMix setting.</small></span><input id="hso-audio-automix" type="checkbox"></div>' +
+      '<div class="hso-audio-setting-row"><span><strong>Adaptive backend budget</strong><small>Rechecks the AutoMix host's CPU and memory before each transition and adjusts ONNX threads when needed. It does not use browser-device resources.</small></span><input id="hso-audio-adaptive" type="checkbox"></div></section>' +
       '<section class="hso-audio-group"><h4>5-point equalizer</h4><p>Five adjustable frequency anchors from 10 Hz to 10 kHz. The curve is a visual preview of the requested EQ; a provider playback engine must apply it to audio.</p>' +
       '<svg class="hso-eq-graph" viewBox="0 0 408 130" role="img" aria-label="Five point equalizer graph">' +
       '<g class="hso-eq-grid"><path d="M34 14H374M34 34H374M34 54H374M34 74H374M34 94H374" />' +
@@ -109,7 +109,7 @@ if (panel) {
       '<section class="hso-audio-group"><h4>Advanced playback</h4>' +
       '<div class="hso-audio-setting-row"><span><strong>Volume normalization</strong><small>Reduce perceived loudness differences between tracks when supported.</small></span><input id="hso-audio-normalize" type="checkbox"></div>' +
       '<div class="hso-audio-setting-row"><span><strong>Gapless playback</strong><small>Skip silence between consecutive tracks when the source supports it.</small></span><input id="hso-audio-gapless" type="checkbox"></div>' +
-      '<div class="hso-audio-setting-row"><span><strong>Crossfade duration</strong><small>Seconds of overlap between tracks. AutoMix may override this for beat-matched transitions.</small></span><select id="hso-audio-crossfade">' +
+      '<div class="hso-audio-setting-row"><span><strong>Crossfade duration</strong><small>Saved crossfade preference. It is applied only by a playback adapter that supports audio mixing.</small></span><select id="hso-audio-crossfade">' +
       [0, 2, 3, 4, 5, 6, 8, 10, 12].map((value) => '<option value="' + value + '">' + (value ? value + ' seconds' : 'Off') + '</option>').join('') +
       '</select></div></section>' +
       '<section class="hso-audio-group"><h4>Lyrics provider order</h4><p>Provider-specific sources are skipped when unavailable or not connected. The list is applied when a lyrics adapter is available.</p>' +
