@@ -261,7 +261,7 @@ if (root) {
       '<button type="button" data-music-artist="' + esc(author) + '">' + esc(author) + '</button></div>' +
       '<div class="hso-music-detail-actions">' + controls + '</div></div></header>' +
       '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + tracks.length + ' tracks</span></div>' +
-      '<div class="hso-music-track-head"><span>' + (isPlaylist ? 'ARTWORK' : 'LIBRARY / TRACK') + '</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>' +
+      '<div class="hso-music-track-head" data-track-mode="' + (isPlaylist ? 'playlist' : 'album') + '"><span>' + (isPlaylist ? 'ARTWORK' : 'LIBRARY / TRACK') + '</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>' +
       '<div role="list">' + tracks.map((track, index) => trackRow(track, index, isPlaylist ? 'playlist' : 'album', collection)).join('') + '</div></section>' +
       '<footer class="hso-music-detail-footer">' + (isPlaylist
         ? '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>'
@@ -477,9 +477,10 @@ if (root) {
       }
       if (target.matches('[data-add-collection]') && state.collection) {
         const key = String(state.collection.id || state.collection.title);
-        if (!state.library.pins.includes(key)) state.library.pins.push(key);
+        const albums = Array.isArray(state.library.albums) ? state.library.albums : (state.library.albums = []);
+        if (!albums.includes(key)) albums.push(key);
         persistLibrary();
-        showStatus('Added to your pinned library.');
+        showStatus('Added to your music library.');
         return;
       }
       if (target.matches('[data-edit-playlist]') && state.collection) {
