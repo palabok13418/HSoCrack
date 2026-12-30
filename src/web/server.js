@@ -4231,6 +4231,297 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/music/spotify/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
+      if (query.length < 2) { sendJson(response, 200, { ok: true, results: [] }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      const rateKey = 'music-search:spotify:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 40, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const url = new URL('https://api.spotify.com/v1/search');
+        url.searchParams.set('q', query);
+        url.searchParams.set('type', 'track,album,artist,playlist');
+        url.searchParams.set('limit', '20');
+        url.searchParams.set('market', 'US');
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_SEARCH_UNAVAILABLE',
+          });
+          return;
+        }
+        const results = [];
+        for (const track of Array.isArray(payload.tracks?.items) ? payload.tracks.items : []) {
+          if (!track?.id) continue;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          results.push({
+            id: String(track.id), type: 'track', provider: 'spotify',
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: artists.map((artist) => ({ name: String(artist?.name || '').slice(0, 120), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+          });
+        }
+        for (const album of Array.isArray(payload.albums?.items) ? payload.albums.items : []) {
+          if (!album?.id) continue;
+          results.push({
+            id: String(album.id), type: 'album', provider: 'spotify',
+            title: String(album.name || 'Untitled album').slice(0, 200),
+            artist: String(album.artists?.[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: Array.isArray(album.artists) ? album.artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name) : [],
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            releaseDate: String(album.release_date || ''),
+            trackCount: Math.max(0, Number(album.total_tracks) || 0),
+            externalUrl: String(album.external_urls?.spotify || ''),
+          });
+        }
+        for (const playlist of Array.isArray(payload.playlists?.items) ? payload.playlists.items : []) {
+          if (!playlist?.id) continue;
+          results.push({
+            id: String(playlist.id), type: 'playlist', provider: 'spotify',
+            title: String(playlist.name || 'Untitled playlist').slice(0, 200),
+            artist: String(playlist.owner?.display_name || 'Spotify user').slice(0, 120),
+            artworkUrl: String(playlist.images?.[0]?.url || ''),
+            trackCount: Math.max(0, Number(playlist.tracks?.total) || 0),
+            externalUrl: String(playlist.external_urls?.spotify || ''),
+          });
+        }
+        for (const artist of Array.isArray(payload.artists?.items) ? payload.artists.items : []) {
+          if (!artist?.id) continue;
+          results.push({
+            id: String(artist.id), type: 'artist', provider: 'spotify',
+            title: String(artist.name || 'Unknown artist').slice(0, 200),
+            artist: String(artist.name || 'Unknown artist').slice(0, 200),
+            artworkUrl: String(artist.images?.[0]?.url || ''),
+            externalUrl: String(artist.external_urls?.spotify || ''),
+          });
+        }
+        sendJson(response, 200, { ok: true, provider: 'spotify', results: results.slice(0, 60) });
+      } catch (error) {
+        logger.warn?.('[music] Spotify search failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/album') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const albumId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(albumId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_ALBUM_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/albums/' + encodeURIComponent(albumId) + '?market=US', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const album = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !album?.id || !Array.isArray(album.tracks?.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_ALBUM_UNAVAILABLE',
+          });
+          return;
+        }
+        const artists = Array.isArray(album.artists) ? album.artists : [];
+        const tracks = album.tracks.items.filter((track) => track?.id).map((track, index) => {
+          const trackArtists = Array.isArray(track.artists) ? track.artists : artists;
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(trackArtists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: trackArtists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: trackArtists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            trackNumber: Number(track.track_number) || index + 1,
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        });
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: String(album.id),
+            type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
+            title: String(album.name || 'Album').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            releaseDate: String(album.release_date || ''),
+            labels: album.label ? [String(album.label)] : [],
+            externalUrl: String(album.external_urls?.spotify || ''),
+            tracks,
+            provider: 'spotify',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify album details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_ALBUM_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/artist') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const artistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(artistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_ARTIST_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const [artistResponse, albumsResponse, topResponse] = await Promise.all([
+          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId), {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000),
+          }),
+          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId) + '/albums?include_groups=album,single&limit=20&market=US', {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000),
+          }),
+          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId) + '/top-tracks?market=US', {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000),
+          }),
+        ]);
+        const [artist, albums, top] = await Promise.all([
+          artistResponse.json().catch(() => ({})),
+          albumsResponse.json().catch(() => ({})),
+          topResponse.json().catch(() => ({})),
+        ]);
+        if (!artistResponse.ok || !albumsResponse.ok || !topResponse.ok || !artist?.id) {
+          const authFailure = [artistResponse.status, albumsResponse.status, topResponse.status].includes(401);
+          sendJson(response, authFailure ? 409 : 502, {
+            ok: false, error: authFailure ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_ARTIST_UNAVAILABLE',
+          });
+          return;
+        }
+        const topTracks = (Array.isArray(top.tracks) ? top.tracks : []).filter((track) => track?.id).map((track) => ({
+          id: String(track.id),
+          title: String(track.name || 'Untitled track').slice(0, 200),
+          artist: String(track.artists?.[0]?.name || artist.name || 'Unknown artist').slice(0, 120),
+          artists: Array.isArray(track.artists) ? track.artists.map((item) => ({ name: String(item?.name || ''), id: String(item?.id || '') })).filter((item) => item.name) : [],
+          featuredArtists: (track.artists || []).slice(1).map((item) => String(item?.name || '')).filter(Boolean),
+          artworkUrl: String(track.album?.images?.[0]?.url || artist.images?.[0]?.url || ''),
+          durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+          uri: String(track.uri || ''),
+          externalUrl: String(track.external_urls?.spotify || ''),
+          provider: 'spotify',
+        }));
+        const artistAlbums = (Array.isArray(albums.items) ? albums.items : []).filter((album) => album?.id).map((album) => ({
+          id: String(album.id),
+          title: String(album.name || 'Album').slice(0, 200),
+          type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
+          artworkUrl: String(album.images?.[0]?.url || ''),
+          releaseDate: String(album.release_date || ''),
+          externalUrl: String(album.external_urls?.spotify || ''),
+          provider: 'spotify',
+        }));
+        sendJson(response, 200, {
+          ok: true,
+          artist: {
+            id: String(artist.id),
+            name: String(artist.name || 'Unknown artist').slice(0, 200),
+            image: String(artist.images?.[0]?.url || ''),
+            description: '',
+            externalUrl: String(artist.external_urls?.spotify || ''),
+            provider: 'spotify',
+            topTracks,
+            albums: artistAlbums,
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify artist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_ARTIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
+      if (query.length < 2) { sendJson(response, 200, { ok: true, results: [] }); return; }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      const rateKey = 'music-search:youtube:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 40, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const url = new URL('https://www.googleapis.com/youtube/v3/search');
+        url.searchParams.set('part', 'snippet');
+        url.searchParams.set('type', 'video');
+        url.searchParams.set('videoCategoryId', '10');
+        url.searchParams.set('maxResults', '25');
+        url.searchParams.set('q', query);
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_SEARCH_UNAVAILABLE',
+          });
+          return;
+        }
+        const results = payload.items.filter((item) => item?.id?.videoId).map((item) => ({
+          id: String(item.id.videoId),
+          videoId: String(item.id.videoId),
+          type: 'track',
+          provider: 'youtube',
+          title: String(item.snippet?.title || 'Untitled video').replace(/\\s+/g, ' ').slice(0, 200),
+          artist: String(item.snippet?.channelTitle || 'YouTube creator').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || ''),
+          externalUrl: 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(item.id.videoId)),
+        }));
+        sendJson(response, 200, { ok: true, provider: 'youtube', results });
+      } catch (error) {
+        logger.warn?.('[music] YouTube search failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/music/spotify/playlists') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
