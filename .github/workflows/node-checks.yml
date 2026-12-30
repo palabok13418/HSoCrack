@@ -62,6 +62,8 @@ jobs:
           ref: main
       - name: Build the Render Docker image
         run: docker build --pull --tag hsocrack-render-ci .
+      - name: Build the dedicated Jupiter browser image
+        run: docker build --pull --file jupiter-browser/Dockerfile --tag hsocrack-jupiter-browser-ci .
 
   cloudflare:
     runs-on: ubuntu-latest
