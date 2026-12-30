@@ -91,7 +91,7 @@ async function readCourseGrade(page, courseName) {
   return parseJupiterCourseGrade(courseName, gradeText);
 }
 
-async function loadRuntime() {
+async function loadRuntime(env = process.env) {
   let puppeteerModule;
   try {
     puppeteerModule = await import('puppeteer-core');
@@ -104,9 +104,24 @@ async function loadRuntime() {
     throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
   }
 
-  // Render ships full Chromium and launches it directly through Puppeteer.
-  // Keep Lightpanda as the smaller optional fallback for local hosts.
-  const executablePath = String(process.env.PUPPETEER_EXECUTABLE_PATH || '').trim();
+  // Cloudflare Browser Run provides managed Chromium over the Chrome DevTools Protocol.
+  // The API token remains server-side and is never passed to the member's browser.
+  const accountId = String(env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const apiToken = String(env.CLOUDFLARE_API_TOKEN || '').trim();
+  if (accountId || apiToken) {
+    if (!/^[a-f0-9]{32}$/i.test(accountId) || !apiToken || apiToken.length > 1024) {
+      throw new Error('JUPITER_BROWSER_RUNTIME_UNAVAILABLE');
+    }
+    return {
+      puppeteer,
+      browserWSEndpoint: 'wss://api.cloudflare.com/client/v4/accounts/' + accountId +
+        '/browser-run/devtools/browser?keep_alive=120000',
+      headers: { Authorization: 'Bearer ' + apiToken },
+    };
+  }
+
+  // Optional local Chromium remains available for isolated development and tests.
+  const executablePath = String(env.PUPPETEER_EXECUTABLE_PATH || '').trim();
   if (executablePath) return { puppeteer, executablePath };
 
   process.env.LIGHTPANDA_DISABLE_TELEMETRY = 'true';
@@ -117,7 +132,7 @@ async function loadRuntime() {
   return { CDPServer: browserModule.CDPServer, puppeteer };
 }
 
-export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime } = {}) {
+export function createJupiterBrowserAdapter({ env = process.env, loadBrowserRuntime = () => loadRuntime(env) } = {}) {
   return async ({ credentials, signal }) => {
     if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
     const runtime = await loadBrowserRuntime();
@@ -155,7 +170,13 @@ export function createJupiterBrowserAdapter({ loadBrowserRuntime = loadRuntime }
     signal?.addEventListener('abort', onAbort, { once: true });
 
     try {
-      if (runtime.executablePath) {
+      if (runtime.browserWSEndpoint) {
+        browserOwned = true;
+        browser = await runtime.puppeteer.connect({
+          browserWSEndpoint: runtime.browserWSEndpoint,
+          headers: runtime.headers,
+        });
+      } else if (runtime.executablePath) {
         browserOwned = true;
         browser = await runtime.puppeteer.launch({
           executablePath: runtime.executablePath,
