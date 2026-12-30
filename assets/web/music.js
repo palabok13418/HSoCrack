@@ -401,6 +401,15 @@ if (root) {
         apple: { ...(connected.apple || {}), connected: appleAuthorized },
       };
 
+      if (!connected.youtube?.connected) {
+        state.providerPlaylists = [];
+        state.providerRecentlyPlayed = [];
+        state.providerRecommendations = [];
+        state.providerLoaded.all = true;
+        showStatus('YouTube Music is the required primary source. Link it in Account Center → Connections before using optional providers.');
+        return;
+      }
+
       const playlistGroups = [];
       const selected = selectedProviderKey();
       const tasks = [];
@@ -569,6 +578,12 @@ if (root) {
     state.searchLoading = true;
     render();
     try {
+      const connectionStatus = await apiJson('/api/music/connections');
+      const connectedProviders = connectionStatus.providers || {};
+      state.providerConnections = { ...state.providerConnections, ...connectedProviders };
+      if (!connectedProviders.youtube?.connected) {
+        throw new Error('YouTube Music is the required primary source. Link it in Account Center → Connections first.');
+      }
       const provider = selectedProviderKey();
       let results = [];
       if (provider === 'spotify') {
@@ -1462,6 +1477,10 @@ if (root) {
       return;
     }
     const track = state.queue[index];
+    if (!state.providerConnections.youtube?.connected) {
+      showStatus('YouTube Music is the required primary source. Link it in Account Center → Connections first.', true);
+      return;
+    }
     setTrack(track);
     if (track.provider === 'spotify') void playSpotifyTrack(track);
     else if (track.provider === 'apple') void playAppleTrack(track);
