@@ -271,6 +271,20 @@ export class BeatTracker {
     return this.sessionPromise;
   }
 
+  async setThreads(value) {
+    const threads = Math.max(1, Math.min(4, Math.trunc(Number(value) || 1)));
+    if (threads === this.threads) return false;
+
+    // AutoMix serializes transition plans, so changing the ONNX session here
+    // cannot interrupt an in-flight analysis. Await a lazy load before release
+    // in case a caller initialized the session immediately before this update.
+    await this.sessionPromise?.catch(() => null);
+    await this.close();
+    this.threads = threads;
+    this.loadError = null;
+    return true;
+  }
+
   async analyze(samples, { offsetSeconds = 0 } = {}) {
     const session = await this.load();
     const spectrogram = await createLogMelSpectrogram(samples);
