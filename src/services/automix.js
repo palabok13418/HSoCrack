@@ -4,6 +4,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import { BeatTracker, BEAT_SAMPLE_RATE } from './beat-tracker.js';
 import { analyzeMusicFeatures, harmonicCompatibility } from './music-analysis.js';
 import { LyricMixerService } from './lyric-mixer.js';
+import { resolveAutoMixResourceBudget } from './automix-resource-budget.js';
 
 const ANALYSIS_SECONDS = 30;
 const MIN_TRACK_SECONDS = 45;
@@ -93,11 +94,14 @@ function decodeF32(buffer) {
 }
 
 export class AutoMixService {
-  constructor({ enabled = true, modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, lyricMixer = null }) {
+  constructor({ enabled = true, modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, adaptive = true, lyricMixer = null }) {
     this.modelPath = modelPath;
     this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
-    this.tracker = new BeatTracker({ modelPath, threads });
+    this.resourceBudget = adaptive
+      ? resolveAutoMixResourceBudget()
+      : { threads: Math.max(1, Math.min(4, Math.trunc(Number(threads) || 1))), profile: 'manual' };
+    this.tracker = new BeatTracker({ modelPath, threads: this.resourceBudget.threads });
     this.cache = new Map();
     this.streamCache = new Map();
     this.streamCacheTtlMs = 90_000;
@@ -112,8 +116,9 @@ export class AutoMixService {
     if (!this.enabled) return 'disabled by host settings (AUTOMIX_ENABLED=false)';
     if (!this.available) return 'model file missing';
     if (this.tracker.loadError) return 'ONNX CPU runtime unavailable';
-    if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled';
-    return 'model available; lazy CPU inference with harmonic/vocal-band and syllable lyric analysis';
+    const budget = this.resourceBudget?.profile ? ' · ' + this.resourceBudget.profile + ' (' + this.resourceBudget.threads + ' ONNX threads)' : '';
+    if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled' + budget;
+    return 'model available; lazy CPU inference with harmonic/vocal-band and syllable lyric analysis' + budget;
   }
 
   async getStream(track) {
