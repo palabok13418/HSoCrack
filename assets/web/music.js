@@ -869,7 +869,7 @@ if (root) {
       ).join('');
       if (providerCards || localCards) {
         return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Playlists</h2>' +
-          '<span>' + esc(state.providerConnections[selectedProviderKey()]?.label || 'Your library') + '</span></div>' +
+          '<span>Connected services</span></div>' +
           (providerCards ? '<div class="hso-music-shelf">' + providerCards + '</div>' : '') + localCards +
           '</section>';
       }
@@ -1761,10 +1761,8 @@ if (root) {
   bindEvents();
   render();
 
-  window.addEventListener('hso:music-connections-changed', (event) => {
-    const provider = String(event.detail?.provider || '');
-    if (provider) state.providerLoaded[provider] = false;
-    state.providerLoaded[selectedProviderKey()] = false;
+  window.addEventListener('hso:music-connections-changed', () => {
+    state.providerLoaded.all = false;
     void loadProviderData(true);
   });
 
