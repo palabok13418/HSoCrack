@@ -49,7 +49,18 @@ test('session exposes a Minecraft whitelist notice only for a verified active Xb
     assert.equal(response.status, 200);
     const payload = await response.json();
     assert.equal(payload.minecraftWhitelistNotification, true);
-    assert.equal(payload.minecraftWhitelistNoticeKey, String(user.lastLoginAt));
+    assert.equal(Object.hasOwn(payload, 'minecraftWhitelistNoticeKey'), false);
+    const shownAt = store.getUser(user.discordId)?.minecraftWhitelistNoticeShownAtMs;
+    assert.ok(Number.isSafeInteger(shownAt));
+
+    // A later OAuth profile update must retain the persistent, one-time marker.
+    store.saveUser({ ...user, lastLoginAt: Date.now() });
+    assert.equal(store.getUser(user.discordId)?.minecraftWhitelistNoticeShownAtMs, shownAt);
+    const secondSignIn = await fetch('http://127.0.0.1:' + server.address().port + '/api/session', {
+      headers: { Cookie: '__Host-hso_session=' + token, Accept: 'application/json' },
+    });
+    assert.equal(secondSignIn.status, 200);
+    assert.equal((await secondSignIn.json()).minecraftWhitelistNotification, false);
 
     store.saveUser({
       ...user,
@@ -65,4 +76,20 @@ test('session exposes a Minecraft whitelist notice only for a verified active Xb
     store.destroy();
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+
+test('Minecraft whitelist notice is bottom-right and inherits the active design-language tokens', () => {
+  const bootstrap = fs.readFileSync(new URL('../assets/web/pages-bootstrap.js', import.meta.url), 'utf8');
+  const styles = bootstrap.slice(
+    bootstrap.indexOf("function showMinecraftWhitelistNotification"),
+    bootstrap.indexOf("void loadSession()"),
+  );
+  assert.match(styles, /position:fixed;top:auto;right:[^;]+;bottom:/);
+  assert.match(styles, /var\(--hso-theme-elevated/);
+  assert.match(styles, /var\(--hso-theme-border/);
+  assert.match(styles, /var\(--hso-theme-accent/);
+  assert.match(styles, /var\(--hso-theme-radius/);
+  assert.match(styles, /var\(--hso-theme-shadow/);
+  assert.doesNotMatch(styles, /sessionStorage/);
 });
