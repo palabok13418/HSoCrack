@@ -124,7 +124,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /dashboard-account-details\.hso-account-popover\.is-open/);
   assert.ok(!dashboard.includes('backdrop-filter:blur(42px)'));
   assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"] .dashboard-account-details:after'));
-  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-account-frosted-overlay-20261229-r12'));
+  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13'));
   for (const controlLabel of ['Add a passkey', 'Set up authenticator app', 'Save Jupiter connection', 'Open Jupiter Ed', 'Reset appearance', 'Save grades']) {
     assert.ok(dashboard.includes(controlLabel), controlLabel + ' control label');
   }
@@ -245,7 +245,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   for (const theme of ['material-3', 'frutiger-aero', 'dorfic', 'y2k', 'aqua', 'material-3-glass', 'fluent', 'neumorphism', 'minimal', 'cyberpunk', 'retro-terminal']) {
     assert.ok(dashboard.includes('body.dashboard-page[data-hso-theme="' + theme + '"]'), theme + ' inline design system');
   }
-  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-account-frosted-overlay-20261229-r12'));
+  assert.ok(dashboard.includes('/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13'));
   assert.ok(!dashboard.includes('body.dashboard-page[data-hso-theme="liquid-glass"]'));
   assert.match(dashboard, /Refractive glass surfaces, live optics and layered depth/);
   assert.match(dashboard, /Mica foundations, transient acrylic, quiet depth/);
