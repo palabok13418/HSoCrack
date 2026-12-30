@@ -70,7 +70,7 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   const directory = fs.mkdtempSync('/tmp/hsocrack-spotify-oauth-');
   const store = new WebStore(directory + '/webapp.json');
   const user = { discordId: '78901234567890192', username: 'spotify-member' };
-  const session = 'spotify-oauth-session-token-123456789012345678901234';
+  const session = 'spotify-oauth-session-token-4iV5W9uYEdYUVa79Axb7Rh34';
   store.saveUser(user);
   store.createSession(session, user.discordId);
 
@@ -119,10 +119,10 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
     }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/library' && options.method === 'PUT') {
       assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
-      assert.equal(url.searchParams.get('uris'), 'spotify:track:1234567890123456789012');
+      assert.equal(url.searchParams.get('uris'), 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh');
       return new Response(null, { status: 204 });
     }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/playlists/playlist-1234567890' && options.method === 'PUT') {
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/playlists/3cEYpjA9oz9GiPac4AsH4n' && options.method === 'PUT') {
       assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
       assert.deepEqual(JSON.parse(options.body), { name: 'Renamed from HSoCrack' });
       return new Response(null, { status: 204 });
@@ -146,12 +146,12 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
       assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
       return new Response(JSON.stringify({
         items: [{
-          id: 'playlist-1234567890',
+          id: '3cEYpjA9oz9GiPac4AsH4n',
           name: 'Test Playlist',
           owner: { display_name: 'Spotify Member' },
           images: [{ url: 'https://i.scdn.co/image/test' }],
           tracks: { total: 1 },
-          external_urls: { spotify: 'https://open.spotify.com/playlist/playlist-1234567890' },
+          external_urls: { spotify: 'https://open.spotify.com/playlist/3cEYpjA9oz9GiPac4AsH4n' },
         }],
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -242,15 +242,15 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
       Origin: base,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ uri: 'spotify:track:1234567890123456789012' }),
+    body: JSON.stringify({ uri: 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh' }),
   });
   assert.equal(librarySave.status, 200);
   assert.deepEqual(await librarySave.json(), {
     ok: true,
-    saved: 'spotify:track:1234567890123456789012',
+    saved: 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh',
   });
 
-  const playlistUpdate = await fetch(base + '/api/music/spotify/playlist?id=playlist-1234567890', {
+  const playlistUpdate = await fetch(base + '/api/music/spotify/playlist?id=3cEYpjA9oz9GiPac4AsH4n', {
     method: 'PUT',
     headers: {
       Cookie: cookie,
@@ -262,7 +262,7 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   assert.equal(playlistUpdate.status, 200);
   assert.deepEqual(await playlistUpdate.json(), {
     ok: true,
-    id: 'playlist-1234567890',
+    id: '3cEYpjA9oz9GiPac4AsH4n',
     name: 'Renamed from HSoCrack',
   });
 });
