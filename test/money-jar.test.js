@@ -173,6 +173,8 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /money-jar-members/);
   assert.match(markup, /money-jar-illustration/);
   assert.match(markup, /class="money-jar-metal-lid"/);
+  assert.match(markup, /aria-label="A smoked-glass savings jar filling with gold coins"/);
+  assert.match(markup, /class="money-jar-vessel"/);
   assert.match(markup, /class="money-jar-vessel"/);
   assert.doesNotMatch(markup, /class="money-jar-cash-note"/);
   assert.match(markup, /class="money-jar-cap-slot"/);
@@ -180,7 +182,7 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.match(markup, /class="money-jar-liquid-wave"/);
   assert.match(markup, /class="money-jar-glass-glint"/);
   assert.match(markup, /id="money-jar-water-gradient"/);
-  assert.match(markup, /money-jar.css\?v=money-jar-composition-center-glass-redesign-20261230-r2/);
+  assert.match(markup, /money-jar.css\?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3/);
   assert.equal((markup.match(/data-money-jar-digit/g) || []).length, 3);
   assert.match(markup, /money-jar-currency/);
   assert.match(markup, /money-jar-contribute-button/);
@@ -206,6 +208,8 @@ test('Dashboard markup follows the RSZK title, centered total, and connected thr
   assert.ok(script.includes("prefers-reduced-motion: reduce"));
   const moneyJarStyles = fs.readFileSync(path.join(process.cwd(), 'assets', 'web', 'money-jar.css'), 'utf8');
   assert.match(moneyJarStyles, /@keyframes money-jar-idle/);
+  assert.match(moneyJarStyles, /smoked-glass coin-bank redesign/);
+  assert.match(moneyJarStyles, /money-jar-coins-hop/);
   assert.match(moneyJarStyles, /@keyframes money-jar-impact/);
   assert.match(moneyJarStyles, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(moneyJarStyles, /@media \(max-width: 760px\)/);
