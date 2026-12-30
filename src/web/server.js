@@ -1273,6 +1273,45 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</body></html>';
 }
 
+const DEFAULT_AUDIO_SETTINGS = Object.freeze({
+  quality: 'high-quality',
+  autoMixEnabled: true,
+  autoMixAdaptive: true,
+  eq: Object.freeze([0, 0, 0, 0, 0]),
+  normalize: false,
+  gapless: true,
+  crossfadeSeconds: 0,
+  lyricProviders: Object.freeze([
+    'Apple Music', 'lrc.red', 'LastWave', 'BetterLyrics Portato', 'BetterLyrics',
+    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
+  ]),
+});
+
+function normalizeAudioSettings(value = {}) {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const allowedLyrics = DEFAULT_AUDIO_SETTINGS.lyricProviders;
+  const lyricOrder = Array.isArray(input.lyricProviders) ? input.lyricProviders : allowedLyrics;
+  const lyrics = [...new Set(lyricOrder.filter((name) => allowedLyrics.includes(name)))];
+  for (const provider of allowedLyrics) if (!lyrics.includes(provider)) lyrics.push(provider);
+  const eq = Array.isArray(input.eq) ? input.eq : DEFAULT_AUDIO_SETTINGS.eq;
+  return {
+    quality: ['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(input.quality)
+      ? input.quality : DEFAULT_AUDIO_SETTINGS.quality,
+    autoMixEnabled: input.autoMixEnabled !== false,
+    autoMixAdaptive: input.autoMixAdaptive !== false,
+    eq: DEFAULT_AUDIO_SETTINGS.eq.map((_, index) => {
+      const parsed = Number(eq[index]);
+      return Number.isFinite(parsed) ? Math.max(-12, Math.min(12, Math.round(parsed))) : 0;
+    }),
+    normalize: input.normalize === true,
+    gapless: input.gapless !== false,
+    crossfadeSeconds: Number.isFinite(Number(input.crossfadeSeconds))
+      ? Math.max(0, Math.min(12, Math.round(Number(input.crossfadeSeconds))))
+      : 0,
+    lyricProviders: lyrics,
+  };
+}
+
 function parseAvatarUrl(user) {
   const discordId = String(user?.id || '');
   const avatarHash = String(user?.avatar || '');
@@ -3702,6 +3741,146 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/audio/settings') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        sendJson(response, 200, {
+          ok: true,
+          settings: normalizeAudioSettings(user.audioSettings),
+        });
+        return;
+      }
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!/^application\/json(?:\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      const rateKey = 'audio-settings:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 20, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const body = await readActivityJsonBody(request, 8192);
+        if (!body || typeof body !== 'object' || Array.isArray(body) ||
+            !body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_AUDIO_SETTINGS' });
+          return;
+        }
+        const settings = normalizeAudioSettings(body.settings);
+        await store.saveUser({ discordId: user.discordId, audioSettings: settings });
+        sendJson(response, 200, { ok: true, settings });
+      } catch (error) {
+        const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
+        sendJson(response, tooLarge ? 413 : 400, {
+          ok: false,
+          error: tooLarge ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_AUDIO_SETTINGS',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/movies/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
+      if (query.length < 2) {
+        sendJson(response, 200, { ok: true, results: [], query, total_results: 0, source: 'mus-api' });
+        return;
+      }
+      const rateKey = 'movies-search:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 30, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      let upstreamUrl;
+      try {
+        const base = new URL(String(env.MUS_API_BASE_URL || env.MUS_API_BASE ||
+          'https://mus-api.palabokmagtiis.workers.dev').trim());
+        if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Invalid Mus-API origin.');
+        upstreamUrl = new URL('/api/movies/search', base);
+        upstreamUrl.searchParams.set('q', query);
+      } catch {
+        sendJson(response, 503, { ok: false, error: 'MOVIE_CATALOG_NOT_CONFIGURED' });
+        return;
+      }
+      try {
+        const upstream = await fetchImpl(upstreamUrl, {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(9000),
+        });
+        if (!upstream.ok) {
+          try { await upstream.body?.cancel(); } catch {}
+          sendJson(response, upstream.status === 404 ? 503 : 502, {
+            ok: false,
+            error: upstream.status === 404 ? 'MOVIE_CATALOG_ROUTE_UNAVAILABLE' : 'MOVIE_CATALOG_UNAVAILABLE',
+          });
+          return;
+        }
+        const text = await upstream.text();
+        if (Buffer.byteLength(text, 'utf8') > 2 * 1024 * 1024) {
+          sendJson(response, 502, { ok: false, error: 'MOVIE_CATALOG_RESPONSE_TOO_LARGE' });
+          return;
+        }
+        const payload = text ? JSON.parse(text) : {};
+        const raw = Array.isArray(payload.results) ? payload.results : [];
+        const results = raw.slice(0, 40).filter((item) => item && typeof item === 'object').map((item) => ({
+          id: String(item.id || '').slice(0, 32),
+          media_type: item.media_type === 'tv' ? 'tv' : 'movie',
+          title: String(item.title || item.name || '').slice(0, 240),
+          name: String(item.name || '').slice(0, 240),
+          poster_path: String(item.poster_path || '').slice(0, 500),
+          backdrop_path: String(item.backdrop_path || '').slice(0, 500),
+          release_date: String(item.release_date || '').slice(0, 32),
+          first_air_date: String(item.first_air_date || '').slice(0, 32),
+          overview: String(item.overview || '').slice(0, 4000),
+          vote_average: Math.max(0, Math.min(10, Number(item.vote_average) || 0)),
+        })).filter((item) => item.id && item.title);
+        sendJson(response, 200, {
+          ok: true,
+          results,
+          query,
+          total_results: Math.max(0, Number(payload.total_results) || results.length),
+          source: String(payload.source || 'mus-api').slice(0, 48),
+        });
+      } catch (error) {
+        logger.warn('[movies] Mus-API search unavailable: ' + String(error?.message || error).slice(0, 140));
+        sendJson(response, 502, { ok: false, error: 'MOVIE_CATALOG_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/dashboard/grades') {
       const user = await currentUser(request);
       if (!user) {
@@ -4219,6 +4398,43 @@ export function createWebServer({
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Discord sign-in font not found');
       }
+      return;
+    }
+
+    const mediaPageAssets = new Map([
+      ['/assets/web/app-pages.css', { file: 'app-pages.css', type: 'text/css; charset=utf-8', max: 512 * 1024 }],
+      ['/assets/web/app-pages.js', { file: 'app-pages.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/music.js', { file: 'music.js', type: 'text/javascript; charset=utf-8', max: 256 * 1024 }],
+      ['/assets/web/games.js', { file: 'games.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/movies.js', { file: 'movies.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/audio-settings.js', { file: 'audio-settings.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+    ]);
+    if (mediaPageAssets.has(pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const asset = mediaPageAssets.get(pathname);
+      const assetFile = path.resolve(process.cwd(), 'assets', 'web', asset.file);
+      try {
+        const stats = fs.statSync(assetFile);
+        if (!stats.isFile() || stats.size > asset.max) throw new Error('Invalid dashboard media asset.');
+        response.writeHead(200, {
+          'Content-Type': asset.type,
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(assetFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read dashboard media asset: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Dashboard media asset not found');
+      }
+      return;
+    }
+    if (pathname.startsWith('/assets/web/app-pages.') || pathname.startsWith('/assets/web/music.') ||
+        pathname.startsWith('/assets/web/games.') || pathname.startsWith('/assets/web/movies.') ||
+        pathname.startsWith('/assets/web/audio-settings.')) {
+      response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Method not allowed');
       return;
     }
 
