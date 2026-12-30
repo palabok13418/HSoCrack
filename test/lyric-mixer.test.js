@@ -227,8 +227,8 @@ test('uses the selected LRCLIB provider and converts synced LRC lines into timed
           artistName: 'Test Artist',
           albumName: 'Test Album',
           duration: 180,
-          syncedLyrics: '[00:01.000]First line\\n[00:03.250]Second line\\n[00:05.500]Third line',
-          plainLyrics: 'First line\\nSecond line\\nThird line',
+          syncedLyrics: '[00:01.000]First line\n[00:03.250]Second line\n[00:05.500]Third line',
+          plainLyrics: 'First line\nSecond line\nThird line',
         }),
       };
     }
@@ -272,7 +272,7 @@ test('skips unavailable or unsupported lyric providers in the saved priority ord
           trackName: 'Test Song',
           artistName: 'Test Artist',
           duration: 180,
-          syncedLyrics: '[00:01.000]First line\\n[00:03.000]Second line\\n[00:05.000]Third line',
+          syncedLyrics: '[00:01.000]First line\n[00:03.000]Second line\n[00:05.000]Third line',
         }),
       };
     }
