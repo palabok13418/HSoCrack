@@ -1521,7 +1521,7 @@ if (root) {
         if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
         const songId = String(track.appleCatalogId || track.id || '').trim();
         if (!songId) throw new Error('APPLE_MUSIC_SONG_ID_MISSING');
-        await music.api.music('/v1/me/library', { 'ids[songs]': [songId] }, {
+        await music.api.music('/v1/me/library', { ids: [songId], l: 'en-us' }, {
           fetchOptions: { method: 'POST' },
         });
         track.inLibrary = true;
@@ -1606,7 +1606,7 @@ if (root) {
           void window.HSoMusicConnections?.loadMusicKit?.().then(() => {
             const music = window.MusicKit?.getInstance?.();
             if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
-            return music.api.music('/v1/me/library', { 'ids[albums]': [String(collection.id)] }, {
+            return music.api.music('/v1/me/library', { ids: [String(collection.id)], l: 'en-us' }, {
               fetchOptions: { method: 'POST' },
             });
           }).then(() => showStatus('Added this album to your Apple Music library.'))
