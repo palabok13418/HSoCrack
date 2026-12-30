@@ -33,7 +33,9 @@ The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure
 
 The AutoMix ONNX model is currently run by the HSoCrack backend process, not in the user's browser. The adaptive budget therefore measures the backend host's CPU and memory headroom to select 1–4 ONNX threads. Browser `deviceMemory` or `hardwareConcurrency` values cannot safely change a remote Node process. The EQ and quality preferences are persisted now; actual DSP and provider format selection require the later authorized playback pipeline.
 
-The lyrics-order setting preserves the requested priority list. Existing lyric services/adapters remain unchanged; adapters such as LastWave (an Android app/project rather than a hosted web endpoint) must be integrated through a real supported API before they can be queried.
+The Lyrics action in the Music player calls the authenticated `/api/music/lyrics` endpoint. It uses the saved Audio → Lyrics provider order and the existing HSoCrack timed-lyrics resolver. Current server-side adapters include lrc.red, LRCLIB, BetterLyrics, LyricsPlus, and Unison; BetterLyrics Portato is currently routed through the BetterLyrics adapter. LRCLIB returns line-synchronized LRC timing, while TTML-backed sources may return finer-grained timing. The player highlights and scrolls the active line in sync with playback.
+
+The other requested provider names remain visible in the priority list but are not treated as working lyric-text APIs without a supported endpoint: Apple Music MusicKit exposes song metadata such as `hasLyrics`, not a general lyric-text endpoint; Spotify and YouTube's public playback/catalogue APIs do not return lyrics text; Genius offers song pages/annotations rather than the synchronized lyric API used here; LastWave is an Android app/project rather than a hosted endpoint; KuGou needs a separately supported adapter. Unsupported entries are skipped when the resolver builds its provider sequence.
 
 ## Games
 
