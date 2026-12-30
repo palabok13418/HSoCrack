@@ -4151,6 +4151,32 @@ export function createWebServer({
       return;
     }
 
+    const musicDisconnectMatch = /^\\/api\\/music\\/connections\\/(spotify|youtube)$/.exec(pathname);
+    if (musicDisconnectMatch) {
+      if (request.method !== 'DELETE') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'DELETE' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const provider = musicDisconnectMatch[1];
+      const connections = { ...(user.musicConnections || {}) };
+      delete connections[provider];
+      const pending = { ...(user.providerOAuthPending || {}) };
+      delete pending[provider];
+      await store.saveUser({
+        discordId: user.discordId,
+        musicConnections: connections,
+        providerOAuthPending: pending,
+      });
+      sendJson(response, 200, { ok: true, disconnected: provider });
+      return;
+    }
+
     if (pathname === '/api/music/apple/developer-token') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -4229,6 +4255,53 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[music] Spotify playlist request failed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLISTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/recently-played') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/me/player/recently-played?limit=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_RECENTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.map((entry) => {
+          const track = entry?.track;
+          if (!track?.id) return null;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track'),
+            artist: String(artists[0]?.name || 'Unknown artist'),
+            artists: artists.map((artist) => ({ name: String(artist?.name || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+            playedAt: String(entry.played_at || ''),
+          };
+        }).filter(Boolean);
+        sendJson(response, 200, { ok: true, provider: 'spotify', tracks });
+      } catch (error) {
+        logger.warn?.('[music] Spotify recent tracks request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_RECENTS_UNAVAILABLE' });
       }
       return;
     }
