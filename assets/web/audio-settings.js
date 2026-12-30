@@ -10,7 +10,7 @@ if (panel) {
   ];
   const defaultLyrics = [
     'Apple Music', 'lrc.red', 'LastWave', 'BetterLyrics Portato', 'BetterLyrics',
-    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
+    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE FORMAT)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
   ];
   const defaults = {
     quality: 'high-quality',
