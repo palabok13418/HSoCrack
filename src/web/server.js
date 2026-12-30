@@ -4607,7 +4607,7 @@ export function createWebServer({
         sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
         return;
       }
-      if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
         sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
         return;
       }
@@ -4662,7 +4662,7 @@ export function createWebServer({
           sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
           return;
         }
-        if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
           sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
           return;
         }
