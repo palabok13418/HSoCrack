@@ -481,7 +481,9 @@ export class WebStore {
     const id = String(challengeId || '');
     const accountId = String(discordId || '');
     const value = String(challenge || '');
-    if (!/^[a-f0-9]{48}$/.test(id) || !/^\d{15,25}$/.test(accountId) ||
+    const allowUnboundPasskeyAuthentication = String(purpose || '') === 'passkey_authentication' && !accountId;
+    if (!/^[a-f0-9]{48}$/.test(id) ||
+        (!/^\d{15,25}$/.test(accountId) && !allowUnboundPasskeyAuthentication) ||
         !/^[a-z_]{3,40}$/.test(String(purpose || '')) || value.length < 16 ||
         !Number.isSafeInteger(Number(expiresAtMs)) || Number(expiresAtMs) <= Date.now() ||
         Number(expiresAtMs) > Date.now() + 10 * 60_000) throw new Error('INVALID_AUTH_CHALLENGE');
@@ -882,12 +884,12 @@ export function page(user, canLogin = true, message = '') {
     '.hso-open-login-link{display:inline-flex;align-items:center;justify-content:center;min-height:0;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:rgba(245,247,255,.86);font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em;text-decoration:none;text-underline-offset:4px;cursor:pointer;transition:color .2s ease,text-decoration-color .2s ease}.hso-open-login-link:hover{color:#fff;text-decoration:underline}.hso-open-login-link:focus-visible,.hso-login-close:focus-visible{outline:2px solid rgba(255,255,255,.95);outline-offset:4px}' +
     '.hso-login-overlay[hidden]{display:none!important}.hso-login-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}.hso-login-overlay.is-open{opacity:1;visibility:visible}.hso-login-overlay-backdrop{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:rgba(4,9,18,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:default}.hso-login-dialog{position:relative;z-index:1;width:min(450px,100%);max-height:min(90dvh,760px);overflow-y:auto;padding:30px 26px 26px;display:grid;justify-items:center;gap:15px;border:1px solid rgba(232,243,255,.34);border-radius:28px;background:linear-gradient(145deg,rgba(235,246,255,.2),rgba(91,126,169,.1) 36%,rgba(8,18,34,.86) 100%);color:#f6f9ff;backdrop-filter:blur(34px) saturate(190%);-webkit-backdrop-filter:blur(34px) saturate(190%);box-shadow:0 32px 100px rgba(0,0,0,.52),inset 1.5px 1.5px 2px rgba(255,255,255,.62),inset 0 -2px 8px rgba(2,9,20,.25);opacity:0;transform:translateY(12px) scale(.975);transition:opacity .22s ease,transform .32s cubic-bezier(.2,.8,.2,1)}.hso-login-overlay.is-open .hso-login-dialog{opacity:1;transform:translateY(0) scale(1)}.hso-login-title{margin:0 0 2px;color:#fff;font-family:"ABC Ginto Discord Nord","gg sans","Noto Sans","Helvetica Neue",Arial,sans-serif;font-size:22px;font-weight:750;letter-spacing:-.035em}.hso-login-close{position:absolute;top:13px;right:14px;width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#fff;font:400 23px/1 system-ui,sans-serif;cursor:pointer;transition:background .2s ease,transform .2s ease}.hso-login-close:hover{background:rgba(255,255,255,.09);transform:scale(1.05)}.hso-login-overlay .hso-login-form{width:100%;max-width:360px}@media(max-width:480px){.hso-login-overlay{padding:12px}.hso-login-dialog{padding:27px 17px 20px;border-radius:22px}.hso-login-title{font-size:20px}}@media(prefers-reduced-motion:reduce){.hso-open-login-link,.hso-login-overlay,.hso-login-dialog,.hso-login-close{transition:none}}' +
     '.account{display:flex;align-items:center;gap:14px}.avatar{width:48px;height:48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#34343d;color:white;font-size:20px;font-weight:700}.avatar img{width:100%;height:100%;object-fit:cover}.account-text{display:grid;gap:5px}.account-text strong{font-size:15px}.account-text span{color:#aaaab4;font-size:12px}form{margin:18px 0 0}' +
-    '.hso-login-form{width:min(360px,calc(100vw - 36px));display:grid;gap:10px;margin:0;padding:0;border:0;border-radius:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}.hso-login-form label,.hso-security-form label{display:grid;gap:6px;color:rgba(240,244,255,.8);font-size:11px;font-weight:650}.hso-login-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:0;border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-security-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-login-form input:focus-visible{outline:2px solid rgba(255,255,255,.78);outline-offset:2px}.hso-login-form button{width:100%;min-height:42px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}.hso-login-form button:disabled{opacity:.5}.hso-login-form .hso-password-login{background:#5865f2}.hso-login-form .hso-passkey-login{background:rgba(255,255,255,.1)}.hso-login-form .hso-passkey-login{display:flex;align-items:center;justify-content:center;gap:9px}.hso-passkey-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font-family:"Material Symbols Outlined";font-size:20px;font-weight:400;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;direction:ltr;-webkit-font-feature-settings:"liga";-webkit-font-smoothing:antialiased;font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 20}' +
+    '.hso-login-form{width:min(360px,calc(100vw - 36px));display:grid;gap:10px;margin:0;padding:0;border:0;border-radius:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}.hso-login-form label,.hso-security-form label{display:grid;gap:6px;color:rgba(240,244,255,.8);font-size:11px;font-weight:650}.hso-login-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:0;border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-security-form input{width:100%;min-width:0;min-height:40px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(2,7,17,.56);color:#fff;font:500 13px inherit}.hso-login-form input:focus-visible{outline:2px solid rgba(255,255,255,.78);outline-offset:2px}.hso-login-form button{width:100%;min-height:42px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}.hso-login-form button:disabled{opacity:.5}.hso-login-form .hso-password-login{background:#5865f2}.hso-password-login.is-error{animation:hso-password-error-flash 3s ease forwards}@keyframes hso-password-error-flash{0%,100%{background-color:#5865f2}20%,87%{background-color:#e23d4e}}.hso-login-form .hso-passkey-login{background:rgba(255,255,255,.1)}.hso-login-form .hso-passkey-login{display:flex;align-items:center;justify-content:center;gap:9px}.hso-passkey-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font-family:"Material Symbols Outlined";font-size:20px;font-weight:400;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;direction:ltr;-webkit-font-feature-settings:"liga";-webkit-font-smoothing:antialiased;font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 20}' +
     '.hso-login-field-label{min-width:0;transition:color .4s ease}.hso-login-label-row{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:0;row-gap:2px;min-height:14px}.hso-login-label-main{color:rgba(240,244,255,.8);transition:color .42s ease}.hso-login-field-label.is-invalid .hso-login-label-main{color:#ff6877}.hso-login-label-error{display:inline-flex;color:#ff6877;white-space:pre}.hso-login-field-error-letter{display:inline-block;opacity:0;transform:translateY(4px) scale(.72);animation:hso-login-field-error-in .28s cubic-bezier(.16,.84,.24,1) forwards;animation-delay:var(--letter-delay,0ms)}@keyframes hso-login-field-error-in{to{opacity:1;transform:translateY(0) scale(1)}}.hso-login-field-label.is-invalid input{box-shadow:inset 0 0 0 1px rgba(255,104,119,.52)}' +
     '.hso-login-action{position:relative;overflow:hidden;isolation:isolate}.hso-login-button-label{display:inline-flex;align-items:center;justify-content:center;white-space:pre}.hso-login-letter{display:inline-block;transform-origin:center;will-change:opacity,transform}.hso-login-dots{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;opacity:0;pointer-events:none}.hso-login-dot{width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:currentColor;opacity:0;transform:translateX(-7px) scale(.25)}.hso-login-action.is-loading .hso-login-dots{opacity:1}.hso-login-action.is-loading .hso-login-dot{animation:hso-login-dot-entry .32s cubic-bezier(.18,.82,.24,1) forwards,hso-login-dot-pulse .86s ease-in-out infinite;animation-delay:var(--dot-delay,0ms),calc(var(--dot-delay,0ms) + .34s)}@keyframes hso-login-dot-entry{to{opacity:1;transform:translateX(0) scale(1)}}@keyframes hso-login-dot-pulse{0%,100%{scale:.88}50%{scale:1.22}}.hso-password-login .hso-login-dot:nth-child(1){--dot-delay:0ms}.hso-password-login .hso-login-dot:nth-child(2){--dot-delay:90ms}.hso-password-login .hso-login-dot:nth-child(3){--dot-delay:180ms}.hso-password-login.is-loading:disabled{opacity:1}.hso-password-login.is-loading .hso-login-button-label .hso-login-letter{animation:hso-login-letter-out .3s ease forwards;animation-delay:var(--letter-delay,0ms)}@keyframes hso-login-letter-out{to{opacity:0;transform:translateX(-5px) scale(.42);filter:blur(1.5px)}}.hso-login-failure-mark{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:translateY(12px) scale(.72);pointer-events:none;color:#fff;font-size:22px;font-weight:500;line-height:1}.hso-password-login.is-error .hso-login-button-label{opacity:0}.hso-password-login.is-error .hso-login-dots .hso-login-dot{animation:hso-login-dots-rise .28s ease forwards}@keyframes hso-login-dots-rise{to{opacity:0;transform:translateY(-13px) scale(.45)}}.hso-password-login.is-error .hso-login-failure-mark{animation:hso-login-x-rise .32s cubic-bezier(.16,.84,.24,1) forwards}@keyframes hso-login-x-rise{to{opacity:1;transform:translateY(0) scale(1)}}' +
     '.hso-passkey-login{position:relative}.hso-passkey-login .hso-passkey-icon{position:absolute;z-index:1;left:calc(50% - 86px);top:50%;transform:translateY(-50%);transition:left .48s cubic-bezier(.18,.82,.22,1)}.hso-passkey-label{position:absolute;z-index:1;left:calc(50% - 58px);top:50%;display:inline-flex;align-items:center;white-space:pre;transform:translateY(-50%)}.hso-passkey-login.is-loading .hso-passkey-icon{left:calc(50% - 30px)}.hso-passkey-login.is-loading .hso-passkey-label .hso-login-letter{animation:hso-passkey-label-out .28s ease forwards;animation-delay:var(--letter-delay,0ms)}@keyframes hso-passkey-label-out{to{opacity:0;transform:translateX(7px) scale(.45);filter:blur(1.5px)}}.hso-passkey-login .hso-login-dots{left:calc(50% + 5px);right:auto;top:50%;bottom:auto;width:auto;height:auto;transform:translateY(-50%);justify-content:flex-start;gap:5px}.hso-passkey-login .hso-login-dot:nth-child(1){--dot-delay:0ms}.hso-passkey-login .hso-login-dot:nth-child(2){--dot-delay:85ms}.hso-passkey-login .hso-login-dot:nth-child(3){--dot-delay:170ms}.hso-passkey-login.is-loading .hso-login-dots{opacity:1}.hso-passkey-login.is-loading .hso-login-dot{animation:hso-login-dot-entry .32s cubic-bezier(.18,.82,.24,1) forwards,hso-login-dot-pulse .86s ease-in-out infinite;animation-delay:var(--dot-delay,0ms),calc(var(--dot-delay,0ms) + .34s)}.hso-passkey-login:disabled{opacity:1}.hso-login-form input[aria-invalid="true"]{box-shadow:inset 0 0 0 1px rgba(255,104,119,.52)}' +
     '@media(prefers-reduced-motion:reduce){.hso-login-action,.hso-login-letter,.hso-login-field-error-letter,.hso-login-dot,.hso-passkey-icon,.hso-login-failure-mark{animation:none!important;transition:none!important}.hso-login-field-error-letter{opacity:1;transform:none}.hso-login-action.is-loading .hso-login-dots{opacity:1}.hso-login-action.is-loading .hso-login-dot{opacity:1;transform:none}.hso-password-login.is-loading .hso-login-button-label{opacity:0}.hso-passkey-login.is-loading .hso-passkey-label .hso-login-letter{opacity:0}.hso-password-login.is-error .hso-login-failure-mark{opacity:1;transform:none}}' +
-    '</style></head><body><main>' + content + '<script src="/assets/web/security.js?v=security-login-field-transitions-20261229-r4"></script></main></body></html>';
+    '</style></head><body><main>' + content + '<script src="/assets/web/security.js?v=security-login-field-transitions-20261229-r5"></script></main></body></html>';
 }
 
 
@@ -2466,42 +2468,51 @@ export function createWebServer({
       }
       try {
         const body = await readSecurityJson(request, 4096);
-        const user = await store.getUserByLoginIdentifier(body.identifier);
+        const identifier = String(body.identifier || '').trim();
+        const user = identifier ? await store.getUserByLoginIdentifier(identifier) : null;
         const passkeys = Array.isArray(user?.passkeys) ? user.passkeys : [];
-        if (!user || !passkeys.length) {
+        if (identifier && (!user || !passkeys.length)) {
           sendJson(response, 404, { ok: false, error: 'PASSKEY_SIGN_IN_UNAVAILABLE' });
           return;
         }
-        const eligibility = await getLoginEligibility(user);
-        if (!eligibility.allowed) {
-          if (!eligibility.unavailable) {
-            await banLoginAttempt(request, user, eligibility.reason);
+        if (user) {
+          const eligibility = await getLoginEligibility(user);
+          if (!eligibility.allowed) {
+            if (!eligibility.unavailable) {
+              await banLoginAttempt(request, user, eligibility.reason);
+            }
+            sendJson(response, eligibility.unavailable ? 503 : 403, {
+              ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
+            });
+            return;
           }
-          sendJson(response, eligibility.unavailable ? 503 : 403, {
-            ok: false, error: eligibility.unavailable ? 'ROLE_VERIFICATION_UNAVAILABLE' : 'ACCESS_BLOCKED',
-          });
-          return;
+          const xboxCheck = await checkMinecraftXboxForLogin(user);
+          if (xboxCheck.unavailable) {
+            sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
+            return;
+          }
+          if (!xboxCheck.verified) {
+            sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
+            return;
+          }
         }
-        const xboxCheck = await checkMinecraftXboxForLogin(user);
-        if (xboxCheck.unavailable) {
-          sendJson(response, 503, { ok: false, error: 'MINECRAFT_XBOX_CHECK_UNAVAILABLE' });
-          return;
-        }
-        if (!xboxCheck.verified) {
-          sendJson(response, 403, { ok: false, error: 'MINECRAFT_XBOX_LINK_REQUIRED' });
-          return;
-        }
-        const options = await generateAuthenticationOptions({
+        const authenticationOptions = {
           rpID: context.rpId,
-          allowCredentials: passkeys.map((item) => ({ id: item.id, transports: item.transports || [] })),
           userVerification: 'required',
           timeout: 60_000,
-        });
+        };
+        if (user) {
+          authenticationOptions.allowCredentials = passkeys.map((item) => ({
+            id: item.id,
+            transports: item.transports || [],
+          }));
+        }
+        const options = await generateAuthenticationOptions(authenticationOptions);
         const challengeId = randomBytes(24).toString('hex');
         await store.createAuthChallenge({
           challengeId,
           challenge: options.challenge,
-          discordId: user.discordId,
+          discordId: user?.discordId || '',
           purpose: 'passkey_authentication',
           context,
           expiresAtMs: Date.now() + 5 * 60_000,
@@ -2539,7 +2550,16 @@ export function createWebServer({
           return;
         }
         const responseBody = body.response || {};
-        const user = await store.getUser(challenge.discordId);
+        const challengeAccountId = String(challenge.discordId || '');
+        let user = challengeAccountId ? await store.getUser(challengeAccountId) : null;
+        if (!challengeAccountId) {
+          const userHandle = String(responseBody.response?.userHandle || '');
+          const userHandleDiscordId = Buffer.from(userHandle, 'base64url').toString('utf8');
+          const canonicalUserHandle = Buffer.from(userHandleDiscordId, 'utf8').toString('base64url');
+          if (/^\d{15,25}$/.test(userHandleDiscordId) && canonicalUserHandle === userHandle) {
+            user = await store.getUser(userHandleDiscordId);
+          }
+        }
         const passkey = Array.isArray(user?.passkeys)
           ? user.passkeys.find((item) => item.id === String(responseBody.id || ''))
           : null;
@@ -2860,7 +2880,7 @@ export function createWebServer({
           attestationType: 'none',
           timeout: 60_000,
           authenticatorSelection: {
-            residentKey: 'preferred',
+            residentKey: 'required',
             userVerification: 'required',
           },
           excludeCredentials: passkeys.map((item) => ({ id: item.id, transports: item.transports || [] })),
