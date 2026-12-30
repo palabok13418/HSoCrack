@@ -96,9 +96,9 @@ test('dashboard shows the automatic Jupiter grade card without screenshot or man
   const page = await fetch(baseUrl + '/', { headers: { Cookie: '__Host-hso_session=' + token } });
   const markup = await page.text();
   assert.match(markup, /id="dashboard-grades"[^>]*>/);
-  assert.match(markup, /<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades<\\/h2>/);
+  assert.ok(markup.includes('<h2 class="dashboard-card-title" id="dashboard-grades-title">Grades</h2>'));
   assert.match(markup, /id="grades-results" class="grades-list"/);
-  assert.doesNotMatch(markup, /Academics|No grades saved|grades-screenshots|grades-manual|grades-editor|grades-save|tesseract\\.js|screenshot import/i);
+  assert.doesNotMatch(markup, /Academics|No grades saved|grades-screenshots|grades-manual|grades-editor|grades-save|tesseract[.]js|screenshot import/i);
   assert.match(markup, /id="jupiter-connection-form"/);
   assert.match(markup, /id="manage-account-overlay" hidden/);
   assert.ok(markup.includes('src="/assets/web/jupiter-icon"'));
@@ -109,20 +109,20 @@ test('dashboard shows the automatic Jupiter grade card without screenshot or man
   assert.match(markup, /id="jupiter-city"/);
   assert.match(markup, /id="jupiter-state"/);
   assert.match(markup, /Verification challenges are never bypassed/);
-  assert.doesNotMatch(markup, /src="https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/tesseract\\.js/);
+  assert.equal(markup.includes('tesseract.js@5'), false);
 
   const scriptResponse = await fetch(baseUrl + '/assets/web/grades.js');
   assert.equal(scriptResponse.status, 200);
   const script = await scriptResponse.text();
   assert.match(script, /hso:grades-updated/);
-  assert.match(script, /api\\/dashboard\\/grades/);
+  assert.ok(script.includes("fetch('/api/dashboard/grades'"));
   assert.doesNotMatch(script, /Tesseract|createWorker|readScreenshots|parseOcrText|grades-manual|method: 'PUT'/);
 
   const jupiterResponse = await fetch(baseUrl + '/assets/web/jupiter.js');
   assert.equal(jupiterResponse.status, 200);
   const jupiterScript = await jupiterResponse.text();
   assert.match(jupiterScript, /method: 'DELETE'/);
-  assert.match(jupiterScript, /api\\/jupiter\\/check/);
+  assert.ok(jupiterScript.includes("fetch('/api/jupiter/check'"));
   assert.match(jupiterScript, /hso:grades-updated/);
   assert.match(jupiterScript, /hso:jupiter-connection/);
   assert.match(jupiterScript, /passwordInput.value = ''/);
