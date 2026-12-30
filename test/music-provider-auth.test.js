@@ -127,6 +127,21 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
       assert.deepEqual(JSON.parse(options.body), { name: 'Renamed from HSoCrack' });
       return new Response(null, { status: 204 });
     }
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/top/tracks') {
+      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
+      assert.equal(url.searchParams.get('time_range'), 'medium_term');
+      return new Response(JSON.stringify({
+        items: [{
+          id: 'spotify-top-track-1',
+          name: 'Favorite Track',
+          artists: [{ name: 'Favorite Artist' }],
+          album: { images: [{ url: 'https://i.scdn.co/image/top-track' }] },
+          duration_ms: 180000,
+          uri: 'spotify:track:spotify-top-track-1',
+          external_urls: { spotify: 'https://open.spotify.com/track/spotify-top-track-1' },
+        }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/playlists') {
       assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
       return new Response(JSON.stringify({
@@ -211,6 +226,14 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   assert.equal(playlistsBody.playlists[0].provider, 'spotify');
   assert.equal(refreshed, true);
   assert.equal(store.getUser(user.discordId).musicConnections.spotify.accessToken, 'spotify-access-refreshed');
+
+  const topTracks = await fetch(base + '/api/music/spotify/top-tracks', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(topTracks.status, 200);
+  const topPayload = await topTracks.json();
+  assert.equal(topPayload.tracks[0].title, 'Favorite Track');
+  assert.equal(topPayload.tracks[0].provider, 'spotify');
 
   const librarySave = await fetch(base + '/api/music/spotify/library', {
     method: 'PUT',
