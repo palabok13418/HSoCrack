@@ -570,7 +570,11 @@ if (root) {
         : '<span>Release date: <strong>' + esc(releaseDate) + '</strong></span>' +
           '<span>' + tracks.length + ' songs · <strong>' + esc(totalDuration(tracks)) + '</strong></span>' +
           '<span>Record label(s): <strong>' + esc(labels.join(', ') || 'Not listed') + '</strong></span>'
-      ) + '</footer></div>';
+      ) + (collection.externalUrl && /^https:\/\//i.test(collection.externalUrl)
+        ? '<span class="hso-music-source-attribution">Source: <a href="' + esc(collection.externalUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(collection.provider === 'spotify' ? 'Spotify' : collection.provider === 'apple' ? 'Apple Music' : collection.provider === 'youtube' ? 'YouTube' : 'Open source') +
+          '</a></span>'
+        : '') + '</footer></div>';
   }
 
   function renderArtist(artist) {
@@ -827,6 +831,7 @@ if (root) {
       if (target.matches('[data-play-collection], [data-play-artist]')) { playCollection(); return; }
       if (target.matches('[data-shuffle]')) {
         state.shuffle = !state.shuffle;
+        if (state.collection?.provider === 'spotify') void setSpotifyPlaybackMode('shuffle', state.shuffle);
         playCollection();
         showStatus(state.shuffle ? 'Shuffle is on.' : 'Shuffle is off.');
         return;
@@ -922,12 +927,20 @@ if (root) {
       if (target.matches('[data-player-shuffle]')) {
         state.shuffle = !state.shuffle;
         updatePlayer();
+        if (state.currentTrack?.provider === 'spotify') void setSpotifyPlaybackMode('shuffle', state.shuffle);
+        else if (state.currentTrack?.provider === 'apple') {
+          try { window.MusicKit?.getInstance?.().player && (window.MusicKit.getInstance().player.shuffle = state.shuffle); }
+          catch { showStatus('Shuffle is not available for this Apple Music session.', true); }
+        }
         showStatus(state.shuffle ? 'Shuffle is on.' : 'Shuffle is off.');
         return;
       }
       if (target.matches('[data-player-repeat]')) {
         state.repeat = state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off';
         updatePlayer();
+        if (state.currentTrack?.provider === 'spotify') {
+          void setSpotifyPlaybackMode('repeat', state.repeat === 'all' ? 'context' : state.repeat === 'one' ? 'track' : 'off');
+        }
         showStatus('Repeat: ' + state.repeat + '.');
         return;
       }
