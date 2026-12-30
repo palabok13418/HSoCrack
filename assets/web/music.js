@@ -223,21 +223,24 @@ if (root) {
   }
 
   function trackRow(track, index, mode, collection) {
+    const isPlaylist = mode === 'playlist';
     const id = String(track.id || track.videoId || index);
     const title = cleanAlbumTitle(track);
-    const subtitle = mode === 'playlist' ? playlistArtistLine(track) : featureMarkup(artistNames(track));
+    const subtitle = isPlaylist ? playlistArtistLine(track) : featureMarkup(artistNames(track));
     const cover = imageUrl(track.artworkUrl || track.cover || track.albumArt || collection?.artworkUrl);
-    const left = mode === 'playlist'
+    const leading = isPlaylist
       ? '<img class="hso-music-track-cover" src="' + esc(cover || '') + '" alt="" loading="lazy">'
-      : '<span class="hso-music-track-markers">' + trackMarkers(track) + '</span><span class="hso-music-track-index">' + (index + 1) + '</span>';
+      : '<span class="hso-music-track-markers">' + trackMarkers(track) + '</span>';
+    const number = isPlaylist ? '' : '<span class="hso-music-track-index">' + (index + 1) + '</span>';
     const meta = [track.bpm ? Math.round(Number(track.bpm)) + ' BPM' : '', track.key || ''].filter(Boolean).join(' · ');
-    return '<div class="hso-music-track" data-track-mode="' + esc(mode) + '" data-track-id="' + esc(id) + '" style="position:relative" role="listitem">' +
-      '<div class="hso-music-track-index">' + (mode === 'playlist' ? left : trackMarkers(track) + '<span>' + (index + 1) + '</span>') + '</div>' +
+    return '<div class="hso-music-track" data-track-mode="' + (isPlaylist ? 'playlist' : 'album') +
+      '" data-track-id="' + esc(id) + '" style="position:relative" role="listitem">' +
+      '<span class="hso-music-track-leading">' + leading + '</span>' + number +
       '<div class="hso-music-track-main"><div class="hso-music-track-copy"><span class="hso-music-track-title">' +
       '<button type="button" data-play-track="' + esc(id) + '" style="padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer">' +
       esc(title) + '</button></span>' + (subtitle || '') + '</div></div>' +
       '<span class="hso-music-track-meta hso-track-audio-meta">' + esc(meta || '—') + '</span>' +
-      '<span class="hso-music-track-meta">' + esc(formatDuration(track.durationSeconds ?? track.duration)) + '</span>' +
+      '<span class="hso-music-track-meta">' + esc(formatDuration(track.durationSeconds ?? track.duration ?? track.length)) + '</span>' +
       '<div class="hso-music-track-tools"><button class="hso-music-icon-button" type="button" data-add-track="' + esc(id) +
       '" aria-label="Add ' + esc(title) + ' to library" title="Add to library">＋</button>' +
       '<button class="hso-music-icon-button" type="button" data-track-menu="' + esc(id) +
@@ -275,7 +278,9 @@ if (root) {
       '<button type="button" data-music-artist="' + esc(author) + '">' + esc(author) + '</button></div>' +
       '<div class="hso-music-detail-actions">' + controls + '</div></div></header>' +
       '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + tracks.length + ' tracks</span></div>' +
-      '<div class="hso-music-track-head" data-track-mode="' + (isPlaylist ? 'playlist' : 'album') + '"><span>' + (isPlaylist ? 'ARTWORK' : 'LIBRARY / TRACK') + '</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>' +
+      (isPlaylist
+        ? '<div class="hso-music-track-head" data-track-mode="playlist"><span>ARTWORK</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>'
+        : '<div class="hso-music-track-head" data-track-mode="album"><span></span><span>#</span><span>SONG</span><span>BPM / KEY</span><span>TIME</span><span></span></div>') +
       '<div role="list">' + tracks.map((track, index) => trackRow(track, index, isPlaylist ? 'playlist' : 'album', collection)).join('') + '</div></section>' +
       '<footer class="hso-music-detail-footer">' + (isPlaylist
         ? '<span>' + tracks.length + ' songs, <strong>' + esc(totalDuration(tracks)) + '</strong></span>'
