@@ -388,6 +388,7 @@ if (root) {
             durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
             provider: 'apple',
             appleCatalogId: String(track.id || ''),
+            externalUrl: String(track.attributes?.url || ''),
           })),
         });
       }
@@ -671,6 +672,51 @@ if (root) {
       '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
   }
 
+  async function playAppleTrack(track) {
+    try {
+      const music = window.MusicKit?.getInstance?.();
+      if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
+      const descriptor = track.externalUrl
+        ? { url: track.externalUrl }
+        : { song: track.appleCatalogId };
+      await music.setQueue(descriptor);
+      await music.player.play();
+      state.currentTrack = track;
+      state.isPlaying = true;
+      updatePlayer();
+      if (state.expanded) renderExpandedPlayer();
+      showStatus('Playing through Apple Music.');
+    } catch (error) {
+      showStatus(String(error?.message || 'Apple Music playback could not start.'), true);
+    }
+  }
+
+  async function toggleSpotifyPlayback() {
+    try {
+      const player = await initializeSpotifyPlayer();
+      await player.activateElement?.();
+      await player.togglePlay();
+    } catch (error) {
+      showStatus(String(error?.message || 'Spotify playback could not resume.'), true);
+    }
+  }
+
+  async function setSpotifyPlaybackMode(kind, value) {
+    try {
+      const token = await apiJson('/api/music/spotify/token');
+      const url = kind === 'shuffle'
+        ? 'https://api.spotify.com/v1/me/player/shuffle?state=' + (value ? 'true' : 'false')
+        : 'https://api.spotify.com/v1/me/player/repeat?state=' + encodeURIComponent(value);
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + token.accessToken },
+      });
+      if (!response.ok && response.status !== 204) throw new Error('Spotify playback settings could not be changed (' + response.status + ').');
+    } catch (error) {
+      showStatus(String(error?.message || 'Spotify playback settings could not be changed.'), true);
+    }
+  }
+
   function setTrack(track) {
     state.currentTrack = track;
     state.seek = 0;
@@ -694,7 +740,9 @@ if (root) {
     }
     updatePlayer();
     if (state.expanded) renderExpandedPlayer();
-    if (track) showStatus('Track selected. Connect an authorised playback source to start audio.', true);
+    if (track && !['spotify', 'apple'].includes(String(track.provider || ''))) {
+      showStatus('This source does not expose an authorized audio playback adapter in HSoCrack yet.', true);
+    }
   }
 
   function playQueue(index = state.queueIndex) {
@@ -702,8 +750,15 @@ if (root) {
       showStatus('Choose a track from an album or playlist first.');
       return;
     }
-    setTrack(state.queue[index]);
-    showStatus('Track selected. Playback is waiting for an authorised provider connection.', true);
+    const track = state.queue[index];
+    setTrack(track);
+    if (track.provider === 'spotify') void playSpotifyTrack(track);
+    else if (track.provider === 'apple') void playAppleTrack(track);
+    else if (track.provider === 'youtube') {
+      showStatus('This YouTube playlist item needs the official YouTube player. Direct YouTube Music CDN playback is not available.', true);
+    } else {
+      showStatus('No authorized playback provider is attached to this track.', true);
+    }
   }
 
   function getTrack(id) {
@@ -806,6 +861,18 @@ if (root) {
         } else showStatus('Connect the provider that supplied this recent track to play it again.');
         return;
       }
+      if (target.matches('[data-play-provider-recent]')) {
+        const recent = state.providerRecentlyPlayed[Number(target.dataset.playProviderRecent)];
+        if (recent) {
+          state.queue = [recent];
+          playQueue(0);
+        }
+        return;
+      }
+      if (target.matches('[data-open-provider-playlist]')) {
+        void openProviderPlaylist(target.dataset.openProviderPlaylist);
+        return;
+      }
       if (target.matches('[data-open-playlist]')) {
         const playlist = state.library.playlists[Number(target.dataset.openPlaylist)];
         if (playlist) renderCollection({ ...playlist, type: 'playlist', tracks: Array.isArray(playlist.tracks) ? playlist.tracks : [] });
@@ -830,9 +897,15 @@ if (root) {
         return;
       }
       if (target.matches('[data-expanded-play], [data-player-play]')) {
-        state.isPlaying = false;
-        updatePlayer();
-        showStatus('Playback needs a connected provider. Open Account Center → Connections.');
+        if (state.currentTrack?.provider === 'spotify') {
+          void toggleSpotifyPlayback();
+        } else if (state.currentTrack?.provider === 'apple') {
+          const music = window.MusicKit?.getInstance?.();
+          if (state.isPlaying) void music?.player?.pause?.();
+          else void music?.player?.play?.();
+        } else {
+          showStatus('Choose a track from a connected playback provider first.', true);
+        }
         return;
       }
       if (target.matches('[data-player-more]')) {
@@ -859,12 +932,16 @@ if (root) {
         return;
       }
       if (target.matches('[data-player-prev], [data-expanded-prev]')) {
-        if (state.queue.length) playQueue(Math.max(0, state.queueIndex - 1));
+        if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) void state.spotifyPlayer.previousTrack();
+        else if (state.currentTrack?.provider === 'apple') void window.MusicKit?.getInstance?.().player?.skipToPreviousItem?.();
+        else if (state.queue.length) playQueue(Math.max(0, state.queueIndex - 1));
         else showStatus('There is no previous track.');
         return;
       }
       if (target.matches('[data-player-next], [data-expanded-next]')) {
-        if (state.queue.length) playQueue(Math.min(state.queue.length - 1, state.queueIndex + 1));
+        if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) void state.spotifyPlayer.nextTrack();
+        else if (state.currentTrack?.provider === 'apple') void window.MusicKit?.getInstance?.().player?.skipToNextItem?.();
+        else if (state.queue.length) playQueue(Math.min(state.queue.length - 1, state.queueIndex + 1));
         else showStatus('There is no next track.');
       }
     });
@@ -874,7 +951,9 @@ if (root) {
       state.algorithm = ['youtube-music', 'spotify', 'apple-music'].includes(event.target.value)
         ? event.target.value : 'youtube-music';
       try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
+      state.providerLoaded[selectedProviderKey()] = false;
       showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
+      void loadProviderData(true);
     });
 
     const search = root.querySelector('[data-music-search]');
@@ -893,12 +972,23 @@ if (root) {
       mini.classList.add('is-seeking');
       updatePlayer();
     });
-    mini?.addEventListener('change', () => mini.classList.remove('is-seeking'));
+    mini?.addEventListener('change', () => {
+      mini.classList.remove('is-seeking');
+      if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) {
+        void state.spotifyPlayer.seek(Math.max(0, state.seek) * 1000);
+      } else if (state.currentTrack?.provider === 'apple') {
+        const player = window.MusicKit?.getInstance?.().player;
+        if (player?.seekToTime) void player.seekToTime(state.seek);
+      }
+    });
   }
 
   function render() {
     if (!content) return;
     const route = state.route;
+    if ((route === 'home' || route === 'playlists') && !state.providerLoaded[selectedProviderKey()]) {
+      void loadProviderData();
+    }
     if (state.collection) {
       renderCollection(state.collection);
     } else if (state.artist) {
@@ -937,6 +1027,13 @@ if (root) {
 
   bindEvents();
   render();
+
+  window.addEventListener('hso:music-connections-changed', (event) => {
+    const provider = String(event.detail?.provider || '');
+    if (provider) state.providerLoaded[provider] = false;
+    state.providerLoaded[selectedProviderKey()] = false;
+    void loadProviderData(true);
+  });
 
   window.addEventListener('hso:audio-settings-changed', (event) => {
     const next = event.detail && typeof event.detail === 'object' ? event.detail : {};
