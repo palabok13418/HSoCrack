@@ -244,3 +244,29 @@
  .hso-eq-controls{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
  .hso-eq-band label{font-size:8px}
 }
+.hso-provider-connections{display:grid;gap:12px;margin-top:25px;padding-top:22px;border-top:1px solid rgba(236,246,255,.12)}
+.hso-provider-connections h3{margin:0;color:var(--hso-theme-text,#fff);font-size:17px;font-weight:730;letter-spacing:-.025em}
+.hso-provider-connections>p,.hso-provider-card p,.hso-provider-addon-note p{margin:0;color:rgba(228,239,252,.58);font-size:11px;line-height:1.6}
+.hso-provider-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.hso-provider-card{min-width:0;display:grid;align-content:start;gap:9px;padding:15px;border:1px solid rgba(236,246,255,.14);border-radius:16px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025))}
+.hso-provider-card>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hso-provider-card strong{color:#fff;font-size:12px;font-weight:740}
+.hso-provider-card>div span{color:rgba(226,238,252,.48);font-size:9px}
+.hso-provider-card>div .hso-provider-required{color:#bfe2ff}
+.hso-provider-status{align-self:end;color:rgba(237,225,184,.78);font-size:9px;font-weight:730;letter-spacing:.045em}
+.hso-provider-addon-note{display:grid;gap:5px;margin-top:5px;padding:13px 15px;border-radius:13px;background:rgba(255,255,255,.035)}
+.hso-provider-addon-note strong{color:#f3f7ff;font-size:11px;font-weight:690}
+.hso-eq-graph{overflow:visible}
+.hso-eq-grid path{fill:none;stroke:rgba(231,242,255,.13);stroke-width:1}
+#hso-eq-line{fill:none;stroke:#b8ddff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#hso-eq-points circle{fill:#eff8ff;stroke:#8dc6f4;stroke-width:2}
+#hso-eq-labels text{fill:rgba(228,240,253,.62);font-size:8px;font-family:system-ui,sans-serif}
+.hso-lyrics-provider-list{display:grid;gap:5px;margin:0;padding:0;list-style:none;counter-reset:lyrics}
+.hso-lyrics-provider-list li{min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid rgba(238,247,255,.07);color:rgba(242,247,255,.8);font-size:10px}
+.hso-lyrics-provider-list li:last-child{border-bottom:0}
+.hso-lyrics-provider-actions{display:flex;align-items:center;gap:4px}
+.hso-lyrics-provider-actions button{width:27px;height:27px;border:1px solid rgba(235,245,255,.15);border-radius:8px;background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
+.hso-lyrics-provider-actions button:disabled{opacity:.28;cursor:default}
+.hso-audio-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hso-audio-status[data-state="error"]{color:#ffb9c0}
+@media(max-width:820px){.hso-provider-grid{grid-template-columns:1fr}}
