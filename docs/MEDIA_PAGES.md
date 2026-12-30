@@ -6,13 +6,26 @@ The dashboard keeps its existing Home view and adds Music, Games, and Movies rou
 
 ## Music connections and playback
 
-The Connections panel is the place for future YouTube Music, Spotify, and Apple Music authorizations. This branch deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser cookies as account credentials and does not extract private CDN stream URLs. Those cookies are browser sessions, not a stable public authorization contract. Use provider-supported authorization instead:
+The Connections panel now supports:
 
-- Apple Music: MusicKit on the Web with a server-signed Apple Music developer token; MusicKit handles the Music User Token after the user authorizes.
-- Spotify: OAuth authorization and refresh tokens. The Web Playback SDK requires a suitable Spotify Premium account for playback; playlists and library data require the relevant OAuth scopes.
-- YouTube: Google OAuth for supported YouTube APIs and an official embedded YouTube player where the selected content is playable. YouTube Music does not provide an official public web playback API for direct CDN streaming.
+- **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads, recent listening history, and playlist-track loading. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account.
+- **YouTube:** Google OAuth with PKCE and the YouTube Data API read-only scope for account-owned playlists. Content playback can use the official YouTube embedded player when the content is playable there. YouTube Music does not expose an official public API for direct Music CDN playback.
+- **Apple Music:** MusicKit on the Web authorizes the subscriber in the browser and manages its Music User Token. HSoCrack signs short-lived Apple Music developer tokens on the server. The Music User Token is not uploaded to HSoCrack.
 
-Provider OAuth is not yet wired to HSoCrack in this first UI/API slice. The Connections panel labels this accurately; no connect button claims success until OAuth credentials and callback routes exist. Spotify Canvas data is not promised by the public Spotify playback surface.
+Spotify and Google refresh tokens are saved in the encrypted per-account web store. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect Spotify or YouTube from the Connections panel. Apple Music authorization is managed by MusicKit in the current browser.
+
+Configure these environment variables on the HSoCrack backend:
+
+| Provider | Environment variables | Callback / setup |
+| --- | --- | --- |
+| Spotify | `SPOTIFY_CLIENT_ID` | Register `https://hsocrack.vercel.app/auth/music/spotify/callback` as a redirect URI in the Spotify developer app. |
+| YouTube / Google | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Register `https://hsocrack.vercel.app/auth/music/youtube/callback` as an authorized redirect URI in the Google OAuth client and enable YouTube Data API v3. |
+| Apple Music | `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY` | Create a MusicKit key in the Apple Developer account. Store the complete private key on the backend; multiline PEM or literal `\\n` newlines are accepted. |
+
+Optional `SPOTIFY_REDIRECT_URI`, `YOUTUBE_REDIRECT_URI`, and `GOOGLE_REDIRECT_URI` values can override the defaults, but must match the provider-console callback exactly. No provider client secret or signing key belongs in browser code.
+
+The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser cookies and does not extract private CDN stream URLs. Those cookies are browser sessions, not a supported authorization contract. Spotify Canvas availability is not promised because it is not exposed through the public playback API.
+
 
 ## Audio preferences and AutoMix
 
