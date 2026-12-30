@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { createWebServer, WebStore } from '../src/web/server.js';
+
+async function listen(server) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('dashboard includes the four media pages and the Audio account panel', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-media-dashboard-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = { discordId: '78901234567890181', username: 'media-member', globalName: 'Media Member' };
+  const token = 'media-dashboard-session-token';
+  store.saveUser(user);
+  store.createSession(token, user.discordId);
+
+  const server = createWebServer({ env: {}, store, logger: { info() {}, warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(baseUrl + '/', { headers: { Cookie: '__Host-hso_session=' + token } });
+  assert.equal(response.status, 200);
+  const markup = await response.text();
+  for (const page of ['home', 'music', 'games', 'movies']) {
+    assert.match(markup, new RegExp('data-hso-page-link="' + page + '"'));
+  }
+  for (const page of ['music', 'games', 'movies']) {
+    assert.match(markup, new RegExp('id="hso-' + page + '-page"[^>]*data-hso-page="' + page + '"'));
+  }
+  assert.match(markup, /data-active-page="home"/);
+  assert.match(markup, /id="account-tab-audio"[^>]*data-account-tab="audio"/);
+  assert.match(markup, /id="account-panel-audio"[^>]*data-account-panel="audio"/);
+  assert.match(markup, /id="hso-music-providers-title">Music Services/);
+  assert.match(markup, /data-provider-blocked="true" data-provider-connect="spotify"/);
+  assert.match(markup, /disabled data-provider-blocked="true" data-provider-connect="apple"/);
+});
+
+test('media page scripts and stylesheet are served by the dashboard backend', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-media-assets-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = { discordId: '78901234567890182', username: 'media-assets' };
+  const token = 'media-assets-session-token';
+  store.saveUser(user);
+  store.createSession(token, user.discordId);
+  const server = createWebServer({ env: {}, store, logger: { info() {}, warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const cookie = '__Host-hso_session=' + token;
+  for (const [file, type] of [
+    ['app-pages.css', /text\/css/],
+    ['app-pages.js', /javascript/],
+    ['music.js', /javascript/],
+    ['music-connections.js', /javascript/],
+    ['games.js', /javascript/],
+    ['movies.js', /javascript/],
+    ['audio-settings.js', /javascript/],
+  ]) {
+    const response = await fetch(baseUrl + '/assets/web/' + file, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200, file);
+    assert.match(response.headers.get('content-type') || '', type, file);
+    assert.ok((await response.text()).length > 0, file);
+  }
+});
+
+test('Audio settings are authenticated, normalized, and persisted to the signed-in account', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-audio-settings-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = { discordId: '78901234567890183', username: 'audio-member', someExistingValue: 'keep-me' };
+  const token = 'audio-settings-session-token';
+  store.saveUser(user);
+  store.createSession(token, user.discordId);
+  const server = createWebServer({ env: {}, store, logger: { info() {}, warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const cookie = '__Host-hso_session=' + token;
+
+  assert.equal((await fetch(baseUrl + '/api/audio/settings')).status, 401);
+  const initial = await fetch(baseUrl + '/api/audio/settings', { headers: { Cookie: cookie } });
+  assert.equal(initial.status, 200);
+  const initialPayload = await initial.json();
+  assert.equal(initialPayload.settings.quality, 'high-quality');
+  assert.deepEqual(initialPayload.settings.eq, [0, 0, 0, 0, 0]);
+
+  const changed = await fetch(baseUrl + '/api/audio/settings', {
+    method: 'PUT',
+    headers: { Cookie: cookie, Origin: baseUrl, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      settings: {
+        quality: 'dolby-atmos',
+        autoMixEnabled: false,
+        autoMixAdaptive: true,
+        eq: [-24, -4.4, 0, 7.7, 20],
+        normalize: true,
+        gapless: false,
+        crossfadeSeconds: 40,
+        lyricProviders: ['Genius', 'LRCLIB (LYRICSFILE FORMAT)', 'Genius', 'Unknown provider'],
+      },
+    }),
+  });
+  assert.equal(changed.status, 200);
+  const changedPayload = await changed.json();
+  assert.deepEqual(changedPayload.settings.eq, [-12, -4, 0, 8, 12]);
+  assert.equal(changedPayload.settings.crossfadeSeconds, 12);
+  assert.deepEqual(changedPayload.settings.lyricProviders.slice(0, 2), ['Genius', 'LRCLIB (LYRICSFILE FORMAT)']);
+  assert.equal(changedPayload.settings.lyricProviders.includes('Unknown provider'), false);
+  assert.equal(store.getUser(user.discordId).someExistingValue, 'keep-me');
+  assert.deepEqual(store.getUser(user.discordId).audioSettings, changedPayload.settings);
+});
+
+test('Movies search proxies bounded search results from Mus-API for signed-in users', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-movies-search-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = { discordId: '78901234567890184', username: 'movies-member' };
+  const token = 'movies-search-session-token';
+  store.saveUser(user);
+  store.createSession(token, user.discordId);
+  let upstreamUrl = null;
+  const fetchImpl = async (url) => {
+    upstreamUrl = new URL(url);
+    return new Response(JSON.stringify({
+      ok: true,
+      source: 'tmdb',
+      results: [{
+        id: 123,
+        media_type: 'movie',
+        title: 'Example Film',
+        poster_path: 'https://image.tmdb.org/t/p/w500/example.jpg',
+        release_date: '2026-12-01',
+        overview: 'Example overview.',
+        vote_average: 7.5,
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const server = createWebServer({ env: {}, store, fetchImpl, logger: { info() {}, warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const unauthorized = await fetch(baseUrl + '/api/movies/search?q=example');
+  assert.equal(unauthorized.status, 401);
+  const response = await fetch(baseUrl + '/api/movies/search?q=example', {
+    headers: { Cookie: '__Host-hso_session=' + token },
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(upstreamUrl.hostname, 'mus-api.palabokmagtiis.workers.dev');
+  assert.equal(upstreamUrl.pathname, '/api/movies/search');
+  assert.equal(upstreamUrl.searchParams.get('q'), 'example');
+  assert.equal(payload.results[0].title, 'Example Film');
+  assert.equal(payload.results[0].vote_average, 7.5);
+});
+
+test('Games catalogue is authenticated and serves the repository manifest', async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-games-catalogue-'));
+  const store = new WebStore(path.join(directory, 'webapp.json'));
+  const user = { discordId: '78901234567890185', username: 'games-member' };
+  const token = 'games-catalogue-session-token';
+  store.saveUser(user);
+  store.createSession(token, user.discordId);
+  const server = createWebServer({ env: {}, store, logger: { info() {}, warn() {} } });
+  const baseUrl = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  assert.equal((await fetch(baseUrl + '/api/games/catalog')).status, 401);
+  const response = await fetch(baseUrl + '/api/games/catalog', {
+    headers: { Cookie: '__Host-hso_session=' + token },
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.deepEqual(payload.games, []);
+});

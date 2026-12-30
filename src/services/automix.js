@@ -4,6 +4,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import { BeatTracker, BEAT_SAMPLE_RATE } from './beat-tracker.js';
 import { analyzeMusicFeatures, harmonicCompatibility } from './music-analysis.js';
 import { LyricMixerService } from './lyric-mixer.js';
+import { resolveAutoMixResourceBudget } from './automix-resource-budget.js';
 
 const ANALYSIS_SECONDS = 30;
 const MIN_TRACK_SECONDS = 45;
@@ -93,11 +94,27 @@ function decodeF32(buffer) {
 }
 
 export class AutoMixService {
-  constructor({ enabled = true, modelPath, ffmpegPath = 'ffmpeg', addon, threads = 1, lyricMixer = null }) {
+  constructor({
+    enabled = true,
+    modelPath,
+    ffmpegPath = 'ffmpeg',
+    addon,
+    threads = 1,
+    adaptive = true,
+    lyricMixer = null,
+    resourceBudgetResolver = resolveAutoMixResourceBudget,
+  }) {
     this.modelPath = modelPath;
     this.ffmpegPath = ffmpegPath || ffmpegStatic || 'ffmpeg';
     this.addon = addon;
-    this.tracker = new BeatTracker({ modelPath, threads });
+    this.adaptive = adaptive === true;
+    this.resourceBudgetResolver = typeof resourceBudgetResolver === 'function'
+      ? resourceBudgetResolver
+      : resolveAutoMixResourceBudget;
+    this.resourceBudget = this.adaptive
+      ? this.resourceBudgetResolver()
+      : { threads: Math.max(1, Math.min(4, Math.trunc(Number(threads) || 1))), profile: 'manual' };
+    this.tracker = new BeatTracker({ modelPath, threads: this.resourceBudget.threads });
     this.cache = new Map();
     this.streamCache = new Map();
     this.streamCacheTtlMs = 90_000;
@@ -108,12 +125,24 @@ export class AutoMixService {
     this.lyricMixer = lyricMixer || new LyricMixerService();
   }
 
+  async refreshResourceBudget() {
+    if (!this.adaptive) return this.resourceBudget;
+    const next = this.resourceBudgetResolver();
+    const nextThreads = Math.max(1, Math.min(4, Math.trunc(Number(next?.threads) || 1)));
+    if (nextThreads !== this.resourceBudget.threads) {
+      await this.tracker.setThreads(nextThreads);
+    }
+    this.resourceBudget = Object.freeze({ ...next, threads: nextThreads });
+    return this.resourceBudget;
+  }
+
   get status() {
     if (!this.enabled) return 'disabled by host settings (AUTOMIX_ENABLED=false)';
     if (!this.available) return 'model file missing';
     if (this.tracker.loadError) return 'ONNX CPU runtime unavailable';
-    if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled';
-    return 'model available; lazy CPU inference with harmonic/vocal-band and syllable lyric analysis';
+    const budget = this.resourceBudget?.profile ? ' · ' + this.resourceBudget.profile + ' (' + this.resourceBudget.threads + ' ONNX threads)' : '';
+    if (this.tracker.session) return 'model loaded; syllable lyric mixing enabled' + budget;
+    return 'model available; lazy CPU inference with harmonic/vocal-band and syllable lyric analysis' + budget;
   }
 
   async getStream(track) {
@@ -268,6 +297,11 @@ export class AutoMixService {
   }
 
   async planPair(outgoingTrack, incomingTrack) {
+    // Re-read host headroom before each serialized transition. If available
+    // resources have changed since startup, recreate the ONNX session with a
+    // conservative thread budget before beginning another analysis.
+    await this.refreshResourceBudget();
+
     // Keep only one analysis decode/inference active at a time. Running two
     // FFmpeg samples and ONNX sessions together can starve the live decoder on
     // smaller hosts and cause audible stutter while a queue item is added.

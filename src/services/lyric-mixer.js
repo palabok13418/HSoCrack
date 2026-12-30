@@ -1,3 +1,5 @@
+import { LrclibService } from './lrclib.js';
+
 const LRC_RED = 'https://lrc.red/';
 const BINIMUM = 'https://lyrics-api.binimum.org/';
 const BETTER_LYRICS = 'https://api.betterlyrics.org/';
@@ -348,6 +350,7 @@ export class LyricMixerService {
   constructor({ fetchImpl = globalThis.fetch, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     this.fetchImpl = fetchImpl;
     this.timeoutMs = timeoutMs;
+    this.lrclib = new LrclibService({ fetchImpl, timeoutMs: Math.max(timeoutMs, 4500) });
     this.cache = new Map();
     this.lastProvider = null;
   }
@@ -378,6 +381,33 @@ export class LyricMixerService {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async fromLrclib(context) {
+    const record = await this.lrclib.getLyrics(context);
+    const source = String(record?.syncedLyrics || '').trim();
+    if (!source) return null;
+    const rows = [];
+    for (const line of source.split(/\r?\n/)) {
+      const timestamps = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+      const text = line.replace(/\[[^\]]+\]/g, '').trim();
+      if (!text) continue;
+      for (const match of timestamps) {
+        const fraction = String(match[3] || '').padEnd(3, '0').slice(0, 3);
+        const startMs = (Number(match[1]) * 60 + Number(match[2])) * 1000 + Number(fraction || 0);
+        if (Number.isFinite(startMs) && startMs >= 0) {
+          rows.push({ text, startMs, endMs: 0, lineIndex: rows.length, endsWord: true });
+        }
+      }
+    }
+    rows.sort((a, b) => a.startMs - b.startMs);
+    const durationMs = Math.max(0, Number(context.duration) * 1000 || 0);
+    const tokens = rows.map((row, index) => {
+      const next = rows[index + 1];
+      const endMs = next?.startMs || (durationMs > row.startMs ? durationMs : row.startMs + 5000);
+      return endMs > row.startMs ? { ...row, endMs } : null;
+    }).filter(Boolean);
+    return tokens.length >= 3 ? { tokens } : null;
   }
 
   async fromLrcRed(context) {
@@ -509,55 +539,69 @@ export class LyricMixerService {
     return takeResult(payload);
   }
 
-  async fetchTrack(track) {
+  async fetchTrack(track, { providerOrder = null } = {}) {
     const context = trackContext(track);
     if (!context.title || !context.artist) return null;
     const key = String(track?.id || track?.videoId || '') ||
       (context.title + '|' + context.artist + '|' + context.duration);
-    if (this.cache.has(key)) return this.cache.get(key);
+    const selectedOrder = Array.isArray(providerOrder) ? providerOrder.map((name) => String(name || '').trim()) : null;
+    const cacheKey = key + '|providers:' + (selectedOrder ? selectedOrder.join(',') : 'default');
+    if (this.cache.has(cacheKey)) return this.cache.get(cacheKey);
 
+    const available = {
+      'lrc.red': () => this.fromLrcRed(context),
+      'LRCLIB (LYRICSFILE FORMAT)': () => this.fromLrclib(context),
+      'LRCLIB (LYRICSFILE)': () => this.fromLrclib(context),
+      'BetterLyrics Portato': () => this.fromBetterLyrics(context),
+      BetterLyrics: () => this.fromBetterLyrics(context),
+      LyricsPlus: () => this.fromLyricsPlus(context),
+      Unison: () => this.fromUnison(context),
+    };
+    const defaultProviders = [
+      ['lrc.red', () => this.fromLrcRed(context)],
+      ['PaxSenix', () => this.fromPaxsenix(context)],
+      ['BiniLyrics', () => this.fromBinimum(context)],
+      ['BetterLyrics', () => this.fromBetterLyrics(context)],
+      ['LyricsPlus', () => this.fromLyricsPlus(context)],
+      ['Unison', () => this.fromUnison(context)],
+    ];
+    const providers = selectedOrder
+      ? [...new Set(selectedOrder.filter((name) => available[name]))].map((name) => [name, available[name]])
+      : defaultProviders;
     const task = (async () => {
-      const providers = [
-        ['lrc.red', () => this.fromLrcRed(context)],
-        ['PaxSenix', () => this.fromPaxsenix(context)],
-        ['BiniLyrics', () => this.fromBinimum(context)],
-        ['BetterLyrics', () => this.fromBetterLyrics(context)],
-        ['LyricsPlus', () => this.fromLyricsPlus(context)],
-        ['Unison', () => this.fromUnison(context)],
-      ];
       for (const [provider, load] of providers) {
         try {
           const payload = await load();
-          const ttml = extractTtml(payload);
-          if (ttml) {
-            const tokens = parseSyllableTtml(ttml);
-            if (tokens.length >= 5) {
-              const result = {
-                provider,
-                tokens,
-                duration: context.duration,
-                videoId: context.videoId,
-                attribution: payload && typeof payload === 'object' ? payload.attribution || null : null,
-              };
-              this.lastProvider = provider;
-              return result;
-            }
+          const suppliedTokens = Array.isArray(payload?.tokens) ? payload.tokens : null;
+          const ttml = suppliedTokens ? null : extractTtml(payload);
+          const tokens = suppliedTokens || (ttml ? parseSyllableTtml(ttml) : []);
+          if (tokens.length >= 3) {
+            const result = {
+              provider,
+              tokens,
+              duration: context.duration,
+              videoId: context.videoId,
+              attribution: payload && typeof payload === 'object' ? payload.attribution || null : null,
+              timingFormat: suppliedTokens ? 'line-synced' : 'ttml',
+            };
+            this.lastProvider = provider;
+            return result;
           }
         } catch (error) {
-          console.info('[automix/lyrics] ' + provider + ' unavailable: ' + String(error?.message || error).slice(0, 140));
+          console.info('[lyrics] ' + provider + ' unavailable: ' + String(error?.message || error).slice(0, 140));
         }
       }
       return null;
     })();
 
-    this.cache.set(key, task);
+    this.cache.set(cacheKey, task);
     try {
       const result = await task;
-      if (!result && this.cache.get(key) === task) this.cache.delete(key);
+      if (!result && this.cache.get(cacheKey) === task) this.cache.delete(cacheKey);
       while (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value);
       return result;
     } catch (error) {
-      if (this.cache.get(key) === task) this.cache.delete(key);
+      if (this.cache.get(cacheKey) === task) this.cache.delete(cacheKey);
       throw error;
     }
   }

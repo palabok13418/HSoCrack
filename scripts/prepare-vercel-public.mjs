@@ -50,6 +50,12 @@ if (wallpaperPreviewBuild.error || wallpaperPreviewBuild.status !== 0) {
 
 copyDirectory('web', 'web');
 copyDirectory('activity', 'activity');
+const gamesSource = path.join(root, 'games');
+if (fs.existsSync(gamesSource)) {
+  const gamesDestination = path.join(publicDir, 'games');
+  fs.rmSync(gamesDestination, { recursive: true, force: true });
+  fs.cpSync(gamesSource, gamesDestination, { recursive: true });
+}
 fs.mkdirSync(path.join(publicDir, 'activity'), { recursive: true });
 fs.copyFileSync(
   path.join(root, 'assets', 'activity', 'index.html'),

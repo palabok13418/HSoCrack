@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, createSign, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { LyricMixerService } from '../services/lyric-mixer.js';
+import { LyricMixerService, formatLiveLyricLines } from '../services/lyric-mixer.js';
 import { ActivityArtworkService, fetchSafeActivityResource, safeActivityMediaUrl } from '../services/activity-artwork.js';
 import { readActivityPlayback } from '../services/activity-player-state.js';
 import { CredentialVault, JupiterAutomationService } from './credential-vault.js';
@@ -1085,6 +1085,13 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
     '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
     '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
+    '<section class="hso-provider-connections" aria-labelledby="hso-music-providers-title"><h3 id="hso-music-providers-title">Music Services</h3>' +
+    '<p>Connect services through their supported authorization flows. HSoCrack never asks for browser session cookies such as sp_dc, SAPISID, or __Secure-3PAPISID.</p>' +
+    '<div class="hso-provider-grid">' +
+    '<article class="hso-provider-card" data-provider-card="youtube"><div><strong>YouTube Music</strong><span class="hso-provider-required">Primary source</span></div><p>Link your Google account to read your YouTube playlists. Playback uses the official YouTube player where content permits; private Music CDN extraction is not used.</p><span class="hso-provider-status" data-provider-status="youtube" role="status">Checking connection…</span><div class="hso-provider-actions"><a class="grades-button primary" href="/auth/music/youtube/start" data-provider-connect="youtube">Connect YouTube</a><button class="grades-button" type="button" data-provider-disconnect="youtube" hidden>Disconnect</button></div></article>' +
+    '<article class="hso-provider-card" data-provider-card="spotify"><div><strong>Spotify</strong><span>Optional source</span></div><p>Connect playlists, saved tracks, and recent listening. Browser playback uses Spotify’s official Web Playback SDK and requires Premium. Canvas is not exposed as a supported public API feature.</p><span class="hso-provider-status" data-provider-status="spotify" role="status">Checking connection…</span><div class="hso-provider-actions"><a class="grades-button primary" role="button" tabindex="0" aria-disabled="true" data-provider-blocked="true" data-provider-connect="spotify">Link YouTube Music first</a><button class="grades-button" type="button" data-provider-disconnect="spotify" hidden>Disconnect</button></div></article>' +
+    '<article class="hso-provider-card" data-provider-card="apple"><div><strong>Apple Music</strong><span>Optional source</span></div><p>MusicKit handles Apple Music subscriber authorization and the Music User Token in this browser. HSoCrack signs short-lived developer tokens on the server.</p><span class="hso-provider-status" data-provider-status="apple" role="status">Checking connection…</span><div class="hso-provider-actions"><button class="grades-button primary" type="button" disabled data-provider-blocked="true" data-provider-connect="apple">Link YouTube Music first</button><button class="grades-button" type="button" data-provider-disconnect="apple" hidden>Disconnect</button></div></article>' +
+    '</div><div class="hso-provider-addon-note"><strong>BitChord add-ons</strong><p>BitChord-compatible add-ons remain supported as an additional music source. Manage trusted add-ons separately from provider account links.</p></div></section>' +
     '</section>';
   const appIconMarkup = appIconUrl
     ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
@@ -1142,11 +1149,17 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=liquid-glass-visible-refraction-20261228-r4"><title>HSoCrack</title>' +
-    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
+    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '<link rel="stylesheet" href="/assets/web/app-pages.css?v=media-pages-20261230-r2">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
     '<div id="hso-wallpaper-layer" aria-hidden="true"></div><canvas id="heatwave-canvas" data-dynamic aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
     '<a class="dashboard-brand" href="/" aria-label="HSoCrack dashboard home"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></a>' +
+    (qrOnly ? '' :
+    '<nav class="hso-page-nav" aria-label="Main navigation">' +
+    '<a class="hso-page-link" href="#home" data-hso-page-link="home" aria-current="page">Home</a>' +
+    '<a class="hso-page-link" href="#music" data-hso-page-link="music">Music</a>' +
+    '<a class="hso-page-link" href="#games" data-hso-page-link="games">Games</a>' +
+    '<a class="hso-page-link" href="#movies" data-hso-page-link="movies">Movies</a></nav>') +
     '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
     '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
     discordAvatarMarkup(user, { id: 'dashboard-account-avatar', variant: 'dashboard-account-avatar-stack' }) +
@@ -1157,11 +1170,11 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="dashboard-account-divider" aria-hidden="true"></div>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout"><button class="dashboard-logout" type="submit"><img src="icons/logout-2-linear.svg" alt="" aria-hidden="true"><span>Log out</span></button></form>' +
     '<form class="dashboard-logout-form" method="post" action="/auth/logout-all"><button class="dashboard-logout" type="submit"><span>Sign out all web sessions</span></button></form>' +
-    '</div></div></header><main class="dashboard-main">' +
+    '</div></div></header><main class="dashboard-main" data-active-page="home">' +
     '<div class="dashboard-heading"><h1 id="dashboard-greeting" data-name="' + greetingName + '">' +
     escapeHtml(buildDashboardGreeting(new Date(), approvedName)) + '</h1></div>' +
     '<style>' +
-    '.grades-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.grades-button,.grades-upload-label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-upload-label input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.grades-preview{display:none;max-width:180px;max-height:130px;margin-top:12px;border-radius:12px;object-fit:contain;background:#080d18}.grades-editor{display:grid;gap:10px;margin-top:16px}.grade-edit-row{display:grid;grid-template-columns:72px 92px minmax(120px,1fr);gap:8px}.grade-edit-row input{min-width:0;width:100%;height:42px;padding:0 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:rgba(8,13,24,.5);color:#fff;font:500 13px inherit}.grade-edit-row input:focus{outline:2px solid rgba(214,188,239,.8);outline-offset:1px}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
+    '.grades-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.09);color:#f5f7fb;font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}.grades-button.primary{background:#f1e6fa;color:#20182a;border-color:transparent}.grades-hint,.grades-status-message{color:rgba(238,241,249,.68);font-size:12px;line-height:1.5}.grades-list{display:grid;gap:0;margin-top:12px}.grades-item{display:grid;grid-template-columns:52px 66px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.09)}.grades-item:last-child{border-bottom:0}.grades-letter{font-size:21px;font-weight:750}.grades-percent{font-size:14px;font-weight:650}.grades-class{font-size:14px;color:rgba(245,247,251,.86)}.grades-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.grades-empty-note{color:rgba(238,241,249,.7);font-size:13px;line-height:1.55}.grades-button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:520px){.grade-edit-row{grid-template-columns:62px 78px minmax(100px,1fr);gap:6px}.grades-item{grid-template-columns:42px 58px minmax(0,1fr);gap:8px}}' +
     '</style>' +
 
     '<style>\n/* 2026-12-30: smoked-glass coin-bank redesign. */\nbody.dashboard-page[data-hso-theme] .money-jar-card { width:min(1100px,calc(100% - 28px)); padding:clamp(22px,3vw,34px) clamp(16px,2.8vw,30px) 26px; border-radius:clamp(26px,3vw,34px); background:linear-gradient(145deg,color-mix(in srgb,var(--hso-theme-glass,rgba(230,245,255,.12)) 76%,transparent),var(--hso-theme-surface,rgba(10,25,42,.2))); border-color:var(--hso-theme-border,rgba(235,246,255,.22)); box-shadow:0 24px 66px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.16); }\n.money-jar-inner::before { inset:5% 20% 9%; background:radial-gradient(ellipse,rgba(191,150,83,.12),rgba(91,135,164,.06) 44%,transparent 74%); filter:blur(28px); }\n.money-jar-title { margin-bottom:clamp(14px,2vh,21px); color:var(--hso-theme-text,#f5f9fc); font-size:clamp(26px,3.1vw,36px); letter-spacing:-.06em; text-shadow:0 2px 18px rgba(0,0,0,.18); }\n.money-jar-total { gap:7px; color:var(--hso-theme-text,#f5f9fc); }\n.money-jar-total-value { color:var(--hso-theme-accent-strong,#e9d09d); font-size:clamp(31px,3.8vw,47px); letter-spacing:-.075em; text-shadow:0 5px 22px rgba(0,0,0,.18); }\n.money-jar-total-label { color:var(--hso-theme-muted,rgba(228,239,252,.7)); font-size:10px; font-weight:720; letter-spacing:.13em; text-transform:uppercase; }\n.money-jar-illustration { width:min(100%,410px); filter:drop-shadow(0 26px 38px rgba(0,0,0,.24)); }\n.money-jar-liquid-body { fill:url(#money-jar-water-gradient); opacity:.91; }\n.money-jar-liquid-surface { stroke:rgba(255,231,185,.9); stroke-width:2.7; filter:drop-shadow(0 0 4px rgba(234,190,116,.24)); }\n.money-jar-liquid-wave { stroke:rgba(255,235,197,.26); }\n.money-jar-liquid-shine { stroke:rgba(255,246,221,.46); opacity:.54; }\n.money-jar-coin-stack { filter:drop-shadow(0 4px 6px rgba(58,35,12,.22)); transform-box:fill-box; transform-origin:center bottom; }\n.money-jar-coin { stroke-linejoin:round; }\n.money-jar-particle { opacity:0; }\n.money-jar-illustration.is-contributing .money-jar-coin-stack { animation:money-jar-coins-hop .82s cubic-bezier(.2,.8,.2,1); }\n.money-jar-illustration.is-contributing .money-jar-liquid-surface { animation:money-jar-impact-ripple .9s ease-out; }\n.money-jar-member { grid-template-columns:minmax(0,1fr) 40px; padding:6px 0; border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important; }\n.money-jar-member-amount { color:var(--hso-theme-text,#f5f9fc); text-shadow:0 1px 10px rgba(0,0,0,.18); }\n.money-jar-member-avatar { width:38px; height:38px; border:1px solid color-mix(in srgb,var(--hso-theme-border,rgba(240,248,255,.42)) 78%,transparent); background:linear-gradient(145deg,rgba(239,247,252,.22),rgba(100,143,171,.12)); box-shadow:0 5px 15px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.2); }\n.money-jar-amount-shell { gap:12px; }\n.money-jar-amount { column-gap:1%; }\n.money-jar-digit { border-radius:12px; font-size:31px; text-shadow:none; }\n.money-jar-digit:focus { background:color-mix(in srgb,var(--hso-theme-accent,#c8dff0) 18%,transparent); }\n.money-jar-contribute-button { border-color:color-mix(in srgb,var(--hso-theme-accent,#b9d6e9) 44%,transparent); background:linear-gradient(140deg,color-mix(in srgb,var(--hso-theme-accent,#b9d6e9) 74%,white),var(--hso-theme-accent,#b9d6e9)); box-shadow:0 10px 25px rgba(18,83,125,.17),inset 0 1px 0 rgba(255,255,255,.5); color:var(--hso-theme-on-accent,#10283c); }\n.money-jar-status { color:var(--hso-theme-muted,rgba(230,240,250,.72)); }\n@media(max-width:760px) { body.dashboard-page[data-hso-theme] .money-jar-card { width:calc(100% - 20px); padding:20px 14px 22px; } .money-jar-stage { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); min-height:0; gap:12px; } .money-jar-total { grid-column:1; grid-row:1; justify-self:center; } .money-jar-members { grid-column:2; grid-row:1; gap:8px; } .money-jar-member { grid-template-columns:minmax(0,1fr) 32px; gap:6px; padding:4px 0; } .money-jar-member-avatar { width:30px; height:30px; } .money-jar-illustration { grid-column:1/-1; grid-row:2; width:min(76vw,300px); margin:0 auto; } .money-jar-contribute { margin-top:10px; } }\n@media(max-width:430px) { .money-jar-stage { gap:8px; } .money-jar-illustration { width:min(74vw,270px); } .money-jar-total-value { font-size:clamp(22px,6vw,29px); } .money-jar-member { grid-template-columns:minmax(0,1fr) 27px; gap:4px; } .money-jar-member-avatar { width:26px; height:26px; } .money-jar-amount-shell { width:min(100%,260px); } .money-jar-digit { font-size:24px; } }\n@media(prefers-reduced-motion:reduce) { .money-jar-illustration,.money-jar-liquid,.money-jar-liquid-surface,.money-jar-liquid-wave,.money-jar-liquid-shine,.money-jar-coin-stack,.money-jar-particle { animation:none!important; transition:none!important; } }</style>' +    '<div class="dashboard-widgets" aria-label="Dashboard containers">' +
@@ -1175,6 +1188,9 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</style>' +
     "<section class=\"dashboard-card money-jar-card\" id=\"dashboard-money-jar\" aria-labelledby=\"dashboard-money-jar-title\" hidden>\n<div class=\"money-jar-inner\"><h2 class=\"money-jar-title\" id=\"dashboard-money-jar-title\"><span class=\"money-jar-name-initials\" aria-label=\"Member name reveal\">\n<button class=\"money-jar-title-initial\" type=\"button\" data-jar-name-initial=\"R\" aria-expanded=\"false\" aria-label=\"Reveal R's first name\"><span class=\"money-jar-title-letter\">R</span><span class=\"money-jar-title-tail\" aria-hidden=\"true\"></span></button>\n<button class=\"money-jar-title-initial\" type=\"button\" data-jar-name-initial=\"S\" aria-expanded=\"false\" aria-label=\"Reveal S's first name\"><span class=\"money-jar-title-letter\">S</span><span class=\"money-jar-title-tail\" aria-hidden=\"true\"></span></button>\n<button class=\"money-jar-title-initial\" type=\"button\" data-jar-name-initial=\"Z\" aria-expanded=\"false\" aria-label=\"Reveal Z's first name\"><span class=\"money-jar-title-letter\">Z</span><span class=\"money-jar-title-tail\" aria-hidden=\"true\"></span></button>\n<button class=\"money-jar-title-initial\" type=\"button\" data-jar-name-initial=\"K\" aria-expanded=\"false\" aria-label=\"Reveal K's first name\"><span class=\"money-jar-title-letter\">K</span><span class=\"money-jar-title-tail\" aria-hidden=\"true\"></span></button>\n</span><span class=\"money-jar-title-suffix\">'s Savings</span></h2>\n<div class=\"money-jar-stage\"><div class=\"money-jar-total\"><strong class=\"money-jar-total-value\" id=\"money-jar-balance\">$0.00</strong><span class=\"money-jar-total-label\">total</span></div>\n<svg class=\"money-jar-illustration\" id=\"money-jar-art\" viewBox=\"0 0 360 390\" role=\"img\" aria-label=\"A smoked-glass savings jar filling with gold coins\">\n<defs>\n<linearGradient id=\"money-jar-water-gradient\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#f3d99f\"/><stop offset=\".36\" stop-color=\"#d4a85f\"/><stop offset=\".76\" stop-color=\"#a96f36\"/><stop offset=\"1\" stop-color=\"#71472c\"/></linearGradient>\n<linearGradient id=\"money-jar-glass-gradient\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#e8f7ff\" stop-opacity=\".16\"/><stop offset=\".25\" stop-color=\"#b8dff4\" stop-opacity=\".05\"/><stop offset=\".6\" stop-color=\"#527f9d\" stop-opacity=\".035\"/><stop offset=\"1\" stop-color=\"#eaf8ff\" stop-opacity=\".18\"/></linearGradient>\n<linearGradient id=\"money-jar-metal-gradient\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#dce5ec\"/><stop offset=\".2\" stop-color=\"#748796\"/><stop offset=\".48\" stop-color=\"#b9c7d0\"/><stop offset=\".75\" stop-color=\"#596d7e\"/><stop offset=\"1\" stop-color=\"#a9bac6\"/></linearGradient>\n<linearGradient id=\"money-jar-coin-gradient\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff0c4\"/><stop offset=\".36\" stop-color=\"#d9ae68\"/><stop offset=\".76\" stop-color=\"#a97137\"/><stop offset=\"1\" stop-color=\"#efcc87\"/></linearGradient>\n<linearGradient id=\"money-jar-glass-edge\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop stop-color=\"#f4fbff\" stop-opacity=\".76\"/><stop offset=\".22\" stop-color=\"#a8d8f1\" stop-opacity=\".22\"/><stop offset=\".55\" stop-color=\"#fff\" stop-opacity=\".06\"/><stop offset=\"1\" stop-color=\"#f7fcff\" stop-opacity=\".64\"/></linearGradient>\n<radialGradient id=\"money-jar-liquid-glow\" cx=\".5\" cy=\".05\" r=\".95\"><stop stop-color=\"#ffe8b2\" stop-opacity=\".3\"/><stop offset=\"1\" stop-color=\"#c18a48\" stop-opacity=\"0\"/></radialGradient>\n<clipPath id=\"money-jar-interior-clip\"><path d=\"M111 143C111 123 126 109 143 109H217C234 109 249 123 249 143L238 312C236 337 220 352 200 355H160C140 352 124 337 122 312Z\"/></clipPath>\n<filter id=\"money-jar-soft-shadow\" x=\"-35%\" y=\"-35%\" width=\"170%\" height=\"190%\"><feGaussianBlur stdDeviation=\"10\"/></filter>\n</defs>\n<ellipse cx=\"180\" cy=\"376\" rx=\"104\" ry=\"9\" fill=\"#061523\" opacity=\".24\" filter=\"url(#money-jar-soft-shadow)\"/><ellipse cx=\"180\" cy=\"370\" rx=\"78\" ry=\"5\" fill=\"#0a2538\" opacity=\".19\"/>\n<g class=\"money-jar-metal-lid\">\n<path d=\"M122 49H238C246 49 252 55 252 63V85C252 95 245 101 235 101H125C115 101 108 95 108 85V63C108 55 114 49 122 49Z\" fill=\"url(#money-jar-metal-gradient)\" stroke=\"#dce8ef\" stroke-opacity=\".7\" stroke-width=\"1.5\"/>\n<path d=\"M121 55H239M111 85H249\" stroke=\"#f5fbff\" stroke-opacity=\".48\" stroke-width=\"1.4\" stroke-linecap=\"round\"/>\n<rect class=\"money-jar-cap-slot\" x=\"153\" y=\"68\" width=\"54\" height=\"5\" rx=\"2.5\" fill=\"#263746\" opacity=\".88\"/>\n<path d=\"M160 69H200M116 94H244\" stroke=\"#e8f3fa\" stroke-opacity=\".38\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>\n</g>\n<ellipse cx=\"180\" cy=\"108\" rx=\"64\" ry=\"9\" fill=\"#8eafc2\" fill-opacity=\".11\" stroke=\"#e5f4fb\" stroke-opacity=\".62\" stroke-width=\"1.8\"/>\n<g class=\"money-jar-vessel\">\n<path d=\"M92 141C92 116 110 97 133 97H227C250 97 268 116 268 141L255 319C253 348 233 365 207 368H153C127 365 107 348 105 319Z\" fill=\"url(#money-jar-glass-gradient)\" stroke=\"url(#money-jar-glass-edge)\" stroke-width=\"4.5\"/>\n<g clip-path=\"url(#money-jar-interior-clip)\">\n<g class=\"money-jar-liquid\" id=\"money-jar-liquid\" style=\"transform:translateY(324px)\">\n<path class=\"money-jar-liquid-body\" d=\"M78 7C101 -3 123 12 147 6C171 0 190 11 214 7C238 3 260 4 282 9V344H78Z\"/>\n<path d=\"M78 7C101 -3 123 12 147 6C171 0 190 11 214 7C238 3 260 4 282 9V344H78Z\" fill=\"url(#money-jar-liquid-glow)\" opacity=\".58\"/>\n<path class=\"money-jar-liquid-surface\" d=\"M78 7C101 -3 123 12 147 6C171 0 190 11 214 7C238 3 260 4 282 9\"/>\n<path class=\"money-jar-liquid-wave\" d=\"M91 29C119 22 148 32 178 28C210 24 241 22 269 30\"/><path class=\"money-jar-liquid-shine\" d=\"M126 48C150 42 202 42 228 48\"/>\n<g class=\"money-jar-coin-stack\">\n<g class=\"money-jar-coin\" transform=\"translate(102 28)\"><path d=\"M0 0V8C0 12 9 15 20 15S40 12 40 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"20\" cy=\"0\" rx=\"20\" ry=\"5.5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(164 63)\"><path d=\"M0 0V8C0 12 8 15 18 15S36 12 36 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"18\" cy=\"0\" rx=\"18\" ry=\"5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(205 105)\"><path d=\"M0 0V7C0 11 7 13 16 13S32 11 32 7V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"16\" cy=\"0\" rx=\"16\" ry=\"4.5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.1\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(116 139)\"><path d=\"M0 0V8C0 12 8 15 18 15S36 12 36 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"18\" cy=\"0\" rx=\"18\" ry=\"5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(183 177)\"><path d=\"M0 0V8C0 12 8 15 18 15S36 12 36 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"18\" cy=\"0\" rx=\"18\" ry=\"5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(98 221)\"><path d=\"M0 0V8C0 12 9 15 20 15S40 12 40 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"20\" cy=\"0\" rx=\"20\" ry=\"5.5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n<g class=\"money-jar-coin\" transform=\"translate(162 260)\"><path d=\"M0 0V8C0 12 9 15 20 15S40 12 40 8V0Z\" fill=\"url(#money-jar-coin-gradient)\" stroke=\"#fff0ca\" stroke-opacity=\".68\"/><ellipse cx=\"20\" cy=\"0\" rx=\"20\" ry=\"5.5\" fill=\"#e9c77e\" stroke=\"#fff0ca\" stroke-width=\"1.2\"/></g>\n</g>\n<circle class=\"money-jar-particle\" cx=\"135\" cy=\"92\" r=\"2.5\" fill=\"#fff0cc\"/><circle class=\"money-jar-particle\" cx=\"238\" cy=\"155\" r=\"2.2\" fill=\"#fff0cc\"/><circle class=\"money-jar-particle\" cx=\"154\" cy=\"205\" r=\"1.8\" fill=\"#fff0cc\"/>\n</g>\n</g>\n<path d=\"M92 141C92 116 110 97 133 97H227C250 97 268 116 268 141L255 319C253 348 233 365 207 368H153C127 365 107 348 105 319Z\" fill=\"none\" stroke=\"#eff8fd\" stroke-width=\"2.5\" stroke-opacity=\".68\"/>\n<path d=\"M112 128C106 158 106 198 104 241L102 298C102 317 108 337 120 348\" fill=\"none\" stroke=\"#f5fbff\" stroke-opacity=\".5\" stroke-width=\"4.2\" stroke-linecap=\"round\"/><path d=\"M247 133C254 165 251 204 249 236L245 294\" fill=\"none\" stroke=\"#b9dced\" stroke-opacity=\".4\" stroke-width=\"2.8\" stroke-linecap=\"round\"/>\n<path d=\"M129 111H231\" stroke=\"#f6fbff\" stroke-opacity=\".36\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M145 356Q180 364 215 356\" fill=\"none\" stroke=\"#f4fbff\" stroke-opacity=\".22\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n<path class=\"money-jar-glass-glint\" d=\"M123 151C118 183 118 224 115 263\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".36\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path class=\"money-jar-glass-glint\" d=\"M239 163C242 184 240 206 238 226\" fill=\"none\" stroke=\"#d8edf7\" stroke-opacity=\".24\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>\n<circle cx=\"123\" cy=\"143\" r=\"1.8\" fill=\"#f8fdff\" opacity=\".72\"/><circle cx=\"244\" cy=\"153\" r=\"1.5\" fill=\"#f8fdff\" opacity=\".6\"/>\n</g>\n</svg>\n<div class=\"money-jar-members\" id=\"money-jar-members\" aria-label=\"Contributions from the four original members\"></div></div>\n<form class=\"money-jar-contribute\" id=\"money-jar-contribute-form\">\n<div class=\"money-jar-amount-shell\"><span class=\"money-jar-currency\" aria-hidden=\"true\">$</span>\n<div class=\"money-jar-amount\" id=\"money-jar-amount\" role=\"group\" aria-label=\"Contribution amount, up to three digits\">\n<input class=\"money-jar-digit\" data-money-jar-digit type=\"text\" inputmode=\"numeric\" maxlength=\"1\" pattern=\"[0-9]\" autocomplete=\"off\" aria-label=\"First digit\">\n<input class=\"money-jar-digit\" data-money-jar-digit type=\"text\" inputmode=\"numeric\" maxlength=\"1\" pattern=\"[0-9]\" autocomplete=\"off\" aria-label=\"Second digit\">\n<input class=\"money-jar-digit\" data-money-jar-digit type=\"text\" inputmode=\"numeric\" maxlength=\"1\" pattern=\"[0-9]\" autocomplete=\"off\" aria-label=\"Third digit\">\n</div></div>\n<button class=\"money-jar-contribute-button\" id=\"money-jar-contribute-button\" type=\"submit\">Contribute</button></form>\n<p class=\"money-jar-status\" id=\"money-jar-status\" role=\"status\" aria-live=\"polite\"></p></div></section>\n<div class=\"money-jar-overlay\" id=\"money-jar-overlay\" hidden aria-hidden=\"true\"><button class=\"money-jar-overlay-backdrop\" type=\"button\" data-money-jar-close aria-label=\"Close verification\"></button><section class=\"money-jar-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"money-jar-modal-title\"><button class=\"money-jar-modal-close\" type=\"button\" data-money-jar-close aria-label=\"Close\">×</button><h3 class=\"money-jar-modal-title\" id=\"money-jar-modal-title\">Verify contribution</h3>\n<section class=\"money-jar-role-panel\" id=\"money-jar-generator\" hidden><form class=\"money-jar-code-form\" id=\"money-jar-generate-form\"><label>Amount<input class=\"money-jar-code-input\" id=\"money-jar-generator-amount\" type=\"text\" inputmode=\"numeric\" maxlength=\"3\" pattern=\"[0-9]{1,3}\" placeholder=\"000\" required></label><button class=\"money-jar-button primary\" id=\"money-jar-generate\" type=\"submit\">Generate QR</button></form><div class=\"money-jar-qr-panel\" id=\"money-jar-qr-panel\" hidden><img class=\"money-jar-qr\" id=\"money-jar-qr\" alt=\"Money Jar verification QR code\"><strong id=\"money-jar-qr-amount\"></strong><span class=\"money-jar-token\" id=\"money-jar-qr-expiry\"></span><button class=\"money-jar-button\" id=\"money-jar-copy-code\" type=\"button\">Copy code</button></div></section>\n<section class=\"money-jar-role-panel\" id=\"money-jar-verifier\" hidden><p class=\"money-jar-modal-copy\">Scan the QR code or enter its code.</p><div class=\"money-jar-camera-actions\"><button class=\"money-jar-button\" id=\"money-jar-camera-start\" type=\"button\">Scan QR code</button><button class=\"money-jar-button\" id=\"money-jar-camera-stop\" type=\"button\" hidden>Stop camera</button></div><video class=\"money-jar-video\" id=\"money-jar-camera\" playsinline muted hidden></video><form class=\"money-jar-code-form\" id=\"money-jar-code-form\"><label>Verification code<input class=\"money-jar-code-input\" id=\"money-jar-code\" name=\"code\" type=\"text\" maxlength=\"64\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"Enter code\" required></label><button class=\"money-jar-button\" id=\"money-jar-review\" type=\"submit\">Verify</button></form><div class=\"money-jar-preview\" id=\"money-jar-preview\" hidden><strong id=\"money-jar-preview-amount\"></strong><small id=\"money-jar-preview-generator\"></small><button class=\"money-jar-button primary\" id=\"money-jar-confirm\" type=\"button\">Confirm contribution</button></div></section>\n<p class=\"money-jar-modal-status\" id=\"money-jar-modal-status\" role=\"status\" aria-live=\"polite\"></p></section></div>" +
     '</div>' +
+    '<section class="hso-app-view" id="hso-music-page" data-hso-page="music" hidden aria-hidden="true"></section>' +
+    '<section class="hso-app-view" id="hso-games-page" data-hso-page="games" hidden aria-hidden="true"></section>' +
+    '<section class="hso-app-view" id="hso-movies-page" data-hso-page="movies" hidden aria-hidden="true"></section>' +
     '</main></div>' +
     '<div class="account-overlay" id="manage-account-overlay" hidden aria-hidden="true">' +
     '<div class="account-overlay-backdrop" data-account-close></div>' +
@@ -1183,6 +1199,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<div class="account-modal-body"><aside class="account-modal-sidebar"><h2 class="account-modal-title" id="manage-account-title">Account Center</h2><nav class="account-modal-nav" role="tablist" aria-label="Account settings sections">' +
     '<button class="account-tab" type="button" id="account-tab-details" data-account-tab="details" role="tab" aria-selected="true" aria-controls="account-panel-details"><img src="icons/user-circle-linear.svg" alt=""><span>Account Details</span></button>' +
     connectionsTabMarkup +
+    (qrOnly ? '' : '<button class="account-tab" type="button" id="account-tab-audio" data-account-tab="audio" role="tab" aria-selected="false" aria-controls="account-panel-audio" tabindex="-1"><img src="icons/music-note-2-linear.svg" alt=""><span>Audio</span></button>') +
     '<button class="account-tab" type="button" id="account-tab-customization" data-account-tab="customization" role="tab" aria-selected="false" aria-controls="account-panel-customization" tabindex="-1"><img src="icons/settings-linear.svg" alt=""><span>Customization</span></button>' +
     '</nav></aside><div class="account-modal-content">' +
     '<section class="account-panel" id="account-panel-details" data-account-panel="details" role="tabpanel" tabindex="0" aria-labelledby="account-tab-details">' +
@@ -1203,6 +1220,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</div>' +
     '</section>' +
     connectionsPanelMarkup +
+    (qrOnly ? '' : '<section class="account-panel" id="account-panel-audio" data-account-panel="audio" role="tabpanel" tabindex="0" aria-labelledby="account-tab-audio" hidden><h3 class="account-section-heading">Audio</h3><p class="account-section-description">Choose your listening quality and tune the sound of HSoCrack Music.</p><div id="hso-audio-settings" class="hso-audio-panel">Loading Audio settings…</div></section>') +
     '<section class="account-panel" id="account-panel-customization" data-account-panel="customization" role="tabpanel" tabindex="0" aria-labelledby="account-tab-customization" hidden>' +
     '<h3 class="account-section-heading">Customization</h3><p class="account-section-description">Shape the HSoCrack interface to match your style. Changes preview instantly.</p>' +
     '<div class="customization-group"><div class="customization-group-heading"><h4>Interface style</h4></div>' +
@@ -1251,8 +1269,106 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section></div>' +
     '<script type="module" src="/assets/web/account.js?v=background-eight-color-palette-frutiger-close-mobile-popover-20261229"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=money-jar-fill-animation-rebuild-20261230-r2"></script>' +
-    (qrOnly ? '' : '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script><script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>') +
+    (qrOnly ? '' :
+      '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script>' +
+      '<script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>' +
+      '<script type="module" src="/assets/web/music-connections.js?v=provider-oauth-20261230-r1"></script>' +
+      '<script type="module" src="/assets/web/music.js?v=music-provider-library-playback-20261230-r2"></script>' +
+      '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
+      '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
+      '<script type="module" src="/assets/web/audio-settings.js?v=audio-settings-20261230-r1"></script>' +
+      '<script type="module" src="/assets/web/app-pages.js?v=pages-navigation-20261230-r1"></script>') +
     '</body></html>';
+}
+
+const DEFAULT_AUDIO_SETTINGS = Object.freeze({
+  quality: 'high-quality',
+  autoMixEnabled: true,
+  autoMixAdaptive: true,
+  eq: Object.freeze([0, 0, 0, 0, 0]),
+  normalize: false,
+  gapless: true,
+  crossfadeSeconds: 0,
+  lyricProviders: Object.freeze([
+    'Apple Music', 'lrc.red', 'LastWave', 'BetterLyrics Portato', 'BetterLyrics',
+    'LyricsPlus', 'KuGou', 'LRCLIB (LYRICSFILE FORMAT)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
+  ]),
+});
+
+function normalizeAudioSettings(value = {}) {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const allowedLyrics = DEFAULT_AUDIO_SETTINGS.lyricProviders;
+  const lyricOrder = Array.isArray(input.lyricProviders) ? input.lyricProviders : allowedLyrics;
+  const lyrics = [...new Set(lyricOrder.filter((name) => allowedLyrics.includes(name)))];
+  for (const provider of allowedLyrics) if (!lyrics.includes(provider)) lyrics.push(provider);
+  const eq = Array.isArray(input.eq) ? input.eq : DEFAULT_AUDIO_SETTINGS.eq;
+  return {
+    quality: ['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(input.quality)
+      ? input.quality : DEFAULT_AUDIO_SETTINGS.quality,
+    autoMixEnabled: input.autoMixEnabled !== false,
+    autoMixAdaptive: input.autoMixAdaptive !== false,
+    eq: DEFAULT_AUDIO_SETTINGS.eq.map((_, index) => {
+      const parsed = Number(eq[index]);
+      return Number.isFinite(parsed) ? Math.max(-12, Math.min(12, Math.round(parsed))) : 0;
+    }),
+    normalize: input.normalize === true,
+    gapless: input.gapless !== false,
+    crossfadeSeconds: Number.isFinite(Number(input.crossfadeSeconds))
+      ? Math.max(0, Math.min(12, Math.round(Number(input.crossfadeSeconds))))
+      : 0,
+    lyricProviders: lyrics,
+  };
+}
+
+function derEcdsaSignatureToJose(signature, coordinateBytes = 32) {
+  const bytes = Buffer.from(signature || []);
+  let offset = 0;
+  if (bytes[offset++] !== 0x30) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  let sequenceLength = bytes[offset++];
+  if (sequenceLength & 0x80) {
+    const count = sequenceLength & 0x7f;
+    if (count < 1 || count > 2 || offset + count > bytes.length) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+    sequenceLength = 0;
+    for (let index = 0; index < count; index += 1) sequenceLength = (sequenceLength << 8) | bytes[offset++];
+  }
+  if (offset + sequenceLength !== bytes.length || bytes[offset++] !== 0x02) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const rLength = bytes[offset++];
+  const r = bytes.subarray(offset, offset + rLength);
+  offset += rLength;
+  if (bytes[offset++] !== 0x02) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const sLength = bytes[offset++];
+  const s = bytes.subarray(offset, offset + sLength);
+  if (offset + sLength !== bytes.length || !r.length || !s.length) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+  const trimInteger = (value) => {
+    let result = Buffer.from(value);
+    while (result.length > coordinateBytes && result[0] === 0) result = result.subarray(1);
+    if (result.length > coordinateBytes) throw new Error('APPLE_MUSIC_SIGNATURE_INVALID');
+    return Buffer.concat([Buffer.alloc(coordinateBytes - result.length), result]);
+  };
+  return Buffer.concat([trimInteger(r), trimInteger(s)]);
+}
+
+export function createAppleMusicDeveloperToken(env = process.env, nowMs = Date.now()) {
+  const teamId = String(env.APPLE_MUSIC_TEAM_ID || '').trim();
+  const keyId = String(env.APPLE_MUSIC_KEY_ID || '').trim();
+  const privateKey = String(env.APPLE_MUSIC_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+  if (!teamId || !keyId || !privateKey) return '';
+  if (!/^[A-Za-z0-9]{10}$/.test(teamId) || !/^[A-Za-z0-9]{10}$/.test(keyId) ||
+      !privateKey.includes('BEGIN PRIVATE KEY')) throw new Error('APPLE_MUSIC_CREDENTIALS_INVALID');
+  const issuedAt = Math.floor(Number(nowMs) / 1000);
+  if (!Number.isSafeInteger(issuedAt) || issuedAt <= 0) throw new Error('APPLE_MUSIC_CLOCK_INVALID');
+  const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    iss: teamId,
+    iat: issuedAt,
+    exp: issuedAt + 60 * 60,
+  })).toString('base64url');
+  const signingInput = header + '.' + payload;
+  const signer = createSign('SHA256');
+  signer.update(signingInput);
+  signer.end();
+  const signature = derEcdsaSignatureToJose(signer.sign(privateKey));
+  return signingInput + '.' + signature.toString('base64url');
 }
 
 function parseAvatarUrl(user) {
@@ -1778,6 +1894,135 @@ export function createWebServer({
     return user;
   }
 
+  function musicOAuthConfig(provider) {
+    const selected = String(provider || '').toLowerCase();
+    if (selected === 'spotify') {
+      const clientId = String(env.SPOTIFY_CLIENT_ID || '').trim();
+      const redirectUri = String(env.SPOTIFY_REDIRECT_URI || 'https://hsocrack.vercel.app/auth/music/spotify/callback').trim();
+      let validRedirect = false;
+      try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
+      return {
+        provider: 'spotify',
+        clientId,
+        redirectUri,
+        ready: Boolean(clientId && validRedirect),
+        authorizeUrl: 'https://accounts.spotify.com/authorize',
+        tokenUrl: 'https://accounts.spotify.com/api/token',
+        scopes: [
+          'user-read-private', 'user-read-email', 'playlist-read-private',
+          'playlist-read-collaborative', 'playlist-modify-private', 'playlist-modify-public',
+          'user-library-read', 'user-library-modify', 'user-read-recently-played',
+          'user-top-read', 'user-read-playback-state', 'user-modify-playback-state', 'streaming',
+        ],
+      };
+    }
+    if (selected === 'youtube') {
+      const clientId = String(env.YOUTUBE_CLIENT_ID || env.GOOGLE_CLIENT_ID || '').trim();
+      const clientSecret = String(env.YOUTUBE_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || '').trim();
+      const redirectUri = String(env.YOUTUBE_REDIRECT_URI || env.GOOGLE_REDIRECT_URI ||
+        'https://hsocrack.vercel.app/auth/music/youtube/callback').trim();
+      let validRedirect = false;
+      try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
+      return {
+        provider: 'youtube',
+        clientId,
+        clientSecret,
+        redirectUri,
+        ready: Boolean(clientId && clientSecret && validRedirect),
+        authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+        tokenUrl: 'https://oauth2.googleapis.com/token',
+        scopes: ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/youtube.readonly'],
+      };
+    }
+    return null;
+  }
+
+  function musicProviderSetupStatus() {
+    const spotify = musicOAuthConfig('spotify');
+    const youtube = musicOAuthConfig('youtube');
+    const appleReady = Boolean(
+      String(env.APPLE_MUSIC_TEAM_ID || '').trim() &&
+      String(env.APPLE_MUSIC_KEY_ID || '').trim() &&
+      String(env.APPLE_MUSIC_PRIVATE_KEY || '').trim()
+    );
+    return {
+      youtube: { configured: youtube.ready, label: 'YouTube Music' },
+      spotify: { configured: spotify.ready, label: 'Spotify' },
+      apple: { configured: appleReady, label: 'Apple Music' },
+    };
+  }
+
+  async function getMusicProviderAccessToken(user, provider) {
+    const selected = String(provider || '').toLowerCase();
+    if (!['spotify', 'youtube'].includes(selected) || !user?.discordId) return '';
+    if (selected === 'spotify' && !user.musicConnections?.youtube?.accessToken) return '';
+    const connection = user.musicConnections?.[selected];
+    if (!connection?.accessToken) return '';
+    const now = Date.now();
+    if (Number(connection.expiresAtMs || 0) > now + 60_000) return String(connection.accessToken);
+    if (!connection.refreshToken) return '';
+    const oauth = musicOAuthConfig(selected);
+    if (!oauth?.ready) return '';
+    const form = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: String(connection.refreshToken),
+      client_id: oauth.clientId,
+    });
+    if (selected === 'youtube') form.set('client_secret', oauth.clientSecret);
+    let response;
+    try {
+      response = await fetchImpl(oauth.tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: form,
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return '';
+    }
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.access_token) return '';
+    const nextConnection = {
+      ...connection,
+      accessToken: String(payload.access_token),
+      refreshToken: String(payload.refresh_token || connection.refreshToken),
+      expiresAtMs: now + Math.max(60, Number(payload.expires_in) || 3600) * 1000,
+      scope: String(payload.scope || connection.scope || ''),
+      needsAuthorization: false,
+      refreshedAtMs: now,
+    };
+    await store.saveUser({
+      discordId: user.discordId,
+      musicConnections: {
+        ...(user.musicConnections || {}),
+        [selected]: nextConnection,
+      },
+    });
+    return nextConnection.accessToken;
+  }
+
+  async function enrichSpotifyLibraryFlags(accessToken, tracks) {
+    const rows = Array.isArray(tracks) ? tracks : [];
+    const ids = rows.filter((track) => /^spotify:track:[A-Za-z0-9]{10,40}$/.test(String(track?.uri || '')));
+    if (!ids.length || !accessToken) return rows;
+    for (let offset = 0; offset < ids.length; offset += 40) {
+      const batch = ids.slice(offset, offset + 40);
+      try {
+        const url = new URL('https://api.spotify.com/v1/me/library/contains');
+        url.searchParams.set('uris', batch.map((track) => String(track.uri)).join(','));
+        const response = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) continue;
+        const flags = await response.json().catch(() => []);
+        if (!Array.isArray(flags)) continue;
+        batch.forEach((track, index) => { track.inLibrary = flags[index] === true; });
+      } catch { /* Missing library flags should not block a playlist or album from opening. */ }
+    }
+    return rows;
+  }
+
   async function getGuildMember(discordId) {
     const key = String(discordId || '');
     if (!config.guildId || !config.botToken || !/^\d{15,25}$/.test(key)) {
@@ -2034,7 +2279,7 @@ export function createWebServer({
     response.setHeader('Origin-Agent-Cluster', '?1');
     response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.com https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com; font-src 'self' data: https://fonts.gstatic.com https://font-cdn-hoster-mus-api.vercel.app; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://js-cdn.music.apple.com https://sdk.scdn.co https://www.youtube.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.com https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app https://api.music.apple.com https://api.spotify.com https://www.googleapis.com https://oauth2.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.com https://discord.com https://image.tmdb.org https://*.media-amazon.com https://images-na.ssl-images-amazon.com https://i.scdn.co https://*.mzstatic.com https://yt3.ggpht.com https://i.ytimg.com; font-src 'self' data: https://fonts.gstatic.com https://font-cdn-hoster-mus-api.vercel.app; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com https://accounts.spotify.com https://accounts.google.com");
     const requestTarget = String(request.url || '/');
     if (Buffer.byteLength(requestTarget, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
       response.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -2073,7 +2318,7 @@ export function createWebServer({
     }
     const isRootOAuthCallback = pathname === '/' && ['code', 'state', 'error'].some((key) => requestUrl.searchParams.has(key));
     const isLoginAttemptPath = pathname === '/auth/discord' ||
-      pathname === '/auth/discord/callback' || isRootOAuthCallback ||
+      pathname === '/auth/discord/callback' || pathname.startsWith('/auth/music/') || isRootOAuthCallback ||
       pathname === '/auth/password' || pathname === '/auth/password/totp' ||
       pathname === '/auth/passkey/options' || pathname === '/auth/passkey/verify' ||
       pathname === '/auth/session/activate';
@@ -2090,6 +2335,200 @@ export function createWebServer({
         sendHtml(response, 403, page(null, false, message), { 'Cache-Control': 'no-store' });
       } else {
         sendJson(response, 403, { ok: false, error: 'ACCESS_BLOCKED' });
+      }
+      return;
+    }
+
+    const musicAuthSegments = pathname.split('/');
+    const musicAuthMatch = musicAuthSegments.length === 5 &&
+      musicAuthSegments[1] === 'auth' && musicAuthSegments[2] === 'music' &&
+      ['spotify', 'youtube'].includes(musicAuthSegments[3]) &&
+      ['start', 'callback'].includes(musicAuthSegments[4])
+      ? [null, musicAuthSegments[3], musicAuthSegments[4]] : null;
+    if (musicAuthMatch) {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const provider = musicAuthMatch[1];
+      const action = musicAuthMatch[2];
+      const user = await currentUser(request);
+      if (!user) {
+        response.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+        response.end();
+        return;
+      }
+      const eligibility = await getLoginEligibility(user);
+      if (!eligibility.allowed || isMoneyJarQrGenerator(user)) {
+        sendHtml(response, eligibility.unavailable ? 503 : 403,
+          page(null, false, eligibility.unavailable
+            ? 'Discord membership verification is temporarily unavailable. Try again.'
+            : 'Music connections are available only to approved HSoCrack members.'));
+        return;
+      }
+      if (provider === 'spotify' && action === 'start' && !user.musicConnections?.youtube?.accessToken) {
+        sendHtml(response, 403, page(null, false,
+          'YouTube Music must be linked before you can add Spotify as an optional music source.'));
+        return;
+      }
+      const oauth = musicOAuthConfig(provider);
+      if (!oauth?.ready) {
+        sendHtml(response, 503, page(null, false,
+          provider === 'spotify'
+            ? 'Spotify linking is not configured yet. The server needs its Spotify Client ID and registered callback URL.'
+            : 'YouTube linking is not configured yet. The server needs its Google OAuth Client ID, Client Secret, and registered callback URL.'));
+        return;
+      }
+
+      if (action === 'start') {
+        const state = randomBytes(32).toString('base64url');
+        const verifier = randomBytes(48).toString('base64url');
+        const challenge = createHash('sha256').update(verifier).digest('base64url');
+        const pending = {
+          state,
+          verifier,
+          redirectUri: oauth.redirectUri,
+          expiresAtMs: Date.now() + 10 * 60_000,
+          startedAtMs: Date.now(),
+        };
+        await store.saveUser({
+          discordId: user.discordId,
+          providerOAuthPending: {
+            ...(user.providerOAuthPending || {}),
+            [provider]: pending,
+          },
+        });
+        const authorize = new URL(oauth.authorizeUrl);
+        authorize.searchParams.set('client_id', oauth.clientId);
+        authorize.searchParams.set('response_type', 'code');
+        authorize.searchParams.set('redirect_uri', oauth.redirectUri);
+        authorize.searchParams.set('scope', oauth.scopes.join(' '));
+        authorize.searchParams.set('state', state);
+        authorize.searchParams.set('code_challenge_method', 'S256');
+        authorize.searchParams.set('code_challenge', challenge);
+        if (provider === 'spotify') {
+          authorize.searchParams.set('show_dialog', 'true');
+        } else {
+          authorize.searchParams.set('access_type', 'offline');
+          authorize.searchParams.set('prompt', 'consent');
+          authorize.searchParams.set('include_granted_scopes', 'true');
+        }
+        response.writeHead(302, {
+          Location: authorize.toString(),
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end();
+        return;
+      }
+
+      const state = String(requestUrl.searchParams.get('state') || '');
+      const code = String(requestUrl.searchParams.get('code') || '');
+      const providerError = String(requestUrl.searchParams.get('error') || '');
+      const pending = user.providerOAuthPending?.[provider];
+      const pendingValid = pending &&
+        Number(pending.expiresAtMs) > Date.now() &&
+        equalSecret(state, pending.state) &&
+        equalSecret(String(pending.redirectUri || ''), oauth.redirectUri);
+      const clearPending = async () => {
+        const remaining = { ...(user.providerOAuthPending || {}) };
+        delete remaining[provider];
+        await store.saveUser({ discordId: user.discordId, providerOAuthPending: remaining });
+      };
+      const finish = (result) => {
+        let destination;
+        if (config.frontendUrl) {
+          const frontendBase = new URL(config.frontendUrl);
+          if (!frontendBase.pathname.endsWith('/')) frontendBase.pathname += '/';
+          destination = new URL('dashboard.html', frontendBase);
+        } else {
+          destination = new URL('/dashboard.html', requestUrl.origin);
+        }
+        destination.searchParams.set('music_connection', result);
+        destination.searchParams.set('provider', provider);
+        destination.hash = 'music';
+        response.writeHead(302, {
+          Location: destination.toString(),
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end();
+      };
+      if (provider === 'spotify' && !user.musicConnections?.youtube?.accessToken) {
+        await clearPending();
+        finish('primary_required');
+        return;
+      }
+      if (!pendingValid || providerError || !code) {
+        await clearPending();
+        finish(providerError ? 'cancelled' : 'invalid');
+        return;
+      }
+
+      try {
+        const form = new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: oauth.redirectUri,
+          client_id: oauth.clientId,
+          code_verifier: String(pending.verifier),
+        });
+        if (provider === 'youtube') form.set('client_secret', oauth.clientSecret);
+        const tokenResponse = await fetchImpl(oauth.tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: form,
+          signal: AbortSignal.timeout(12000),
+        });
+        const tokenData = await tokenResponse.json().catch(() => ({}));
+        if (!tokenResponse.ok || !tokenData.access_token) {
+          throw new Error('MUSIC_PROVIDER_TOKEN_EXCHANGE_FAILED');
+        }
+
+        let profile = {};
+        const profileUrl = provider === 'spotify'
+          ? 'https://api.spotify.com/v1/me'
+          : 'https://openidconnect.googleapis.com/v1/userinfo';
+        try {
+          const profileResponse = await fetchImpl(profileUrl, {
+            headers: { Authorization: 'Bearer ' + String(tokenData.access_token), Accept: 'application/json' },
+            signal: AbortSignal.timeout(9000),
+          });
+          if (profileResponse.ok) profile = await profileResponse.json().catch(() => ({}));
+        } catch { /* Account linking does not depend on optional profile metadata. */ }
+
+        const now = Date.now();
+        const existing = user.musicConnections?.[provider] || {};
+        const connection = {
+          accessToken: String(tokenData.access_token),
+          refreshToken: String(tokenData.refresh_token || existing.refreshToken || ''),
+          tokenType: String(tokenData.token_type || 'Bearer'),
+          scope: String(tokenData.scope || oauth.scopes.join(' ')),
+          expiresAtMs: now + Math.max(60, Number(tokenData.expires_in) || 3600) * 1000,
+          displayName: String(profile.display_name || profile.name || profile.given_name || '').slice(0, 120),
+          email: String(profile.email || '').slice(0, 254),
+          providerUserId: String(profile.id || profile.sub || '').slice(0, 128),
+          linkedAtMs: existing.linkedAtMs || now,
+          lastAuthorizedAtMs: now,
+          needsAuthorization: false,
+        };
+        await store.saveUser({
+          discordId: user.discordId,
+          musicConnections: {
+            ...(user.musicConnections || {}),
+            [provider]: connection,
+          },
+          providerOAuthPending: (() => {
+            const next = { ...(user.providerOAuthPending || {}) };
+            delete next[provider];
+            return next;
+          })(),
+        });
+        finish('connected');
+      } catch (error) {
+        await clearPending();
+        logger.warn?.('[music] ' + provider + ' authorization failed: ' + String(error?.message || error).slice(0, 120));
+        finish('failed');
       }
       return;
     }
@@ -3684,6 +4123,1107 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/games/catalog') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      try {
+        const catalogueCandidates = [
+          path.resolve(process.cwd(), 'games', 'catalog.json'),
+          path.resolve(process.cwd(), 'public', 'games', 'catalog.json'),
+        ];
+        const catalogueFile = catalogueCandidates.find((candidate) => fs.existsSync(candidate));
+        if (!catalogueFile) throw new Error('GAME_CATALOG_NOT_FOUND');
+        const raw = fs.readFileSync(catalogueFile, 'utf8');
+        if (Buffer.byteLength(raw, 'utf8') > 256 * 1024) throw new Error('GAME_CATALOG_TOO_LARGE');
+        const payload = JSON.parse(raw);
+        const rows = Array.isArray(payload) ? payload : payload.games;
+        if (!Array.isArray(rows)) throw new Error('GAME_CATALOG_INVALID');
+        const games = rows.slice(0, 120).filter((item) => item && typeof item === 'object' &&
+          /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(String(item.id || '')) &&
+          typeof item.entry === 'string').map((item) => ({
+          id: String(item.id),
+          title: String(item.title || item.name || 'Untitled game').slice(0, 100),
+          genre: String(item.genre || 'Uncategorized').slice(0, 80),
+          icon: String(item.icon || '').slice(0, 220),
+          entry: String(item.entry || '').slice(0, 220),
+        }));
+        sendJson(response, 200, { ok: true, games });
+      } catch (error) {
+        logger.warn('[games] Catalogue could not be loaded: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 503, { ok: false, error: 'GAME_CATALOG_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/connections') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      const setup = musicProviderSetupStatus();
+      const connections = user.musicConnections || {};
+      sendJson(response, 200, {
+        ok: true,
+        providers: {
+          youtube: {
+            ...setup.youtube,
+            connected: Boolean(connections.youtube?.accessToken),
+            accountName: String(connections.youtube?.displayName || ''),
+          },
+          spotify: {
+            ...setup.spotify,
+            connected: Boolean(connections.spotify?.accessToken),
+            accountName: String(connections.spotify?.displayName || ''),
+          },
+          apple: {
+            ...setup.apple,
+            connected: false,
+            authorization: 'MusicKit manages the Music User Token in the browser.',
+          },
+        },
+      });
+      return;
+    }
+
+    const musicDisconnectSegments = pathname.split('/');
+    const musicDisconnectMatch = musicDisconnectSegments.length === 5 &&
+      musicDisconnectSegments[1] === 'api' && musicDisconnectSegments[2] === 'music' &&
+      musicDisconnectSegments[3] === 'connections' &&
+      ['spotify', 'youtube'].includes(musicDisconnectSegments[4])
+      ? [null, musicDisconnectSegments[4]] : null;
+    if (musicDisconnectMatch) {
+      if (request.method !== 'DELETE') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'DELETE' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const provider = musicDisconnectMatch[1];
+      const connections = { ...(user.musicConnections || {}) };
+      delete connections[provider];
+      const pending = { ...(user.providerOAuthPending || {}) };
+      delete pending[provider];
+      await store.saveUser({
+        discordId: user.discordId,
+        musicConnections: connections,
+        providerOAuthPending: pending,
+      });
+      sendJson(response, 200, { ok: true, disconnected: provider });
+      return;
+    }
+
+    if (pathname === '/api/music/apple/developer-token') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      if (!user.musicConnections?.youtube?.accessToken) {
+        sendJson(response, 403, { ok: false, error: 'YOUTUBE_PRIMARY_REQUIRED' });
+        return;
+      }
+      try {
+        const token = createAppleMusicDeveloperToken(env);
+        if (!token) {
+          sendJson(response, 503, { ok: false, error: 'APPLE_MUSIC_NOT_CONFIGURED' });
+          return;
+        }
+        sendJson(response, 200, { ok: true, developerToken: token, expiresIn: 3600 });
+      } catch (error) {
+        logger.warn?.('[music] Apple Music developer token could not be signed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 503, { ok: false, error: 'APPLE_MUSIC_TOKEN_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/token') {
+      if (request.method !== 'GET') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) {
+        sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' });
+        return;
+      }
+      // The short-lived bearer token is returned only to the authenticated browser
+      // so the official Spotify Web Playback SDK can initialize its local player.
+      sendJson(response, 200, { ok: true, accessToken: token, expiresAtMs: Number(store.getUser(user.discordId)?.musicConnections?.spotify?.expiresAtMs || 0) });
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
+      if (query.length < 2) { sendJson(response, 200, { ok: true, results: [] }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      const rateKey = 'music-search:spotify:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 20, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const url = new URL('https://api.spotify.com/v1/search');
+        url.searchParams.set('q', query);
+        url.searchParams.set('type', 'track,album,artist,playlist');
+        url.searchParams.set('limit', '10');
+        url.searchParams.set('market', 'US');
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_SEARCH_UNAVAILABLE',
+          });
+          return;
+        }
+        const results = [];
+        for (const track of Array.isArray(payload.tracks?.items) ? payload.tracks.items : []) {
+          if (!track?.id) continue;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          results.push({
+            id: String(track.id), type: 'track', provider: 'spotify',
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: artists.map((artist) => ({ name: String(artist?.name || '').slice(0, 120), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+          });
+        }
+        for (const album of Array.isArray(payload.albums?.items) ? payload.albums.items : []) {
+          if (!album?.id) continue;
+          results.push({
+            id: String(album.id), type: 'album', provider: 'spotify',
+            title: String(album.name || 'Untitled album').slice(0, 200),
+            artist: String(album.artists?.[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: Array.isArray(album.artists) ? album.artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name) : [],
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            releaseDate: String(album.release_date || ''),
+            trackCount: Math.max(0, Number(album.total_tracks) || 0),
+            externalUrl: String(album.external_urls?.spotify || ''),
+          });
+        }
+        for (const playlist of Array.isArray(payload.playlists?.items) ? payload.playlists.items : []) {
+          if (!playlist?.id) continue;
+          results.push({
+            id: String(playlist.id), type: 'playlist', provider: 'spotify',
+            title: String(playlist.name || 'Untitled playlist').slice(0, 200),
+            artist: String(playlist.owner?.display_name || 'Spotify user').slice(0, 120),
+            artworkUrl: String(playlist.images?.[0]?.url || ''),
+            trackCount: Math.max(0, Number(playlist.tracks?.total) || 0),
+            externalUrl: String(playlist.external_urls?.spotify || ''),
+          });
+        }
+        for (const artist of Array.isArray(payload.artists?.items) ? payload.artists.items : []) {
+          if (!artist?.id) continue;
+          results.push({
+            id: String(artist.id), type: 'artist', provider: 'spotify',
+            title: String(artist.name || 'Unknown artist').slice(0, 200),
+            artist: String(artist.name || 'Unknown artist').slice(0, 200),
+            artworkUrl: String(artist.images?.[0]?.url || ''),
+            externalUrl: String(artist.external_urls?.spotify || ''),
+          });
+        }
+        sendJson(response, 200, { ok: true, provider: 'spotify', results: results.slice(0, 60) });
+      } catch (error) {
+        logger.warn?.('[music] Spotify search failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/album') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const albumId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(albumId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_ALBUM_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/albums/' + encodeURIComponent(albumId) + '?market=US', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const album = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !album?.id || !Array.isArray(album.tracks?.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_ALBUM_UNAVAILABLE',
+          });
+          return;
+        }
+        const artists = Array.isArray(album.artists) ? album.artists : [];
+        let artistAvatar = '';
+        const leadArtistId = String(artists[0]?.id || '');
+        if (leadArtistId) {
+          try {
+            const artistResponse = await fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(leadArtistId), {
+              headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (artistResponse.ok) {
+              const artistProfile = await artistResponse.json().catch(() => ({}));
+              artistAvatar = String(artistProfile.images?.[0]?.url || '');
+            }
+          } catch { /* Artist artwork is optional; the album artwork remains available. */ }
+        }
+        const tracks = album.tracks.items.filter((track) => track?.id).map((track, index) => {
+          const trackArtists = Array.isArray(track.artists) ? track.artists : artists;
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(trackArtists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: trackArtists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: trackArtists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
+            trackNumber: Number(track.track_number) || index + 1,
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        });
+        await enrichSpotifyLibraryFlags(token, tracks);
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: String(album.id),
+            type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
+            title: String(album.name || 'Album').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artistId: leadArtistId,
+            artistAvatar,
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            artworkUrl: String(album.images?.[0]?.url || ''),
+            releaseDate: String(album.release_date || ''),
+            labels: album.label ? [String(album.label)] : [],
+            externalUrl: String(album.external_urls?.spotify || ''),
+            tracks,
+            provider: 'spotify',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify album details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_ALBUM_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/artist') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const artistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(artistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_ARTIST_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const [artistResponse, albumsResponse] = await Promise.all([
+          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId), {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000),
+          }),
+          fetchImpl('https://api.spotify.com/v1/artists/' + encodeURIComponent(artistId) + '/albums?include_groups=album,single&limit=20&market=US', {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(12000),
+          }),
+        ]);
+        const [artist, albums] = await Promise.all([
+          artistResponse.json().catch(() => ({})),
+          albumsResponse.json().catch(() => ({})),
+        ]);
+        if (!artistResponse.ok || !albumsResponse.ok || !artist?.id) {
+          const authFailure = [artistResponse.status, albumsResponse.status].includes(401);
+          sendJson(response, authFailure ? 409 : 502, {
+            ok: false, error: authFailure ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_ARTIST_UNAVAILABLE',
+          });
+          return;
+        }
+        // Spotify retired the artist top-tracks route in February 2026.
+        // Search the artist's catalogue instead of calling the removed endpoint.
+        const topSearchUrl = new URL('https://api.spotify.com/v1/search');
+        topSearchUrl.searchParams.set('q', 'artist:' + String(artist.name || '').slice(0, 100));
+        topSearchUrl.searchParams.set('type', 'track');
+        topSearchUrl.searchParams.set('limit', '10');
+        topSearchUrl.searchParams.set('market', 'US');
+        const topResponse = await fetchImpl(topSearchUrl, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const top = await topResponse.json().catch(() => ({}));
+        const topTracks = (topResponse.ok && Array.isArray(top.tracks?.items) ? top.tracks.items : [])
+          .filter((track) => track?.id)
+          .map((track) => {
+            const trackArtists = Array.isArray(track.artists) ? track.artists : [];
+            return {
+              id: String(track.id),
+              title: String(track.name || 'Untitled track').slice(0, 200),
+              artist: String(trackArtists[0]?.name || artist.name || 'Unknown artist').slice(0, 120),
+              artists: trackArtists.map((item) => ({ name: String(item?.name || ''), id: String(item?.id || '') })).filter((item) => item.name),
+              featuredArtists: trackArtists.slice(1).map((item) => String(item?.name || '')).filter(Boolean),
+              artworkUrl: String(track.album?.images?.[0]?.url || artist.images?.[0]?.url || ''),
+              durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+              uri: String(track.uri || ''),
+              externalUrl: String(track.external_urls?.spotify || ''),
+              provider: 'spotify',
+            };
+          });
+        const artistAlbums = (Array.isArray(albums.items) ? albums.items : []).filter((album) => album?.id).map((album) => ({
+          id: String(album.id),
+          title: String(album.name || 'Album').slice(0, 200),
+          type: String(album.album_type || 'album') === 'single' ? 'ep' : 'album',
+          artworkUrl: String(album.images?.[0]?.url || ''),
+          releaseDate: String(album.release_date || ''),
+          externalUrl: String(album.external_urls?.spotify || ''),
+          provider: 'spotify',
+        }));
+        sendJson(response, 200, {
+          ok: true,
+          artist: {
+            id: String(artist.id),
+            name: String(artist.name || 'Unknown artist').slice(0, 200),
+            image: String(artist.images?.[0]?.url || ''),
+            description: '',
+            externalUrl: String(artist.external_urls?.spotify || ''),
+            provider: 'spotify',
+            topTracks,
+            albums: artistAlbums,
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify artist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_ARTIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
+      if (query.length < 2) { sendJson(response, 200, { ok: true, results: [] }); return; }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      const rateKey = 'music-search:youtube:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 3, 60_000) ||
+          !consumeRateLimit('music-search:youtube:daily:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret), 20, 24 * 60 * 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const url = new URL('https://www.googleapis.com/youtube/v3/search');
+        url.searchParams.set('part', 'snippet');
+        url.searchParams.set('type', 'video');
+        url.searchParams.set('videoCategoryId', '10');
+        url.searchParams.set('maxResults', '25');
+        url.searchParams.set('q', query);
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(12000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_SEARCH_UNAVAILABLE',
+          });
+          return;
+        }
+        const results = payload.items.filter((item) => item?.id?.videoId).map((item) => ({
+          id: String(item.id.videoId),
+          videoId: String(item.id.videoId),
+          type: 'track',
+          provider: 'youtube',
+          title: String(item.snippet?.title || 'Untitled video').slice(0, 200),
+          artist: String(item.snippet?.channelTitle || 'YouTube creator').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || ''),
+          externalUrl: 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(item.id.videoId)),
+        }));
+        sendJson(response, 200, { ok: true, provider: 'youtube', results });
+      } catch (error) {
+        logger.warn?.('[music] YouTube search failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/top-tracks') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const url = new URL('https://api.spotify.com/v1/me/top/tracks');
+        url.searchParams.set('limit', '12');
+        url.searchParams.set('time_range', 'medium_term');
+        const upstream = await fetchImpl(url, {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_TOP_TRACKS_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.filter((track) => track?.id).map((track) => {
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track').slice(0, 200),
+            artist: String(artists[0]?.name || 'Unknown artist').slice(0, 120),
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        });
+        sendJson(response, 200, { ok: true, provider: 'spotify', tracks, timeRange: 'medium_term' });
+      } catch (error) {
+        logger.warn?.('[music] Spotify top tracks failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_TOP_TRACKS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/playlists') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/me/playlists?limit=50&offset=0', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_PLAYLISTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const playlists = payload.items.slice(0, 50).filter((item) => item && item.id).map((item) => ({
+          id: String(item.id),
+          title: String(item.name || 'Untitled playlist').slice(0, 200),
+          artist: String(item.owner?.display_name || item.owner?.id || 'Spotify user').slice(0, 120),
+          artworkUrl: String(item.images?.[0]?.url || ''),
+          trackCount: Math.max(0, Number(item.tracks?.total) || 0),
+          externalUrl: String(item.external_urls?.spotify || ''),
+          provider: 'spotify',
+          type: 'playlist',
+        }));
+        sendJson(response, 200, { ok: true, provider: 'spotify', playlists });
+      } catch (error) {
+        logger.warn?.('[music] Spotify playlist request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLISTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/recently-played') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://api.spotify.com/v1/me/player/recently-played?limit=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_RECENTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.map((entry) => {
+          const track = entry?.track;
+          if (!track?.id) return null;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track'),
+            artist: String(artists[0]?.name || 'Unknown artist'),
+            artists: artists.map((artist) => ({ name: String(artist?.name || ''), id: String(artist?.id || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+            playedAt: String(entry.played_at || ''),
+          };
+        }).filter(Boolean);
+        sendJson(response, 200, { ok: true, provider: 'spotify', tracks });
+      } catch (error) {
+        logger.warn?.('[music] Spotify recent tracks request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_RECENTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/library') {
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'PUT' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 2048); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const uri = String(body.uri || '').trim();
+      if (!/^spotify:(?:track|album):[A-Za-z0-9]{10,40}$/.test(uri)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_SPOTIFY_URI' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstreamUrl = new URL('https://api.spotify.com/v1/me/library');
+        upstreamUrl.searchParams.set('uris', uri);
+        const upstream = await fetchImpl(upstreamUrl, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!upstream.ok && upstream.status !== 200 && upstream.status !== 204) {
+          sendJson(response, upstream.status === 401 ? 409 : upstream.status === 403 ? 403 : 502, {
+            ok: false,
+            error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' :
+              upstream.status === 403 ? 'SPOTIFY_LIBRARY_SCOPE_REQUIRED' : 'SPOTIFY_LIBRARY_SAVE_FAILED',
+          });
+          return;
+        }
+        sendJson(response, 200, { ok: true, saved: uri });
+      } catch (error) {
+        logger.warn?.('[music] Spotify save to library failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_LIBRARY_SAVE_FAILED' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/playlist') {
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const playlistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(playlistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_ID' });
+        return;
+      }
+      if (request.method === 'PUT') {
+        if (!sameOriginRequest(request, config.frontendOrigins)) {
+          sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+          return;
+        }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+          return;
+        }
+        let body;
+        try { body = await readActivityJsonBody(request, 4096); } catch (error) {
+          sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+            ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+          });
+          return;
+        }
+        const name = String(body.name || '').trim();
+        if (!name || name.length > 100) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_NAME' });
+          return;
+        }
+        const token = await getMusicProviderAccessToken(user, 'spotify');
+        if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+        try {
+          const upstream = await fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId), {
+            method: 'PUT',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ name }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!upstream.ok && upstream.status !== 204) {
+            sendJson(response, upstream.status === 401 ? 409 : upstream.status === 403 ? 403 : 502, {
+              ok: false,
+              error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' :
+                upstream.status === 403 ? 'SPOTIFY_PLAYLIST_EDIT_FORBIDDEN' : 'SPOTIFY_PLAYLIST_UPDATE_FAILED',
+            });
+            return;
+          }
+          sendJson(response, 200, { ok: true, id: playlistId, name });
+        } catch (error) {
+          logger.warn?.('[music] Spotify playlist update failed: ' + String(error?.message || error).slice(0, 100));
+          sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLIST_UPDATE_FAILED' });
+        }
+        return;
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const [playlistResponse, itemsResponse] = await Promise.all([
+          fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId), {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(10000),
+          }),
+          fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId) + '/items?limit=100&offset=0', {
+            headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+            signal: AbortSignal.timeout(10000),
+          }),
+        ]);
+        const [playlist, items] = await Promise.all([
+          playlistResponse.json().catch(() => ({})),
+          itemsResponse.json().catch(() => ({})),
+        ]);
+        if (!playlistResponse.ok || !itemsResponse.ok || !Array.isArray(items.items)) {
+          const status = playlistResponse.status === 401 || itemsResponse.status === 401 ? 409 : 502;
+          sendJson(response, status, { ok: false, error: status === 409 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' : 'SPOTIFY_PLAYLIST_UNAVAILABLE' });
+          return;
+        }
+        const tracks = items.items.map((entry, index) => {
+          const track = entry?.item || entry?.track;
+          if (!track || track.type !== 'track' || !track.id) return null;
+          const artists = Array.isArray(track.artists) ? track.artists : [];
+          return {
+            id: String(track.id),
+            title: String(track.name || 'Untitled track'),
+            artist: String(artists[0]?.name || 'Unknown artist'),
+            artists: artists.map((artist) => ({ name: String(artist?.name || '') })).filter((artist) => artist.name),
+            featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
+            artworkUrl: String(track.album?.images?.[0]?.url || playlist.images?.[0]?.url || ''),
+            durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
+            trackNumber: Number(track.track_number) || index + 1,
+            uri: String(track.uri || ''),
+            externalUrl: String(track.external_urls?.spotify || ''),
+            provider: 'spotify',
+          };
+        }).filter(Boolean);
+        for (const track of tracks) track.playlists = [{ title: String(playlist.name || 'Playlist') }];
+        await enrichSpotifyLibraryFlags(token, tracks);
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: String(playlist.id || playlistId),
+            type: 'playlist',
+            title: String(playlist.name || 'Playlist').slice(0, 200),
+            artist: String(playlist.owner?.display_name || playlist.owner?.id || 'Spotify user').slice(0, 120),
+            artworkUrl: String(playlist.images?.[0]?.url || ''),
+            externalUrl: String(playlist.external_urls?.spotify || ''),
+            description: String(playlist.description || '').slice(0, 1000),
+            tracks,
+            trackCount: Math.max(0, Number(playlist.tracks?.total) || tracks.length),
+            provider: 'spotify',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify playlist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/playlists') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_PLAYLISTS_UNAVAILABLE',
+          });
+          return;
+        }
+        const playlists = payload.items.slice(0, 50).filter((item) => item?.id).map((item) => ({
+          id: String(item.id),
+          title: String(item.snippet?.title || 'Untitled playlist').slice(0, 200),
+          artist: String(item.snippet?.channelTitle || 'YouTube channel').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''),
+          trackCount: Math.max(0, Number(item.contentDetails?.itemCount) || 0),
+          externalUrl: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(String(item.id)),
+          provider: 'youtube',
+          type: 'playlist',
+        }));
+        sendJson(response, 200, { ok: true, provider: 'youtube', playlists });
+      } catch (error) {
+        logger.warn?.('[music] YouTube playlist request failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_PLAYLISTS_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/playlist') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const playlistId = String(requestUrl.searchParams.get('id') || '').trim();
+      if (!/^[A-Za-z0-9_-]{10,80}$/.test(playlistId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_ID' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstream = await fetchImpl('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=' +
+          encodeURIComponent(playlistId) + '&maxResults=50', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !Array.isArray(payload.items)) {
+          sendJson(response, upstream.status === 401 ? 409 : 502, {
+            ok: false, error: upstream.status === 401 ? 'YOUTUBE_REAUTHORIZE_REQUIRED' : 'YOUTUBE_PLAYLIST_UNAVAILABLE',
+          });
+          return;
+        }
+        const tracks = payload.items.filter((item) => item?.contentDetails?.videoId).map((item, index) => ({
+          id: String(item.contentDetails.videoId),
+          videoId: String(item.contentDetails.videoId),
+          title: String(item.snippet?.title || 'Untitled video').slice(0, 200),
+          artist: String(item.snippet?.videoOwnerChannelTitle || item.snippet?.channelTitle || 'YouTube creator').slice(0, 120),
+          artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''),
+          trackNumber: index + 1,
+          provider: 'youtube',
+          externalUrl: 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(item.contentDetails.videoId)),
+        }));
+        sendJson(response, 200, {
+          ok: true,
+          collection: {
+            id: playlistId,
+            type: 'playlist',
+            title: String(payload.items[0]?.snippet?.playlistTitle || 'YouTube playlist').slice(0, 200),
+            artist: String(payload.items[0]?.snippet?.channelTitle || 'YouTube channel').slice(0, 120),
+            artworkUrl: String(payload.items[0]?.snippet?.thumbnails?.high?.url || ''),
+            externalUrl: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(playlistId),
+            tracks,
+            trackCount: tracks.length,
+            provider: 'youtube',
+          },
+        });
+      } catch (error) {
+        logger.warn?.('[music] YouTube playlist details failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_PLAYLIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/lyrics') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      const rateKey = 'music-lyrics:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 12, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 8192); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false,
+          error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const title = String(body.title || '').trim().slice(0, 180);
+      const artist = String(body.artist || '').trim().slice(0, 180);
+      const album = String(body.album || '').trim().slice(0, 180);
+      const duration = Number(body.durationSeconds || body.duration);
+      const videoId = String(body.videoId || '').trim().slice(0, 24);
+      const trackId = String(body.trackId || body.id || videoId || '').trim().slice(0, 100);
+      if (!title || !artist || !trackId ||
+          (Number.isFinite(duration) && (duration < 0 || duration > 4 * 60 * 60))) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_TRACK_METADATA' });
+        return;
+      }
+      const savedSettings = store.getUser(user.discordId)?.audioSettings || {};
+      const providerOrder = Array.isArray(savedSettings.lyricProviders)
+        ? savedSettings.lyricProviders.slice(0, 24).map((provider) => String(provider).slice(0, 80))
+        : null;
+      try {
+        const record = await getActivityLyricsService().fetchTrack({
+          id: trackId,
+          title,
+          artist,
+          album,
+          duration: Number.isFinite(duration) ? duration : 0,
+          videoId,
+        }, { providerOrder });
+        const lines = formatLiveLyricLines(record);
+        if (!record?.tokens?.length || !lines.length) {
+          sendJson(response, 404, {
+            ok: false,
+            error: 'SYNCED_LYRICS_NOT_FOUND',
+            message: 'No synchronized lyrics were found in the configured public providers.',
+          });
+          return;
+        }
+        sendJson(response, 200, {
+          ok: true,
+          provider: String(record.provider || 'Synced lyrics'),
+          timingFormat: String(record.timingFormat || 'ttml'),
+          lines,
+          attribution: record.attribution || null,
+        });
+      } catch (error) {
+        logger.warn?.('[music] Timed lyric lookup failed: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 502, { ok: false, error: 'LYRICS_PROVIDER_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/audio/settings') {
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        sendJson(response, 200, {
+          ok: true,
+          settings: normalizeAudioSettings(user.audioSettings),
+        });
+        return;
+      }
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!/^application\/json(?:\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      const rateKey = 'audio-settings:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 20, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const body = await readActivityJsonBody(request, 8192);
+        if (!body || typeof body !== 'object' || Array.isArray(body) ||
+            !body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_AUDIO_SETTINGS' });
+          return;
+        }
+        const settings = normalizeAudioSettings(body.settings);
+        await store.saveUser({ discordId: user.discordId, audioSettings: settings });
+        sendJson(response, 200, { ok: true, settings });
+      } catch (error) {
+        const tooLarge = error.message === 'REQUEST_BODY_TOO_LARGE';
+        sendJson(response, tooLarge ? 413 : 400, {
+          ok: false,
+          error: tooLarge ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_AUDIO_SETTINGS',
+        });
+      }
+      return;
+    }
+
+    if (pathname === '/api/movies/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) {
+        sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' });
+        return;
+      }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
+      if (query.length < 2) {
+        sendJson(response, 200, { ok: true, results: [], query, total_results: 0, source: 'mus-api' });
+        return;
+      }
+      const rateKey = 'movies-search:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 30, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      let upstreamUrl;
+      try {
+        const base = new URL(String(env.MUS_API_BASE_URL || env.MUS_API_BASE ||
+          'https://mus-api.palabokmagtiis.workers.dev').trim());
+        if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Invalid Mus-API origin.');
+        upstreamUrl = new URL('/api/movies/search', base);
+        upstreamUrl.searchParams.set('q', query);
+      } catch {
+        sendJson(response, 503, { ok: false, error: 'MOVIE_CATALOG_NOT_CONFIGURED' });
+        return;
+      }
+      try {
+        const upstream = await fetchImpl(upstreamUrl, {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(9000),
+        });
+        if (!upstream.ok) {
+          try { await upstream.body?.cancel(); } catch {}
+          sendJson(response, upstream.status === 404 ? 503 : 502, {
+            ok: false,
+            error: upstream.status === 404 ? 'MOVIE_CATALOG_ROUTE_UNAVAILABLE' : 'MOVIE_CATALOG_UNAVAILABLE',
+          });
+          return;
+        }
+        const text = await upstream.text();
+        if (Buffer.byteLength(text, 'utf8') > 2 * 1024 * 1024) {
+          sendJson(response, 502, { ok: false, error: 'MOVIE_CATALOG_RESPONSE_TOO_LARGE' });
+          return;
+        }
+        const payload = text ? JSON.parse(text) : {};
+        const raw = Array.isArray(payload.results) ? payload.results : [];
+        const results = raw.slice(0, 40).filter((item) => item && typeof item === 'object').map((item) => ({
+          id: String(item.id || '').slice(0, 32),
+          media_type: item.media_type === 'tv' ? 'tv' : 'movie',
+          title: String(item.title || item.name || '').slice(0, 240),
+          name: String(item.name || '').slice(0, 240),
+          poster_path: String(item.poster_path || '').slice(0, 500),
+          backdrop_path: String(item.backdrop_path || '').slice(0, 500),
+          release_date: String(item.release_date || '').slice(0, 32),
+          first_air_date: String(item.first_air_date || '').slice(0, 32),
+          overview: String(item.overview || '').slice(0, 4000),
+          vote_average: Math.max(0, Math.min(10, Number(item.vote_average) || 0)),
+        })).filter((item) => item.id && item.title);
+        sendJson(response, 200, {
+          ok: true,
+          results,
+          query,
+          total_results: Math.max(0, Number(payload.total_results) || results.length),
+          source: String(payload.source || 'mus-api').slice(0, 48),
+        });
+      } catch (error) {
+        logger.warn('[movies] Mus-API search unavailable: ' + String(error?.message || error).slice(0, 140));
+        sendJson(response, 502, { ok: false, error: 'MOVIE_CATALOG_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/dashboard/grades') {
       const user = await currentUser(request);
       if (!user) {
@@ -4201,6 +5741,44 @@ export function createWebServer({
         response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(request.method === 'HEAD' ? undefined : 'Discord sign-in font not found');
       }
+      return;
+    }
+
+    const mediaPageAssets = new Map([
+      ['/assets/web/app-pages.css', { file: 'app-pages.css', type: 'text/css; charset=utf-8', max: 512 * 1024 }],
+      ['/assets/web/app-pages.js', { file: 'app-pages.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/music.js', { file: 'music.js', type: 'text/javascript; charset=utf-8', max: 256 * 1024 }],
+      ['/assets/web/music-connections.js', { file: 'music-connections.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
+      ['/assets/web/games.js', { file: 'games.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/movies.js', { file: 'movies.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+      ['/assets/web/audio-settings.js', { file: 'audio-settings.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
+    ]);
+    if (mediaPageAssets.has(pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+      const asset = mediaPageAssets.get(pathname);
+      const assetFile = path.resolve(process.cwd(), 'assets', 'web', asset.file);
+      try {
+        const stats = fs.statSync(assetFile);
+        if (!stats.isFile() || stats.size > asset.max) throw new Error('Invalid dashboard media asset.');
+        response.writeHead(200, {
+          'Content-Type': asset.type,
+          'Content-Length': stats.size,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') response.end();
+        else fs.createReadStream(assetFile).pipe(response);
+      } catch (error) {
+        logger.warn('[web] Could not read dashboard media asset: ' + String(error?.message || error).slice(0, 120));
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(request.method === 'HEAD' ? undefined : 'Dashboard media asset not found');
+      }
+      return;
+    }
+    if (pathname.startsWith('/assets/web/app-pages.') || pathname.startsWith('/assets/web/music.') ||
+        pathname.startsWith('/assets/web/games.') || pathname.startsWith('/assets/web/movies.') ||
+        pathname.startsWith('/assets/web/audio-settings.')) {
+      response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Method not allowed');
       return;
     }
 

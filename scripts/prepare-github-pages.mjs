@@ -81,6 +81,7 @@ function transformAssetFiles(directory) {
 
 copyTree(path.join(root, 'assets', 'web'), path.join(output, 'assets', 'web'));
 copyTree(path.join(root, 'assets', 'activity'), path.join(output, 'assets', 'activity'));
+copyTree(path.join(root, 'games'), path.join(output, 'games'));
 fs.mkdirSync(path.join(output, 'activity'), { recursive: true });
 
 const loginMarkup = page(null, true, '')

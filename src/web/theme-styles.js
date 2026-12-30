@@ -46,7 +46,7 @@ body.dashboard-page[data-hso-theme] .account-tab{
 body.dashboard-page[data-hso-theme] .account-tab[aria-selected="true"]{
  border-color:var(--hso-theme-accent);background:var(--hso-theme-accent);color:var(--hso-theme-on-accent);box-shadow:0 3px 12px rgba(0,0,0,.14)
 }
-body.dashboard-page[data-hso-theme] .grades-button,body.dashboard-page[data-hso-theme] .grades-upload-label,
+body.dashboard-page[data-hso-theme] .grades-button,
 body.dashboard-page[data-hso-theme] .account-footer-button,body.dashboard-page[data-hso-theme] .dashboard-logout,
 body.dashboard-page[data-hso-theme] .customization-reset,body.dashboard-page[data-hso-theme] .account-settings-trigger,
 body.dashboard-page[data-hso-theme] .account-modal-close{
@@ -54,16 +54,14 @@ body.dashboard-page[data-hso-theme] .account-modal-close{
  background:var(--hso-theme-control-bg);color:var(--hso-theme-control-text);box-shadow:none;
  transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease
 }
-body.dashboard-page[data-hso-theme] .grades-button.primary,body.dashboard-page[data-hso-theme] #jupiter-save,
-body.dashboard-page[data-hso-theme] #grades-save{border-color:transparent;background:var(--hso-theme-accent);color:var(--hso-theme-on-accent)}
-body.dashboard-page[data-hso-theme] .grades-button:hover,body.dashboard-page[data-hso-theme] .grades-upload-label:hover,
+body.dashboard-page[data-hso-theme] .grades-button.primary,body.dashboard-page[data-hso-theme] #jupiter-save{border-color:transparent;background:var(--hso-theme-accent);color:var(--hso-theme-on-accent)}
+body.dashboard-page[data-hso-theme] .grades-button:hover,
 body.dashboard-page[data-hso-theme] .account-footer-button:hover,body.dashboard-page[data-hso-theme] .customization-reset:hover,
 body.dashboard-page[data-hso-theme] .account-settings-trigger:hover,body.dashboard-page[data-hso-theme] .account-modal-close:hover{
  border-color:var(--hso-theme-accent);background:color-mix(in srgb,var(--hso-theme-control-bg) 70%,var(--hso-theme-accent) 30%)
 }
 body.dashboard-page[data-hso-theme] .dashboard-logout:hover{border-color:#ef8791;background:rgba(173,48,64,.18)}
-body.dashboard-page[data-hso-theme] .customization-control,body.dashboard-page[data-hso-theme] .jupiter-connection-form input,
-body.dashboard-page[data-hso-theme] .grade-edit-row input{
+body.dashboard-page[data-hso-theme] .customization-control,body.dashboard-page[data-hso-theme] .jupiter-connection-form input{
  min-height:43px;border:1px solid var(--hso-theme-border);border-radius:var(--hso-theme-control-radius);
  background:var(--hso-theme-control-bg);color:var(--hso-theme-control-text);box-shadow:none
 }
@@ -275,8 +273,7 @@ body.dashboard-page[data-hso-theme="neumorphism"] .grades-button.primary{
  box-shadow:4px 4px 9px rgba(0,0,0,.3),-4px -4px 9px rgba(190,215,245,.075)
 }
 body.dashboard-page[data-hso-theme="neumorphism"] .customization-control,
-body.dashboard-page[data-hso-theme="neumorphism"] .jupiter-connection-form input,
-body.dashboard-page[data-hso-theme="neumorphism"] .grade-edit-row input{
+body.dashboard-page[data-hso-theme="neumorphism"] .jupiter-connection-form input{
  border-color:rgba(220,235,255,.055);
  background:var(--hso-background-color,#0e1729);
  color:#e8eef7;
@@ -518,8 +515,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close{
  color:#f5fdff;box-shadow:0 4px 11px rgba(0,48,91,.24),inset 0 2px 1px rgba(255,255,255,.86),inset 0 -2px 4px rgba(0,42,84,.36);text-shadow:0 1px 3px rgba(0,43,81,.45);
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button.primary,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #grades-save{
+body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save{
  border-color:#f4ffff;background:linear-gradient(180deg,#fff 0%,#e5ffcb 13%,#c8f47e 47%,#78c934 52%,#388e2b 100%);
  color:#174d31;box-shadow:0 5px 15px rgba(0,55,72,.3),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(28,92,31,.3);text-shadow:0 1px 0 rgba(255,255,255,.55);
 }
@@ -533,8 +529,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close:hover{
  box-shadow:0 7px 18px rgba(0,54,102,.32),inset 0 2px 1px #fff,inset 0 -2px 3px rgba(0,48,91,.28);
 }
 body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button.primary:hover,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save:hover,
-body.dashboard-page[data-hso-theme="frutiger-aero"] #grades-save:hover{background:linear-gradient(180deg,#fff,#edffd8 14%,#d5fa92 48%,#8bd747 52%,#4ba736);color:#174d31}
+body.dashboard-page[data-hso-theme="frutiger-aero"] #jupiter-save:hover{background:linear-gradient(180deg,#fff,#edffd8 14%,#d5fa92 48%,#8bd747 52%,#4ba736);color:#174d31}
 body.dashboard-page[data-hso-theme="frutiger-aero"] .grades-button:active,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-footer-button:active,
 body.dashboard-page[data-hso-theme="frutiger-aero"] .account-tab:active{transform:translateY(1px) scale(.985);box-shadow:inset 0 2px 4px rgba(0,48,91,.28),0 1px 3px rgba(0,45,84,.16)}
@@ -1231,7 +1226,6 @@ body.dashboard-page[data-hso-theme="dorfic"] .account-modal-close{
  color:#27323c;box-shadow:0 2px 4px rgba(32,44,56,.08),inset 0 1px 0 #fff
 }
 body.dashboard-page[data-hso-theme="dorfic"] .grades-button.primary,
-body.dashboard-page[data-hso-theme="dorfic"] #grades-save,
 body.dashboard-page[data-hso-theme="dorfic"] #jupiter-save{
  border-color:#e84a16;background:linear-gradient(180deg,#ff7b29,#ff6500 60%,#e84a16);
  color:#fff;box-shadow:0 4px 9px rgba(232,74,22,.2),inset 0 1px 0 rgba(255,255,255,.3)
