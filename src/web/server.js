@@ -1911,7 +1911,7 @@ export function createWebServer({
         scopes: [
           'user-read-private', 'user-read-email', 'playlist-read-private',
           'playlist-read-collaborative', 'playlist-modify-private', 'playlist-modify-public',
-          'user-library-read', 'user-read-recently-played',
+          'user-library-read', 'user-library-modify', 'user-read-recently-played',
           'user-read-playback-state', 'user-modify-playback-state', 'streaming',
         ],
       };
@@ -4596,16 +4596,114 @@ export function createWebServer({
       return;
     }
 
-    if (pathname === '/api/music/spotify/playlist') {
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+    if (pathname === '/api/music/spotify/library') {
+      if (request.method !== 'PUT') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'PUT' });
         return;
       }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 2048); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const uri = String(body.uri || '').trim();
+      if (!/^spotify:(?:track|album):[A-Za-z0-9]{10,40}$/.test(uri)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_SPOTIFY_URI' });
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'spotify');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      try {
+        const upstreamUrl = new URL('https://api.spotify.com/v1/me/library');
+        upstreamUrl.searchParams.set('uris', uri);
+        const upstream = await fetchImpl(upstreamUrl, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!upstream.ok && upstream.status !== 200 && upstream.status !== 204) {
+          sendJson(response, upstream.status === 401 ? 409 : upstream.status === 403 ? 403 : 502, {
+            ok: false,
+            error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' :
+              upstream.status === 403 ? 'SPOTIFY_LIBRARY_SCOPE_REQUIRED' : 'SPOTIFY_LIBRARY_SAVE_FAILED',
+          });
+          return;
+        }
+        sendJson(response, 200, { ok: true, saved: uri });
+      } catch (error) {
+        logger.warn?.('[music] Spotify save to library failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_LIBRARY_SAVE_FAILED' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/playlist') {
       const user = await currentUser(request);
       if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
       const playlistId = String(requestUrl.searchParams.get('id') || '').trim();
       if (!/^[A-Za-z0-9]{10,40}$/.test(playlistId)) {
         sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_ID' });
+        return;
+      }
+      if (request.method === 'PUT') {
+        if (!sameOriginRequest(request, config.frontendOrigins)) {
+          sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+          return;
+        }
+        if (!/^application\\/json(?:\\s*;|$)/i.test(String(request.headers['content-type'] || ''))) {
+          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+          return;
+        }
+        let body;
+        try { body = await readActivityJsonBody(request, 4096); } catch (error) {
+          sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+            ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+          });
+          return;
+        }
+        const name = String(body.name || '').trim();
+        if (!name || name.length > 100) {
+          sendJson(response, 400, { ok: false, error: 'INVALID_PLAYLIST_NAME' });
+          return;
+        }
+        const token = await getMusicProviderAccessToken(user, 'spotify');
+        if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+        try {
+          const upstream = await fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId), {
+            method: 'PUT',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ name }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!upstream.ok && upstream.status !== 204) {
+            sendJson(response, upstream.status === 401 ? 409 : upstream.status === 403 ? 403 : 502, {
+              ok: false,
+              error: upstream.status === 401 ? 'SPOTIFY_REAUTHORIZE_REQUIRED' :
+                upstream.status === 403 ? 'SPOTIFY_PLAYLIST_EDIT_FORBIDDEN' : 'SPOTIFY_PLAYLIST_UPDATE_FAILED',
+            });
+            return;
+          }
+          sendJson(response, 200, { ok: true, id: playlistId, name });
+        } catch (error) {
+          logger.warn?.('[music] Spotify playlist update failed: ' + String(error?.message || error).slice(0, 100));
+          sendJson(response, 502, { ok: false, error: 'SPOTIFY_PLAYLIST_UPDATE_FAILED' });
+        }
+        return;
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD, PUT' });
         return;
       }
       const token = await getMusicProviderAccessToken(user, 'spotify');
