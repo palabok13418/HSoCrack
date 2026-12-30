@@ -47,7 +47,7 @@ if (root) {
     loaded = true;
     try {
       const manifestUrl = new URL('games/catalog.json', document.baseURI);
-      const response = await fetch(manifestUrl, { credentials: 'same-origin', cache: 'no-cache' });
+      const response = await fetch('/api/games/catalog', { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } });
       if (!response.ok) throw new Error('GAME_CATALOG_UNAVAILABLE');
       const payload = await response.json();
       const rows = Array.isArray(payload) ? payload : payload.games;
