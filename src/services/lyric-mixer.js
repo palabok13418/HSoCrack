@@ -551,6 +551,7 @@ export class LyricMixerService {
     const available = {
       'lrc.red': () => this.fromLrcRed(context),
       'LRCLIB (LYRICSFILE FORMAT)': () => this.fromLrclib(context),
+      'LRCLIB (LYRICSFILE)': () => this.fromLrclib(context),
       'BetterLyrics Portato': () => this.fromBetterLyrics(context),
       BetterLyrics: () => this.fromBetterLyrics(context),
       LyricsPlus: () => this.fromLyricsPlus(context),
