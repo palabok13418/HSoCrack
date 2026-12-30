@@ -688,14 +688,11 @@ if (root) {
     }
   }
 
-  function section(title, description, count = 5) {
+  function section(title, description) {
     return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>' + esc(title) +
-      '</h2><span>' + esc(description || '') + '</span></div><div class="hso-music-shelf">' +
-      Array.from({ length: count }, (_, index) =>
-        '<div class="hso-music-placeholder"><div class="hso-music-placeholder-art" aria-hidden="true">' +
-        ['♫', '◌', '♪', '✧', '◈'][index % 5] + '</div><strong>Waiting for a music connection</strong>' +
-        '<small>Your library and listening history will appear here.</small></div>'
-      ).join('') + '</div></section>';
+      '</h2><span>' + esc(description || '') + '</span></div>' +
+      '<div class="hso-empty-state"><strong>' + esc(title) + ' is not available yet</strong>' +
+      '<p>' + esc(description || 'This provider has not returned this section.') + '</p></div></section>';
   }
 
   function renderRecentShelf() {
@@ -736,20 +733,33 @@ if (root) {
       '<div class="hso-music-shelf">' + cards + '</div></section>';
   }
 
+  function renderFeaturedHero(connected, providerTitle) {
+    const featured = state.providerRecommendations[0] || state.providerPlaylists[0] || state.providerRecentlyPlayed[0] || null;
+    const artwork = imageUrl(featured?.artworkUrl);
+    const isPlaylist = featured?.type === 'playlist';
+    const title = featured?.title || (connected ? providerTitle + ' listening' : 'All your music. One place.');
+    const subtitle = featured
+      ? (isPlaylist ? 'Featured playlist · ' : 'Featured track · ') + String(featured.artist || providerTitle)
+      : connected ? 'Your connected catalogue is ready to explore.' : 'Connect YouTube Music to get started. Spotify and Apple Music are optional.';
+    const art = artwork
+      ? '<div class="hso-music-hero-art has-image" aria-hidden="true"><img src="' + esc(artwork) + '" alt="" loading="lazy"></div>'
+      : '<div class="hso-music-hero-art" aria-hidden="true"></div>';
+    const action = featured
+      ? '<button class="hso-media-button primary" type="button" data-play-featured>' + (isPlaylist ? 'Open playlist' : 'Play') + '</button>'
+      : '<button class="hso-media-button primary" type="button" data-music-connect>' + (connected ? 'Manage connections' : 'Connect a music service') + '</button>';
+    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
+      '<span class="hso-music-eyebrow">Featured</span><h1>' + esc(title) + '</h1>' +
+      '<p>' + esc(subtitle) + '</p>' + action +
+      '</div>' + art + '</div>';
+  }
+
   function renderHome() {
     const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
     const provider = selectedProviderKey();
     const connected = Boolean(state.providerConnections[provider]?.connected) ||
       (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true');
     const providerTitle = chosen === 'spotify' ? 'Spotify' : chosen === 'apple-music' ? 'Apple Music' : 'YouTube Music';
-    const intro = connected
-      ? providerTitle + ' is linked. Your available library data is loading into HSoCrack Music.'
-      : 'Connect your preferred music account. YouTube account linking is the primary source; Spotify and Apple Music are optional.';
-    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
-      '<span class="hso-music-eyebrow">HSoCrack Music</span><h1>All your music.<br>One place.</h1>' +
-      '<p>' + esc(intro) + '</p>' +
-      '<button class="hso-media-button primary" type="button" data-music-connect>' + (connected ? 'Manage connections' : 'Connect a music service') + '</button>' +
-      '</div><div class="hso-music-hero-art" aria-hidden="true"></div></div>' +
+    return renderFeaturedHero(connected, providerTitle) +
       '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-music-algorithm">Recommendation algorithm</label>' +
       '<select id="hso-music-algorithm" data-music-algorithm><option value="youtube-music"' + (chosen === 'youtube-music' ? ' selected' : '') + '>YouTube Music</option>' +
       '<option value="spotify"' + (chosen === 'spotify' ? ' selected' : '') + '>Spotify</option>' +
@@ -757,7 +767,9 @@ if (root) {
       '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
       renderRecentShelf() +
       renderRecommendationShelf() +
-      section('New Releases', connected ? 'New-release discovery will use your selected provider.' : 'New music will appear after a provider is connected') +
+      section('New Releases', connected
+        ? 'New-release discovery is not provided by the selected public catalogue API yet.'
+        : 'New music will appear after a provider is connected.') +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
       '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
       '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
@@ -1069,9 +1081,9 @@ if (root) {
       showStatus('This YouTube result does not have a valid video ID.', true);
       return;
     }
+    stopYouTubePlayer();
     try {
       const YT = await loadYouTubeIframeApi();
-      stopYouTubePlayer();
       state.expanded = true;
       renderExpandedPlayer();
       expanded.hidden = false;
@@ -1098,8 +1110,9 @@ if (root) {
               try {
                 state.seek = Math.max(0, Math.floor(state.youtubePlayer.getCurrentTime() || 0));
                 const duration = Math.max(0, Math.floor(state.youtubePlayer.getDuration() || 0));
-                const timeline = mini?.querySelector('[data-player-timeline]');
-                if (timeline && duration) timeline.max = String(duration);
+                if (duration > 0 && state.currentTrack?.provider === 'youtube') {
+                  state.currentTrack.durationSeconds = duration;
+                }
                 updatePlayer();
               } catch {}
             }, 750);
@@ -1401,6 +1414,19 @@ if (root) {
         if (recommended) {
           state.queue = [recommended];
           playQueue(0);
+        }
+        return;
+      }
+      if (target.matches('[data-play-featured]')) {
+        const featured = state.providerRecommendations[0] || state.providerPlaylists[0] || state.providerRecentlyPlayed[0];
+        if (featured?.type === 'playlist') {
+          state.providerPlaylists = [featured];
+          void openProviderPlaylist(0);
+        } else if (featured) {
+          state.queue = [featured];
+          playQueue(0);
+        } else {
+          connectServices();
         }
         return;
       }
