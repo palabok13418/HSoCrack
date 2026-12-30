@@ -202,7 +202,7 @@
     const payload = await response.json();
     const user = payload.user || {};
     if (payload.minecraftWhitelistNotification) {
-      showMinecraftWhitelistNotification(payload.minecraftWhitelistNoticeKey);
+      showMinecraftWhitelistNotification();
     }
     const qrGenerator = Boolean(user.moneyJarQrGenerator);
     if (qrGenerator) {
@@ -310,22 +310,18 @@
     status.textContent = message;
   }
 
-  function showMinecraftWhitelistNotification(noticeKey) {
-    const key = 'hso-minecraft-whitelist-notice:' + String(noticeKey || 'recent');
-    try {
-      if (sessionStorage.getItem(key) === 'shown') return;
-      sessionStorage.setItem(key, 'shown');
-    } catch {}
+  function showMinecraftWhitelistNotification() {
 
     if (!document.getElementById('hso-minecraft-whitelist-notice-styles')) {
       const styles = document.createElement('style');
       styles.id = 'hso-minecraft-whitelist-notice-styles';
       styles.textContent = [
-        '.hso-minecraft-whitelist-notice{position:fixed;top:clamp(16px,3vh,28px);right:clamp(16px,3vw,28px);z-index:9999;width:min(430px,calc(100vw - 32px));display:flex;align-items:center;gap:13px;padding:16px 17px;border:1px solid rgba(197,226,255,.42);border-radius:19px;background:linear-gradient(145deg,rgba(236,247,255,.22),rgba(13,27,49,.9) 48%,rgba(8,19,37,.94));color:#f7fbff;box-shadow:0 18px 54px rgba(0,0,0,.36),inset 1px 1px 1px rgba(255,255,255,.52);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);font:650 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;opacity:0;transform:translate3d(0,-10px,0) scale(.985);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)}',
+        '.hso-minecraft-whitelist-notice{position:fixed;top:auto;right:clamp(16px,3vw,28px);bottom:calc(clamp(16px,3vh,28px) + env(safe-area-inset-bottom,0px));z-index:9999;width:min(430px,calc(100vw - 32px));display:flex;align-items:center;gap:13px;padding:16px 17px;border:1px solid var(--hso-theme-border,rgba(197,226,255,.42));border-radius:var(--hso-theme-radius,19px);background:var(--hso-theme-elevated,linear-gradient(145deg,rgba(236,247,255,.22),rgba(13,27,49,.9) 48%,rgba(8,19,37,.94)));color:var(--hso-theme-text,#f7fbff);box-shadow:var(--hso-theme-shadow,0 18px 54px rgba(0,0,0,.36));backdrop-filter:blur(22px) saturate(175%);-webkit-backdrop-filter:blur(22px) saturate(175%);font:650 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;opacity:0;transform:translate3d(0,10px,0) scale(.985);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)}',
         '.hso-minecraft-whitelist-notice.is-visible{opacity:1;transform:translate3d(0,0,0) scale(1)}',
-        '.hso-minecraft-whitelist-notice__icon{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border:1px solid rgba(196,236,255,.48);border-radius:50%;background:rgba(117,199,255,.18);color:#d8f2ff;font-size:15px;font-weight:850}',
+        '.hso-minecraft-whitelist-notice__icon{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border:1px solid var(--hso-theme-accent-strong,rgba(196,236,255,.48));border-radius:50%;background:var(--hso-theme-accent,#75c7ff);color:var(--hso-theme-on-accent,#07344e);font-size:15px;font-weight:850}',
         '.hso-minecraft-whitelist-notice__message{min-width:0;flex:1}',
-        '.hso-minecraft-whitelist-notice__close{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border:1px solid rgba(235,245,255,.2);border-radius:10px;background:rgba(255,255,255,.08);color:#f7fbff;font:400 18px/1 system-ui,sans-serif;cursor:pointer}',
+        '.hso-minecraft-whitelist-notice__close{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border:1px solid var(--hso-theme-border,rgba(235,245,255,.2));border-radius:var(--hso-theme-control-radius,10px);background:var(--hso-theme-control-bg,rgba(255,255,255,.08));color:var(--hso-theme-control-text,#f7fbff);font:400 18px/1 system-ui,sans-serif;cursor:pointer;transition:background-color .2s ease,color .2s ease,border-color .2s ease}',
+        '.hso-minecraft-whitelist-notice__close:hover{border-color:var(--hso-theme-accent,rgba(235,245,255,.5));background:var(--hso-theme-accent,rgba(255,255,255,.16));color:var(--hso-theme-on-accent,#f7fbff)}',
         '@media(prefers-reduced-motion:reduce){.hso-minecraft-whitelist-notice{transition:none}}'
       ].join('');
       document.head.append(styles);
