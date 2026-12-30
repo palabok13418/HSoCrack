@@ -156,7 +156,9 @@ export class SupabaseWebStore {
     const id = String(challengeId || '');
     const accountId = String(discordId || '');
     const challengeValue = String(challenge || '');
-    if (!/^[a-f0-9]{48}$/.test(id) || !/^\d{15,25}$/.test(accountId) ||
+    const allowUnboundPasskeyAuthentication = String(purpose || '') === 'passkey_authentication' && !accountId;
+    if (!/^[a-f0-9]{48}$/.test(id) ||
+        (!/^\d{15,25}$/.test(accountId) && !allowUnboundPasskeyAuthentication) ||
         !/^[a-z_]{3,40}$/.test(String(purpose || '')) ||
         challengeValue.length < 16 || challengeValue.length > 512 ||
         !Number.isSafeInteger(Number(expiresAtMs)) || Number(expiresAtMs) <= Date.now() ||
@@ -168,7 +170,7 @@ export class SupabaseWebStore {
       body: [{
         challenge_id: id,
         challenge_hash: digest(challengeValue),
-        discord_id: accountId,
+        discord_id: accountId || null,
         purpose: String(purpose),
         context,
         created_at_ms: Date.now(),
@@ -190,7 +192,7 @@ export class SupabaseWebStore {
     const row = rows?.[0];
     return row ? {
       challengeHash: row.challenge_hash,
-      discordId: String(row.discord_id),
+      discordId: String(row.discord_id || ''),
       purpose: row.purpose,
       context: row.context || {},
       expiresAtMs: Number(row.expires_at_ms),
