@@ -4,7 +4,7 @@
     "sfo1"
   ],
   "functions": {
-    "api/[first]/[second].js": {
+    "api/[first]/[second]/[third].js": {
       "maxDuration": 120
     }
   },
