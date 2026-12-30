@@ -79,7 +79,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-audit --no-fund
+      - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run build:assets
       - run: npm run check
       - run: npx wrangler deploy --dry-run
@@ -121,7 +121,7 @@ jobs:
       - name: Install Cloudflare backend dependencies
         if: steps.credentials.outputs.configured == 'true'
         working-directory: cloudflare
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build Cloudflare static assets
         if: steps.credentials.outputs.configured == 'true'
