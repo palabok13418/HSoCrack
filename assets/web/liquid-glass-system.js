@@ -36,7 +36,7 @@ const PANEL_TARGETS = [
   { selector: '.hso-select-menu', kind: 'menu', radius: 20, bleed: 10, optics: SURFACE_OPTICS },
 ];
 const CONTROL_SELECTOR = [
-  'button:not(.account-tab):not(#dashboard-account-trigger)',
+  'button:not(.account-tab):not(#dashboard-account-trigger):not(.wallpaper-modal-close)',
   '.grades-upload-label', 'a.dashboard-grade-open', 'a.account-footer-button',
   '.customization-theme-choice', '.customization-wallpaper-button', '.wallpaper-choice',
   '.customization-control',
@@ -118,8 +118,13 @@ function prepareHost(target, kind, wallpaperActive) {
   if (computed.isolation === 'auto') target.style.setProperty('isolation', 'isolate');
   target.classList.add('hso-lg-host');
   target.setAttribute('data-hso-lg-kind', kind);
-  if (wallpaperActive && document.getElementById('hso-wallpaper-layer')) target.setAttribute('backdrop', '#hso-wallpaper-layer');
-  else target.removeAttribute('backdrop');
+  if (wallpaperActive && document.getElementById('hso-wallpaper-layer')) {
+    // Large glass panels refract the wallpaper. Small controls use their immediate backdrop
+    // instead, so the full wallpaper is not copied into every button and thumbnail.
+    target.setAttribute('backdrop', kind === 'control' || kind === 'field' ? 'none' : '#hso-wallpaper-layer');
+  } else {
+    target.removeAttribute('backdrop');
+  }
   wrapDirectTextNodes(target, previous.contentWrappers);
   return previous;
 }
