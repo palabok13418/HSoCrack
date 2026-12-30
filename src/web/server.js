@@ -2430,8 +2430,14 @@ export function createWebServer({
         await store.saveUser({ discordId: user.discordId, providerOAuthPending: remaining });
       };
       const finish = (result) => {
+        const destination = config.frontendUrl
+          ? new URL('dashboard.html', config.frontendUrl)
+          : new URL('/dashboard.html', requestUrl.origin);
+        destination.searchParams.set('music_connection', result);
+        destination.searchParams.set('provider', provider);
+        destination.hash = 'music';
         response.writeHead(302, {
-          Location: '/?music_connection=' + encodeURIComponent(result) + '&provider=' + encodeURIComponent(provider),
+          Location: destination.toString(),
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'no-referrer',
         });
