@@ -208,3 +208,10 @@ test('an original approved account outside the Discord server is IP-banned', asy
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('passkey sign-in label animates from left to right', () => {
+  const script = fs.readFileSync(new URL('../assets/web/security.js', import.meta.url), 'utf8');
+  assert.match(script, /prepareButtonLetters\(document\.getElementById\('hso-passkey-login-label'\)\);/);
+  assert.doesNotMatch(script, /prepareButtonLetters\(document\.getElementById\('hso-passkey-login-label'\),\s*true\)/);
+});
