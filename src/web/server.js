@@ -4839,6 +4839,7 @@ export function createWebServer({
             featuredArtists: artists.slice(1).map((artist) => String(artist?.name || '')).filter(Boolean),
             artworkUrl: String(track.album?.images?.[0]?.url || playlist.images?.[0]?.url || ''),
             durationSeconds: Math.max(0, Math.floor((Number(track.duration_ms) || 0) / 1000)),
+            popular: Number(track.popularity) >= 70,
             trackNumber: Number(track.track_number) || index + 1,
             uri: String(track.uri || ''),
             externalUrl: String(track.external_urls?.spotify || ''),
