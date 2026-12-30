@@ -14,12 +14,22 @@ if (panel) {
     node.dataset.state = state;
   }
 
-  function setButtons(name, { connected = false, configured = true } = {}) {
+  function setButtons(name, { connected = false, configured = true, blocked = false } = {}) {
     const connect = panel.querySelector('[data-provider-connect="' + name + '"]');
     const disconnect = panel.querySelector('[data-provider-disconnect="' + name + '"]');
+    const blockedUntilYouTube = blocked && !connected;
     if (connect) {
+      connect.dataset.providerBlocked = String(blockedUntilYouTube);
       if (name === 'apple') {
-        connect.disabled = !configured;
+        connect.disabled = !configured || blockedUntilYouTube;
+        connect.textContent = blockedUntilYouTube
+          ? 'Link YouTube Music first'
+          : connected ? 'Reconnect' : configured ? 'Connect Apple Music' : 'Setup required';
+      } else if (blockedUntilYouTube) {
+        connect.hidden = false;
+        connect.removeAttribute('href');
+        connect.setAttribute('aria-disabled', 'true');
+        connect.textContent = 'Link YouTube Music first';
       } else if (configured) {
         const rawApiOrigin = String(window.HSO_API_ORIGIN || window.location.origin);
         const apiOrigin = rawApiOrigin.endsWith('/') ? rawApiOrigin.slice(0, -1) : rawApiOrigin;
@@ -72,16 +82,30 @@ if (panel) {
       return;
     }
 
-    for (const name of ['youtube', 'spotify']) {
-      const info = payload.providers?.[name] || {};
-      const connected = Boolean(info.connected);
-      const configured = Boolean(info.configured);
-      setButtons(name, { connected, configured });
-      setStatus(name, connected
-        ? 'Connected' + (info.accountName ? ' as ' + escapeText(info.accountName) : '')
-        : configured ? 'Not connected' : 'OAuth app credentials are not configured on the server',
-      connected ? 'connected' : configured ? 'info' : 'warning');
-    }
+    const youtubeInfo = payload.providers?.youtube || {};
+    const youtubeConnected = Boolean(youtubeInfo.connected);
+    setButtons('youtube', {
+      connected: youtubeConnected,
+      configured: Boolean(youtubeInfo.configured),
+    });
+    setStatus('youtube', youtubeConnected
+      ? 'Connected' + (youtubeInfo.accountName ? ' as ' + escapeText(youtubeInfo.accountName) : '')
+      : youtubeInfo.configured ? 'Not connected' : 'OAuth app credentials are not configured on the server',
+    youtubeConnected ? 'connected' : youtubeInfo.configured ? 'info' : 'warning');
+
+    const spotify = payload.providers?.spotify || {};
+    const spotifyConnected = Boolean(spotify.connected);
+    const spotifyConfigured = Boolean(spotify.configured);
+    setButtons('spotify', {
+      connected: spotifyConnected,
+      configured: spotifyConfigured,
+      blocked: !youtubeConnected,
+    });
+    setStatus('spotify', spotifyConnected
+      ? 'Connected' + (spotify.accountName ? ' as ' + escapeText(spotify.accountName) : '')
+      : !youtubeConnected ? 'Link YouTube Music first to add Spotify'
+        : spotifyConfigured ? 'Not connected' : 'OAuth app credentials are not configured on the server',
+    spotifyConnected ? 'connected' : !youtubeConnected ? 'warning' : spotifyConfigured ? 'info' : 'warning');
 
     const apple = payload.providers?.apple || {};
     let appleConnected = localStorage.getItem(APPLE_AUTH_KEY) === 'true';
@@ -89,11 +113,16 @@ if (panel) {
       try { appleConnected = Boolean(window.MusicKit.getInstance().isAuthorized); } catch {}
       if (!appleConnected) localStorage.removeItem(APPLE_AUTH_KEY);
     }
-    setButtons('apple', { connected: appleConnected, configured: Boolean(apple.configured) });
+    setButtons('apple', {
+      connected: appleConnected,
+      configured: Boolean(apple.configured),
+      blocked: !youtubeConnected,
+    });
     setStatus('apple', appleConnected
       ? 'Authorized in this browser'
-      : apple.configured ? 'Not connected' : 'Apple Music developer credentials are not configured on the server',
-    appleConnected ? 'connected' : apple.configured ? 'info' : 'warning');
+      : !youtubeConnected ? 'Link YouTube Music first to add Apple Music'
+        : apple.configured ? 'Not connected' : 'Apple Music developer credentials are not configured on the server',
+    appleConnected ? 'connected' : !youtubeConnected ? 'warning' : apple.configured ? 'info' : 'warning');
   }
 
   async function connectAppleMusic() {
@@ -169,6 +198,12 @@ if (panel) {
   }
 
   panel.addEventListener('click', (event) => {
+    const blockedConnect = event.target?.closest?.('[data-provider-connect][data-provider-blocked="true"]');
+    if (blockedConnect) {
+      event.preventDefault();
+      setStatus(blockedConnect.dataset.providerConnect, 'YouTube Music is the required primary source. Link it before adding optional providers.', 'warning');
+      return;
+    }
     const connect = event.target?.closest?.('[data-provider-connect="apple"]');
     if (connect) {
       event.preventDefault();
