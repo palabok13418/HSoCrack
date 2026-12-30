@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJupiterBrowserAdapter, parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
+import { createJupiterBrowserAdapter, loadJupiterBrowserRuntime, parseJupiterCourseGrade } from '../src/web/jupiter-browser.js';
 import { CredentialVault, JupiterAutomationService } from '../src/web/credential-vault.js';
 
 const KEY = 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
@@ -172,4 +172,25 @@ test('Cloudflare Browser Run connects over CDP and closes its session after a Ju
   assert.equal(connectOptions.browserWSEndpoint, 'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000');
   assert.equal(connectOptions.headers.Authorization, 'Bearer test-cloudflare-token');
   assert.equal(browserClosed, true);
+});
+
+
+test('Cloudflare Browser Run runtime uses the account API token and managed CDP endpoint', async () => {
+  const runtime = await loadJupiterBrowserRuntime({
+    CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
+    CLOUDFLARE_API_TOKEN: 'cloudflare-browser-run-test-token',
+  });
+  assert.equal(
+    runtime.browserWSEndpoint,
+    'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000',
+  );
+  assert.equal(runtime.headers.Authorization, 'Bearer cloudflare-browser-run-test-token');
+  assert.equal(typeof runtime.puppeteer.connect, 'function');
+});
+
+test('Cloudflare Browser Run refuses incomplete credentials instead of falling back to a local browser', async () => {
+  await assert.rejects(
+    loadJupiterBrowserRuntime({ CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }),
+    { message: 'JUPITER_BROWSER_RUNTIME_UNAVAILABLE' },
+  );
 });
