@@ -4509,7 +4509,7 @@ export function createWebServer({
           videoId: String(item.id.videoId),
           type: 'track',
           provider: 'youtube',
-          title: String(item.snippet?.title || 'Untitled video').replace(/\\s+/g, ' ').slice(0, 200),
+          title: String(item.snippet?.title || 'Untitled video').slice(0, 200),
           artist: String(item.snippet?.channelTitle || 'YouTube creator').slice(0, 120),
           artworkUrl: String(item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || ''),
           externalUrl: 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(item.id.videoId)),
