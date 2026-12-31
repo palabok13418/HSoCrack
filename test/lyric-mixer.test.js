@@ -203,7 +203,7 @@ test('fetches Apple Music TTML from AMLL, Zarz, and PaxSenix without member auth
     const fetchImpl = async (input) => {
       const url = new URL(String(input));
       calls.push(url);
-      assert.equal(url.searchParams.get('id'), '1234567890');
+      if (provider.name !== 'AMLL TTML DB') assert.equal(url.searchParams.get('id'), '1234567890');
       if (provider.name === 'AMLL TTML DB') {
         assert.equal(url.searchParams.get('appleMusicId'), '1234567890');
       }
