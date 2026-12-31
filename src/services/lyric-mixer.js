@@ -293,7 +293,10 @@ function trackContext(track) {
     videoId: String(track?.videoId || ''),
     appleMusicId: String(
       track?.appleMusicId || track?.apple_music_id || track?.appleMusicTrackId ||
-      track?.catalogId || (/^\\d{5,20}$/.test(String(track?.id || '')) ? track.id : ''),
+      track?.catalogId || (
+        /apple/i.test(String(track?.provider || track?.source || track?.platform || '')) &&
+        /^\\d{5,20}$/.test(String(track?.id || '')) ? track.id : ''
+      ),
     ).trim(),
   };
 }
