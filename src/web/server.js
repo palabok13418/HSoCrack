@@ -1290,9 +1290,9 @@ const DEFAULT_AUDIO_SETTINGS = Object.freeze({
   gapless: true,
   crossfadeSeconds: 0,
   lyricProviders: Object.freeze([
-    'Apple Music', 'lrc.red', 'PaxSenix', 'AMLL TTML DB', 'Zarz', 'BiniLyrics',
-    'LastWave', 'BetterLyrics Portato', 'BetterLyrics', 'LyricsPlus', 'KuGou',
-    'LRCLIB (LYRICSFILE FORMAT)', 'Unison', 'YouTube Music', 'Spotify', 'Genius',
+    'Apple Music', 'lrc.red', 'PaxSenix', 'BiniLyrics', 'BetterLyrics Portato',
+    'BetterLyrics', 'LyricsPlus', 'Unison', 'AMLL TTML DB', 'Zarz', 'LastWave',
+    'KuGou', 'LRCLIB (LYRICSFILE FORMAT)', 'YouTube Music', 'Spotify', 'Genius',
   ]),
 });
 
