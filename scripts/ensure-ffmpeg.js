@@ -120,10 +120,6 @@ async function installLinuxFfmpeg({
     }
   }
 
-  if (!githubToken) {
-    throw new Error('The FFmpeg release is in the private HSoCrack repository. Set GITHUB_RELEASE_TOKEN in Kravn to the same read-only GitHub token used for the private repository (Contents: Read).');
-  }
-
   fs.mkdirSync(packageDirectory, { recursive: true });
 
   // This is a replacement, not a second installed copy. Remove an older
@@ -160,12 +156,16 @@ async function installLinuxFfmpeg({
   try {
     logger.info?.('[ffmpeg] Downloading the pinned Linux static FFmpeg executable.');
 
+    const downloadHeaders = {
+      Accept: 'application/octet-stream',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    // Public release assets can be fetched anonymously. Add a token only when
+    // the operator explicitly configured one (for private mirrors/releases).
+    if (githubToken) downloadHeaders.Authorization = 'Bearer ' + githubToken;
+
     const response = await fetchImpl(build.downloadUrl, {
-      headers: {
-        Authorization: 'Bearer ' + githubToken,
-        Accept: 'application/octet-stream',
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
+      headers: downloadHeaders,
       redirect: 'follow',
       signal: AbortSignal.timeout(300000),
     });
