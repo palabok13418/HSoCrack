@@ -291,6 +291,10 @@ function trackContext(track) {
     album: String(track?.album || track?.albumTitle || '').trim(),
     duration: trackDurationSeconds(track),
     videoId: String(track?.videoId || ''),
+    appleMusicId: String(
+      track?.appleMusicId || track?.apple_music_id || track?.appleMusicTrackId ||
+      track?.catalogId || (/^\\d{5,20}$/.test(String(track?.id || '')) ? track.id : ''),
+    ).trim(),
   };
 }
 
@@ -424,7 +428,8 @@ export class LyricMixerService {
     return this.request(LRC_RED + 's/' + encodeURIComponent(match.isrc) + '.ttml');
   }
 
-  async fromPaxsenix(context) {
+  async resolveAppleMusicId(context) {
+    if (context.appleMusicId) return context.appleMusicId;
     if (!context.title || !context.artist) return null;
     const term = encodeURIComponent(context.title + ' ' + context.artist);
     const catalog = await this.request(
@@ -442,9 +447,36 @@ export class LyricMixerService {
       }))
       .filter((item) => item.score >= 0 && item.item.trackId)
       .sort((a, b) => b.score - a.score)[0]?.item;
-    if (!match) return null;
+    return match?.trackId ? String(match.trackId) : null;
+  }
+
+  async fromPaxsenix(context) {
+    const appleMusicId = await this.resolveAppleMusicId(context);
+    if (!appleMusicId) return null;
     return this.request(PAXSENIX + 'apple-music/lyrics?id=' +
-      encodeURIComponent(match.trackId) + '&ttml=true');
+      encodeURIComponent(appleMusicId) + '&ttml=true');
+  }
+
+  async fromZarz(context) {
+    const appleMusicId = await this.resolveAppleMusicId(context);
+    if (!appleMusicId) return null;
+    const payload = await this.request(
+      'https://api.zarz.moe/apple-music/lyrics?id=' +
+      encodeURIComponent(appleMusicId) + '&v=1',
+      { expect: 'json' },
+    );
+    return extractTtml(payload);
+  }
+
+  async fromAmllTtmlDb(context) {
+    const appleMusicId = await this.resolveAppleMusicId(context);
+    if (!appleMusicId) return null;
+    const payload = await this.request(
+      'https://api.amll.dev/v1/lyrics/get?appleMusicId=' +
+      encodeURIComponent(appleMusicId),
+      { expect: 'json' },
+    );
+    return extractTtml(payload);
   }
 
   async fromBinimum(context) {
@@ -550,6 +582,9 @@ export class LyricMixerService {
 
     const available = {
       'lrc.red': () => this.fromLrcRed(context),
+      PaxSenix: () => this.fromPaxsenix(context),
+      'AMLL TTML DB': () => this.fromAmllTtmlDb(context),
+      Zarz: () => this.fromZarz(context),
       'LRCLIB (LYRICSFILE FORMAT)': () => this.fromLrclib(context),
       'LRCLIB (LYRICSFILE)': () => this.fromLrclib(context),
       'BetterLyrics Portato': () => this.fromBetterLyrics(context),
@@ -564,6 +599,8 @@ export class LyricMixerService {
       ['BetterLyrics', () => this.fromBetterLyrics(context)],
       ['LyricsPlus', () => this.fromLyricsPlus(context)],
       ['Unison', () => this.fromUnison(context)],
+      ['AMLL TTML DB', () => this.fromAmllTtmlDb(context)],
+      ['Zarz', () => this.fromZarz(context)],
     ];
     const providers = selectedOrder
       ? [...new Set(selectedOrder.filter((name) => available[name]))].map((name) => [name, available[name]])
