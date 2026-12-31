@@ -10,7 +10,8 @@ export const LINUX_FFMPEG_BUILDS = Object.freeze({
   x64: Object.freeze({
     buildId: 'hsocrack-btbN-ffmpeg-9.1-dash-x64',
     versionNeedle: 'g7b14643730',
-    downloadUrl: 'https://api.github.com/repos/palabok13418/HSoCrack/releases/assets/921413101',
+    releaseApiUrl: 'https://api.github.com/repos/palabok13418/HSoCrack/releases/tags/hsocrack-ffmpeg-dash-v1',
+    assetName: 'ffmpeg-linux-x64',
     sha256: 'a0bf797fa8a002fb582a15f17de81546613fd3d1f360d5f14d38ddc793b51043',
   }),
 });
@@ -154,17 +155,56 @@ async function installLinuxFfmpeg({
   const temporaryDirectory = fs.mkdtempSync(path.join(packageDirectory, '.install-'));
   const temporaryBinary = path.join(temporaryDirectory, 'ffmpeg');
   try {
-    logger.info?.('[ffmpeg] Downloading the pinned Linux static FFmpeg executable.');
+    logger.info?.('[ffmpeg] Resolving the pinned Linux static FFmpeg release asset.');
+
+    // Resolve the current asset URL from the release tag. GitHub assigns a
+    // new asset ID whenever the publishing workflow replaces an asset with
+    // --clobber, so a hard-coded /releases/assets/{id} URL eventually goes stale.
+    const releaseHeaders = {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (githubToken) releaseHeaders.Authorization = 'Bearer ' + githubToken;
+
+    const releaseResponse = await fetchImpl(build.releaseApiUrl, {
+      headers: releaseHeaders,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!releaseResponse?.ok) {
+      throw new Error('Linux FFmpeg release lookup returned HTTP ' +
+        (releaseResponse?.status ?? 'no response') + '.');
+    }
+
+    const release = await releaseResponse.json();
+    const asset = Array.isArray(release?.assets)
+      ? release.assets.find((candidate) =>
+        candidate?.name === build.assetName && candidate?.state === 'uploaded')
+      : null;
+    let assetUrl;
+    try {
+      const parsedAssetUrl = new URL(String(asset?.url || ''));
+      if (parsedAssetUrl.protocol === 'https:' &&
+          parsedAssetUrl.hostname === 'api.github.com' &&
+          /^\/repos\/palabok13418\/HSoCrack\/releases\/assets\/\d+$/.test(parsedAssetUrl.pathname) &&
+          !parsedAssetUrl.search && !parsedAssetUrl.hash) {
+        assetUrl = parsedAssetUrl.href;
+      }
+    } catch {
+      // The release metadata did not contain a valid GitHub asset API URL.
+    }
+    if (!assetUrl) {
+      throw new Error('Linux FFmpeg release is missing the expected uploaded asset "' +
+        build.assetName + '".');
+    }
 
     const downloadHeaders = {
       Accept: 'application/octet-stream',
       'X-GitHub-Api-Version': '2022-11-28',
     };
-    // Public release assets can be fetched anonymously. Add a token only when
-    // the operator explicitly configured one (for private mirrors/releases).
     if (githubToken) downloadHeaders.Authorization = 'Bearer ' + githubToken;
 
-    const response = await fetchImpl(build.downloadUrl, {
+    const response = await fetchImpl(assetUrl, {
       headers: downloadHeaders,
       redirect: 'follow',
       signal: AbortSignal.timeout(300000),

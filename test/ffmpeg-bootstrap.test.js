@@ -44,6 +44,30 @@ function linuxFixtureBuild() {
   return { payload, build };
 }
 
+const CURRENT_RELEASE_ASSET_URL =
+  'https://api.github.com/repos/palabok13418/HSoCrack/releases/assets/972794646';
+
+function mockReleaseAssetFetch(build, payload, {
+  assetUrl = CURRENT_RELEASE_ASSET_URL,
+  onRelease,
+  onDownload,
+} = {}) {
+  return async (url, options) => {
+    if (url === build.releaseApiUrl) {
+      onRelease?.(url, options);
+      return new Response(JSON.stringify({
+        assets: [{ name: build.assetName, url: assetUrl, state: 'uploaded' }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+
+    onDownload?.(url, options);
+    return new Response(payload, { status: 200 });
+  };
+}
+
 function linuxSpawnStub({ dash = true } = {}) {
   return (command, args) => {
     if (command === 'ffmpeg' || command === 'ffmpeg-custom') return notFound();
@@ -149,12 +173,17 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async (url, options) => {
-        assert.equal(url, build.downloadUrl);
-        assert.equal(options.headers.Authorization, 'Bearer test-read-only-token');
-        assert.equal(options.headers.Accept, 'application/octet-stream');
-        return new Response(payload, { status: 200 });
-      },
+      fetchImpl: mockReleaseAssetFetch(build, payload, {
+        onRelease(_url, options) {
+          assert.equal(options.headers.Authorization, 'Bearer test-read-only-token');
+          assert.equal(options.headers.Accept, 'application/vnd.github+json');
+        },
+        onDownload(url, options) {
+          assert.equal(url, CURRENT_RELEASE_ASSET_URL);
+          assert.equal(options.headers.Authorization, 'Bearer test-read-only-token');
+          assert.equal(options.headers.Accept, 'application/octet-stream');
+        },
+      }),
       spawn: linuxSpawnStub(),
     });
 
@@ -185,18 +214,24 @@ test('downloads a public FFmpeg release asset without requiring a GitHub token',
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async (url, options) => {
-        fetchCalls += 1;
-        assert.equal(url, build.downloadUrl);
-        assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
-        assert.equal(options.headers.Accept, 'application/octet-stream');
-        return new Response(payload, { status: 200 });
-      },
+      fetchImpl: mockReleaseAssetFetch(build, payload, {
+        onRelease(_url, options) {
+          fetchCalls += 1;
+          assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
+          assert.equal(options.headers.Accept, 'application/vnd.github+json');
+        },
+        onDownload(url, options) {
+          fetchCalls += 1;
+          assert.equal(url, CURRENT_RELEASE_ASSET_URL);
+          assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
+          assert.equal(options.headers.Accept, 'application/octet-stream');
+        },
+      }),
       spawn: linuxSpawnStub(),
     });
     assert.equal(result, path.join(directory, 'ffmpeg'));
     assert.equal(env.FFMPEG_BIN, result);
-    assert.equal(fetchCalls, 1);
+    assert.equal(fetchCalls, 2);
     assert.match(logger.infoMessages.join(' '), /Installed and verified Linux static build/);
     assert.equal(logger.errorMessages.length, 0);
   } finally {
@@ -218,7 +253,7 @@ test('rejects a Linux FFmpeg binary without the DASH demuxer', async () => {
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async () => new Response(payload, { status: 200 }),
+      fetchImpl: mockReleaseAssetFetch(build, payload),
       spawn: linuxSpawnStub({ dash: false }),
     });
 
@@ -240,7 +275,7 @@ test('rejects an invalid FFMPEG_PATH override and installs static FFmpeg on Linu
     const result = await ensureBundledFfmpeg({
       root, env, platform: 'linux', arch: 'x64', logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async () => new Response(payload, { status: 200 }),
+      fetchImpl: mockReleaseAssetFetch(build, payload),
       spawn: linuxSpawnStub(),
     });
 
@@ -293,7 +328,7 @@ test('refuses a Linux FFmpeg binary whose SHA-256 does not match', async () => {
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async () => new Response(payload, { status: 200 }),
+      fetchImpl: mockReleaseAssetFetch(build, payload),
       spawn(command) {
         if (command === 'ffmpeg') return notFound();
         ffmpegCalls += 1;

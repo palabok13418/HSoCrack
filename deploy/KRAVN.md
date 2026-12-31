@@ -10,7 +10,7 @@ HSoCrack is a Node.js-only Discord bot. Use the Node.js runtime in Kravn; do not
 - **Start command:** `npm start`
 - **Repository:** `https://github.com/palabok13418/HSoCrack`
 - **Branch:** `main`
-- **GitHub token:** required for the now-private repository; use a fine-grained token restricted to `HSoCrack` with Contents read access. Also set `GITHUB_RELEASE_TOKEN` in the private environment to that same token so the FFmpeg bootstrap can download the private release asset.
+- **GitHub token:** not required while the repository is public. If the repository is made private, use a fine-grained token restricted to `HSoCrack` with Contents read access for Kravn checkout, and set the same token as `GITHUB_RELEASE_TOKEN` in the private environment so the FFmpeg bootstrap can read the private release metadata and asset.
 
 Kravn installs dependencies from `package.json` on the first start and when the package metadata changes. Do not upload `node_modules`; it will be installed on the host.
 
@@ -75,7 +75,7 @@ The login page keeps its original layout and styles; only the Discord login butt
 
 ## FFmpeg audio playback
 
-On Linux, HSoCrack installs a checksum-pinned BtbN FFmpeg 9.1 static build at startup and verifies it with a SHA-256 check plus a local PCM smoke test. This avoids the DNS-related SIGSEGV found with the John Van Sickle binary bundled by `ffmpeg-static` on some container hosts. Windows and macOS continue using `ffmpeg-static`. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. The first Linux startup downloads the verified build from the BtbN FFmpeg-Builds GitHub release.
+On Linux, HSoCrack installs a checksum-pinned BtbN FFmpeg 9.1 static build at startup and verifies it with a SHA-256 check, the DASH demuxer, and a local PCM smoke test. The installer looks up the `ffmpeg-linux-x64` asset by the stable `hsocrack-ffmpeg-dash-v1` release tag each time, so replacing the release asset does not leave a stale hard-coded asset ID. This avoids the DNS-related SIGSEGV found with the John Van Sickle binary bundled by `ffmpeg-static` on some container hosts. Windows and macOS continue using `ffmpeg-static`. Keep `FFMPEG_PATH` blank unless you have uploaded or installed a separate FFmpeg executable. A `GITHUB_RELEASE_TOKEN` is needed only if the repository is private.
 
 ## Start with the low-resource profile
 
