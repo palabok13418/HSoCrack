@@ -24,7 +24,7 @@ if (panel) {
         connect.disabled = !configured || blockedUntilYouTube;
         connect.textContent = blockedUntilYouTube
           ? 'Link YouTube Music first'
-          : connected ? 'Reconnect' : configured ? 'Connect Apple Music' : 'Setup required';
+          : connected ? 'Reconnect' : configured ? 'Connect Apple Music' : 'Unavailable';
       } else if (blockedUntilYouTube) {
         connect.hidden = false;
         connect.removeAttribute('href');
@@ -40,7 +40,7 @@ if (panel) {
       } else {
         connect.hidden = false;
         connect.setAttribute('aria-disabled', 'true');
-        connect.textContent = 'Setup required';
+        connect.textContent = 'Unavailable';
         connect.removeAttribute('href');
       }
     }
@@ -90,7 +90,7 @@ if (panel) {
     });
     setStatus('youtube', youtubeConnected
       ? 'Connected' + (youtubeInfo.accountName ? ' as ' + escapeText(youtubeInfo.accountName) : '')
-      : youtubeInfo.configured ? 'Not connected' : 'OAuth app credentials are not configured on the server',
+      : youtubeInfo.configured ? 'Not connected' : 'Sign-in is temporarily unavailable',
     youtubeConnected ? 'connected' : youtubeInfo.configured ? 'info' : 'warning');
 
     const spotify = payload.providers?.spotify || {};
@@ -104,7 +104,7 @@ if (panel) {
     setStatus('spotify', spotifyConnected
       ? 'Connected' + (spotify.accountName ? ' as ' + escapeText(spotify.accountName) : '')
       : !youtubeConnected ? 'Link YouTube Music first to add Spotify'
-        : spotifyConfigured ? 'Not connected' : 'OAuth app credentials are not configured on the server',
+        : spotifyConfigured ? 'Not connected' : 'Sign-in is temporarily unavailable',
     spotifyConnected ? 'connected' : !youtubeConnected ? 'warning' : spotifyConfigured ? 'info' : 'warning');
 
     const apple = payload.providers?.apple || {};
@@ -121,7 +121,7 @@ if (panel) {
     setStatus('apple', appleConnected
       ? 'Authorized in this browser'
       : !youtubeConnected ? 'Link YouTube Music first to add Apple Music'
-        : apple.configured ? 'Not connected' : 'Apple Music developer credentials are not configured on the server',
+        : apple.configured ? 'Not connected' : 'Apple Music sign-in is temporarily unavailable',
     appleConnected ? 'connected' : !youtubeConnected ? 'warning' : apple.configured ? 'info' : 'warning');
   }
 
@@ -158,7 +158,7 @@ if (panel) {
       setStatus('apple', message.includes('YOUTUBE_PRIMARY_REQUIRED')
         ? 'Link YouTube Music first to add Apple Music.'
         : message.includes('NOT_CONFIGURED')
-          ? 'Apple Music developer credentials are not configured on the server'
+          ? 'Apple Music sign-in is temporarily unavailable'
           : 'Apple Music authorization was not completed. You can try again.',
       message.includes('YOUTUBE_PRIMARY_REQUIRED') ? 'warning' : 'error');
     } finally {
@@ -231,7 +231,7 @@ if (panel) {
     } else if (connectionResult === 'primary_required') {
       setStatus(connectionProvider, 'Link YouTube Music first to add Spotify as an optional source.', 'warning');
     } else {
-      setStatus(connectionProvider, 'Could not complete authorization. Check the provider app configuration and try again.', 'error');
+      setStatus(connectionProvider, 'Could not complete sign-in. Please try again.', 'error');
     }
     query.delete('music_connection');
     query.delete('provider');
