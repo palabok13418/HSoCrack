@@ -170,11 +170,11 @@ test('installs the checksum-pinned Linux static FFmpeg binary using streamed SHA
   }
 });
 
-test('does not download private FFmpeg release assets without a GitHub read token', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-private-ffmpeg-token-'));
+test('downloads a public FFmpeg release asset without requiring a GitHub token', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-public-ffmpeg-asset-'));
   try {
-    createPackage(root);
-    const { build } = linuxFixtureBuild();
+    const directory = createPackage(root);
+    const { payload, build } = linuxFixtureBuild();
     const logger = createLogger();
     const env = {};
     let fetchCalls = 0;
@@ -185,15 +185,20 @@ test('does not download private FFmpeg release assets without a GitHub read toke
       arch: 'x64',
       logger,
       linuxBuilds: { x64: build },
-      fetchImpl: async () => {
+      fetchImpl: async (url, options) => {
         fetchCalls += 1;
-        return new Response('not expected', { status: 500 });
+        assert.equal(url, build.downloadUrl);
+        assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
+        assert.equal(options.headers.Accept, 'application/octet-stream');
+        return new Response(payload, { status: 200 });
       },
       spawn: linuxSpawnStub(),
     });
-    assert.equal(result, null);
-    assert.equal(fetchCalls, 0);
-    assert.match(logger.errorMessages.join(' '), /GITHUB_RELEASE_TOKEN/);
+    assert.equal(result, path.join(directory, 'ffmpeg'));
+    assert.equal(env.FFMPEG_BIN, result);
+    assert.equal(fetchCalls, 1);
+    assert.match(logger.infoMessages.join(' '), /Installed and verified Linux static build/);
+    assert.equal(logger.errorMessages.length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
