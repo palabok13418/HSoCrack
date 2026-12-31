@@ -176,6 +176,62 @@ test('falls through lrc.red and PaxSenix to BiniLyrics rich-sync TTML', async ()
   assert.ok(calls.some((url) => url.endsWith('/sample.ttml')));
 });
 
+test('fetches Apple Music TTML from AMLL, Zarz, and PaxSenix without member authorization', async () => {
+  const providers = [
+    {
+      name: 'AMLL TTML DB',
+      host: 'api.amll.dev',
+      pathname: '/v1/lyrics/get',
+      response: { status: 200, data: { lyrics: sampleTtml } },
+    },
+    {
+      name: 'Zarz',
+      host: 'api.zarz.moe',
+      pathname: '/apple-music/lyrics',
+      response: { ttmlContent: sampleTtml },
+    },
+    {
+      name: 'PaxSenix',
+      host: 'lyrics.paxsenix.org',
+      pathname: '/apple-music/lyrics',
+      response: sampleTtml,
+    },
+  ];
+
+  for (const provider of providers) {
+    const calls = [];
+    const fetchImpl = async (input) => {
+      const url = new URL(String(input));
+      calls.push(url);
+      assert.equal(url.searchParams.get('id'), '1234567890');
+      if (provider.name === 'AMLL TTML DB') {
+        assert.equal(url.searchParams.get('appleMusicId'), '1234567890');
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => typeof provider.response === 'string'
+          ? provider.response
+          : JSON.stringify(provider.response),
+      };
+    };
+    const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
+    const result = await mixer.fetchTrack({
+      id: '1234567890',
+      title: 'Test Song',
+      artist: 'Test Artist',
+      duration: 180,
+    }, { providerOrder: [provider.name] });
+
+    assert.equal(result.provider, provider.name);
+    assert.equal(result.timingFormat, 'ttml');
+    assert.equal(result.tokens.length, 5);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].hostname, provider.host);
+    assert.equal(calls[0].pathname, provider.pathname);
+  }
+});
+
 test('compares shared and unique lyric words and derives beat-aware phrase cues', async () => {
   const mixer = new LyricMixerService();
   const tokens = (words, lineIndex, startMs) => words.flatMap((word, index) => {
