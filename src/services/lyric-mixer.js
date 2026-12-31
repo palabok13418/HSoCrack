@@ -295,7 +295,7 @@ function trackContext(track) {
       track?.appleMusicId || track?.apple_music_id || track?.appleMusicTrackId ||
       track?.catalogId || (
         /apple/i.test(String(track?.provider || track?.source || track?.platform || '')) &&
-        /^\\d{5,20}$/.test(String(track?.id || '')) ? track.id : ''
+        /^\d{5,20}$/.test(String(track?.id || '')) ? track.id : ''
       ),
     ).trim(),
   };
