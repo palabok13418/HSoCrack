@@ -217,7 +217,7 @@ test('fetches Apple Music TTML from AMLL, Zarz, and PaxSenix without member auth
     };
     const mixer = new LyricMixerService({ fetchImpl, timeoutMs: 100 });
     const result = await mixer.fetchTrack({
-      id: '1234567890',
+      appleMusicId: '1234567890',
       title: 'Test Song',
       artist: 'Test Artist',
       duration: 180,
