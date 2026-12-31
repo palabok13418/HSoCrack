@@ -113,7 +113,7 @@ if (panel) {
       '<div class="hso-audio-setting-row"><span><strong>Crossfade duration</strong><small>Saved crossfade preference. It is applied only by a playback adapter that supports audio mixing.</small></span><select id="hso-audio-crossfade">' +
       [0, 2, 3, 4, 5, 6, 8, 10, 12].map((value) => '<option value="' + value + '">' + (value ? value + ' seconds' : 'Off') + '</option>').join('') +
       '</select></div></section>' +
-      '<section class="hso-audio-group"><h4>Lyrics provider order</h4><p>Provider-specific sources are skipped when unavailable or not connected. The list is applied when a lyrics adapter is available.</p>' +
+      '<section class="hso-audio-group"><h4>Lyrics provider order</h4><p>This order is used for synchronized lyrics. Public TTML sources can work without linking Apple Music; unavailable providers are skipped automatically.</p>' +
       '<ol class="hso-lyrics-provider-list">' + defaultLyrics.map((name, index) =>
         '<li><span>' + esc(name) + '</span><span class="hso-lyrics-provider-actions">' +
         '<button type="button" data-lyric-up="' + index + '" aria-label="Move ' + esc(name) + ' up" title="Move up" ' + (index === 0 ? 'disabled' : '') + '>↑</button>' +
