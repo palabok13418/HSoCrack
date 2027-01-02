@@ -142,7 +142,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(system.includes("selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: MODAL_OPTICS"));
   assert.ok(css.includes('.hso-lg-host.account-modal[data-hso-lg-kind="modal"]'));
   assert.ok(css.includes('--lg-tint: linear-gradient(145deg, rgba(226, 239, 255, .3)'));
-  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13'));
+  assert.ok(server.includes('liquid-glass-system.css?v=liquid-glass-settings-redesign-20270102-r1'));
   assert.ok(css.includes('.wallpaper-overlay-backdrop'));
   assert.ok(css.includes('backdrop-filter: blur(18px) saturate(1.12)'));
   assert.ok(css.includes('.customization-theme-choice.hso-lg-host[data-hso-lg-kind="control"]'));
@@ -155,7 +155,7 @@ test('the documented Liquid Glass system owns the full dashboard theme', () => {
   assert.ok(designDoc.includes('assets/web/liquid-glass-system.css'));
   assert.ok(designDoc.includes('never paints a second pill'));
 
-  assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8'));
+  assert.ok(server.includes('liquid-glass-system.js?v=liquid-glass-settings-redesign-20270102-r1'));
   assert.ok(system.includes("target.setAttribute('backdrop', kind === 'control' || kind === 'field' ? 'none' : '#hso-wallpaper-layer')"));
   assert.ok(system.includes(":not(.wallpaper-modal-close)"));
   assert.ok(server.includes('backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4'));
