@@ -33,9 +33,7 @@ if (root) {
         '<span class="hso-game-genre">' + esc(genre) + '</span></button>';
     }).join('');
 
-    root.innerHTML = '<header class="hso-page-heading"><div><h1>Games</h1>' +
-      '<p>Your game library, ready to launch in a focused chromeless window.</p></div></header>' +
-      (cards
+    root.innerHTML = (cards
         ? '<div class="hso-games-grid" aria-label="Games">' + cards + '</div>'
         : '<div class="hso-empty-state"><strong>Your game library is ready for its catalogue</strong>' +
           '<p>Games will appear here when the games folder and catalogue entries are added to the repository.</p></div>') +

@@ -79,8 +79,7 @@ if (root) {
   }
 
   function render() {
-    root.innerHTML = '<section class="hso-movies-shell"><header class="hso-movies-header"><div><h1>Movies</h1>' +
-      '<p>Find something to watch.</p></div></header>' +
+    root.innerHTML = '<section class="hso-movies-shell">' +
       '<form class="hso-movies-search" id="hso-movie-search" role="search">' +
       '<input type="search" name="q" maxlength="180" value="' + esc(state.query) +
       '" placeholder="Search movies and TV series…" aria-label="Search movies and TV series" autocomplete="off" required>' +

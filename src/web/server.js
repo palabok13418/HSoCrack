@@ -1156,10 +1156,10 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<a class="dashboard-brand" href="/" aria-label="HSoCrack dashboard home"><span id="dashboard-app-icon" class="dashboard-app-icon">' + appIconMarkup + '</span><img class="dashboard-brand-logo" src="/assets/web/hsocrack_logo.png?v=hsocrack-wordmark-20261226" alt="HSoCrack" draggable="false"></a>' +
     (qrOnly ? '' :
     '<nav class="hso-page-nav" aria-label="Main navigation">' +
-    '<a class="hso-page-link" href="#home" data-hso-page-link="home" aria-current="page">Home</a>' +
-    '<a class="hso-page-link" href="#music" data-hso-page-link="music">Music</a>' +
-    '<a class="hso-page-link" href="#games" data-hso-page-link="games">Games</a>' +
-    '<a class="hso-page-link" href="#movies" data-hso-page-link="movies">Movies</a></nav>') +
+    '<a class="hso-page-link" href="#home" data-hso-page-link="home" aria-current="page"><span class="hso-page-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></a>' +
+    '<a class="hso-page-link" href="#music" data-hso-page-link="music"><span class="hso-page-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span>Music</span></a>' +
+    '<a class="hso-page-link" href="#games" data-hso-page-link="games"><span class="hso-page-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9h12a4 4 0 0 1 3.8 5l-1 3.4a2 2 0 0 1-3.3 1l-2.2-2H8.7l-2.2 2a2 2 0 0 1-3.3-1l-1-3.4A4 4 0 0 1 6 9Z"/><path d="M8 12v4m-2-2h4m6-1h.01M18 15h.01"/></svg></span><span>Games</span></a>' +
+    '<a class="hso-page-link" href="#movies" data-hso-page-link="movies"><span class="hso-page-link-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg></span><span>Movies</span></a></nav>') +
     '<div class="dashboard-account" id="dashboard-account" data-open="false">' +
     '<button class="dashboard-account-trigger" id="dashboard-account-trigger" type="button" aria-label="Open Discord account menu" aria-expanded="false" aria-controls="dashboard-account-details">' +
     discordAvatarMarkup(user, { id: 'dashboard-account-avatar', variant: 'dashboard-account-avatar-stack' }) +

@@ -14,6 +14,7 @@ import { PlaylistResolver } from '../services/playlist-resolver.js';
 import { RolesPanelService } from './roles-panel.js';
 import { LinksChannelService } from './links-channel.js';
 import { PartyAnnouncementChannelLock } from './party-channel-lock.js';
+import { ReadOnlyChannelsService } from './read-only-channels.js';
 import { MinecraftServerStatusService } from './minecraft-server-status.js';
 import { MinecraftWhitelistService } from './minecraft-whitelist.js';
 
@@ -53,6 +54,7 @@ export async function startBot(config) {
   const rolesPanel = new RolesPanelService({ client, config });
   const linksChannel = new LinksChannelService({ client, config });
   const partyChannelLock = new PartyAnnouncementChannelLock({ client, config });
+  const readOnlyChannels = new ReadOnlyChannelsService({ client, config });
   const minecraftServerStatus = new MinecraftServerStatusService({ client, config });
   const minecraftWhitelist = new MinecraftWhitelistService({ client, config, store });
   audio.onPlaybackUpdate = async () => {
@@ -142,6 +144,12 @@ export async function startBot(config) {
       await rolesPanel.publish();
     } catch (error) {
       console.warn('[roles] Could not publish the self-service roles panel: ' + error.message);
+    }
+
+    try {
+      await readOnlyChannels.enforce();
+    } catch (error) {
+      console.error('[channels] Could not enforce read-only Manual, Roles, and Links channels: ' + error.message);
     }
 
     await joinFixedVoice();

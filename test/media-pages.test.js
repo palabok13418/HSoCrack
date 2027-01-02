@@ -39,6 +39,7 @@ test('dashboard includes the four media pages and the Audio account panel', asyn
     assert.match(markup, new RegExp('id="hso-' + page + '-page"[^>]*data-hso-page="' + page + '"'));
   }
   assert.match(markup, /data-active-page="home"/);
+  assert.match(markup, /hso-page-link-icon/);
   assert.match(markup, /id="account-tab-audio"[^>]*data-account-tab="audio"/);
   assert.match(markup, /id="account-panel-audio"[^>]*data-account-panel="audio"/);
   assert.match(markup, /id="hso-music-providers-title">Music Services/);

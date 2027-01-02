@@ -1875,6 +1875,7 @@ if (root) {
       state.algorithm = ['youtube-music', 'spotify', 'apple-music'].includes(event.target.value)
         ? event.target.value : 'youtube-music';
       try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
+      window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider: state.algorithm } }));
       state.providerLoaded.all = false;
       showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
       void loadProviderData(true);
@@ -1937,12 +1938,12 @@ if (root) {
   root.innerHTML = '<div class="hso-music-layout"><aside class="hso-music-sidebar" aria-label="Music navigation">' +
     '<form class="hso-music-search" data-music-search role="search"><span aria-hidden="true">⌕</span>' +
     '<input name="q" type="search" placeholder="Search music" aria-label="Search music"></form>' +
-    '<ul class="hso-music-nav-group"><li><button class="hso-music-nav-item" type="button" data-music-route="home" aria-current="page">⌂　Home</button></li>' +
-    '<li><button class="hso-music-nav-item" type="button" data-music-route="new">✧　New</button></li>' +
-    '<li><button class="hso-music-nav-item" type="button" data-music-route="radio">◉　Radio</button></li></ul>' +
+    '<ul class="hso-music-nav-group"><li><button class="hso-music-nav-item" type="button" data-music-route="home" aria-current="page"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="new"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 6.3L20 11l-6.3 1.7L12 19l-1.7-6.3L4 11l6.3-1.7L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><span>New</span></button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="radio"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8m12.8 0a9 9 0 0 0 0-12.8M2.8 2.8a13 13 0 0 0 0 18.4m18.4 0a13 13 0 0 0 0-18.4"/></svg></span><span>Radio</span></button></li></ul>' +
     '<ul class="hso-music-nav-group"><li class="hso-music-nav-label">Your Library</li>' +
-    '<li><button class="hso-music-nav-item" type="button" data-music-route="pins">⌑　Pins</button></li>' +
-    '<li><button class="hso-music-nav-item" type="button" data-music-route="playlists">▤　Playlists</button></li></ul>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="pins"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3 8 0 1 5-2 2v3l3 3v2H6v-2l3-3v-3L7 8l1-5Z"/><path d="M12 18v3"/></svg></span><span>Pins</span></button></li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="playlists"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/><path d="M18 15v6l2-1"/></svg></span><span>Playlists</span></button></li></ul>' +
     '<p id="hso-music-status" class="hso-status-line" role="status" aria-live="polite"></p></aside>' +
     '<section class="hso-music-content" id="hso-music-content" aria-live="polite"></section></div>' +
     '<section class="hso-music-player" id="hso-music-mini-player" aria-label="Music player"></section>' +
@@ -1956,6 +1957,22 @@ if (root) {
 
   bindEvents();
   render();
+
+  window.addEventListener('hso:music-provider-changed', (event) => {
+    const next = ['youtube-music', 'spotify', 'apple-music'].includes(event.detail?.provider)
+      ? event.detail.provider : '';
+    if (!next) return;
+    const changed = state.algorithm !== next;
+    state.algorithm = next;
+    try { localStorage.setItem('hsocrack:music-algorithm:v1', next); } catch {}
+    const selector = root.querySelector('[data-music-algorithm]');
+    if (selector) selector.value = next;
+    if (changed) {
+      state.providerLoaded.all = false;
+      void loadProviderData(true);
+      if (state.route === 'search' && state.query) void searchProvider(state.query);
+    }
+  });
 
   window.addEventListener('hso:music-connections-changed', () => {
     state.providerLoaded.all = false;

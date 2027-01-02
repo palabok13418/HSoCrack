@@ -21,7 +21,5 @@ const COMMANDS = [
 export function buildBotManualEmbeds() {
   const commands = COMMANDS.map(({ name, description }) => new EmbedBuilder()
     .setColor(0xfd3f57).setTitle(name).setDescription(description));
-  const roles = new EmbedBuilder().setColor(0xfd3f57).setTitle('Roles')
-    .setDescription('Open <#1585217452701130833> and use the buttons to choose your pronouns and name color.');
-  return [...commands, roles];
+  return commands;
 }

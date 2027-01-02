@@ -24,6 +24,12 @@ if (panel) {
     lyricProviders: [...defaultLyrics],
   };
   let settings = structuredClone(defaults);
+  let connectedMusicProviders = { youtube: false, spotify: false, apple: false };
+  const musicProviderOptions = [
+    { value: 'youtube-music', key: 'youtube', label: 'YouTube Music' },
+    { value: 'spotify', key: 'spotify', label: 'Spotify' },
+    { value: 'apple-music', key: 'apple', label: 'Apple Music' },
+  ];
   let loading = false;
   let saving = false;
   let status = '';
@@ -59,6 +65,60 @@ if (panel) {
     }
   }
 
+  function availableMusicProviders() {
+    return musicProviderOptions.filter((provider) => connectedMusicProviders[provider.key]);
+  }
+
+  function renderMusicSourcePicker() {
+    const providers = availableMusicProviders();
+    if (!providers.length) return '';
+    let selected = '';
+    try { selected = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
+    if (!providers.some((provider) => provider.value === selected)) selected = providers[0].value;
+    try { localStorage.setItem('hsocrack:music-algorithm:v1', selected); } catch {}
+    return '<section class="hso-audio-group hso-audio-source-group"><h4>Audio source</h4>' +
+      '<p>Choose which of your linked music accounts supplies playback and catalogue results.</p>' +
+      '<div class="hso-audio-setting-row"><span><strong>Listening source</strong><small>Only linked providers appear here.</small></span>' +
+      '<select id="hso-audio-provider-source" data-audio-provider>' +
+      providers.map((provider) => '<option value="' + esc(provider.value) + '"' +
+        (provider.value === selected ? ' selected' : '') + '>' + esc(provider.label) + '</option>').join('') +
+      '</select></div></section>';
+  }
+
+  function syncMusicSourcePicker() {
+    const wrapper = panel.querySelector('#hso-audio-provider-source-wrap');
+    if (wrapper) wrapper.innerHTML = renderMusicSourcePicker();
+  }
+
+  async function refreshMusicProviders() {
+    try {
+      const response = await fetch('/api/music/connections', {
+        credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error('MUSIC_CONNECTIONS_UNAVAILABLE');
+      const providers = payload.providers || {};
+      connectedMusicProviders = {
+        youtube: Boolean(providers.youtube?.connected),
+        spotify: Boolean(providers.spotify?.connected),
+        apple: false,
+      };
+    } catch {
+      connectedMusicProviders = { youtube: false, spotify: false, apple: false };
+    }
+    try { connectedMusicProviders.apple = localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true'; } catch {}
+    syncMusicSourcePicker();
+    const select = panel.querySelector('[data-audio-provider]');
+    if (select && select.value) {
+      let stored = '';
+      try { stored = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
+      if (stored !== select.value) {
+        try { localStorage.setItem('hsocrack:music-algorithm:v1', select.value); } catch {}
+        window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider: select.value } }));
+      }
+    }
+  }
+
   function pointY(value) {
     return 94 - ((Number(value) + 12) / 24) * 80;
   }
@@ -89,6 +149,7 @@ if (panel) {
   function render() {
     panel.innerHTML = '<h3 class="account-section-heading">Audio</h3>' +
       '<p class="account-section-description">Set saved playback preferences, AutoMix behavior, equalizer values, and lyrics-provider order. Actual audio processing depends on the active playback source.</p>' +
+      '<div id="hso-audio-provider-source-wrap">' + renderMusicSourcePicker() + '</div>' +
       '<div class="hso-audio-panel">' +
       '<section class="hso-audio-group"><h4>Playback quality</h4><p>The available formats depend on the connected service, track master, device, and provider playback support.</p>' +
       '<div class="hso-audio-setting-row"><span><strong>Preferred quality</strong><small>Use the highest format your source can actually provide.</small></span>' +
@@ -223,6 +284,15 @@ if (panel) {
     }
   });
   panel.addEventListener('change', (event) => {
+    if (event.target?.matches('[data-audio-provider]')) {
+      const provider = event.target.value;
+      if (!musicProviderOptions.some((item) => item.value === provider && connectedMusicProviders[item.key])) return;
+      const label = musicProviderOptions.find((item) => item.value === provider)?.label || 'Music provider';
+      try { localStorage.setItem('hsocrack:music-algorithm:v1', provider); } catch {}
+      setStatus('Music source set to ' + label + '.');
+      window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider } }));
+      return;
+    }
     if (!event.target?.matches('input, select')) return;
     collect();
     scheduleSave();
@@ -249,5 +319,13 @@ if (panel) {
     }
   });
 
+  window.addEventListener('hso:music-connections-changed', () => { void refreshMusicProviders(); });
+  window.addEventListener('hso:music-provider-changed', (event) => {
+    const select = panel.querySelector('[data-audio-provider]');
+    if (select && [...select.options].some((option) => option.value === event.detail?.provider)) {
+      select.value = event.detail.provider;
+    }
+  });
+  void refreshMusicProviders();
   load();
 }
