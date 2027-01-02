@@ -106,6 +106,8 @@ test('Jupiter check serializes browser use and reports another active check', as
 test('Cloudflare Browser Run connects over CDP and closes its session after a Jupiter check', async () => {
   let connectOptions;
   let browserClosed = false;
+  let requestHandler;
+  let interceptionEnabled = false;
   let studentInputLookups = 0;
   const inputNode = {
     focus() {},
@@ -113,6 +115,8 @@ test('Cloudflare Browser Run connects over CDP and closes its session after a Ju
     set value(next) { this.currentValue = next; },
   };
   const page = {
+    async setRequestInterception(enabled) { interceptionEnabled = enabled; },
+    on(event, handler) { if (event === 'request') requestHandler = handler; },
     setDefaultTimeout() {},
     setDefaultNavigationTimeout() {},
     async goto() {},
@@ -172,6 +176,17 @@ test('Cloudflare Browser Run connects over CDP and closes its session after a Ju
   assert.equal(connectOptions.browserWSEndpoint, 'wss://api.cloudflare.com/client/v4/accounts/' + 'a'.repeat(32) + '/browser-run/devtools/browser?keep_alive=120000');
   assert.equal(connectOptions.headers.Authorization, 'Bearer test-cloudflare-token');
   assert.equal(browserClosed, true);
+  assert.equal(interceptionEnabled, true);
+  assert.equal(typeof requestHandler, 'function');
+  const requestResult = (url) => {
+    const calls = [];
+    requestHandler({ url: () => url, continue: () => calls.push('continue'), abort: () => calls.push('abort') });
+    return calls;
+  };
+  assert.deepEqual(requestResult('https://login.jupitered.com/login/'), ['continue']);
+  assert.deepEqual(requestResult('https://cdn.jupitered.com/site.css'), ['continue']);
+  assert.deepEqual(requestResult('https://example.com/collect?secret=1'), ['abort']);
+  assert.deepEqual(requestResult('http://login.jupitered.com/login/'), ['abort']);
 });
 
 
