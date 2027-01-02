@@ -25,26 +25,17 @@ The server-side `POST /api/music/youtube/resolve` route uses the connected membe
 
 The existing BitChord-compatible addon protocol is used for BitChord and BitChord PC. LastWave uses a dedicated adapter for its signed addon protocol. All sources enter the same server-side search/stream chain and must return a direct HTTPS audio URL before the browser player will accept the stream.
 
-Configure BitChord and the BitChord-PC-compatible source independently in the private backend environment. The existing `ADDON_*` names remain supported for older deployments:
+Configure BitChord-compatible sources in the private backend environment using the existing generic addon settings:
 
 ```dotenv
-BITCHORD_ADDON_MANIFEST_URL=
-BITCHORD_PC_ADDON_MANIFEST_URL=
+ADDON_MANIFEST_URL=
+ADDON_FALLBACK_1_MANIFEST_URL=
 ADDON_FALLBACK_2_MANIFEST_URL=
 ```
 
 BitChord PC is a desktop client, not a hosted API. HSoCrack uses its compatible addon manifest/search/stream interface; the value must point to a reachable addon host, not a local desktop installation.
 
-Configure LastWave separately. Use the LastWave addon URL/token supplied by the LastWave addon host, and keep its shared signing secret private:
-
-```dotenv
-LASTWAVE_ADDON_MANIFEST_URL=
-LASTWAVE_ADDON_FALLBACK_1_MANIFEST_URL=
-LASTWAVE_ADDON_FALLBACK_2_MANIFEST_URL=
-LASTWAVE_ADDON_CLIENT_SECRET=
-```
-
-The LastWave adapter signs requests with HMAC-SHA256 using the LastWave request format (`X-LW-TS`, `X-LW-Sign`, and `X-LW-Intent`). Do not put the LastWave URL token or client secret in GitHub Pages variables, browser JavaScript, or client-visible configuration. These settings belong only in the private server environment.
+LastWave fallback manifests can be supplied through the optional `LASTWAVE_ADDON_FALLBACK_1_MANIFEST_URL` and `LASTWAVE_ADDON_FALLBACK_2_MANIFEST_URL` settings. The adapter does not require a separately configured client secret in this setup.
 
 Addon search and stream calls use the authenticated HSoCrack member session and the existing same-origin, request-size, and rate-limit checks. Stream responses must contain a direct file URL. Protected streams, Atmos-only streams, encrypted results, manifest URLs, and non-HTTPS URLs are rejected rather than passed into the browser.
 
