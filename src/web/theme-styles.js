@@ -1762,13 +1762,13 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-pre
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options{scrollbar-width:none;-ms-overflow-style:none}
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options::-webkit-scrollbar{display:none;width:0;height:0}
 
-/* When the Account Center stacks at 900px, keep its navigation in a compact
-   horizontal row so the selected section always retains the remaining height. */
+/* Keep the two-pane Account Center intact on tablet-sized desktop viewports.
+   Only compact phones switch to the stacked navigation/content layout. */
 @media(min-width:721px) and (max-width:900px){
- body.dashboard-page[data-hso-theme] .account-modal-body{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;min-height:0!important;overflow:hidden!important}
- body.dashboard-page[data-hso-theme] .account-modal-sidebar{min-width:0!important;min-height:0!important;padding:12px 16px 10px!important}
- body.dashboard-page[data-hso-theme] .account-modal-nav{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:0 0 4px!important;transform:none!important}
- body.dashboard-page[data-hso-theme] .account-modal-nav .account-tab{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;min-height:44px!important}
- body.dashboard-page[data-hso-theme] .account-modal-content{display:block!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;align-self:stretch}
+ body.dashboard-page[data-hso-theme] .account-modal-body{display:grid!important;grid-template-columns:minmax(168px,.95fr) minmax(0,3.05fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-auto-flow:row!important;min-height:0!important;overflow:hidden!important}
+ body.dashboard-page[data-hso-theme] .account-modal-sidebar{grid-column:1!important;grid-row:1!important;min-width:0!important;min-height:0!important;padding:20px 12px 16px!important;border-right:1px solid rgba(237,246,255,.18)!important;border-bottom:0!important}
+ body.dashboard-page[data-hso-theme] .account-modal-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;margin:0!important;padding:0!important;transform:none!important}
+ body.dashboard-page[data-hso-theme] .account-modal-nav .account-tab{flex:0 0 auto!important;width:100%!important;min-width:0!important;min-height:44px!important;padding-inline:10px!important}
+ body.dashboard-page[data-hso-theme] .account-modal-content{display:block!important;grid-column:2!important;grid-row:1!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;align-self:stretch!important;padding:20px 20px 24px!important}
 }
 `;
