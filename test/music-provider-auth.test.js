@@ -110,6 +110,18 @@ test('Spotify sp_dc connects a member read-only library without exposing provide
         },
       }], next: null }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/top/tracks') {
+      assert.equal(options.headers?.Authorization, 'Bearer ' + providerToken);
+      return new Response(JSON.stringify({ items: [{
+        id: 'spotify-top-track-123',
+        name: 'Recommended Track',
+        artists: [{ id: 'artist-123', name: 'Favorite Artist' }],
+        album: { name: 'Favorite Album', images: [{ url: 'https://i.scdn.co/image/top-test' }] },
+        duration_ms: 181000,
+        uri: 'spotify:track:spotify-top-track-123',
+        external_urls: { spotify: 'https://open.spotify.com/track/spotify-top-track-123' },
+      }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/albums') {
       return new Response(JSON.stringify({ items: [{
         album: {
@@ -177,6 +189,26 @@ test('Spotify sp_dc connects a member read-only library without exposing provide
   });
   assert.equal(albums.status, 200);
   assert.equal((await albums.json()).items[0].title, 'Favorite Album');
+
+  const recommendations = await fetch(base + '/api/music/spotify/top-tracks', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(recommendations.status, 200);
+  const recommendationPayload = await recommendations.json();
+  assert.equal(recommendationPayload.tracks[0].title, 'Recommended Track');
+  assert.equal(recommendationPayload.tracks[0].provider, 'spotify');
+
+  const forbiddenEndpoints = [
+    '/api/music/spotify/token',
+    '/api/music/spotify/search?q=not-a-library-search',
+    '/api/music/spotify/recently-played',
+    '/api/music/spotify/device/start',
+  ];
+  for (const endpoint of forbiddenEndpoints) {
+    const denied = await fetch(base + endpoint, { headers: { Cookie: cookie } });
+    assert.equal(denied.status, 410, endpoint + ' must remain disabled');
+    assert.equal((await denied.json()).error, 'SPOTIFY_LIBRARY_ONLY');
+  }
 
   const writeAttempt = await fetch(base + '/api/music/spotify/library', {
     method: 'PUT',
