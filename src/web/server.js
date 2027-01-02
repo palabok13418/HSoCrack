@@ -4735,7 +4735,10 @@ export function createWebServer({
         }
         const stream = await chain.stream(track);
         const streamUrl = String(stream?.url || '');
-        if (!/^https?:\/\//i.test(streamUrl)) {
+        let parsedStreamUrl;
+        try { parsedStreamUrl = new URL(streamUrl); } catch { parsedStreamUrl = null; }
+        if (!parsedStreamUrl || parsedStreamUrl.protocol !== 'https:' ||
+            !parsedStreamUrl.hostname || parsedStreamUrl.username || parsedStreamUrl.password) {
           sendJson(response, 502, { ok: false, error: 'ADDON_STREAM_UNAVAILABLE' });
           return;
         }
