@@ -1956,7 +1956,6 @@ export function createWebServer({
   async function getMusicProviderAccessToken(user, provider) {
     const selected = String(provider || '').toLowerCase();
     if (!['spotify', 'youtube'].includes(selected) || !user?.discordId) return '';
-    if (selected === 'spotify' && !user.musicConnections?.youtube?.accessToken) return '';
     const connection = user.musicConnections?.[selected];
     if (!connection?.accessToken) return '';
     const now = Date.now();
