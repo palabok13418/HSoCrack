@@ -1105,7 +1105,7 @@ if (root) {
       '<div class="hso-music-detail-actions"><button class="hso-media-button" type="button" data-expanded-prev>Previous</button>' +
       '<button class="hso-media-button primary" type="button" data-expanded-play>' + (state.isPlaying ? 'Pause' : 'Play') + '</button>' +
       '<button class="hso-media-button" type="button" data-expanded-next>Next</button></div>' +
-      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'audio-addon' ? 'YouTube Music + BitChord add-ons' : track?.provider === 'youtube' ? 'YouTube Music audio' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
+      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'audio-addon' ? 'YouTube Music + audio source add-ons' : track?.provider === 'youtube' ? 'YouTube Music audio' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
       '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
   }
 
