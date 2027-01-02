@@ -71,6 +71,7 @@ const THEME_ICON_MAP = Object.freeze({
   'close-circle-linear.svg': { material: 'close', sf: 'xmark-circle', frutiger: 'Sign006.ico' },
   'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User013.ico' },
   'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
+  'music-note-2-linear.svg': { material: 'graphic_eq', sf: 'waveform', frutiger: 'Media009.ico' },
   'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
   'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Sign001.ico' },
   'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Sign008.ico' },
