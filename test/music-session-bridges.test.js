@@ -125,76 +125,15 @@ test('YouTube Music playback rejects cipher-only or manifest-only audio response
   assert.equal(result.body.error, 'YOUTUBE_MUSIC_DIRECT_AUDIO_UNAVAILABLE');
 });
 
-test('Spotify device sign-in stores each member token without a HSoCrack client secret', async (context) => {
-  const { directory, store } = makeStore('spotify-device');
-  const user = { discordId: MEMBER_ID, username: 'spotify-device-member' };
+test('Spotify device OAuth is disabled and BitChord web playback requires server addon configuration', async (context) => {
+  const { directory, store } = makeStore('spotify-library-only');
+  const user = { discordId: MEMBER_ID, username: 'spotify-library-member' };
   store.saveUser(user);
   store.createSession(SESSION, MEMBER_ID);
 
-  let tokenPollCount = 0;
-  const calls = [];
-  const fetchImpl = async (input, options = {}) => {
-    const url = new URL(String(input));
-    calls.push({ url: url.toString(), options });
-    if (url.hostname === 'discord.com' && url.pathname.includes('/guilds/')) {
-      return new Response(JSON.stringify({
-        user: { id: MEMBER_ID, username: user.username },
-        roles: ['1585749786731225138'],
-        pending: false,
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    if (url.hostname === 'accounts.spotify.com' && url.pathname === '/oauth2/device/authorize') {
-      const form = new URLSearchParams(options.body);
-      assert.equal(form.get('client_id'), '65b708073fc0480ea92a077233ca87bd');
-      assert.ok(form.get('scope').includes('user-read-private'));
-      return new Response(JSON.stringify({
-        device_code: 'spotify-device-secret',
-        user_code: 'ABCD-EFGH',
-        verification_uri: 'https://spotify.com/pair',
-        verification_uri_complete: 'https://spotify.com/pair/ABCD-EFGH',
-        expires_in: 300,
-        interval: 5,
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    if (url.hostname === 'accounts.spotify.com' && url.pathname === '/api/token') {
-      const form = new URLSearchParams(options.body);
-      assert.equal(form.get('client_id'), '65b708073fc0480ea92a077233ca87bd');
-      assert.equal(form.get('grant_type'), 'urn:ietf:params:oauth:grant-type:device_code');
-      assert.equal(form.get('device_code'), 'spotify-device-secret');
-      tokenPollCount += 1;
-      if (tokenPollCount === 1) {
-        return new Response(JSON.stringify({ error: 'authorization_pending' }), {
-          status: 400, headers: { 'content-type': 'application/json' },
-        });
-      }
-      return new Response(JSON.stringify({
-        access_token: 'spotify-member-access',
-        refresh_token: 'spotify-member-refresh',
-        expires_in: 3600,
-        scope: 'user-read-private playlist-read-private streaming',
-        token_type: 'Bearer',
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me') {
-      assert.equal(options.headers.authorization, 'Bearer spotify-member-access');
-      return new Response(JSON.stringify({
-        id: 'spotify-member-1',
-        display_name: 'Spotify Member',
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    throw new Error('Unexpected test fetch: ' + url.toString());
-  };
-
   const server = createWebServer({
-    env: {
-      DISCORD_GUILD_ID: '12345678901234567',
-      DISCORD_TOKEN: 'test-discord-bot-token',
-      WEB_ACCESS_ROLE_ID: '1585749786731225138',
-      WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack',
-      WEB_FRONTEND_ORIGINS: FRONTEND_ORIGIN,
-    },
+    env: {},
     store,
-    fetchImpl,
     logger: silentLogger,
   });
   const base = await listen(server);
@@ -203,43 +142,43 @@ test('Spotify device sign-in stores each member token without a HSoCrack client 
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  const start = await fetch(base + '/api/music/spotify/device/start', {
-    headers: { Cookie: COOKIE },
-  });
-  assert.equal(start.status, 200);
-  const device = await start.json();
-  assert.equal(device.userCode, 'ABCD-EFGH');
-  assert.equal(device.verificationUriComplete, 'https://spotify.com/pair/ABCD-EFGH');
+  for (const endpoint of [
+    '/auth/music/spotify/start',
+    '/auth/music/spotify/callback',
+    '/api/music/spotify/device/start',
+    '/api/music/spotify/device/poll',
+    '/api/music/spotify/token',
+    '/api/music/spotify/search?q=anything',
+    '/api/music/spotify/recently-played',
+  ]) {
+    const response = await fetch(base + endpoint, {
+      headers: { Cookie: COOKIE },
+    });
+    assert.equal(response.status, 410, endpoint + ' must remain disabled');
+    assert.equal((await response.json()).error, 'SPOTIFY_LIBRARY_ONLY');
+  }
 
-  const pollPending = await fetch(base + '/api/music/spotify/device/poll', {
+  const unauthenticated = await fetch(base + '/api/music/addons/search', {
+    method: 'POST',
+    headers: {
+      Origin: base,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ query: 'Example track' }),
+  });
+  assert.equal(unauthenticated.status, 401);
+
+  const unconfigured = await fetch(base + '/api/music/addons/search', {
     method: 'POST',
     headers: {
       Cookie: COOKIE,
-      Origin: FRONTEND_ORIGIN,
+      Origin: base,
       'Content-Type': 'application/json',
     },
-    body: '{}',
+    body: JSON.stringify({ query: 'Example track' }),
   });
-  assert.equal(pollPending.status, 202);
-  assert.equal((await pollPending.json()).pending, true);
-
-  const pollApproved = await fetch(base + '/api/music/spotify/device/poll', {
-    method: 'POST',
-    headers: {
-      Cookie: COOKIE,
-      Origin: FRONTEND_ORIGIN,
-      'Content-Type': 'application/json',
-    },
-    body: '{}',
-  });
-  assert.equal(pollApproved.status, 200);
-  assert.equal((await pollApproved.json()).connected, true);
-  const saved = store.getUser(MEMBER_ID).musicConnections.spotify;
-  assert.equal(saved.providerUserId, 'spotify-member-1');
-  assert.equal(saved.accessToken, 'spotify-member-access');
-  assert.equal(saved.refreshToken, 'spotify-member-refresh');
-  assert.equal(store.getUser(MEMBER_ID).providerOAuthPending?.spotifyDevice, undefined);
-  assert.equal(calls.some(call => call.url.includes('/oauth2/device/authorize')), true);
+  assert.equal(unconfigured.status, 503);
+  assert.equal((await unconfigured.json()).error, 'BITCHORD_ADDONS_NOT_CONFIGURED');
 });
 
 test('Apple Music media-user-token is saved per member and used for private catalogue and playback requests', async (context) => {
