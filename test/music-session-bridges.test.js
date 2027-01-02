@@ -38,7 +38,7 @@ test('LastWave addon signs each request using its timestamp, method, path, and t
   );
   const requestUrl = 'https://lastwave.example/a/' + token + '/stream/track-123?quality=lossless&atmos=none';
   const headers = client.requestHeaders(requestUrl, 'GET');
-  const payload = headers['X-LW-TS'] + '\\nGET\\n/a/' + token + '/stream/track-123\\n' + token;
+  const payload = headers['X-LW-TS'] + '\nGET\n/a/' + token + '/stream/track-123\n' + token;
   const expected = createHmac('sha256', secret).update(payload).digest('hex');
   assert.equal(headers['X-LW-Sign'], expected);
   assert.equal(headers['X-LW-Intent'], 'stream');
