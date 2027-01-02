@@ -166,7 +166,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
   assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
   assert.match(wallpaperAccountSource, /function ensureMaterialSymbols\(\)/);
-  assert.match(wallpaperAccountSource, /Material\\+Symbols\\+Outlined:opsz,wght,FILL,GRAD@20\\.\\.48,400,0\\.\\.1,-50\\.\\.200&display=block/);
+  assert.ok(wallpaperAccountSource.includes('Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,-50..200&display=block'));
   assert.match(wallpaperAccountSource, /material-symbols-outlined/);
   assert.match(wallpaperAccountSource, /Material Symbols Outlined/);
   assert.match(wallpaperAccountSource, /hsoMaterialSymbols === 'ready'/);
