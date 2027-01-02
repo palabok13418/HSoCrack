@@ -21,13 +21,18 @@ if (panel) {
       if (name === 'apple') {
         connect.disabled = !configured;
         connect.textContent = connected ? 'Reconnect' : configured ? 'Connect Apple Music' : 'Unavailable';
+      } else if (name === 'spotify') {
+        connect.href = '#';
+        connect.hidden = false;
+        connect.removeAttribute('aria-disabled');
+        connect.textContent = connected ? 'Reconnect Spotify Library' : 'Connect Spotify Library';
       } else if (configured) {
         const rawApiOrigin = String(window.HSO_API_ORIGIN || window.location.origin);
         const apiOrigin = rawApiOrigin.endsWith('/') ? rawApiOrigin.slice(0, -1) : rawApiOrigin;
         connect.href = apiOrigin + '/auth/music/' + name + '/start';
         connect.hidden = false;
         connect.removeAttribute('aria-disabled');
-        connect.textContent = connected ? 'Reconnect' : name === 'youtube' ? 'Connect YouTube Music' : 'Connect Spotify';
+        connect.textContent = connected ? 'Reconnect' : 'Connect YouTube Music';
       } else {
         connect.hidden = false;
         connect.setAttribute('aria-disabled', 'true');
@@ -92,8 +97,8 @@ if (panel) {
       configured: spotifyConfigured,
     });
     setStatus('spotify', spotifyConnected
-      ? 'Connected' + (spotify.accountName ? ' as ' + escapeText(spotify.accountName) : '')
-      : spotifyConfigured ? 'Not connected' : 'Sign-in is temporarily unavailable',
+      ? 'Library connected' + (spotify.accountName ? ' as ' + escapeText(spotify.accountName) : '') + ' · read-only'
+      : spotifyConfigured ? 'Not connected · library and recommendations only' : 'Session connection unavailable',
     spotifyConnected ? 'connected' : spotifyConfigured ? 'info' : 'warning');
 
     const apple = payload.providers?.apple || {};
@@ -122,7 +127,9 @@ if (panel) {
       '<div class="hso-provider-auth-topline"><span>HSoCrack · Private account session</span><button type="button" class="hso-provider-auth-close" aria-label="Close">×</button></div>' +
       '<h2>' + title + '</h2><p>' + detail + '</p>' +
       '<label class="hso-provider-session-label">' + label + '<textarea class="hso-provider-session-value" rows="4" maxlength="24000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="' + placeholder + '"></textarea></label>' +
-      '<p class="hso-provider-auth-privacy">This session belongs to your account. HSoCrack stores it encrypted and never displays it again. Do not paste your provider password.</p>' +
+      '<p class="hso-provider-auth-privacy">' + (provider === 'spotify'
+        ? 'This is a sensitive active session credential. HSoCrack validates it server-side, stores it encrypted, and never displays it again. It is only used to read your Spotify library and recommendations. Never share it with anyone.'
+        : 'This session belongs to your account. HSoCrack stores it encrypted and never displays it again. Do not paste your provider password.') + '</p>' +
       '<div class="hso-provider-auth-actions"><button type="button" class="hso-media-button primary" data-session-save>Save connection</button><button type="button" class="hso-media-button" data-session-cancel>Cancel</button></div>' +
       '<p class="hso-provider-session-error" role="status" aria-live="polite"></p></section>';
     const close = () => {
@@ -187,7 +194,7 @@ if (panel) {
     openProviderSessionInput({
       provider: 'youtube',
       title: 'Connect YouTube Music',
-      detail: 'Paste the Cookie header from your own signed-in music.youtube.com session. It is used only for your Music search session; playback opens inside the HSoCrack player.',
+      detail: 'Paste the Cookie header from your own signed-in music.youtube.com session. HSoCrack uses it for YouTube Music search and track matching. Playback uses the configured BitChord add-ons first, then the official YouTube player as a fallback.',
       label: 'YouTube Music session cookies',
       placeholder: 'SAPISID=…; __Secure-3PAPISID=…; …',
       endpoint: '/api/music/youtube/session',
@@ -195,99 +202,16 @@ if (panel) {
     });
   }
 
-  async function startSpotifyDeviceFlow() {
-    setStatus('spotify', 'Starting Spotify device sign-in…');
-    let overlay;
-    let pollTimer = null;
-    let cancelled = false;
-    const stop = () => {
-      cancelled = true;
-      if (pollTimer) window.clearTimeout(pollTimer);
-      pollTimer = null;
-      overlay?.remove();
-      document.removeEventListener('keydown', onKeyDown);
-    };
-    const onKeyDown = (event) => { if (event.key === 'Escape') stop(); };
-    try {
-      const response = await fetch('/api/music/spotify/device/start', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { accept: 'application/json' },
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.ok) throw new Error(payload.error || 'SPOTIFY_DEVICE_AUTH_UNAVAILABLE');
-      overlay = document.createElement('div');
-      overlay.className = 'hso-provider-auth-overlay';
-      const verificationUrl = String(payload.verificationUriComplete || payload.verificationUri || 'https://spotify.com/pair');
-      overlay.innerHTML =
-        '<section class="hso-provider-auth-dialog" role="dialog" aria-modal="true">' +
-        '<div class="hso-provider-auth-topline"><span>HSoCrack · Spotify connection</span><button type="button" class="hso-provider-auth-close" aria-label="Close">×</button></div>' +
-        '<h2>Approve Spotify sign-in</h2>' +
-        '<p>Open Spotify’s device page, sign in to your own account, and enter this one-time code. HSoCrack will finish connecting automatically.</p>' +
-        '<div class="hso-provider-device-code">' + String(payload.userCode || '') + '</div>' +
-        '<div class="hso-provider-auth-actions"><a class="hso-media-button primary" data-device-open href="' + verificationUrl + '" target="_blank" rel="noopener noreferrer">Open Spotify device page</a><button type="button" class="hso-media-button" data-device-copy>Copy code</button><button type="button" class="hso-media-button" data-device-cancel>Close</button></div>' +
-        '<p class="hso-provider-session-error" role="status" aria-live="polite">Waiting for approval…</p></section>';
-      overlay.addEventListener('click', async (event) => {
-        if (event.target === overlay || event.target.closest('[data-device-cancel], .hso-provider-auth-close')) {
-          stop();
-          return;
-        }
-        if (event.target.closest('[data-device-copy]')) {
-          try {
-            await navigator.clipboard.writeText(String(payload.userCode || ''));
-            overlay.querySelector('.hso-provider-session-error').textContent = 'Code copied. Finish approval in Spotify.';
-          } catch {
-            overlay.querySelector('.hso-provider-session-error').textContent = 'Copy was blocked by the browser. Select the code above instead.';
-          }
-        }
-      });
-      document.addEventListener('keydown', onKeyDown);
-      document.body.appendChild(overlay);
-      const poll = async () => {
-        if (cancelled) return;
-        try {
-          const pollResponse = await fetch('/api/music/spotify/device/poll', {
-            method: 'POST',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: '{}',
-          });
-          const result = await pollResponse.json().catch(() => ({}));
-          if (pollResponse.status === 202 && result.pending) {
-            if (!cancelled) pollTimer = window.setTimeout(poll, Math.max(3, Number(result.interval) || Number(payload.interval) || 5) * 1000);
-            return;
-          }
-          if (!pollResponse.ok || !result.ok || !result.connected) {
-            const error = String(result.error || 'SPOTIFY_DEVICE_AUTH_FAILED');
-            if (overlay?.isConnected) overlay.querySelector('.hso-provider-session-error').textContent =
-              error === 'SPOTIFY_DEVICE_CODE_EXPIRED' ? 'The code expired. Close this window and reconnect.' :
-              error === 'SPOTIFY_DEVICE_ACCESS_DENIED' ? 'Spotify sign-in was declined.' :
-              'Spotify could not finish sign-in (' + error + ').';
-            return;
-          }
-          if (cancelled) return;
-          setStatus('spotify', 'Connected' + (result.accountName ? ' as ' + escapeText(result.accountName) : ''), 'connected');
-          window.dispatchEvent(new CustomEvent('hso:music-connections-changed', {
-            detail: { provider: 'spotify', connected: true },
-          }));
-          if (overlay?.isConnected) {
-            overlay.querySelector('.hso-provider-session-error').textContent = 'Spotify is connected. Refreshing your music library…';
-            window.setTimeout(stop, 1000);
-          }
-          await refresh();
-        } catch (pollError) {
-          if (overlay?.isConnected) overlay.querySelector('.hso-provider-session-error').textContent =
-            'Connection check failed. Retrying…';
-          if (!cancelled) pollTimer = window.setTimeout(poll, 5000);
-        }
-      };
-      pollTimer = window.setTimeout(poll, Math.max(3, Number(payload.interval) || 5) * 1000);
-    } catch (error) {
-      setStatus('spotify', 'Spotify sign-in could not start. Try again.', 'error');
-      if (overlay) stop();
-      else showStatus(String(error?.message || 'Spotify sign-in could not start.'), true);
-    }
+  function connectSpotifySession() {
+    openProviderSessionInput({
+      provider: 'spotify',
+      title: 'Connect Spotify Library',
+      detail: 'Paste only the sp_dc value from your own signed-in Spotify session. HSoCrack validates it on the server and uses it only to read your saved songs, albums, playlists, and personalized top-track recommendations. Spotify will never be used for playback or to change your Spotify account.',
+      label: 'Spotify sp_dc session cookie',
+      placeholder: 'Paste the sp_dc value only — never your password',
+      endpoint: '/api/music/spotify/connection',
+      bodyKey: 'spDc',
+    });
   }
 
   async function disconnect(name) {
@@ -343,7 +267,7 @@ if (panel) {
       const provider = connect.dataset.providerConnect;
       const copy = {
         apple: { title: 'Connect Apple Music', detail: 'Link your own Apple Music browser session. Your Apple Account password is never requested by HSoCrack.', action: 'Continue to Apple Music' },
-        spotify: { title: 'Connect Spotify', detail: 'Approve a one-time device code from Spotify using your own account. Each HSoCrack member stores their own authorization.', action: 'Continue to Spotify' },
+        spotify: { title: 'Connect Spotify Library', detail: 'Connect using your own sp_dc session cookie. It is used only for your saved music and personalized recommendations; Spotify playback and account changes are disabled.', action: 'Enter sp_dc value' },
         youtube: { title: 'Connect YouTube Music', detail: 'Link the session from your own signed-in YouTube Music browser. Your Google password is never requested by HSoCrack.', action: 'Continue to YouTube Music' },
       }[provider];
       if (!copy) return;
@@ -374,7 +298,7 @@ if (panel) {
           if (provider === 'apple') {
             void connectAppleMusic();
           } else if (provider === 'spotify') {
-            void startSpotifyDeviceFlow();
+            void connectSpotifySession();
           } else if (provider === 'youtube') {
             void connectYouTubeMusicSession();
           } else if (connect.href && connect.getAttribute('aria-disabled') !== 'true') {
