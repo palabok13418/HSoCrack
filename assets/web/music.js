@@ -538,8 +538,16 @@ if (root) {
         return;
       }
       if (item.type === 'artist' && item.provider === 'spotify') {
-        const payload = await apiJson('/api/music/spotify/artist?id=' + encodeURIComponent(item.id));
-        renderArtist(payload.artist);
+        renderArtist({
+          id: String(item.id),
+          name: item.title,
+          image: item.artworkUrl,
+          externalUrl: item.externalUrl,
+          provider: 'spotify',
+          topTracks: [],
+          albums: [],
+        });
+        showStatus('Spotify artist pages are not used outside your saved library and personal recommendations.');
         return;
       }
       if (item.type === 'playlist' && item.provider === 'spotify') {
@@ -1569,9 +1577,8 @@ if (root) {
         const artistId = target.dataset.musicArtistId || '';
         const provider = target.dataset.musicProvider || state.collection?.provider || state.artist?.provider || '';
         if (artistId && provider === 'spotify') {
-          void apiJson('/api/music/spotify/artist?id=' + encodeURIComponent(artistId))
-            .then((payload) => renderArtist(payload.artist))
-            .catch((error) => showStatus(String(error?.message || 'Could not open this Spotify artist.'), true));
+          renderArtist({ id: artistId, name, provider: 'spotify', topTracks: [], albums: [] });
+          showStatus('Spotify remains read-only and only provides your saved library and personalized recommendations.');
         } else if (artistId && provider === 'apple') {
           const music = window.MusicKit?.getInstance?.();
           if (!music?.isAuthorized) { showStatus('Reconnect Apple Music to open this artist.', true); return; }
@@ -1700,9 +1707,7 @@ if (root) {
       if (target.matches('[data-open-artist-album]')) {
         const album = state.artist?.albums?.[Number(target.dataset.openArtistAlbum)];
         if (album?.provider === 'spotify') {
-          void apiJson('/api/music/spotify/album?id=' + encodeURIComponent(album.id))
-            .then((payload) => renderCollection(payload.collection))
-            .catch((error) => showStatus(String(error?.message || 'Could not load this album.'), true));
+          showStatus('Open saved Spotify albums from Your Library to see their tracks.', true);
         } else if (album?.provider === 'apple') {
           const music = window.MusicKit?.getInstance?.();
           if (!music?.isAuthorized) { showStatus('Reconnect Apple Music to open this album.', true); return; }
@@ -1748,9 +1753,12 @@ if (root) {
         return;
       }
       if (target.matches('[data-expanded-play], [data-player-play]')) {
-        if (state.currentTrack?.provider === 'youtube' && addonAudio) {
+        if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
           if (state.isPlaying) addonAudio.pause();
-          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'Audio could not resume.'), true));
+          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'BitChord audio could not resume.'), true));
+        } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
+          if (state.isPlaying) state.youtubePlayer.pauseVideo();
+          else state.youtubePlayer.playVideo();
         } else if (state.currentTrack?.provider === 'apple') {
           const privatePlayer = window.HSoApplePrivatePlayer;
           if (privatePlayer?.state && state.currentTrack?.provider === 'apple') {
@@ -1839,9 +1847,12 @@ if (root) {
     });
     mini?.addEventListener('change', () => {
       mini.classList.remove('is-seeking');
-      if (state.currentTrack?.provider === 'youtube' && addonAudio) {
+      if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
         try { addonAudio.currentTime = Math.max(0, state.seek); }
         catch { showStatus('The current audio stream cannot seek yet.', true); }
+      } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
+        try { state.youtubePlayer.seekTo(Math.max(0, state.seek), true); }
+        catch { showStatus('The YouTube player cannot seek this track yet.', true); }
       } else if (state.currentTrack?.provider === 'apple') {
         const privatePlayer = window.HSoApplePrivatePlayer;
         if (privatePlayer?.seek) privatePlayer.seek(state.seek);
