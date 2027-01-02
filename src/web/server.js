@@ -4742,7 +4742,12 @@ export function createWebServer({
         const contentType = String(stream?.mimeType || details.mimeType || details.contentType || '').toLowerCase();
         const format = String(stream?.format || details.format || details.container || details.codec || '');
         const manifestPath = parsedStreamUrl ? /\.(?:m3u8|mpd)$/i.test(parsedStreamUrl.pathname) : true;
-        const protectedStream = Boolean(details.encrypted || details.isEncrypted || details.drm ||
+        const encryptedValue = details.encrypted;
+        const encryptedLabel = String(encryptedValue ?? '').trim().toLowerCase();
+        const isEncrypted = encryptedValue === true || Boolean(
+          encryptedLabel && !['false', 'none', 'no', 'off', '0'].includes(encryptedLabel),
+        );
+        const protectedStream = Boolean(isEncrypted || details.isEncrypted === true || details.drm ||
           details.drmProtected || details.licenseUrl || details.manifestXml || details.manifestUrl);
         const manifestMime = /mpegurl|dash\+xml/.test(contentType);
         if (!parsedStreamUrl || parsedStreamUrl.protocol !== 'https:' ||
