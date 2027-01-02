@@ -1771,19 +1771,18 @@ export function createWebServer({
   function getMusicAddonChain() {
     if (musicAddonChain) return musicAddonChain;
     const manifestUrls = [
-      env.BITCHORD_ADDON_MANIFEST_URL || env.ADDON_MANIFEST_URL,
-      env.BITCHORD_PC_ADDON_MANIFEST_URL || env.ADDON_FALLBACK_1_MANIFEST_URL,
+      env.ADDON_MANIFEST_URL,
+      env.ADDON_FALLBACK_1_MANIFEST_URL,
       env.ADDON_FALLBACK_2_MANIFEST_URL,
     ].map((value) => String(value || '').trim()).filter(Boolean);
     const lastWaveManifestUrls = [
-      env.LASTWAVE_ADDON_MANIFEST_URL,
       env.LASTWAVE_ADDON_FALLBACK_1_MANIFEST_URL,
       env.LASTWAVE_ADDON_FALLBACK_2_MANIFEST_URL,
     ].map((value) => String(value || '').trim()).filter(Boolean);
     if (!manifestUrls.length && !lastWaveManifestUrls.length) return null;
     musicAddonChain = new AddonChain(manifestUrls, {
       lastWaveManifestUrls,
-      lastWaveClientSecret: String(env.LASTWAVE_ADDON_CLIENT_SECRET || '').trim(),
+      lastWaveClientSecret: '',
       jamendoClientId: String(env.JAMENDO_CLIENT_ID || '').trim(),
       audiusRestreamAuthorized: String(env.AUDIUS_RESTREAM_AUTHORIZED || '').trim().toLowerCase() === 'true',
     });
