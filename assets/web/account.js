@@ -94,6 +94,7 @@ const MUSIC_NAV_THEME_ICON_MAP = Object.freeze({
   radio: Object.freeze({ material: 'radio', sf: 'dot.radiowaves.left.and.right', frutiger: 'Disc002.ico' }),
   pins: Object.freeze({ material: 'push_pin', sf: 'pin', frutiger: 'App003.ico' }),
   playlists: Object.freeze({ material: 'queue_music', sf: 'music-note-list', frutiger: 'Disc003.ico' }),
+  library: Object.freeze({ material: 'library_music', sf: 'books.vertical', frutiger: 'Disc003.ico' }),
 });
 
 const customDropdowns = new Map();
