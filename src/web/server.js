@@ -32,6 +32,7 @@ import {
   describeStocktonWeather,
 } from './dashboard-greetings.js';
 import { applePrivatePlayback, searchAppleMusic } from './apple-private-playback.js';
+import { fetchAppleMusicLibrary } from './apple-library.js';
 import { searchYtmMusic, validateYtmCookieHeader } from './youtube-music-session.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
@@ -4439,6 +4440,38 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[music] Apple catalogue search failed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 502, { ok: false, error: 'APPLE_MUSIC_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/apple/library') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const musicUserToken = String(user.musicConnections?.apple?.musicUserToken || '');
+      if (!musicUserToken) {
+        sendJson(response, 409, { ok: false, error: 'APPLE_MUSIC_SESSION_REQUIRED' });
+        return;
+      }
+      const view = String(requestUrl.searchParams.get('view') || '').trim().slice(0, 40);
+      const id = String(requestUrl.searchParams.get('id') || '').trim().slice(0, 128);
+      const limit = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('limit')) || 50));
+      const offset = Math.max(0, Math.min(5000, Number(requestUrl.searchParams.get('offset')) || 0));
+      const rateKey = 'music-apple-library:' + user.discordId + ':' +
+        getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit(rateKey, 12, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      try {
+        const result = await fetchAppleMusicLibrary(fetchImpl, musicUserToken, view, { id, limit, offset });
+        sendJson(response, result.status, result.body);
+      } catch (error) {
+        logger.warn?.('[music] Apple Music personal library request failed: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 502, { ok: false, error: 'APPLE_MUSIC_LIBRARY_UNAVAILABLE' });
       }
       return;
     }
