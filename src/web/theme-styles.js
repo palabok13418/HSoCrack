@@ -1761,4 +1761,14 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--background{gap:12px;paddin
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-preview-stage{width:calc(100% + 28px);height:152px;min-height:152px;margin:0 -14px;border:0;border-radius:var(--hso-theme-radius) var(--hso-theme-radius) 12px 12px}
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options{scrollbar-width:none;-ms-overflow-style:none}
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* When the Account Center stacks at 900px, keep its navigation in a compact
+   horizontal row so the selected section always retains the remaining height. */
+@media(min-width:721px) and (max-width:900px){
+ body.dashboard-page[data-hso-theme] .account-modal-body{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;min-height:0!important;overflow:hidden!important}
+ body.dashboard-page[data-hso-theme] .account-modal-sidebar{min-width:0!important;min-height:0!important;padding:12px 16px 10px!important}
+ body.dashboard-page[data-hso-theme] .account-modal-nav{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:0 0 4px!important;transform:none!important}
+ body.dashboard-page[data-hso-theme] .account-modal-nav .account-tab{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;min-height:44px!important}
+ body.dashboard-page[data-hso-theme] .account-modal-content{display:block!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;align-self:stretch}
+}
 `;

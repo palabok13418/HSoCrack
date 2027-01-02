@@ -650,6 +650,9 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(security, /password\/passkey\/verify/);
   assert.match(security, /const name = 'This device'/);
   assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
+  assert.match(styles, /@media\(min-width:721px\) and \(max-width:900px\)[\s\S]*?account-modal-nav\{[^}]*flex-direction:row!important/);
+  assert.match(styles, /grid-template-rows:auto minmax\(0,1fr\)!important/);
+  assert.match(styles, /account-modal-content\{display:block!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important/);
   assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
   assert.ok(styles.includes('z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important'));
   assert.doesNotMatch(styles, /\.dashboard-account-details\{\s*top:auto!important;bottom:calc\(100% \+ 12px\)/);
