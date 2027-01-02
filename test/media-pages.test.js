@@ -46,6 +46,8 @@ test('dashboard includes the four media pages and the Audio account panel', asyn
   assert.match(markup, /data-provider-connect="youtube"/);
   assert.match(markup, /data-provider-connect="spotify"/);
   assert.match(markup, /data-provider-connect="apple"/);
+  assert.match(markup, /id="hso-animated-album-covers"[^>]*type="checkbox"/);
+  assert.match(markup, /Animated album covers/);
   assert.doesNotMatch(markup, /Primary source|Optional source|Link YouTube Music first/);
 });
 
@@ -254,4 +256,15 @@ test('Games catalogue is authenticated and serves the repository manifest', asyn
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.deepEqual(payload.games, []);
+});
+
+test('animated album cover preference persists and respects reduced-motion styles', () => {
+  const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  assert.match(account, /animatedAlbumCovers:\s*false/);
+  assert.match(account, /next\.animatedAlbumCovers = stored\.animatedAlbumCovers === true/);
+  assert.match(account, /dataset\.hsoAnimatedAlbumCovers = String\(Boolean\(appearance\.animatedAlbumCovers\)\)/);
+  assert.match(account, /updateAppearance\(\{ animatedAlbumCovers: animatedAlbumCoversToggle\.checked \}\)/);
+  assert.match(styles, /body\[data-hso-animated-album-covers="true"\] \.hso-music-detail-cover/);
+  assert.match(styles, /@media \(prefers-reduced-motion:reduce\)/);
 });
