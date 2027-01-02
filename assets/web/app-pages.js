@@ -12,6 +12,9 @@ function setPage(value, { updateHash = true } = {}) {
   const page = normalizePage(value);
   if (!main) return;
   main.dataset.activePage = page;
+  const musicActive = page === 'music';
+  document.body?.classList.toggle('hso-music-page-active', musicActive);
+  document.documentElement?.classList.toggle('hso-music-page-active', musicActive);
   for (const link of links) {
     const active = link.dataset.hsoPageLink === page;
     if (active) link.setAttribute('aria-current', 'page');

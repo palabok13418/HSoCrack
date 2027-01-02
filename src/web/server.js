@@ -1149,7 +1149,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=liquid-glass-visible-refraction-20261228-r4"><title>HSoCrack</title>' +
-    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '<link rel="stylesheet" href="/assets/web/app-pages.css?v=media-pages-20261230-r3">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
+    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-wallpaper-picker-frost-20261230-r13">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '<link rel="stylesheet" href="/assets/web/app-pages.css?v=media-pages-theme-scroll-20270102-r1">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
     '<div id="hso-wallpaper-layer" aria-hidden="true"></div><canvas id="heatwave-canvas" data-dynamic aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
@@ -1267,7 +1267,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<button class="grades-button primary" id="hso-password-confirm-current" type="button" hidden>Confirm with current password</button>' +
     '<p class="hso-security-confirm-status" id="hso-password-confirm-status" role="status" aria-live="polite"></p>' +
     '</section></div>' +
-    '<script type="module" src="/assets/web/account.js?v=background-eight-color-palette-frutiger-close-mobile-popover-20261229"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
+    '<script type="module" src="/assets/web/account.js?v=theme-aware-media-navigation-20270102-r1"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-local-control-backdrop-20261230-r8"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=money-jar-fill-animation-rebuild-20261230-r2"></script>' +
     (qrOnly ? '' :
       '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script>' +
@@ -1277,7 +1277,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
       '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/audio-settings.js?v=audio-settings-20261230-r1"></script>' +
-      '<script type="module" src="/assets/web/app-pages.js?v=pages-navigation-20261230-r1"></script>') +
+      '<script type="module" src="/assets/web/app-pages.js?v=music-fixed-scroll-layout-20270102-r1"></script>') +
     '</body></html>';
 }
 

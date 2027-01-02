@@ -82,13 +82,20 @@ const PAGE_NAV_THEME_ICON_MAP = Object.freeze({
   games: Object.freeze({ material: 'sports_esports', sf: 'gamecontroller', frutiger: 'Game001.ico' }),
   movies: Object.freeze({ material: 'movie', sf: 'film', frutiger: 'Display001.ico' }),
 });
+const MUSIC_NAV_THEME_ICON_MAP = Object.freeze({
+  home: PAGE_NAV_THEME_ICON_MAP.home,
+  new: Object.freeze({ material: 'auto_awesome', sf: 'sparkles', frutiger: 'App002.ico' }),
+  radio: Object.freeze({ material: 'radio', sf: 'dot.radiowaves.left.and.right', frutiger: 'Disc002.ico' }),
+  pins: Object.freeze({ material: 'push_pin', sf: 'pin', frutiger: 'App003.ico' }),
+  playlists: Object.freeze({ material: 'queue_music', sf: 'music-note-list', frutiger: 'Disc003.ico' }),
+});
 
 const customDropdowns = new Map();
 let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 let materialSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,check_circle,close,home,key,link,lock,logout,mail,movie,music_note,settings,sports_esports,verified_user&display=block';
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,auto_awesome,check_circle,close,home,key,link,lock,logout,mail,movie,music_note,push_pin,queue_music,radio,settings,sports_esports,verified_user&display=block';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -116,7 +123,7 @@ function ensureMaterialSymbols() {
   addPreconnect('hso-material-symbols-font-preconnect', 'https://fonts.gstatic.com', true);
   const link = document.getElementById('hso-material-symbols-font') || document.createElement('link');
   materialSymbolsLoad = new Promise((resolve) => {
-    const sample = 'account_circle check_circle close home key link lock logout mail movie music_note settings sports_esports verified_user';
+    const sample = 'account_circle auto_awesome check_circle close home key link lock logout mail movie music_note push_pin queue_music radio settings sports_esports verified_user';
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -193,11 +200,8 @@ function applyPageNavigationThemeIcons({ material, materialReady, frutiger, liqu
     }).catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
   }
 
-  for (const wrapper of document.querySelectorAll('.hso-page-link-icon')) {
-    const page = wrapper.closest('[data-hso-page-link]')?.dataset.hsoPageLink;
-    const descriptor = PAGE_NAV_THEME_ICON_MAP[page];
-    if (!descriptor) continue;
-
+  const applyIcon = (wrapper, descriptor) => {
+    if (!descriptor) return;
     const fallback = wrapper.querySelector('svg');
     wrapper.querySelector('[data-hso-page-theme-icon]')?.remove();
     if (fallback) fallback.hidden = false;
@@ -237,9 +241,17 @@ function applyPageNavigationThemeIcons({ material, materialReady, frutiger, liqu
       if (fallback) fallback.hidden = true;
       wrapper.append(replacement);
     }
+  };
+
+  for (const wrapper of document.querySelectorAll('.hso-page-link-icon')) {
+    const page = wrapper.closest('[data-hso-page-link]')?.dataset.hsoPageLink;
+    applyIcon(wrapper, PAGE_NAV_THEME_ICON_MAP[page]);
+  }
+  for (const wrapper of document.querySelectorAll('.hso-music-nav-icon')) {
+    const route = wrapper.closest('[data-music-route]')?.dataset.musicRoute;
+    applyIcon(wrapper, MUSIC_NAV_THEME_ICON_MAP[route]);
   }
 }
-
 function applyThemeIcons() {
   const theme = document.body?.dataset.hsoTheme || 'liquid-glass';
   const material = theme === 'material-3' || theme === 'material-3-glass';
@@ -309,6 +321,10 @@ function applyThemeIcons() {
   }
   applyPageNavigationThemeIcons({ material, materialReady, frutiger, liquid });
 }
+
+window.addEventListener('hso:pagechange', () => {
+  window.requestAnimationFrame?.(() => applyThemeIcons());
+});
 
 function getSelectLabel(select) {
   const label = select.closest('label');

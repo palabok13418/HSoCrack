@@ -65,6 +65,27 @@ test('top navigation shifts left on desktop and follows the active design langua
   }
 });
 
+test('Music pins the dashboard header and library rail while only the main catalogue scrolls', () => {
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const routing = fs.readFileSync(new URL('../assets/web/app-pages.js', import.meta.url), 'utf8');
+  assert.match(routing, /classList\.toggle\('hso-music-page-active', musicActive\)/);
+  assert.match(styles, /body\.dashboard-page\.hso-music-page-active\[data-hso-theme\] \.dashboard-topbar\s*\{[\s\S]*?position:fixed!important/);
+  assert.match(styles, /body\.dashboard-page\.hso-music-page-active\[data-hso-theme\] \.hso-music-sidebar\s*\{[\s\S]*?height:100%[\s\S]*?overflow:hidden/);
+  assert.match(styles, /body\.dashboard-page\.hso-music-page-active\[data-hso-theme\] \.hso-music-content\s*\{[\s\S]*?overflow-y:auto/);
+  assert.match(styles, /body\.dashboard-page\.hso-music-page-active\[data-hso-theme\] \.dashboard-main\[data-active-page="music"\]\s*\{[\s\S]*?overflow:hidden/);
+});
+
+test('Music, Games and Movies use the selected theme tokens and Music sidebar icons', () => {
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
+  assert.match(styles, /body\.dashboard-page\[data-hso-theme\] \.hso-game-card/);
+  assert.match(styles, /body\.dashboard-page\[data-hso-theme\] \.hso-movie-card/);
+  assert.match(styles, /body\.dashboard-page\[data-hso-theme\] \.hso-music-sidebar/);
+  assert.match(styles, /var\(--hso-theme-elevated/);
+  assert.match(account, /MUSIC_NAV_THEME_ICON_MAP/);
+  assert.match(account, /dot\.radiowaves\.left\.and\.right/);
+});
+
 test('media page scripts and stylesheet are served by the dashboard backend', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-media-assets-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));
