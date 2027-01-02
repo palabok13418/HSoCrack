@@ -410,6 +410,10 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.ok(dashboard.includes('.account-tab[aria-selected="true"] img'));
   assert.ok(dashboard.includes('@media(max-width:720px)'));
   assert.ok(dashboard.includes('account-panel-enter'));
+  assert.match(styles, /\.account-modal-body\{[\s\S]*?flex:1 1 0%!important;[\s\S]*?height:0!important;[\s\S]*?grid-template-rows:minmax\(0,1fr\)!important/);
+  assert.match(styles, /\.account-modal-content\{[\s\S]*?grid-column:2!important;[\s\S]*?height:100%!important;[\s\S]*?overflow-y:auto!important/);
+  assert.match(styles, /@media\(max-width:680px\)\{[\s\S]*?grid-template-rows:auto minmax\(0,1fr\)!important/);
+  assert.match(styles, /\.account-panel\[hidden\]\{\s*display:none!important/);
   assert.match(dashboard, /Log out/);
   assert.match(dashboard, /https:\/\/cdn\.discordapp\.com\/app-icons\/1582977609359294616\/hsocrack-app-icon-hash\.png/);
   assert.doesNotMatch(dashboard, /Welcome back|MEMBER SPACE|SERVER MEMBERSHIP|DISCORD ACCOUNT|dashboard-grid/);
