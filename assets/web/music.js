@@ -1026,11 +1026,22 @@ if (root) {
     const coverNode = mini.querySelector('[data-now-cover]');
     if (titleNode) titleNode.textContent = title;
     if (artistNode) artistNode.textContent = artist;
-    if (coverNode && coverNode.src !== (cover || '')) coverNode.src = cover || '';
+    if (coverNode) {
+      if (cover) {
+        if (coverNode.getAttribute('src') !== cover) coverNode.src = cover;
+        coverNode.hidden = false;
+      } else {
+        coverNode.removeAttribute('src');
+        coverNode.hidden = true;
+      }
+    }
     const play = mini.querySelector('[data-player-play]');
     if (play) {
-      play.textContent = state.isPlaying ? 'Ⅱ' : '▶';
+      play.innerHTML = state.isPlaying
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zm6 0h3v14h-3z"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>';
       play.setAttribute('aria-label', state.isPlaying ? 'Pause' : 'Play');
+      play.setAttribute('title', state.isPlaying ? 'Pause' : 'Play');
     }
     const shuffle = mini.querySelector('[data-player-shuffle]');
     if (shuffle) shuffle.setAttribute('aria-pressed', String(state.shuffle));
@@ -1169,16 +1180,22 @@ if (root) {
 
   function renderMiniPlayer() {
     if (!mini) return;
-    mini.innerHTML = '<div class="hso-music-player-controls">' +
-      '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" aria-pressed="false">⤨</button>' +
-      '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track">|◀</button>' +
-      '<button class="hso-music-icon-button hso-music-player-control-main" data-player-play type="button" aria-label="Play">▶</button>' +
-      '<button class="hso-music-icon-button" data-player-next type="button" aria-label="Next track">▶|</button>' +
-      '<button class="hso-music-icon-button" data-player-repeat type="button" aria-label="Repeat" aria-pressed="false">↻</button></div>' +
-      '<div class="hso-music-now-playing"><button class="hso-music-now-cover" data-expand-player type="button" aria-label="Expand player"><img data-now-cover alt="" src="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></button>' +
-      '<div class="hso-music-now-copy"><strong data-now-title>Choose a song to begin</strong><span data-now-artist>Your connected music will appear here</span></div>' +
+    mini.innerHTML = '<div class="hso-music-now-playing">' +
+      '<button class="hso-music-now-cover" data-expand-player type="button" aria-label="Open expanded player">' +
+      '<span class="hso-music-cover-fallback" aria-hidden="true">♫</span>' +
+      '<img data-now-cover alt="" src="">' +
+      '</button>' +
+      '<div class="hso-music-now-copy"><span class="hso-music-now-kicker">NOW PLAYING</span>' +
+      '<strong data-now-title>Choose a song to begin</strong>' +
+      '<span data-now-artist>Your connected music will appear here</span></div>' +
       '<span class="hso-music-quality" data-player-quality><span class="hso-music-quality-text">HIGH QUALITY</span></span></div>' +
-      '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More actions" aria-expanded="' + String(state.playerMenuOpen) + '">···</button>' +
+      '<div class="hso-music-player-controls">' +
+      '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" title="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20l6-6m4-4 7-7M14 19h7v-5M4 4l5 5m6 6 3 3"/></svg></button>' +
+      '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6l-10 6 10 6V6Z"/></svg></button>' +
+      '<button class="hso-music-icon-button hso-music-player-control-main" data-player-play type="button" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></button>' +
+      '<button class="hso-music-icon-button" data-player-next type="button" aria-label="Next track" title="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l10 6-10 6V6Z"/></svg></button>' +
+      '<button class="hso-music-icon-button" data-player-repeat type="button" aria-label="Repeat" title="Repeat" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>' +
+      '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More player options" title="More options" aria-expanded="' + String(state.playerMenuOpen) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>' +
       '<div class="hso-music-track-menu" data-player-menu' + (state.playerMenuOpen ? '' : ' hidden') + '>' +
       '<button type="button" data-player-lyrics>Lyrics</button><button type="button" data-player-audio>Audio settings</button><button type="button" data-music-connect>Music connections</button></div></div>' +
       '<div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div><input type="range" min="0" max="1" step="1" value="0" data-player-timeline aria-label="Track timeline"></div>';
