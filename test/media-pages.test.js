@@ -49,6 +49,22 @@ test('dashboard includes the four media pages and the Audio account panel', asyn
   assert.doesNotMatch(markup, /Primary source|Optional source|Link YouTube Music first/);
 });
 
+test('top navigation shifts left on desktop and follows the active design language', () => {
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
+  const frutigerIcons = new Set(fs.readdirSync(new URL('../assets/web/frutiger_aero_icons/', import.meta.url)));
+
+  assert.ok(styles.includes('@media(min-width:821px){.hso-page-nav{transform:translateX(-15%)}}'));
+  assert.ok(styles.includes('.hso-page-nav{flex:1 1 auto;max-width:none;gap:clamp(2px,1vw,8px);padding:0;transform:none}'));
+  assert.ok(account.includes("material: 'home', sf: 'house', frutiger: 'App001.ico'"));
+  assert.ok(account.includes("material: 'music_note', sf: 'music-note', frutiger: 'Disc001.ico'"));
+  assert.ok(account.includes("material: 'sports_esports', sf: 'gamecontroller', frutiger: 'Game001.ico'"));
+  assert.ok(account.includes("material: 'movie', sf: 'film', frutiger: 'Display001.ico'"));
+  for (const icon of ['App001.ico', 'Disc001.ico', 'Game001.ico', 'Display001.ico']) {
+    assert.ok(frutigerIcons.has(icon), 'missing Frutiger Aero icon asset: ' + icon);
+  }
+});
+
 test('media page scripts and stylesheet are served by the dashboard backend', async (context) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hsocrack-media-assets-'));
   const store = new WebStore(path.join(directory, 'webapp.json'));

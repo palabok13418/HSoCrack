@@ -76,12 +76,19 @@ const THEME_ICON_MAP = Object.freeze({
   'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Authenticator.svg' },
 });
 
+const PAGE_NAV_THEME_ICON_MAP = Object.freeze({
+  home: Object.freeze({ material: 'home', sf: 'house', frutiger: 'App001.ico' }),
+  music: Object.freeze({ material: 'music_note', sf: 'music-note', frutiger: 'Disc001.ico' }),
+  games: Object.freeze({ material: 'sports_esports', sf: 'gamecontroller', frutiger: 'Game001.ico' }),
+  movies: Object.freeze({ material: 'movie', sf: 'film', frutiger: 'Display001.ico' }),
+});
+
 const customDropdowns = new Map();
 let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 let materialSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,check_circle,close,key,link,lock,logout,mail,settings,verified_user&display=block';
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,check_circle,close,home,key,link,lock,logout,mail,movie,music_note,settings,sports_esports,verified_user&display=block';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -109,7 +116,7 @@ function ensureMaterialSymbols() {
   addPreconnect('hso-material-symbols-font-preconnect', 'https://fonts.gstatic.com', true);
   const link = document.getElementById('hso-material-symbols-font') || document.createElement('link');
   materialSymbolsLoad = new Promise((resolve) => {
-    const sample = 'account_circle check_circle close key link lock logout mail settings verified_user';
+    const sample = 'account_circle check_circle close home key link lock logout mail movie music_note settings sports_esports verified_user';
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -178,6 +185,61 @@ function ensureSfSymbols() {
   return sfSymbolsLoad;
 }
 
+function applyPageNavigationThemeIcons({ material, materialReady, frutiger, liquid }) {
+  const sfReady = customElements.get('sf-sym');
+  if (liquid && !sfReady) {
+    void ensureSfSymbols().then(() => {
+      if (document.body?.dataset.hsoTheme === 'liquid-glass') applyThemeIcons();
+    }).catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
+  }
+
+  for (const wrapper of document.querySelectorAll('.hso-page-link-icon')) {
+    const page = wrapper.closest('[data-hso-page-link]')?.dataset.hsoPageLink;
+    const descriptor = PAGE_NAV_THEME_ICON_MAP[page];
+    if (!descriptor) continue;
+
+    const fallback = wrapper.querySelector('svg');
+    wrapper.querySelector('[data-hso-page-theme-icon]')?.remove();
+    if (fallback) fallback.hidden = false;
+
+    let replacement = null;
+    if (material && materialReady) {
+      replacement = document.createElement('span');
+      replacement.className = 'hso-page-theme-icon material-symbols-outlined';
+      replacement.textContent = descriptor.material;
+      Object.assign(replacement.style, {
+        fontFamily: '"Material Symbols Outlined"',
+        fontFeatureSettings: '"liga"',
+        fontVariantLigatures: 'common-ligatures',
+        fontVariationSettings: '"FILL" 0',
+        fontWeight: '400',
+        fontOpticalSizing: 'auto',
+        whiteSpace: 'nowrap',
+      });
+    } else if (liquid && sfReady) {
+      replacement = document.createElement('sf-sym');
+      replacement.setAttribute('name', descriptor.sf);
+      replacement.className = 'hso-page-theme-icon hso-sf-symbol';
+    } else if (frutiger) {
+      replacement = document.createElement('img');
+      replacement.src = '/assets/web/frutiger_aero_icons/' + descriptor.frutiger;
+      replacement.alt = '';
+      replacement.className = 'hso-page-theme-icon hso-frutiger-icon';
+      replacement.addEventListener('error', () => {
+        replacement.remove();
+        if (fallback) fallback.hidden = false;
+      }, { once: true });
+    }
+
+    if (replacement) {
+      replacement.dataset.hsoPageThemeIcon = 'true';
+      replacement.setAttribute('aria-hidden', 'true');
+      if (fallback) fallback.hidden = true;
+      wrapper.append(replacement);
+    }
+  }
+}
+
 function applyThemeIcons() {
   const theme = document.body?.dataset.hsoTheme || 'liquid-glass';
   const material = theme === 'material-3' || theme === 'material-3-glass';
@@ -190,7 +252,11 @@ function applyThemeIcons() {
       if (ready && (activeTheme === 'material-3' || activeTheme === 'material-3-glass')) applyThemeIcons();
     });
   }
-  if (liquid) void ensureSfSymbols().catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
+  if (liquid && !customElements.get('sf-sym')) {
+    void ensureSfSymbols().then(() => {
+      if (document.body?.dataset.hsoTheme === 'liquid-glass') applyThemeIcons();
+    }).catch((error) => console.warn('[HSoCrack] SF Symbols unavailable:', error));
+  }
   const candidates = [...document.querySelectorAll('img[src*="/icons/"],img[src^="icons/"]')];
   for (const image of candidates) {
     const key = image.getAttribute('src').split('/').pop();
@@ -241,6 +307,7 @@ function applyThemeIcons() {
     replacement.dataset.hsoIconKey = key;
     current.replaceWith(replacement);
   }
+  applyPageNavigationThemeIcons({ material, materialReady, frutiger, liquid });
 }
 
 function getSelectLabel(select) {
