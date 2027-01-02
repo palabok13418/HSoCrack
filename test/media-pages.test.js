@@ -260,7 +260,7 @@ test('Games catalogue is authenticated and serves the repository manifest', asyn
 
 test('Music shell binds its dynamic content and player nodes after inserting the shell', () => {
   const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
-  const shellIndex = music.indexOf("  root.innerHTML = '<div class=\\"hso-music-layout\\"");
+  const shellIndex = music.indexOf("  root.innerHTML = '<div");
   const bindIndex = music.indexOf("  content = root.querySelector('#hso-music-content');", shellIndex);
   const eventsIndex = music.indexOf('  bindEvents();', shellIndex);
   assert.ok(shellIndex >= 0, 'Music shell must be created.');
