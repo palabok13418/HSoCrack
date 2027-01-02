@@ -518,6 +518,8 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(moduleSource, /sf-symbols@main\/icons\.js/);
   assert.doesNotMatch(moduleSource, /sf-symbols@main\/script\.js/);
   assert.match(moduleSource, /App004\.ico/);
+  assert.match(moduleSource, /App006\.ico/);
+  assert.match(moduleSource, /paintpalette/);
   assert.match(moduleSource, /Sign010\.ico/);
   assert.match(moduleSource, /Sign006\.ico/);
   assert.match(moduleSource, /User007\.ico/);

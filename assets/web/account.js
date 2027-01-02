@@ -76,6 +76,10 @@ const THEME_ICON_MAP = Object.freeze({
   'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Sign007.ico' },
 });
 
+const CUSTOMIZATION_THEME_ICON = Object.freeze({
+  material: 'palette', sf: 'paintpalette', frutiger: 'App006.ico',
+});
+
 const PAGE_NAV_THEME_ICON_MAP = Object.freeze({
   home: Object.freeze({ material: 'home', sf: 'house', frutiger: 'App001.ico' }),
   music: Object.freeze({ material: 'music_note', sf: 'music-note', frutiger: 'Disc001.ico' }),
@@ -279,7 +283,8 @@ function applyThemeIcons() {
   }
   for (const current of [...document.querySelectorAll('[data-hso-icon-key]')]) {
     const key = current.dataset.hsoIconKey;
-    const descriptor = THEME_ICON_MAP[key];
+    const descriptor = key === 'settings-linear.svg' && current.closest('[data-account-tab="customization"]')
+      ? CUSTOMIZATION_THEME_ICON : THEME_ICON_MAP[key];
     if (!descriptor) continue;
     let replacement;
     if (material && materialReady) {
