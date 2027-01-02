@@ -883,7 +883,6 @@ if (root) {
       '<select id="hso-home-desktop-player" data-hso-desktop-player>' +
       options.map(([value, label]) => '<option value="' + value + '"' + (value === desktopPlayer ? ' selected' : '') + '>' + label + '</option>').join('') +
       '</select><span>The native player opens separately and performs the actual playback.</span></section>' +
-      renderRecentShelf() +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
       '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
       '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Desktop players</button></div></section>';
@@ -1206,6 +1205,12 @@ if (root) {
 
   function renderMiniPlayer() {
     if (!mini) return;
+    if (window.HSoMusicConnections?.wrapperMode) {
+      mini.innerHTML = '<div class="hso-native-player-bar"><span>Playback runs in your selected desktop app.</span>' +
+        '<button class="hso-media-button primary" type="button" data-desktop-open-current>Open desktop player</button>' +
+        '<button class="hso-media-button" type="button" data-hso-open-desktop-players>Choose player</button></div>';
+      return;
+    }
     mini.innerHTML = '<div class="hso-music-player-controls">' +
       '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" aria-pressed="false">⤨</button>' +
       '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track">|◀</button>' +

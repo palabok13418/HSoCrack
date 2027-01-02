@@ -148,6 +148,7 @@
 
   const style = document.createElement('style');
   style.textContent = [
+    '.hso-native-player-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;width:100%;min-height:76px;padding:12px 18px;border:1px solid var(--hso-theme-border,rgba(235,244,255,.16));border-radius:18px;background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.035));backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);color:var(--hso-theme-muted,rgba(228,239,252,.7));font-size:12px}',
     '.hso-desktop-player-page{display:grid;gap:20px}',
     '.hso-desktop-player-heading{padding:clamp(22px,3vw,34px);border:1px solid rgba(236,246,255,.18);border-radius:24px;background:linear-gradient(140deg,rgba(255,255,255,.12),rgba(255,255,255,.035));box-shadow:0 18px 46px rgba(0,0,0,.15),inset 1px 1px 1px rgba(255,255,255,.16)}',
     '.hso-desktop-player-heading h1{margin:0;color:var(--hso-theme-text,#fff);font-size:clamp(28px,3.8vw,42px);letter-spacing:-.055em}',
@@ -169,6 +170,14 @@
   document.head.appendChild(style);
 
   addNavigation();
+  root.addEventListener('submit', (event) => {
+    if (!event.target?.matches('[data-music-search]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    setStatus('Search for music inside ' + PROVIDERS[selected].label + '. Provider search and playback are handled by the native app.');
+    openSelectedPlayer(false);
+  }, true);
+
   root.addEventListener('click', (event) => {
     const target = event.target?.closest?.('button, a');
     if (!target) return;
