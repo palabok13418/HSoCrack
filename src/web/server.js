@@ -1771,8 +1771,8 @@ export function createWebServer({
   function getMusicAddonChain() {
     if (musicAddonChain) return musicAddonChain;
     const manifestUrls = [
-      env.ADDON_MANIFEST_URL,
-      env.ADDON_FALLBACK_1_MANIFEST_URL,
+      env.BITCHORD_ADDON_MANIFEST_URL || env.ADDON_MANIFEST_URL,
+      env.BITCHORD_PC_ADDON_MANIFEST_URL || env.ADDON_FALLBACK_1_MANIFEST_URL,
       env.ADDON_FALLBACK_2_MANIFEST_URL,
     ].map((value) => String(value || '').trim()).filter(Boolean);
     const lastWaveManifestUrls = [
