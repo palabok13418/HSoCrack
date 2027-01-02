@@ -54,6 +54,7 @@ const WEB_STORE_AAD = Buffer.from('hsocrack:web-store:v1', 'utf8');
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 const DEFAULT_DISCORD_REDIRECT_URI = 'https://hsocrack.vercel.app';
+const SPOTIFY_PUBLIC_DEVICE_CLIENT_ID = '65b708073fc0480ea92a077233ca87bd';
 const DEFAULT_CLOUDFLARE_PUBLIC_ORIGIN = 'https://hsocrack.palabokmagtiis.workers.dev';
 const DEFAULT_DEPLEXO_PUBLIC_ORIGIN = 'https://hsocrack.de.deplexo.com';
 const JUPITER_ICON_SOURCE = 'https://login.jupitered.com/media/icon_jupiter_32.png';
@@ -1900,14 +1901,13 @@ export function createWebServer({
   function musicOAuthConfig(provider) {
     const selected = String(provider || '').toLowerCase();
     if (selected === 'spotify') {
-      const clientId = String(env.SPOTIFY_CLIENT_ID || '').trim();
+      // Mystify's public desktop client supports device authorization without a HSoCrack app secret.
+      const clientId = String(env.SPOTIFY_CLIENT_ID || SPOTIFY_PUBLIC_DEVICE_CLIENT_ID).trim();
       const redirectUri = String(env.SPOTIFY_REDIRECT_URI || 'https://hsocrack.vercel.app/auth/music/spotify/callback').trim();
       let validRedirect = false;
       try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
       return {
-        provider: 'spotify',
-        clientId,
-        redirectUri,
+        provider: 'spotify', clientId, redirectUri,
         ready: Boolean(clientId && validRedirect),
         authorizeUrl: 'https://accounts.spotify.com/authorize',
         tokenUrl: 'https://accounts.spotify.com/api/token',
@@ -1927,10 +1927,7 @@ export function createWebServer({
       let validRedirect = false;
       try { const parsed = new URL(redirectUri); validRedirect = parsed.protocol === 'https:' || parsed.hostname === 'localhost'; } catch {}
       return {
-        provider: 'youtube',
-        clientId,
-        clientSecret,
-        redirectUri,
+        provider: 'youtube', clientId, clientSecret, redirectUri,
         ready: Boolean(clientId && clientSecret && validRedirect),
         authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
         tokenUrl: 'https://oauth2.googleapis.com/token',
@@ -1943,15 +1940,10 @@ export function createWebServer({
   function musicProviderSetupStatus() {
     const spotify = musicOAuthConfig('spotify');
     const youtube = musicOAuthConfig('youtube');
-    const appleReady = Boolean(
-      String(env.APPLE_MUSIC_TEAM_ID || '').trim() &&
-      String(env.APPLE_MUSIC_KEY_ID || '').trim() &&
-      String(env.APPLE_MUSIC_PRIVATE_KEY || '').trim()
-    );
     return {
       youtube: { configured: youtube.ready, label: 'YouTube Music' },
       spotify: { configured: spotify.ready, label: 'Spotify' },
-      apple: { configured: appleReady, label: 'Apple Music' },
+      apple: { configured: true, label: 'Apple Music' },
     };
   }
 
@@ -4154,6 +4146,126 @@ export function createWebServer({
       } catch (error) {
         logger.warn('[games] Catalogue could not be loaded: ' + String(error?.message || error).slice(0, 120));
         sendJson(response, 503, { ok: false, error: 'GAME_CATALOG_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/device/start') {
+      if (request.method !== 'GET') { sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET' }); return; }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const eligibility = await getLoginEligibility(user);
+      if (!eligibility.allowed || isMoneyJarQrGenerator(user)) {
+        sendJson(response, eligibility.unavailable ? 503 : 403, { ok: false, error: eligibility.unavailable ? 'MEMBERSHIP_CHECK_UNAVAILABLE' : 'MUSIC_NOT_AVAILABLE' });
+        return;
+      }
+      const oauth = musicOAuthConfig('spotify');
+      try {
+        const upstream = await fetchImpl('https://accounts.spotify.com/oauth2/device/authorize', {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          body: new URLSearchParams({ client_id: oauth.clientId, scope: oauth.scopes.join(' ') }),
+          signal: AbortSignal.timeout(12000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !payload.device_code || !payload.user_code) {
+          sendJson(response, 502, { ok: false, error: 'SPOTIFY_DEVICE_AUTH_UNAVAILABLE' }); return;
+        }
+        const pending = {
+          deviceCode: String(payload.device_code),
+          userCode: String(payload.user_code).slice(0, 32),
+          verificationUri: String(payload.verification_uri || 'https://spotify.com/pair'),
+          verificationUriComplete: String(payload.verification_uri_complete || ''),
+          expiresAtMs: Date.now() + Math.max(30, Number(payload.expires_in) || 300) * 1000,
+          intervalSeconds: Math.max(3, Number(payload.interval) || 5),
+          startedAtMs: Date.now(),
+        };
+        await store.saveUser({ discordId: user.discordId, providerOAuthPending: { ...(user.providerOAuthPending || {}), spotifyDevice: pending } });
+        sendJson(response, 200, {
+          ok: true, userCode: pending.userCode, verificationUri: pending.verificationUri,
+          verificationUriComplete: pending.verificationUriComplete,
+          expiresIn: Math.max(30, Number(payload.expires_in) || 300), interval: pending.intervalSeconds,
+        });
+      } catch (error) {
+        logger.warn?.('[music] Spotify device authorization could not start: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_DEVICE_AUTH_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/spotify/device/poll') {
+      if (request.method !== 'POST') { sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' }); return; }
+      if (!sameOriginRequest(request, config.frontendOrigins)) { sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' }); return; }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) { sendJson(response, 403, { ok: false, error: 'MUSIC_NOT_AVAILABLE' }); return; }
+      const pending = user.providerOAuthPending?.spotifyDevice;
+      if (!pending?.deviceCode || Number(pending.expiresAtMs) <= Date.now()) {
+        const remaining = { ...(user.providerOAuthPending || {}) };
+        delete remaining.spotifyDevice;
+        await store.saveUser({ discordId: user.discordId, providerOAuthPending: remaining });
+        sendJson(response, 410, { ok: false, error: 'SPOTIFY_DEVICE_CODE_EXPIRED' }); return;
+      }
+      const oauth = musicOAuthConfig('spotify');
+      let tokenResponse;
+      try {
+        tokenResponse = await fetchImpl(oauth.tokenUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          body: new URLSearchParams({
+            client_id: oauth.clientId, device_code: String(pending.deviceCode),
+            grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+      } catch {
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_DEVICE_POLL_UNAVAILABLE' }); return;
+      }
+      const tokenData = await tokenResponse.json().catch(() => ({}));
+      if (!tokenResponse.ok || !tokenData.access_token) {
+        const code = String(tokenData.error || '');
+        if (code === 'authorization_pending' || code === 'slow_down') {
+          const intervalSeconds = code === 'slow_down' ? Math.min(30, Math.max(3, Number(pending.intervalSeconds) || 5) + 5) : Math.max(3, Number(pending.intervalSeconds) || 5);
+          if (code === 'slow_down') await store.saveUser({ discordId: user.discordId, providerOAuthPending: { ...(user.providerOAuthPending || {}), spotifyDevice: { ...pending, intervalSeconds } } });
+          sendJson(response, 202, { ok: true, pending: true, interval: intervalSeconds }); return;
+        }
+        if (code === 'access_denied' || code === 'expired_token' || tokenResponse.status === 401) {
+          const remaining = { ...(user.providerOAuthPending || {}) };
+          delete remaining.spotifyDevice;
+          await store.saveUser({ discordId: user.discordId, providerOAuthPending: remaining });
+          sendJson(response, code === 'access_denied' ? 403 : 410, { ok: false, error: code === 'access_denied' ? 'SPOTIFY_DEVICE_ACCESS_DENIED' : 'SPOTIFY_DEVICE_CODE_EXPIRED' });
+          return;
+        }
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_DEVICE_TOKEN_UNAVAILABLE' }); return;
+      }
+      try {
+        const profileResponse = await fetchImpl('https://api.spotify.com/v1/me', {
+          headers: { authorization: 'Bearer ' + String(tokenData.access_token), accept: 'application/json' },
+          signal: AbortSignal.timeout(10000),
+        });
+        const profile = await profileResponse.json().catch(() => ({}));
+        if (!profileResponse.ok || !profile.id) { sendJson(response, 502, { ok: false, error: 'SPOTIFY_ACCOUNT_PROFILE_UNAVAILABLE' }); return; }
+        const now = Date.now();
+        const connection = {
+          accessToken: String(tokenData.access_token),
+          refreshToken: String(tokenData.refresh_token || ''),
+          expiresAtMs: now + Math.max(60, Number(tokenData.expires_in) || 3600) * 1000,
+          scope: String(tokenData.scope || pending.scope || ''),
+          tokenType: String(tokenData.token_type || 'Bearer'),
+          providerUserId: String(profile.id),
+          displayName: String(profile.display_name || profile.id).slice(0, 120),
+          linkedAtMs: Number(user.musicConnections?.spotify?.linkedAtMs) || now,
+          lastAuthorizedAtMs: now,
+          needsAuthorization: false,
+        };
+        const connections = { ...(user.musicConnections || {}), spotify: connection };
+        const remaining = { ...(user.providerOAuthPending || {}) };
+        delete remaining.spotifyDevice;
+        await store.saveUser({ discordId: user.discordId, musicConnections: connections, providerOAuthPending: remaining });
+        sendJson(response, 200, { ok: true, connected: true, accountName: connection.displayName });
+      } catch (error) {
+        logger.warn?.('[music] Spotify device profile could not be loaded: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'SPOTIFY_ACCOUNT_PROFILE_UNAVAILABLE' });
       }
       return;
     }
