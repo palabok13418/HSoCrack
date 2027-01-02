@@ -1,0 +1,96 @@
+name: Temporary branch cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/temporary-branch-cleanup.yml'
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Delete every non-main branch and remove this workflow
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          node <<'NODE'
+          const token = process.env.GITHUB_TOKEN;
+          const [owner, repo] = (process.env.GITHUB_REPOSITORY || '').split('/');
+          const apiBase = process.env.GITHUB_API_URL || 'https://api.github.com';
+          if (!token || !owner || !repo) throw new Error('Missing GitHub API context.');
+
+          async function request(path, method = 'GET') {
+            const response = await fetch(`${apiBase}${path}`, {
+              method,
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+              },
+            });
+            if (response.status === 204) return null;
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) {
+              throw new Error(`${method} ${path} failed (${response.status}): ${JSON.stringify(payload)}`);
+            }
+            return payload;
+          }
+
+          async function listAll(resource, params = {}) {
+            const rows = [];
+            for (let page = 1; page <= 30; page += 1) {
+              const query = new URLSearchParams({ ...params, per_page: '100', page: String(page) });
+              const batch = await request(`/repos/${owner}/${repo}/${resource}?${query}`);
+              if (!Array.isArray(batch)) throw new Error(`Unexpected ${resource} response.`);
+              rows.push(...batch);
+              if (batch.length < 100) return rows;
+            }
+            throw new Error(`Refusing cleanup: ${resource} exceeded the 3,000-item safety limit.`);
+          }
+
+          const repository = await request(`/repos/${owner}/${repo}`);
+          if (repository.default_branch !== 'main') {
+            throw new Error(`Refusing cleanup: default branch is ${repository.default_branch}, not main.`);
+          }
+          const openPullRequests = await listAll('pulls', { state: 'open' });
+          if (openPullRequests.length) {
+            const numbers = openPullRequests.map(pr => `#${pr.number}`).join(', ');
+            throw new Error(`Refusing to delete refs while pull requests remain open: ${numbers}`);
+          }
+
+          const branches = await listAll('branches');
+          if (!branches.some(branch => branch.name === 'main')) {
+            throw new Error('Refusing cleanup: main was not present in the branch list.');
+          }
+          const targets = branches.filter(branch => branch.name !== 'main');
+          console.log(`Deleting ${targets.length} non-main branches: ${targets.map(branch => branch.name).join(', ') || '(none)'}`);
+          for (const branch of targets) {
+            const ref = encodeURIComponent(`heads/${branch.name}`);
+            await request(`/repos/${owner}/${repo}/git/refs/${ref}`, 'DELETE');
+            console.log(`Deleted ${branch.name}`);
+          }
+
+          const remaining = await listAll('branches');
+          const leftovers = remaining.map(branch => branch.name).filter(name => name !== 'main');
+          if (leftovers.length || remaining.length !== 1) {
+            throw new Error(`Branch cleanup incomplete. Remaining refs: ${remaining.map(branch => branch.name).join(', ')}`);
+          }
+          console.log('Verified: main is the only remaining branch.');
+          NODE
+          rm .github/workflows/temporary-branch-cleanup.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A .github/workflows/temporary-branch-cleanup.yml
+          git commit -m 'chore: remove temporary branch cleanup workflow'
+          git push origin HEAD:main
