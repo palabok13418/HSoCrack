@@ -419,6 +419,31 @@ class Surface {
     this.setEdge(null);
   }
 
+  /** Update optical parameters without replacing the surface or its backdrop. */
+  setOptics(next = {}) {
+    const changed = Object.keys(next).some((key) => this.optics[key] !== next[key]);
+    if (!changed) return;
+    this.optics = { ...this.optics, ...next };
+    const applied = this.mode === 'backdrop' ? { ...next, chroma: 0 } : next;
+    this.glass?.update(applied);
+    const blur = Math.max(0, Number(this.optics.blur) || 0);
+    this.root.style.setProperty('--lg-fallback', 'blur(' + blur + 'px) saturate(1.55)');
+  }
+
+  /** Change corner geometry while keeping the same surface node. */
+  setRadius(radius) {
+    const next = Math.max(0, Number(radius) || 0);
+    if (Math.abs(next - this.radius) < 0.01) return;
+    this.radius = next;
+    this.lastKey = '';
+    this.update();
+  }
+
+  /** Adjust tint overlay strength independently of the refractive surface. */
+  setTintOpacity(opacity) {
+    this.tint.style.opacity = String(Math.max(0, Math.min(1.6, Number(opacity) || 0)));
+  }
+
   /** Grow/shift the glass relative to the host box (press squish, open animations). */
   setDelta(d) {
     Object.assign(this.delta, d);

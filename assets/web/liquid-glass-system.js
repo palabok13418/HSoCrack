@@ -32,6 +32,7 @@ const PANEL_TARGETS = [
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, bleed: 8, optics: CONTROL_OPTICS },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 25, bleed: 12, optics: SURFACE_OPTICS },
   { selector: '.account-modal', kind: 'modal', radius: 30, bleed: 12, optics: MODAL_OPTICS },
+  { selector: '.liquid-glass-settings', kind: 'panel', radius: 24, bleed: 10, optics: SURFACE_OPTICS },
   { selector: '.wallpaper-modal', kind: 'modal', radius: 25, bleed: 10, optics: SURFACE_OPTICS },
   { selector: '.hso-select-menu', kind: 'menu', radius: 20, bleed: 10, optics: SURFACE_OPTICS },
 ];
@@ -52,16 +53,70 @@ let started = false;
 let stopped = false;
 let reducedMotionListener = null;
 let lastWallpaperState = null;
+let onGlassSettingsChange = null;
 
 function isDashboard() {
   return Boolean(document.body?.matches(BODY_SELECTOR));
+}
+const GLASS_SETTING_DEFAULTS = Object.freeze({
+  material: 'regular', transparency: 65, refraction: 14, frost: 1.15,
+  dispersion: 0.018, specular: 46, lightAngle: -90, cornerRadius: 30,
+  spring: 50, reduceMotion: false, reduceTransparency: false, increaseContrast: false,
+});
+const MATERIAL_PROFILES = Object.freeze({
+  regular: { tint: 1, refraction: 1, frost: 1, specular: 1 },
+  clear: { tint: 0.38, refraction: 1.18, frost: 0.55, specular: 1.12 },
+  tinted: { tint: 1.5, refraction: 0.92, frost: 1.25, specular: 0.9 },
+  'clear-bar': { tint: 0.64, refraction: 1.08, frost: 0.6, specular: 1.08 },
+});
+function readGlassSettings() {
+  try {
+    const stored = JSON.parse(document.body?.dataset.hsoLiquidGlassSettings || '{}');
+    const bounded = (key, min, max) => {
+      const number = Number(stored[key]);
+      return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : GLASS_SETTING_DEFAULTS[key];
+    };
+    return {
+      material: Object.hasOwn(MATERIAL_PROFILES, stored.material) ? stored.material : GLASS_SETTING_DEFAULTS.material,
+      transparency: bounded('transparency', 0, 100),
+      refraction: bounded('refraction', 0, 24),
+      frost: bounded('frost', 0, 12),
+      dispersion: bounded('dispersion', 0, 0.08),
+      specular: bounded('specular', 0, 100),
+      lightAngle: bounded('lightAngle', -180, 180),
+      cornerRadius: bounded('cornerRadius', 12, 40),
+      spring: bounded('spring', 0, 100),
+      reduceMotion: stored.reduceMotion === true,
+      reduceTransparency: stored.reduceTransparency === true,
+      increaseContrast: stored.increaseContrast === true,
+    };
+  } catch {
+    return { ...GLASS_SETTING_DEFAULTS };
+  }
+}
+function resolveSurfaceSpec(spec, target, settings = readGlassSettings()) {
+  const profile = MATERIAL_PROFILES[settings.material] || MATERIAL_PROFILES.regular;
+  const kind = spec.kind;
+  const optics = {
+    ...spec.optics,
+    refraction: spec.optics.refraction * settings.refraction / 14 * profile.refraction,
+    blur: spec.optics.blur * settings.frost / 1.15 * profile.frost,
+    chroma: kind === 'control' || kind === 'field' || kind === 'navigation'
+      ? Math.min(settings.dispersion, 0.008) : settings.dispersion,
+    specular: Math.min(1, spec.optics.specular * settings.specular / 46 * profile.specular),
+    lightAngle: settings.lightAngle,
+  };
+  const radius = spec.radius >= 90
+    ? Math.min(spec.radius, target.getBoundingClientRect().height / 2)
+    : spec.radius * settings.cornerRadius / 30;
+  return { ...spec, radius, optics, tintOpacity: settings.transparency / 65 * profile.tint };
 }
 function isLiquidGlass() {
   return document.body?.dataset.hsoTheme === 'liquid-glass';
 }
 function resolveGlassMode() {
   if (!isLiquidGlass()) return 'alternate';
-  if (REDUCED_TRANSPARENCY.matches) return 'reduced';
+  if (REDUCED_TRANSPARENCY.matches || readGlassSettings().reduceTransparency) return 'reduced';
   const stillWallpaper = document.body.dataset.hsoWallpaper === 'true' &&
     document.body.dataset.hsoWallpaperOverlay !== 'true';
   // Chromium supports the upstream backdrop-filter URL path, which refracts live DOM/canvas
@@ -174,10 +229,11 @@ function attachPressFeedback(target) {
   const state = hosts.get(target);
   if (!state || state.pressBound) return;
   state.pressBound = true;
+  const settings = readGlassSettings();
   const spring = createSpring(0, (value) => {
     state.surface.setDelta({ x: 2.2 * value, y: 1.2 * value, w: -4.4 * value, h: -2.4 * value });
-  }, { stiffness: 720, damping: 42 });
-  const press = () => spring.set(1);
+  }, { stiffness: 650 + (100 - settings.spring) * 1.5, damping: 52 - settings.spring * 0.2 });
+  const press = () => { if (!readGlassSettings().reduceMotion && !reducedMotion.matches) spring.set(1); };
   const release = () => spring.set(0);
   target.addEventListener('pointerdown', press, { passive: true });
   target.addEventListener('pointerup', release, { passive: true });
@@ -215,6 +271,12 @@ function moveNavigationLens(nav, immediate = false) {
   if (Math.abs(from.x - next.x) < 0.2 && Math.abs(from.y - next.y) < 0.2 &&
       Math.abs(from.w - next.w) < 0.2 && Math.abs(from.h - next.h) < 0.2) return;
   state.spring?.stop();
+  const settings = readGlassSettings();
+  if (settings.reduceMotion || reducedMotion.matches) {
+    state.rect = next;
+    state.surface.setDelta(next);
+    return;
+  }
   state.spring = createSpring(0, (progress) => {
     state.rect = {
       x: from.x + (next.x - from.x) * progress,
@@ -223,7 +285,7 @@ function moveNavigationLens(nav, immediate = false) {
       h: from.h + (next.h - from.h) * progress,
     };
     state.surface.setDelta(state.rect);
-  }, { stiffness: 560, damping: 38 });
+  }, { stiffness: 650 + (100 - settings.spring) * 1.5, damping: 52 - settings.spring * 0.2 });
   state.spring.set(1, { immediate });
 }
 function attachNavigationLens(nav, wallpaperActive) {
@@ -232,14 +294,17 @@ function attachNavigationLens(nav, wallpaperActive) {
   if (!tabs.length) return;
   const rect = selectedRect(nav);
   const first = nav.querySelector(':scope > .account-tab[aria-selected="true"]') || tabs[0];
+  const settings = readGlassSettings();
+  const profile = MATERIAL_PROFILES[settings.material] || MATERIAL_PROFILES.regular;
   const previous = prepareHost(nav, 'navigation', wallpaperActive);
   let surface;
   try {
     surface = new Surface(nav, {
-      owner: nav, radius: Math.min(15, first.getBoundingClientRect().height / 2),
-      bleed: 8, optics: LENS_OPTICS,
+      owner: nav, radius: Math.min(15 * settings.cornerRadius / 30, first.getBoundingClientRect().height / 2),
+      bleed: 8, optics: resolveSurfaceSpec({ kind: 'navigation', radius: 15, bleed: 8, optics: LENS_OPTICS }, nav, settings).optics,
     });
     surface.attach();
+    surface.setTintOpacity(settings.transparency / 65 * profile.tint);
     surface.setDelta(rect);
   } catch (error) {
     restoreHost(nav, previous);
@@ -264,20 +329,21 @@ function detachNavigationLens(nav) {
 }
 function collect(wallpaperActive) {
   const desired = new Map();
+  const settings = readGlassSettings();
   for (const spec of PANEL_TARGETS) {
     document.querySelectorAll(spec.selector).forEach((target, index) => {
-      if (isRenderable(target)) desired.set(target, { ...spec, key: target.id || spec.selector + ':' + index });
+      if (isRenderable(target)) desired.set(target, resolveSurfaceSpec({ ...spec, key: target.id || spec.selector + ':' + index }, target, settings));
     });
   }
   document.querySelectorAll(CONTROL_SELECTOR).forEach((target, index) => {
     if (!isRenderable(target) || target.closest('.account-modal-nav') ||
         target.matches('button[aria-hidden="true"], [data-hso-lg-no-glass]') || desired.has(target)) return;
     const radius = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 12;
-    desired.set(target, {
+    desired.set(target, resolveSurfaceSpec({
       kind: target.matches('input,select,textarea,.customization-control') ? 'field' : 'control',
       radius: Math.min(radius, target.getBoundingClientRect().height / 2),
       bleed: 6, optics: CONTROL_OPTICS, key: target.id || target.className || 'control-' + index,
-    });
+    }, target, settings));
   });
   return desired;
 }
@@ -317,6 +383,9 @@ function syncSurfaces() {
   for (const [target, spec] of desired) {
     const existing = hosts.get(target);
     if (existing) {
+      existing.surface.setOptics(spec.optics);
+      existing.surface.setRadius(spec.radius);
+      existing.surface.setTintOpacity(spec.tintOpacity);
       // Buttons may update their labels after the first attach. Keep every direct text node above
       // the decorative surface without changing the control's click target or accessibility name.
       wrapDirectTextNodes(target, existing.previous.contentWrappers);
@@ -353,7 +422,7 @@ function start() {
   observer = new MutationObserver(scheduleSync);
   observer.observe(document.body, {
     subtree: true, childList: true, attributes: true,
-    attributeFilter: ['hidden', 'inert', 'class', 'aria-hidden', 'aria-selected', 'aria-expanded', 'data-hso-theme', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background', 'data-hso-glass-mode'],
+    attributeFilter: ['hidden', 'inert', 'class', 'aria-hidden', 'aria-selected', 'aria-expanded', 'data-hso-theme', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background', 'data-hso-glass-mode', 'data-hso-liquid-glass-settings', 'data-hso-lg-material', 'data-hso-lg-reduce-motion', 'data-hso-lg-reduced-transparency', 'data-hso-lg-contrast'],
   });
   window.addEventListener('resize', scheduleSync, { passive: true });
   window.addEventListener('scroll', scheduleSync, { capture: true, passive: true });
@@ -367,6 +436,8 @@ function start() {
   if (reducedMotion.addListener && !reducedMotion.addEventListener) reducedMotion.addListener(onMotionChange);
   reducedMotionListener = { onTransparencyChange, onMotionChange };
   syncSurfaces();
+  onGlassSettingsChange = () => scheduleSync();
+  document.addEventListener('hso:liquid-glass-settings-change', onGlassSettingsChange);
   window.HSoLiquidGlass = Object.freeze({
     engine,
     reducedMotion,
@@ -383,6 +454,8 @@ function stop() {
   window.removeEventListener('scroll', scheduleSync, true);
   window.visualViewport?.removeEventListener('resize', scheduleSync);
   window.visualViewport?.removeEventListener('scroll', scheduleSync);
+  if (onGlassSettingsChange) document.removeEventListener('hso:liquid-glass-settings-change', onGlassSettingsChange);
+  onGlassSettingsChange = null;
   if (reducedMotionListener) {
     REDUCED_TRANSPARENCY.removeEventListener?.('change', reducedMotionListener.onTransparencyChange);
     REDUCED_TRANSPARENCY.removeListener?.(reducedMotionListener.onTransparencyChange);

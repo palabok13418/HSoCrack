@@ -18,6 +18,8 @@ const animatedAlbumCoversToggle = document.getElementById('hso-animated-album-co
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
 const appearanceStatus = document.getElementById('hso-customization-status');
+const liquidGlassSettingsPanel = document.getElementById('hso-liquid-glass-settings');
+const liquidGlassSettingControls = [...document.querySelectorAll('[data-hso-liquid-glass-setting]')];
 const wallpaperButton = document.getElementById('hso-wallpaper-open');
 const wallpaperOverlay = document.getElementById('hso-wallpaper-overlay');
 const wallpaperModal = wallpaperOverlay?.querySelector('.wallpaper-modal');
@@ -27,6 +29,21 @@ const wallpaperLayer = document.getElementById('hso-wallpaper-layer');
 const heatwaveCanvas = document.getElementById('heatwave-canvas');
 const backgroundRoot = document.getElementById('hso-background-root');
 const APPEARANCE_STORAGE_KEY = 'hsocrack:appearance:v1';
+const DEFAULT_LIQUID_GLASS = Object.freeze({
+  material: 'regular',
+  transparency: 65,
+  refraction: 14,
+  frost: 1.15,
+  dispersion: 0.018,
+  specular: 46,
+  lightAngle: -90,
+  cornerRadius: 30,
+  spring: 50,
+  reduceMotion: false,
+  reduceTransparency: false,
+  increaseContrast: false,
+});
+const LIQUID_GLASS_MATERIALS = new Set(['regular', 'clear', 'tinted', 'clear-bar']);
 const DEFAULT_APPEARANCE = Object.freeze({
   theme: 'liquid-glass',
   backgroundColor: '#0e1729',
@@ -35,6 +52,7 @@ const DEFAULT_APPEARANCE = Object.freeze({
   wallpaper: '',
   siteFont: 'system',
   animatedAlbumCovers: false,
+  liquidGlass: DEFAULT_LIQUID_GLASS,
 });
 const FONT_CDN_ORIGIN = 'https://font-cdn-hoster-mus-api.vercel.app';
 const FONT_CDN_API = FONT_CDN_ORIGIN + '/api/fonts';
@@ -846,10 +864,32 @@ document.addEventListener('keydown', (event) => {
 });
 
 
+function normalizeLiquidGlassSettings(value) {
+  const source = value && typeof value === 'object' ? value : {};
+  const bounded = (key, min, max) => {
+    const numeric = Number(source[key]);
+    return Number.isFinite(numeric) ? Math.min(max, Math.max(min, numeric)) : DEFAULT_LIQUID_GLASS[key];
+  };
+  return {
+    material: LIQUID_GLASS_MATERIALS.has(source.material) ? source.material : DEFAULT_LIQUID_GLASS.material,
+    transparency: bounded('transparency', 0, 100),
+    refraction: bounded('refraction', 0, 24),
+    frost: bounded('frost', 0, 12),
+    dispersion: bounded('dispersion', 0, 0.08),
+    specular: bounded('specular', 0, 100),
+    lightAngle: bounded('lightAngle', -180, 180),
+    cornerRadius: bounded('cornerRadius', 12, 40),
+    spring: bounded('spring', 0, 100),
+    reduceMotion: source.reduceMotion === true,
+    reduceTransparency: source.reduceTransparency === true,
+    increaseContrast: source.increaseContrast === true,
+  };
+}
+
 function readAppearance() {
   try {
     const stored = JSON.parse(window.localStorage.getItem(APPEARANCE_STORAGE_KEY) || '{}');
-    const next = { ...DEFAULT_APPEARANCE };
+    const next = { ...DEFAULT_APPEARANCE, liquidGlass: { ...DEFAULT_LIQUID_GLASS } };
     if (ALLOWED_THEMES.has(stored.theme)) next.theme = stored.theme;
     if (typeof stored.backgroundColor === 'string' && /^#[0-9a-f]{6}$/i.test(stored.backgroundColor)) {
       next.backgroundColor = stored.backgroundColor;
@@ -863,9 +903,10 @@ function readAppearance() {
     if (typeof stored.wallpaper === 'string' && ALLOWED_WALLPAPERS.has(stored.wallpaper)) next.wallpaper = stored.wallpaper;
     if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
     next.animatedAlbumCovers = stored.animatedAlbumCovers === true;
+    next.liquidGlass = normalizeLiquidGlassSettings(stored.liquidGlass);
     return next;
   } catch {
-    return { ...DEFAULT_APPEARANCE };
+    return { ...DEFAULT_APPEARANCE, liquidGlass: { ...DEFAULT_LIQUID_GLASS } };
   }
 }
 
@@ -965,9 +1006,39 @@ addBackgroundColorButton?.addEventListener('click', () => {
   saveAppearance();
 });
 
+function renderLiquidGlassSettings() {
+  if (!liquidGlassSettingsPanel) return;
+  const settings = normalizeLiquidGlassSettings(appearance.liquidGlass);
+  liquidGlassSettingsPanel.hidden = appearance.theme !== 'liquid-glass';
+  for (const control of liquidGlassSettingControls) {
+    const key = control.dataset.hsoLiquidGlassSetting;
+    const value = settings[key];
+    if (control.type === 'checkbox') control.checked = Boolean(value);
+    else control.value = String(value);
+    const output = liquidGlassSettingsPanel.querySelector('[data-hso-liquid-glass-output="' + key + '"]');
+    if (!output) continue;
+    if (key === 'frost') output.textContent = Number(value).toFixed(1) + ' px';
+    else if (key === 'dispersion') output.textContent = Number(value).toFixed(3);
+    else if (key === 'lightAngle') output.textContent = Math.round(value) + '°';
+    else if (['transparency', 'specular', 'spring'].includes(key)) output.textContent = Math.round(value) + '%';
+    else output.textContent = String(Math.round(value));
+  }
+}
+
 function applyAppearance({ animate = false, renderColors = true } = {}) {
   if (!document.body) return;
+  appearance.liquidGlass = normalizeLiquidGlassSettings(appearance.liquidGlass);
+  const liquidGlass = appearance.liquidGlass;
   document.body.dataset.hsoTheme = appearance.theme;
+  document.body.dataset.hsoLiquidGlassSettings = JSON.stringify(liquidGlass);
+  document.body.dataset.hsoLgMaterial = liquidGlass.material;
+  document.body.dataset.hsoLgReduceMotion = String(liquidGlass.reduceMotion);
+  document.body.dataset.hsoLgReducedTransparency = String(liquidGlass.reduceTransparency);
+  document.body.dataset.hsoLgContrast = String(liquidGlass.increaseContrast);
+  document.body.style.setProperty('--hso-lg-tint-opacity', String(liquidGlass.transparency / 65));
+  document.body.style.setProperty('--hso-lg-frost', liquidGlass.frost + 'px');
+  document.body.style.setProperty('--hso-lg-refraction', String(liquidGlass.refraction));
+  document.dispatchEvent(new CustomEvent('hso:liquid-glass-settings-change', { detail: { ...liquidGlass } }));
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
   document.body.dataset.hsoAnimatedAlbumCovers = String(Boolean(appearance.animatedAlbumCovers));
   applyThemeIcons();
@@ -1014,6 +1085,7 @@ function applyAppearance({ animate = false, renderColors = true } = {}) {
   if (backgroundEffectSelect) backgroundEffectSelect.value = appearance.backgroundEffect;
   if (siteFontSelect && (appearance.siteFont === 'system' || availableSiteFonts.has(appearance.siteFont))) siteFontSelect.value = appearance.siteFont;
   if (animatedAlbumCoversToggle) animatedAlbumCoversToggle.checked = Boolean(appearance.animatedAlbumCovers);
+  renderLiquidGlassSettings();
   for (const state of customDropdowns.values()) refreshCustomDropdown(state);
   if (animate) {
     document.body.classList.remove('hso-theme-changing');
@@ -1048,6 +1120,24 @@ backgroundEffectSelect?.addEventListener('change', () => {
     updateAppearance({ backgroundEffect, wallpaper: WALLPAPER_OVERLAY_BACKGROUNDS.has(backgroundEffect) ? appearance.wallpaper : '' });
   }
 });
+
+function updateLiquidGlassSetting(control, persist) {
+  const key = control.dataset.hsoLiquidGlassSetting;
+  if (!key || !Object.prototype.hasOwnProperty.call(DEFAULT_LIQUID_GLASS, key)) return;
+  const value = control.type === 'checkbox' ? control.checked
+    : control.tagName === 'SELECT' ? control.value : Number(control.value);
+  appearance = {
+    ...appearance,
+    liquidGlass: normalizeLiquidGlassSettings({ ...appearance.liquidGlass, [key]: value }),
+  };
+  applyAppearance({ renderColors: false });
+  if (persist) saveAppearance();
+}
+
+for (const control of liquidGlassSettingControls) {
+  control.addEventListener('input', () => updateLiquidGlassSetting(control, false));
+  control.addEventListener('change', () => updateLiquidGlassSetting(control, true));
+}
 
 function populateWallpaperGallery() {
   if (!wallpaperGrid || wallpaperGrid.dataset.populated === 'true') return;
