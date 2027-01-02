@@ -27,7 +27,7 @@ if (panel) {
   let connectedMusicProviders = { youtube: false, spotify: false, apple: false };
   const musicProviderOptions = [
     { value: 'youtube-music', key: 'youtube', label: 'YouTube Music' },
-    { value: 'spotify', key: 'spotify', label: 'Spotify' },
+    { value: 'spotify', key: 'spotify', label: 'Spotify Library & Recommendations' },
     { value: 'apple-music', key: 'apple', label: 'Apple Music' },
   ];
   let loading = false;
@@ -75,9 +75,9 @@ if (panel) {
     let selected = '';
     try { selected = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
     if (!providers.some((provider) => provider.value === selected)) selected = providers[0].value;
-    return '<section class="hso-audio-group hso-audio-source-group"><h4>Audio Player</h4>' +
-      '<p>Choose which of your linked music accounts supplies playback and catalogue results.</p>' +
-      '<div class="hso-audio-setting-row"><span><strong>Listening source</strong><small>Only linked providers appear here.</small></span>' +
+    return '<section class="hso-audio-group hso-audio-source-group"><h4>Music recommendations</h4>' +
+      '<p>Choose which linked account supplies your library and recommendation data. Spotify selections always play through YouTube Music with BitChord add-ons.</p>' +
+      '<div class="hso-audio-setting-row"><span><strong>Recommendation source</strong><small>Only linked providers appear here.</small></span>' +
       '<select id="hso-audio-provider-source" data-audio-provider>' +
       providers.map((provider) => '<option value="' + esc(provider.value) + '"' +
         (provider.value === selected ? ' selected' : '') + '>' + esc(provider.label) + '</option>').join('') +
