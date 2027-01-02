@@ -324,10 +324,10 @@ export class LastWaveAddonClient extends AddonClient {
   requestHeaders(url, method = 'GET') {
     let parsed;
     try { parsed = new URL(url); } catch { return { 'user-agent': 'LastWave-Player/1.0' }; }
-    const token = /\\/a\\/([a-f0-9]+)(?:\\/|$)/i.exec(parsed.pathname)?.[1] || '';
+    const token = /\/a\/([a-f0-9]+)(?:\/|$)/i.exec(parsed.pathname)?.[1] || '';
     if (!this.clientSecret || !token) return { 'user-agent': 'LastWave-Player/1.0' };
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const payload = timestamp + '\\n' + String(method || 'GET').toUpperCase() + '\\n' + parsed.pathname + '\\n' + token;
+    const payload = timestamp + '\n' + String(method || 'GET').toUpperCase() + '\n' + parsed.pathname + '\n' + token;
     const signature = createHmac('sha256', this.clientSecret).update(payload).digest('hex');
     return {
       'X-LW-TS': timestamp,
