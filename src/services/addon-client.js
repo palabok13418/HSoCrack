@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { sanitizeText } from '../utils.js';
 
 function asSettingString(value) {
@@ -115,6 +116,8 @@ export class AddonClient {
     url.search = merged.toString();
     return url.toString();
   }
+  requestHeaders() { return {}; }
+
   async requestJson(url, options = {}) {
     const { timeoutMs = 20000, maxRetries = 2, ...fetchOptions } = options;
     for (let attempt = 0; ; attempt++) {
@@ -127,6 +130,7 @@ export class AddonClient {
           headers: {
             'accept': 'application/json',
             'user-agent': BITCHORD_COMPAT_USER_AGENT,
+            ...this.requestHeaders(url, fetchOptions.method || 'GET'),
             ...(fetchOptions.headers || {}),
           },
           signal: AbortSignal.timeout(timeoutMs),
@@ -306,6 +310,70 @@ export class AddonClient {
   }
 }
 
+/**
+ * LastWave's signed addon protocol uses the same manifest/search/stream
+ * resource shape as BitChord, with an HMAC request header and an audio URL
+ * in the stream response. HSoCrack consumes the resolved file URL only.
+ */
+export class LastWaveAddonClient extends AddonClient {
+  constructor(manifestUrl, clientSecret = '') {
+    super(manifestUrl);
+    this.clientSecret = String(clientSecret || '').trim();
+  }
+
+  requestHeaders(url, method = 'GET') {
+    let parsed;
+    try { parsed = new URL(url); } catch { return { 'user-agent': 'LastWave-Player/1.0' }; }
+    const token = /\\/a\\/([a-f0-9]+)(?:\\/|$)/i.exec(parsed.pathname)?.[1] || '';
+    if (!this.clientSecret || !token) return { 'user-agent': 'LastWave-Player/1.0' };
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const payload = timestamp + '\\n' + String(method || 'GET').toUpperCase() + '\\n' + parsed.pathname + '\\n' + token;
+    const signature = createHmac('sha256', this.clientSecret).update(payload).digest('hex');
+    return {
+      'X-LW-TS': timestamp,
+      'X-LW-Sign': signature,
+      'X-LW-Intent': 'stream',
+      'user-agent': 'LastWave-Player/1.0',
+    };
+  }
+
+  async defaultSettings(options = {}) {
+    const settings = await super.defaultSettings(options);
+    if (settings.quality) settings.quality = String(settings.quality).toLowerCase();
+    settings.atmos = 'none';
+    return settings;
+  }
+
+  async stream(track, { timeoutMs = 30000, maxRetries = 2 } = {}) {
+    if (isDolbyAtmos(track)) throw new Error('LastWave returned a Dolby Atmos rendition; a standard audio file is required.');
+    if (!track?.id) throw new Error('LastWave track ID is missing.');
+    const params = new URLSearchParams(await this.defaultSettings({ timeoutMs, maxRetries }));
+    const result = await this.requestJson(
+      this.endpointUrl('stream/' + encodeURIComponent(track.id), params),
+      { timeoutMs, maxRetries },
+    );
+    if (result?.error) throw new Error(sanitizeText(result.error, 220));
+    if (result?.encrypted && result.encrypted !== false && result.encrypted !== 'none') {
+      throw new Error('LastWave returned an encrypted stream that HSoCrack cannot play.');
+    }
+    if (result?.drm || result?.drmProtected || result?.licenseUrl || result?.manifestXml) {
+      throw new Error('LastWave returned a protected or manifest-based stream; HSoCrack only accepts direct audio files.');
+    }
+    const rawUrl = [
+      result?.url, result?.dataUrl, result?.directUrl,
+      result?.streamUrl, result?.downloadUrl, result?.mediaUrl,
+    ].find((value) => typeof value === 'string' && value.trim());
+    if (!rawUrl) throw new Error('LastWave did not return a direct audio file URL.');
+    const url = remoteHttpUrl(rawUrl);
+    return {
+      url,
+      format: sanitizeText(result?.format || result?.container || '', 80),
+      audioQuality: sanitizeText(result?.audioQuality || result?.quality || '', 80),
+      details: result,
+    };
+  }
+}
+
 function jamendoLicenseAllowed(url) { return /^https?:\/\/creativecommons\.org\/licenses\/(?:by|by-sa|by-nc|by-nc-sa)\/\d+(?:\.\d+)?\/?$/i.test(String(url || '')); }
 export class JamendoClient {
   constructor(clientId = '') { this.clientId = String(clientId || '').trim(); }
@@ -393,11 +461,19 @@ function partyArtistMatches(candidateArtist, wantedArtist) {
 
 /** Ordered addon chain: primary + two optional fallback addons. */
 export class AddonChain {
-  constructor(manifestUrls = [], { jamendoClientId = '', audiusRestreamAuthorized = false } = {}) {
-    this.clients = manifestUrls.filter(Boolean).map((url) => new AddonClient(url));
+  constructor(manifestUrls = [], {
+    lastWaveManifestUrls = [],
+    lastWaveClientSecret = '',
+    jamendoClientId = '',
+    audiusRestreamAuthorized = false,
+  } = {}) {
+    this.clients = [
+      ...manifestUrls.filter(Boolean).map((url) => new AddonClient(url)),
+      ...lastWaveManifestUrls.filter(Boolean).map((url) => new LastWaveAddonClient(url, lastWaveClientSecret)),
+    ];
     this.jamendo = new JamendoClient(jamendoClientId);
     this.audius = new AudiusClient(audiusRestreamAuthorized);
-    if (!this.clients.length) throw new Error('At least one addon manifest URL is required.');
+    if (!this.clients.length) throw new Error('At least one music addon manifest URL is required.');
     this.lastUsedIndex = 0;
   }
 
