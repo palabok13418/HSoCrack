@@ -1437,3 +1437,15 @@ body[data-hso-theme="frutiger-aero"] .hso-music-search-icon>span{display:none!im
 body[data-hso-theme="frutiger-aero"] .hso-music-control-frutiger,
 body[data-hso-theme="frutiger-aero"] .hso-music-search-icon>img{display:block!important}
 body[data-hso-theme="frutiger-aero"] .hso-music-icon-button{filter:drop-shadow(0 1px 3px rgba(61,190,239,.22))}
+
+/* Frutiger Aero artwork for music fallbacks, item markers, and modal dismissal. */
+.hso-music-artwork-fallback{width:34px;height:34px;display:inline-grid;place-items:center;vertical-align:middle}
+.hso-music-artwork-fallback>img{display:none;width:100%;height:100%;object-fit:contain}
+.hso-music-artwork-fallback>span{display:block}
+body[data-hso-theme="frutiger-aero"] .hso-music-artwork-fallback>img{display:block}
+body[data-hso-theme="frutiger-aero"] .hso-music-artwork-fallback>span{display:none}
+body[data-hso-theme="frutiger-aero"] .hso-music-track-markers .hso-music-control-icon{width:15px;height:15px;flex-basis:15px}
+.hso-frutiger-close-icon{display:none;width:21px;height:21px;object-fit:contain;vertical-align:middle}
+.hso-close-fallback{display:inline}
+body[data-hso-theme="frutiger-aero"] .hso-frutiger-close-icon{display:inline-block}
+body[data-hso-theme="frutiger-aero"] .hso-close-fallback{display:none}

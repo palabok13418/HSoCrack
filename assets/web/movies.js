@@ -61,7 +61,7 @@ if (root) {
     const watchUrl = 'https://www.justwatch.com/us/search?q=' + encodeURIComponent(titleOf(item));
     return '<section class="hso-movie-detail" role="dialog" aria-modal="true" aria-label="' +
       esc(titleOf(item)) + ' details"><div class="hso-movie-detail-card">' +
-      '<button class="hso-movie-close" type="button" data-movie-close aria-label="Close">×</button>' +
+      '<button class="hso-movie-close" type="button" data-movie-close aria-label="Close"><img class="hso-frutiger-close-icon" src="/assets/web/frutiger_aero_icons/Sign006.ico" alt="" aria-hidden="true"><span class="hso-close-fallback">×</span></button>' +
       '<div class="hso-movie-detail-hero">' + (image ? '<img src="' + esc(image) + '" alt="">' :
         '<div class="hso-movie-poster"></div>') +
       '<div class="hso-movie-detail-copy"><span class="hso-music-eyebrow">' +

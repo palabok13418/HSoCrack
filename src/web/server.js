@@ -1164,7 +1164,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="theme-color" content="#0e1729"><link rel="preconnect" href="https://font-cdn-hoster-mus-api.vercel.app" crossorigin><link rel="icon" href="/favicon.svg?v=hso-app-icon"><link rel="stylesheet" href="/assets/web/backgrounds.bundle.css?v=liquid-glass-visible-refraction-20261228-r4"><title>HSoCrack</title>' +
-    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-settings-redesign-20270102-r1">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '<link rel="stylesheet" href="/assets/web/app-pages.css?v=frutiger-icon-assets-20270102-r1">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
+    styles + '<link rel="stylesheet" href="/assets/web/liquid-glass-system.css?v=liquid-glass-settings-redesign-20270102-r1">' + '<link rel="stylesheet" href="/assets/web/money-jar.css?v=money-jar-smoked-glass-coin-bank-redesign-20261230-r3">' + '<link rel="stylesheet" href="/assets/web/app-pages.css?v=frutiger-icon-assets-20270102-r2">' + '</head><body class="dashboard-page" data-hso-theme="liquid-glass" data-hso-background="heatwave">' +
     '<div id="hso-wallpaper-layer" aria-hidden="true"></div><canvas id="heatwave-canvas" data-dynamic aria-hidden="true"></canvas><div id="hso-background-root" aria-hidden="true"></div>' +
     '<svg class="dashboard-effects" aria-hidden="true" focusable="false"><defs><filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence id="liquid-turbulence" type="fractalNoise" baseFrequency="0.018 0.024" numOctaves="2" seed="8" result="liquid-noise"/><feDisplacementMap id="liquid-displacement" in="SourceGraphic" in2="liquid-noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>' +
     '<div class="dashboard-shell"><header class="dashboard-topbar" id="dashboard-topbar">' +
@@ -1287,13 +1287,13 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '</section>' +
     '<section class="wallpaper-overlay" id="hso-wallpaper-overlay" role="dialog" aria-modal="true" aria-label="Choose a wallpaper" aria-hidden="true" hidden>' +
     '<button class="wallpaper-overlay-backdrop" type="button" data-wallpaper-close aria-label="Close wallpapers"></button>' +
-    '<div class="wallpaper-modal"><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery">×</button>' +
+    '<div class="wallpaper-modal"><button class="wallpaper-modal-close" id="hso-wallpaper-close" type="button" aria-label="Close wallpaper gallery"><img class="hso-frutiger-close-icon" src="/assets/web/frutiger_aero_icons/Sign006.ico" alt="" aria-hidden="true"><span class="hso-close-fallback">×</span></button>' +
     '<div class="wallpaper-grid" id="hso-wallpaper-grid" aria-label="Available wallpapers"></div></div></section>' +
     '</div>' +
     '<div class="hso-security-confirm-overlay" id="hso-password-confirm-overlay" hidden aria-hidden="true">' +
     '<button class="hso-security-confirm-backdrop" type="button" data-password-confirm-close aria-label="Close password confirmation"></button>' +
     '<section class="hso-security-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="hso-password-confirm-title">' +
-    '<button class="hso-security-confirm-close" type="button" data-password-confirm-close aria-label="Close">×</button>' +
+    '<button class="hso-security-confirm-close" type="button" data-password-confirm-close aria-label="Close"><img class="hso-frutiger-close-icon" src="/assets/web/frutiger_aero_icons/Sign006.ico" alt="" aria-hidden="true"><span class="hso-close-fallback">×</span></button>' +
     '<h3 id="hso-password-confirm-title">Confirm password change</h3>' +
     '<p>Confirm this update with one of the security methods registered to your account.</p>' +
     '<div class="hso-security-confirm-factor" id="hso-password-confirm-totp-option" hidden><label for="hso-password-confirm-totp-code">Authenticator app code</label><input id="hso-password-confirm-totp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button class="grades-button primary" id="hso-password-confirm-totp" type="button">Confirm with authenticator app</button></div>' +
@@ -1301,14 +1301,14 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<button class="grades-button primary" id="hso-password-confirm-current" type="button" hidden>Confirm with current password</button>' +
     '<p class="hso-security-confirm-status" id="hso-password-confirm-status" role="status" aria-live="polite"></p>' +
     '</section></div>' +
-    '<script type="module" src="/assets/web/account.js?v=frutiger-icon-map-redo-20270102-r1"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-settings-redesign-20270102-r1"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
+    '<script type="module" src="/assets/web/account.js?v=frutiger-icon-map-redo-20270102-r2"></script><script type="module" src="/assets/web/security.js?v=supabase-passkey-challenge-purpose-readiness-20261229"></script><script type="module" src="/assets/web/heatwave.js?v=dashboard-stockton-palette-20261225"></script><script type="module" src="/assets/web/backgrounds.bundle.js?v=liquid-glass-visible-refraction-20261228-r4"></script><script type="module" src="/assets/web/liquid-glass-system.js?v=liquid-glass-settings-redesign-20270102-r1"></script><script type="module" src="/assets/web/greeting.js?v=stockton-personal-greeting-rewrite-200-20261230-r2"></script>' +
     '<script type="module" src="/assets/web/money-jar.js?v=money-jar-fill-animation-rebuild-20261230-r2"></script>' +
     (qrOnly ? '' :
       '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>' +
       '<script type="module" src="/assets/web/apple-private-player.js?v=apple-private-eme-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/music-connections.js?v=music-token-connect-20270102-r1"></script>' +
-      '<script type="module" src="/assets/web/music.js?v=frutiger-music-controls-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/music.js?v=frutiger-music-controls-20270102-r2"></script>' +
       '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/audio-settings.js?v=audio-crossfade-slider-20270102-r2"></script>' +

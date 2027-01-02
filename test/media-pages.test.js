@@ -342,3 +342,18 @@ test('Spotify is a read-only sp_dc library source and YouTube Music with BitChor
   assert.ok(server.includes("pathname === '/api/music/addons/search'"));
   assert.ok(server.includes('new AddonChain(manifestUrls'));
 });
+
+test('Frutiger Aero music and overlay actions use glossy local artwork with accessible fallbacks', () => {
+  const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
+  const movies = fs.readFileSync(new URL('../assets/web/movies.js', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  assert.ok(music.includes("playerIconMarkup('Media014.ico'"));
+  assert.ok(music.includes("playerIconMarkup('Add.svg'"));
+  assert.ok(music.includes("playerIconMarkup('Playlist.svg'"));
+  assert.ok(music.includes("musicArtworkFallback('Media006.ico', '♫')"));
+  assert.ok(music.includes("musicArtworkFallback('User013.ico', '◉')"));
+  assert.ok(movies.includes('hso-frutiger-close-icon'));
+  assert.ok(server.includes('hso-frutiger-close-icon'));
+  assert.ok(css.includes('body[data-hso-theme="frutiger-aero"] .hso-close-fallback{display:none}'));
+});

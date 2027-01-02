@@ -85,6 +85,11 @@ if (root) {
       fallbackMarkup + '</span>';
   }
 
+  function musicArtworkFallback(icon, glyph) {
+    return '<span class="hso-music-artwork-fallback" aria-hidden="true">' +
+      '<img src="/assets/web/frutiger_aero_icons/' + icon + '" alt="" draggable="false"><span>' + glyph + '</span></span>';
+  }
+
   function imageUrl(value) {
     const raw = String(value || '').trim();
     if (!raw) return '';
@@ -504,7 +509,7 @@ if (root) {
       return '<button class="hso-music-placeholder" type="button" ' + action + '="' + index + '">' +
         '<span class="hso-music-placeholder-art">' + (artwork
           ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
-          : item.type === 'artist' ? '◉' : '♫') + '</span>' +
+          : item.type === 'artist' ? '◉' : musicArtworkFallback('Media006.ico', '♫')) + '</span>' +
         '<strong>' + esc(item.title) + '</strong><small>' + esc(description) + '</small></button>';
     }).join('');
     return '<div class="hso-music-shelf hso-music-search-results">' + cards + '</div>';
@@ -653,7 +658,7 @@ if (root) {
         const item = typeof track === 'object' ? track : { id: track, title: 'Previously played track', artist: 'Unknown artist' };
         const art = imageUrl(item.artworkUrl);
         return '<button class="hso-music-placeholder" type="button" ' + (remote.length ? 'data-play-provider-recent="' : 'data-play-recent="') + index + '">' +
-          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('Media006.ico', '♫')) + '</span>' +
           '<strong>' + esc(item.title || 'Previously played track') + '</strong><small>' + esc(item.artist || 'Unknown artist') + '</small></button>';
       }).join('') + '</div></section>';
   }
@@ -681,7 +686,7 @@ if (root) {
       return '<button class="hso-music-placeholder" type="button" ' + action + '="' + index + '">' +
         '<span class="hso-music-placeholder-art">' + (artwork
           ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
-          : '♫') + '</span><strong>' + esc(item.title || 'Recommended for you') + '</strong><small>' +
+          : musicArtworkFallback('Media006.ico', '♫')) + '</span><strong>' + esc(item.title || 'Recommended for you') + '</strong><small>' +
         esc(detail) + '</small></button>';
     }).join('');
     return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Made for you</h2><span>' + esc(label) + '</span></div>' +
@@ -716,19 +721,19 @@ if (root) {
       const trackCards = state.providerLibraryTracks.slice(0, 40).map((track, index) => {
         const art = imageUrl(track.artworkUrl);
         return '<button class="hso-music-placeholder" type="button" data-play-library-track="' + index + '">' +
-          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('Media006.ico', '♫')) + '</span>' +
           '<strong>' + esc(track.title) + '</strong><small>' + esc(track.artist || 'Unknown artist') + '</small></button>';
       }).join('');
       const albumCards = state.providerLibraryAlbums.map((album, index) => {
         const art = imageUrl(album.artworkUrl);
         return '<button class="hso-music-placeholder" type="button" data-open-library-album="' + index + '">' +
-          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('Media006.ico', '♫')) + '</span>' +
           '<strong>' + esc(album.title) + '</strong><small>' + esc(album.artist || 'Album') + '</small></button>';
       }).join('');
       const artistCards = state.providerLibraryArtists.map((artist, index) => {
         const art = imageUrl(artist.artworkUrl);
         return '<button class="hso-music-placeholder" type="button" data-open-library-artist="' + index + '">' +
-          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '◉') + '</span>' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('User013.ico', '◉')) + '</span>' +
           '<strong>' + esc(artist.title || artist.name) + '</strong><small>Artist</small></button>';
       }).join('');
       if (state.providerLoading) {
@@ -760,7 +765,7 @@ if (root) {
       const providerCards = state.providerPlaylists.map((playlist, index) => {
         const artwork = imageUrl(playlist.artworkUrl);
         return '<button class="hso-music-placeholder" type="button" data-open-provider-playlist="' + index + '">' +
-          '<span class="hso-music-placeholder-art">' + (artwork ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<span class="hso-music-placeholder-art">' + (artwork ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('Media006.ico', '♫')) + '</span>' +
           '<strong>' + esc(playlist.title) + '</strong><small>' + esc(playlist.artist || 'Playlist') + ' · ' + esc(playlist.trackCount || 0) + ' songs</small></button>';
       }).join('');
       const localCards = state.library.playlists.map((playlist, index) =>
@@ -792,16 +797,20 @@ if (root) {
 
   function trackMarkers(track) {
     const markers = [];
-    if (track.popular) markers.push('<span title="Popular track" aria-label="Popular track">↗</span>');
+    if (track.popular) {
+      markers.push('<span title="Popular track" aria-label="Popular track">' +
+        playerIconMarkup('Media014.ico', '<span>↗</span>') + '</span>');
+    }
     if (track.inLibrary || state.library.tracks.includes(String(track.id))) {
-      markers.push('<span title="In your library" aria-label="In your library">＋</span>');
+      markers.push('<span title="In your library" aria-label="In your library">' +
+        playerIconMarkup('Add.svg', '<span>＋</span>') + '</span>');
     }
     const playlists = Array.isArray(track.playlists) && track.playlists.length
       ? track.playlists
       : state.collection?.type === 'playlist' ? [{ title: state.collection.title }] : [];
     for (const playlist of playlists.slice(0, 2)) {
       markers.push('<span title="In ' + esc(playlist.title || playlist.name || 'a playlist') +
-        '" aria-label="In a playlist">▤</span>');
+        '" aria-label="In a playlist">' + playerIconMarkup('Playlist.svg', '<span>▤</span>') + '</span>');
     }
     return markers.join('');
   }
@@ -1078,7 +1087,7 @@ if (root) {
     if (!mini) return;
     mini.innerHTML = '<div class="hso-music-now-playing">' +
       '<button class="hso-music-now-cover" data-expand-player type="button" aria-label="Open expanded player">' +
-      '<span class="hso-music-cover-fallback" aria-hidden="true">♫</span>' +
+      '<span class="hso-music-cover-fallback" aria-hidden="true">' + musicArtworkFallback('Media006.ico', '♫') + '</span>' +
       '<img data-now-cover alt="" src="">' +
       '</button>' +
       '<div class="hso-music-now-copy"><span class="hso-music-now-kicker">NOW PLAYING</span>' +
