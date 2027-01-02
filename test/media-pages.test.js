@@ -69,6 +69,23 @@ test('top navigation shifts left on desktop and follows the active design langua
   }
 });
 
+test('top navigation has no surrounding container and Music keeps the dashboard header at its normal size', () => {
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const navThemeRule = styles.match(/body\\.dashboard-page\\[data-hso-theme\\] \\.hso-page-nav\\s*\\{([^}]*)\\}/);
+  assert.ok(navThemeRule, 'theme-aware top navigation rule is present');
+  assert.match(navThemeRule[1], /padding:0/);
+  assert.match(navThemeRule[1], /border:0/);
+  assert.match(navThemeRule[1], /background:transparent/);
+  assert.match(navThemeRule[1], /box-shadow:none/);
+
+  const fixedTopbar = styles.match(/body\\.dashboard-page\\.hso-music-page-active\\[data-hso-theme\\] \\.dashboard-topbar\\s*\\{([^}]*)\\}/);
+  assert.ok(fixedTopbar, 'Music fixed-header rule is present');
+  assert.match(fixedTopbar[1], /width:90\\.4762%/);
+  assert.match(fixedTopbar[1], /max-width:none/);
+  assert.match(fixedTopbar[1], /height:76px/);
+  assert.doesNotMatch(fixedTopbar[1], /1500px/);
+});
+
 test('Music pins the dashboard header and library rail while only the main catalogue scrolls', () => {
   const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
   const routing = fs.readFileSync(new URL('../assets/web/app-pages.js', import.meta.url), 'utf8');

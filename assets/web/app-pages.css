@@ -468,9 +468,11 @@ body.dashboard-page[data-hso-theme] .hso-movie-detail-card {
   border-color:var(--hso-theme-border,rgba(220,232,250,.16));
 }
 body.dashboard-page[data-hso-theme] .hso-page-nav {
-  border-radius:var(--hso-theme-radius,18px);
-  background:var(--hso-theme-elevated,rgba(255,255,255,.06));
-  box-shadow:var(--hso-theme-shadow,0 8px 22px rgba(0,0,0,.16));
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
 }
 body.dashboard-page[data-hso-theme] .hso-page-link {
   border-radius:var(--hso-theme-control-radius,13px);
@@ -850,7 +852,8 @@ body.dashboard-page.hso-music-page-active[data-hso-theme] .dashboard-topbar {
   top:max(12px,env(safe-area-inset-top));
   left:50%;
   z-index:110;
-  width:min(90.4762%,1500px);
+  width:90.4762%;
+  max-width:none;
   height:76px;
   min-height:76px;
   flex:0 0 76px;
