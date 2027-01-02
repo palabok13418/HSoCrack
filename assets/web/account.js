@@ -14,6 +14,7 @@ const backgroundColorsContainer = document.getElementById('hso-background-colors
 const addBackgroundColorButton = document.getElementById('hso-background-color-add');
 const backgroundColorsCount = document.getElementById('hso-background-colors-count');
 const backgroundEffectSelect = document.getElementById('hso-background-effect');
+const animatedAlbumCoversToggle = document.getElementById('hso-animated-album-covers');
 const siteFontSelect = document.getElementById('hso-site-font');
 const appearanceResetButton = document.getElementById('hso-appearance-reset');
 const appearanceStatus = document.getElementById('hso-customization-status');
@@ -33,6 +34,7 @@ const DEFAULT_APPEARANCE = Object.freeze({
   backgroundEffect: 'heatwave',
   wallpaper: '',
   siteFont: 'system',
+  animatedAlbumCovers: false,
 });
 const FONT_CDN_ORIGIN = 'https://font-cdn-hoster-mus-api.vercel.app';
 const FONT_CDN_API = FONT_CDN_ORIGIN + '/api/fonts';
@@ -849,6 +851,7 @@ function readAppearance() {
     if (ALLOWED_BACKGROUNDS.has(stored.backgroundEffect)) next.backgroundEffect = stored.backgroundEffect;
     if (typeof stored.wallpaper === 'string' && ALLOWED_WALLPAPERS.has(stored.wallpaper)) next.wallpaper = stored.wallpaper;
     if (typeof stored.siteFont === 'string' && /^[A-Za-z0-9 ._()'-]{1,80}$/.test(stored.siteFont)) next.siteFont = stored.siteFont;
+    next.animatedAlbumCovers = stored.animatedAlbumCovers === true;
     return next;
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -955,6 +958,7 @@ function applyAppearance({ animate = false, renderColors = true } = {}) {
   if (!document.body) return;
   document.body.dataset.hsoTheme = appearance.theme;
   document.body.dataset.hsoBackground = appearance.backgroundEffect;
+  document.body.dataset.hsoAnimatedAlbumCovers = String(Boolean(appearance.animatedAlbumCovers));
   applyThemeIcons();
 
   document.dispatchEvent(new CustomEvent('hso:background-change', {
@@ -998,6 +1002,7 @@ function applyAppearance({ animate = false, renderColors = true } = {}) {
   }
   if (backgroundEffectSelect) backgroundEffectSelect.value = appearance.backgroundEffect;
   if (siteFontSelect && (appearance.siteFont === 'system' || availableSiteFonts.has(appearance.siteFont))) siteFontSelect.value = appearance.siteFont;
+  if (animatedAlbumCoversToggle) animatedAlbumCoversToggle.checked = Boolean(appearance.animatedAlbumCovers);
   for (const state of customDropdowns.values()) refreshCustomDropdown(state);
   if (animate) {
     document.body.classList.remove('hso-theme-changing');
@@ -1135,6 +1140,9 @@ async function selectSiteFont(siteFont) {
   }
 }
 siteFontSelect?.addEventListener('change', () => selectSiteFont(siteFontSelect.value));
+animatedAlbumCoversToggle?.addEventListener('change', () => {
+  updateAppearance({ animatedAlbumCovers: animatedAlbumCoversToggle.checked });
+});
 async function loadSiteFonts() {
   if (!siteFontSelect) return;
   try {
