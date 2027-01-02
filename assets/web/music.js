@@ -2009,8 +2009,6 @@ if (root) {
     const changed = state.algorithm !== next;
     state.algorithm = next;
     try { localStorage.setItem('hsocrack:music-algorithm:v1', next); } catch {}
-    const selector = root.querySelector('[data-music-algorithm]');
-    if (selector) selector.value = next;
     if (changed) {
       state.providerLoaded.all = false;
       state.appleLibraryLoaded = false;
