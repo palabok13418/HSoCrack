@@ -89,7 +89,8 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /id="dashboard-account-avatar"/);
   assert.match(dashboard, /id="hso-account-discord-avatar"/);
   assert.match(dashboard, /Sign in to each service with your own account/);
-  assert.match(dashboard, /MusicKit securely manages your Music User Token in this browser/);
+  assert.match(dashboard, /Authorize Apple Music with MusicKit/);
+  assert.match(dashboard, /Apple Account sign-in is handled by Apple/);
   assert.doesNotMatch(dashboard, /Apple Music developer credentials|signs short-lived developer tokens|OAuth app credentials are not configured on the server/);
   assert.match(dashboard, /account-discord-profile/);
   const liquidGlassAssets = [
