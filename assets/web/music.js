@@ -914,7 +914,7 @@ if (root) {
       '</div></section><section class="hso-music-section"><div class="hso-music-section-head"><h2>Albums</h2></div>' +
       (albums.length ? '<div class="hso-music-shelf">' + albums.map((album, index) =>
         '<button class="hso-music-placeholder" type="button" data-open-artist-album="' + index + '">' +
-        '<span class="hso-music-placeholder-art">' + (imageUrl(album.artworkUrl) ? '<img src="' + esc(imageUrl(album.artworkUrl)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') +
+        '<span class="hso-music-placeholder-art">' + (imageUrl(album.artworkUrl) ? '<img src="' + esc(imageUrl(album.artworkUrl)) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : musicArtworkFallback('Media006.ico', '♫')) +
         '</span><strong>' + esc(album.title || 'Album') + '</strong><small>' + esc(album.releaseDate || '') + '</small></button>'
       ).join('') + '</div>' : '<div class="hso-empty-state"><strong>No albums available</strong><p>Albums will appear when the artist catalogue is connected.</p></div>') +
       '</section></div>';
