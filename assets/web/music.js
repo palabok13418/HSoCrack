@@ -33,6 +33,9 @@ if (root) {
     providerPlaylists: [],
     providerRecentlyPlayed: [],
     providerRecommendations: [],
+    providerLibraryTracks: [],
+    providerLibraryAlbums: [],
+    providerLibraryArtists: [],
     providerConnections: {},
     providerLoaded: {},
     providerLoading: false,
@@ -384,22 +387,16 @@ if (root) {
     state.providerPlaylists = [];
     state.providerRecentlyPlayed = [];
     state.providerRecommendations = [];
+    state.providerLibraryTracks = [];
+    state.providerLibraryAlbums = [];
+    state.providerLibraryArtists = [];
     try {
       const status = await apiJson('/api/music/connections');
       const connected = status.providers || {};
-      let appleAuthorized = false;
-      let music = null;
-
-      try {
-        if (localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true') {
-          await window.HSoMusicConnections?.loadMusicKit?.();
-          music = window.MusicKit?.getInstance?.();
-          appleAuthorized = Boolean(music?.isAuthorized);
-        }
-      } catch {}
+      const appleConnected = Boolean(connected.apple?.connected);
       state.providerConnections = {
         ...connected,
-        apple: { ...(connected.apple || {}), connected: appleAuthorized },
+        apple: { ...(connected.apple || {}), connected: appleConnected },
       };
 
       const playlistGroups = [];
@@ -421,7 +418,7 @@ if (root) {
               void initializeSpotifyPlayer().catch((error) =>
                 showStatus(String(error?.message || 'Spotify player is unavailable.'), true));
             }
-          } catch (error) {
+          } catch {
             showStatus('Spotify library could not be loaded. Reconnect Spotify if authorization expired.', true);
           }
         })());
@@ -432,56 +429,42 @@ if (root) {
           try {
             const playlists = await apiJson('/api/music/youtube/playlists');
             playlistGroups.push(...(Array.isArray(playlists.playlists) ? playlists.playlists : []));
-          } catch (error) {
+          } catch {
             showStatus('YouTube playlists could not be loaded. Reconnect YouTube if authorization expired.', true);
           }
         })());
       }
 
-      if (appleAuthorized && music?.api?.library?.playlists) {
+      if (appleConnected) {
         tasks.push((async () => {
+          const loadApple = (view) => apiJson('/api/music/apple/library?view=' + encodeURIComponent(view))
+            .then((payload) => Array.isArray(payload.items) ? payload.items : []);
           try {
-            const playlistResponse = await music.api.library.playlists({ limit: 50, offset: 0 });
-            playlistGroups.push(...musicKitResourceItems(playlistResponse).map((item) => ({
-              id: String(item.id),
-              title: String(item.attributes?.name || 'Apple Music playlist'),
-              artist: String(item.attributes?.curatorName || 'Apple Music'),
-              artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-              trackCount: Number(item.attributes?.trackCount) || 0,
-              externalUrl: String(item.attributes?.url || ''),
-              provider: 'apple',
-              type: 'playlist',
-            })));
-
-            if (selected === 'apple') {
-              const [recentResponse, rotationResponse] = await Promise.all([
-                music.api.recentPlayed({ limit: 20, offset: 0 }).catch(() => null),
-                music.api.historyHeavyRotation({ limit: 20, offset: 0 }).catch(() => null),
-              ]);
-              state.providerRecommendations = musicKitResourceItems(rotationResponse).map((item) => ({
-                id: String(item.id),
-                appleCatalogId: String(item.id),
-                provider: 'apple',
-                title: String(item.attributes?.name || 'Untitled track'),
-                artist: String(item.attributes?.artistName || 'Unknown artist'),
-                artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-                hasLyrics: item.attributes?.hasLyrics === true,
-                durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
-                externalUrl: String(item.attributes?.url || ''),
-              }));
-              state.providerRecentlyPlayed = musicKitResourceItems(recentResponse).map((item) => ({
-                id: String(item.id),
-                appleCatalogId: String(item.id),
-                provider: 'apple',
-                title: String(item.attributes?.name || 'Untitled track'),
-                artist: String(item.attributes?.artistName || 'Unknown artist'),
-                artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-                durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
-                externalUrl: String(item.attributes?.url || ''),
-              }));
-            }
+            playlistGroups.push(...await loadApple('playlists'));
           } catch (error) {
-            showStatus('Apple Music library could not be loaded. Reconnect Apple Music if authorization expired.', true);
+            showStatus('Apple Music is linked, but its playlist library could not be read: ' +
+              String(error?.message || 'APPLE_MUSIC_LIBRARY_UNAVAILABLE'), true);
+          }
+          if (selected !== 'apple') return;
+
+          const [recent, rotation, recommendations, songs, albums, artists] = await Promise.all([
+            loadApple('recent').catch(() => []),
+            loadApple('heavy-rotation').catch(() => []),
+            loadApple('recommendations').catch(() => []),
+            loadApple('songs').catch(() => []),
+            loadApple('albums').catch(() => []),
+            loadApple('artists').catch(() => []),
+          ]);
+          state.providerRecentlyPlayed = recent.filter((item) => item.type === 'track');
+          state.providerLibraryTracks = songs.filter((item) => item.type === 'track');
+          state.providerLibraryAlbums = albums.filter((item) => item.type === 'album');
+          state.providerLibraryArtists = artists.filter((item) => item.type === 'artist');
+          const recommendationTracks = recommendations.filter((item) => item.type === 'track');
+          state.providerRecommendations = recommendationTracks.length
+            ? recommendations
+            : rotation.length ? rotation : recommendations;
+          if (!state.providerRecommendations.length && state.providerRecentlyPlayed.length) {
+            state.providerRecommendations = state.providerRecentlyPlayed.slice(0, 12);
           }
         })());
       }
@@ -494,7 +477,7 @@ if (root) {
       showStatus(String(error?.message || 'Could not load connected music data.'), true);
     } finally {
       state.providerLoading = false;
-      if (state.route === 'home' || state.route === 'playlists') render();
+      if (['home', 'new', 'library', 'playlists'].includes(state.route)) render();
     }
   }
 
@@ -510,38 +493,10 @@ if (root) {
         renderCollection(payload.collection);
         showStatus('YouTube playlist loaded. Playback uses official YouTube embeds, not private Music CDN streams.');
       } else if (playlist.provider === 'apple') {
-        const music = window.MusicKit?.getInstance?.();
-        if (!music?.isAuthorized) throw new Error('APPLE_MUSIC_REAUTHORIZE_REQUIRED');
-        const response = playlist.source === 'catalog'
-          ? await music.api.playlist(playlist.id)
-          : await music.api.library.playlist(playlist.id, { include: 'tracks' });
-        const item = musicKitResourceItems(response)[0];
-        const relationshipResponse = playlist.source === 'catalog'
-          ? await music.api.playlistRelationship(playlist.id, 'tracks')
-          : item?.relationships?.tracks?.data
-            ? { data: item.relationships.tracks.data }
-            : await music.api.library.playlistRelationship(playlist.id, 'tracks');
-        const tracks = musicKitResourceItems(relationshipResponse);
-        renderCollection({
-          id: playlist.id,
-          type: 'playlist',
-          title: playlist.title,
-          artist: playlist.artist,
-          artworkUrl: playlist.artworkUrl,
-          externalUrl: playlist.externalUrl,
-          provider: 'apple',
-          tracks: tracks.map((track, index) => ({
-            id: String(track.id || index),
-            title: String(track.attributes?.name || 'Untitled track'),
-            artist: String(track.attributes?.artistName || playlist.artist),
-            artworkUrl: String(track.attributes?.artwork?.url || playlist.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
-            hasLyrics: track.attributes?.hasLyrics === true,
-            durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
-            provider: 'apple',
-            appleCatalogId: String(track.id || ''),
-            externalUrl: String(track.attributes?.url || ''),
-          })),
-        });
+        const view = playlist.source === 'catalog' ? 'catalog-playlist' : 'playlist';
+        const payload = await apiJson('/api/music/apple/library?view=' + view + '&id=' + encodeURIComponent(playlist.id));
+        if (!payload.collection) throw new Error('APPLE_MUSIC_PLAYLIST_UNAVAILABLE');
+        renderCollection(payload.collection);
       }
     } catch (error) {
       showStatus(String(error?.message || 'Could not load this playlist.'), true);
@@ -710,28 +665,10 @@ if (root) {
         return;
       }
       if (item.type === 'album' && item.provider === 'apple') {
-        const music = window.MusicKit?.getInstance?.();
-        if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this album.');
-        const payload = await music.api.album(item.id);
-        const album = musicKitResourceItems(payload)[0];
-        if (!album) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
-        const relationship = await music.api.albumRelationship(item.id, 'tracks');
-        const tracks = musicKitResourceItems(relationship);
-        const artistIdentity = await getAppleAlbumArtistIdentity(item.id, item.artist);
-        renderCollection({
-          id: item.id, type: 'album', provider: 'apple', title: item.title,
-          artist: artistIdentity, artistAvatar: artistIdentity.avatarUrl || '',
-          artworkUrl: item.artworkUrl, releaseDate: item.releaseDate, externalUrl: item.externalUrl,
-          tracks: tracks.map((track) => ({
-            id: String(track.id), appleCatalogId: String(track.id), provider: 'apple',
-            title: String(track.attributes?.name || 'Untitled track'),
-            artist: String(track.attributes?.artistName || item.artist),
-            artworkUrl: String(track.attributes?.artwork?.url || item.artworkUrl || '').replace('{w}', '160').replace('{h}', '160'),
-            durationSeconds: Math.max(0, Math.floor((Number(track.attributes?.durationInMillis) || 0) / 1000)),
-            hasLyrics: track.attributes?.hasLyrics === true,
-            externalUrl: String(track.attributes?.url || ''),
-          })),
-        });
+        const view = item.source === 'library' ? 'album' : 'catalog-album';
+        const payload = await apiJson('/api/music/apple/library?view=' + view + '&id=' + encodeURIComponent(item.id));
+        if (!payload.collection) throw new Error('APPLE_MUSIC_ALBUM_UNAVAILABLE');
+        renderCollection(payload.collection);
         return;
       }
       if (item.type === 'playlist' && item.provider === 'apple') {
@@ -740,29 +677,10 @@ if (root) {
         return;
       }
       if (item.type === 'artist' && item.provider === 'apple') {
-        const music = window.MusicKit?.getInstance?.();
-        if (!music?.isAuthorized) throw new Error('Reconnect Apple Music to open this artist.');
-        const payload = await music.api.artist(item.id);
-        const artist = musicKitResourceItems(payload)[0];
-        if (!artist) throw new Error('APPLE_MUSIC_ARTIST_UNAVAILABLE');
-        const albumRelationship = await music.api.artistRelationship(item.id, 'albums');
-        const albums = musicKitResourceItems(albumRelationship);
-        renderArtist({
-          id: item.id,
-          name: String(artist.attributes?.name || item.title),
-          image: String(artist.attributes?.artwork?.url || item.artworkUrl || '').replace('{w}', '800').replace('{h}', '800'),
-          externalUrl: String(artist.attributes?.url || item.externalUrl || ''),
-          provider: 'apple',
-          albums: albums.map((album) => ({
-            id: String(album.id),
-            title: String(album.attributes?.name || 'Album'),
-            type: String(album.attributes?.isSingle ? 'ep' : 'album'),
-            artworkUrl: String(album.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-            releaseDate: String(album.attributes?.releaseDate || ''),
-            externalUrl: String(album.attributes?.url || ''),
-            provider: 'apple',
-          })),
-        });
+        const view = item.source === 'library' ? 'artist' : 'catalog-artist';
+        const payload = await apiJson('/api/music/apple/library?view=' + view + '&id=' + encodeURIComponent(item.id));
+        if (!payload.artist) throw new Error('APPLE_MUSIC_ARTIST_UNAVAILABLE');
+        renderArtist(payload.artist);
         return;
       }
       if (item.type === 'artist') {
@@ -810,21 +728,30 @@ if (root) {
   }
 
   function renderRecommendationShelf() {
-    const recommendations = state.providerRecommendations.slice(0, 8);
+    const recommendations = state.providerRecommendations.slice(0, 10);
     const provider = selectedProviderKey();
-    const label = provider === 'spotify' ? 'Spotify top tracks' : provider === 'apple' ? 'Apple Music Heavy Rotation' : 'YouTube Music';
+    const label = provider === 'spotify' ? 'Spotify top tracks'
+      : provider === 'apple' ? 'Apple Music · For You'
+        : 'YouTube Music';
     if (!recommendations.length) {
       return section('Made for you',
         state.providerLoading ? 'Loading personalized listening data…'
           : provider === 'youtube' ? 'YouTube Music does not expose personalized recommendations through its public API.'
             : 'Your provider has not returned personalized listening data yet.');
     }
-    const cards = recommendations.map((track, index) => {
-      const artwork = imageUrl(track.artworkUrl);
-      return '<button class="hso-music-placeholder" type="button" data-play-recommendation="' + index + '">' +
+    const cards = recommendations.map((item, index) => {
+      const artwork = imageUrl(item.artworkUrl);
+      const isTrack = item.type === 'track';
+      const action = isTrack ? 'data-play-recommendation' : 'data-open-recommendation';
+      const detail = item.type === 'playlist' ? 'Playlist'
+        : item.type === 'album' ? 'Album'
+          : item.type === 'artist' ? 'Artist'
+            : item.artist || 'Apple Music';
+      return '<button class="hso-music-placeholder" type="button" ' + action + '="' + index + '">' +
         '<span class="hso-music-placeholder-art">' + (artwork
           ? '<img src="' + esc(artwork) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
-          : '♫') + '</span><strong>' + esc(track.title) + '</strong><small>' + esc(track.artist || 'Unknown artist') + '</small></button>';
+          : '♫') + '</span><strong>' + esc(item.title || 'Recommended for you') + '</strong><small>' +
+        esc(detail) + '</small></button>';
     }).join('');
     return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Made for you</h2><span>' + esc(label) + '</span></div>' +
       '<div class="hso-music-shelf">' + cards + '</div></section>';
@@ -874,13 +801,48 @@ if (root) {
   }
   function renderLanding(route) {
     const titles = {
-      new: ['New', 'New releases from your connected services.'],
-      radio: ['Radio', 'Stations and mixes will appear after a music service is connected.'],
+      new: ['New', 'Personalized picks and music discovery from your connected service.'],
+      radio: ['Radio', 'Stations and mixes from your connected service.'],
       pins: ['Pins', 'Your pinned albums, artists, and playlists.'],
+      library: ['Your Library', 'Saved music from your connected Apple Music account.'],
       playlists: ['Playlists', 'Your playlists from connected services and HSoCrack.'],
       search: ['Search', 'Search across your connected music sources.'],
     };
     const [title, description] = titles[route] || titles.home;
+    if (route === 'library') {
+      const trackCards = state.providerLibraryTracks.slice(0, 40).map((track, index) => {
+        const art = imageUrl(track.artworkUrl);
+        return '<button class="hso-music-placeholder" type="button" data-play-library-track="' + index + '">' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<strong>' + esc(track.title) + '</strong><small>' + esc(track.artist || 'Unknown artist') + '</small></button>';
+      }).join('');
+      const albumCards = state.providerLibraryAlbums.map((album, index) => {
+        const art = imageUrl(album.artworkUrl);
+        return '<button class="hso-music-placeholder" type="button" data-open-library-album="' + index + '">' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '♫') + '</span>' +
+          '<strong>' + esc(album.title) + '</strong><small>' + esc(album.artist || 'Album') + '</small></button>';
+      }).join('');
+      const artistCards = state.providerLibraryArtists.map((artist, index) => {
+        const art = imageUrl(artist.artworkUrl);
+        return '<button class="hso-music-placeholder" type="button" data-open-library-artist="' + index + '">' +
+          '<span class="hso-music-placeholder-art">' + (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '◉') + '</span>' +
+          '<strong>' + esc(artist.title || artist.name) + '</strong><small>Artist</small></button>';
+      }).join('');
+      if (state.providerLoading) {
+        return '<div class="hso-page-heading"><div><h1>Your Library</h1><p>Loading your Apple Music library…</p></div></div>' +
+          '<div class="hso-empty-state"><strong>Fetching your saved music</strong><p>HSoCrack is loading your saved songs, albums, and artists.</p></div>';
+      }
+      if (!state.providerConnections.apple?.connected) {
+        return '<div class="hso-page-heading"><div><h1>Your Library</h1><p>' + esc(description) + '</p></div></div>' +
+          '<div class="hso-empty-state"><strong>Apple Music is not connected</strong><p>Connect Apple Music in Account Center → Connections to load your personal library.</p>' +
+          '<button class="hso-media-button primary" type="button" data-music-connect>Open Connections</button></div>';
+      }
+      return '<div class="hso-page-heading"><div><h1>Your Library</h1><p>Saved to your Apple Music account</p></div></div>' +
+        (trackCards ? '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Songs</h2><span>' + state.providerLibraryTracks.length + ' saved</span></div><div class="hso-music-shelf">' + trackCards + '</div></section>' : section('Songs', 'No saved songs were returned by Apple Music.')) +
+        (albumCards ? '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Albums</h2><span>' + state.providerLibraryAlbums.length + ' saved</span></div><div class="hso-music-shelf">' + albumCards + '</div></section>' : '') +
+        (artistCards ? '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Artists</h2><span>' + state.providerLibraryArtists.length + ' followed</span></div><div class="hso-music-shelf">' + artistCards + '</div></section>' : '') +
+        (!trackCards && !albumCards && !artistCards ? '<div class="hso-empty-state"><strong>Your Apple Music library is empty or unavailable</strong><p>Try refreshing the Apple Music connection in Account Center.</p></div>' : '');
+    }
     if (route === 'pins' && state.library.pins.length) {
       return '<div class="hso-music-section-head"><h2>Pins</h2></div>' +
         '<div class="hso-empty-state"><strong>' + state.library.pins.length + ' pinned item(s)</strong>' +
@@ -905,6 +867,10 @@ if (root) {
       if (state.providerLoading) {
         return '<div class="hso-empty-state"><strong>Loading your playlists</strong><p>Checking the selected music provider…</p></div>';
       }
+    }
+    if (route === 'new') {
+      return '<div class="hso-page-heading"><div><h1>New</h1><p>' + esc(description) + '</p></div></div>' +
+        renderRecommendationShelf() + renderRecentShelf();
     }
     if (route === 'search') {
       return '<div class="hso-page-heading"><div><h1>Search</h1><p>Results from the selected music provider.</p></div></div>' +
@@ -1702,6 +1668,38 @@ if (root) {
         }
         return;
       }
+      if (target.matches('[data-open-recommendation]')) {
+        const recommended = state.providerRecommendations[Number(target.dataset.openRecommendation)];
+        if (recommended) {
+          state.searchResults = [recommended];
+          void openSearchResult(0, recommended.type);
+        }
+        return;
+      }
+      if (target.matches('[data-play-library-track]')) {
+        const track = state.providerLibraryTracks[Number(target.dataset.playLibraryTrack)];
+        if (track) {
+          state.queue = [track];
+          playQueue(0);
+        }
+        return;
+      }
+      if (target.matches('[data-open-library-album]')) {
+        const album = state.providerLibraryAlbums[Number(target.dataset.openLibraryAlbum)];
+        if (album) {
+          state.searchResults = [album];
+          void openSearchResult(0, 'album');
+        }
+        return;
+      }
+      if (target.matches('[data-open-library-artist]')) {
+        const artist = state.providerLibraryArtists[Number(target.dataset.openLibraryArtist)];
+        if (artist) {
+          state.searchResults = [artist];
+          void openSearchResult(0, 'artist');
+        }
+        return;
+      }
       if (target.matches('[data-play-featured]')) {
         const featured = state.providerRecommendations[0] || state.providerPlaylists[0] || state.providerRecentlyPlayed[0];
         if (featured?.type === 'playlist') {
@@ -1924,7 +1922,7 @@ if (root) {
   function render() {
     if (!content) return;
     const route = state.route;
-    if ((route === 'home' || route === 'playlists') && !state.providerLoaded.all) {
+    if (['home', 'new', 'library', 'playlists'].includes(route) && !state.providerLoaded.all) {
       void loadProviderData();
     }
     if (state.collection) {
@@ -1951,6 +1949,7 @@ if (root) {
     '<li><button class="hso-music-nav-item" type="button" data-music-route="new"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 6.3L20 11l-6.3 1.7L12 19l-1.7-6.3L4 11l6.3-1.7L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><span>New</span></button></li>' +
     '<li><button class="hso-music-nav-item" type="button" data-music-route="radio"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8m12.8 0a9 9 0 0 0 0-12.8M2.8 2.8a13 13 0 0 0 0 18.4m18.4 0a13 13 0 0 0 0-18.4"/></svg></span><span>Radio</span></button></li></ul>' +
     '<ul class="hso-music-nav-group"><li class="hso-music-nav-label">Your Library</li>' +
+    '<li><button class="hso-music-nav-item" type="button" data-music-route="library"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22V4.5Z"/><path d="M4 5h16M8 9h8M8 13h8"/></svg></span><span>Library</span></button></li>' +
     '<li><button class="hso-music-nav-item" type="button" data-music-route="pins"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 3 8 0 1 5-2 2v3l3 3v2H6v-2l3-3v-3L7 8l1-5Z"/><path d="M12 18v3"/></svg></span><span>Pins</span></button></li>' +
     '<li><button class="hso-music-nav-item" type="button" data-music-route="playlists"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/><path d="M18 15v6l2-1"/></svg></span><span>Playlists</span></button></li></ul>' +
     '<p id="hso-music-status" class="hso-status-line" role="status" aria-live="polite"></p></aside>' +
