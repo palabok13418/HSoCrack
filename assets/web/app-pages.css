@@ -529,7 +529,7 @@ body.dashboard-page[data-hso-theme] .hso-media-button {
 }
 body.dashboard-page[data-hso-theme] .hso-media-button:hover {
   border-color:var(--hso-theme-accent,#9fc4ff);
-  background:color-mix(in srgb,var(--hso-theme-control-bg,rgba(7,15,27,.58)) 78%,var(--hso-theme-accent,#9fc4ff) 22%);
+  background:color-mix(in srgb,var(--hso-theme-accent,#9fc4ff) 16%,transparent);
 }
 body.dashboard-page[data-hso-theme] .hso-media-button.primary {
   background:linear-gradient(135deg,var(--hso-theme-accent-strong,var(--hso-theme-accent,#9fc4ff)),var(--hso-theme-accent,#9fc4ff));

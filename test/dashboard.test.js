@@ -157,7 +157,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /background-eight-color-palette-frutiger-close-mobile-popover-20261229/);
+  assert.match(dashboard, /theme-aware-media-navigation-20270102-r1/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -166,7 +166,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /const WALLPAPER_FILES = Object\.freeze\(\[/);
   assert.match(wallpaperAccountSource, /populateWallpaperGallery/);
   assert.match(wallpaperAccountSource, /function ensureMaterialSymbols\(\)/);
-  assert.match(wallpaperAccountSource, /Material\+Symbols\+Outlined:FILL@0\.\.1&icon_names=account_circle,check_circle,close,key,link,lock,logout,mail,settings,verified_user&display=block/);
+  assert.match(wallpaperAccountSource, /Material\+Symbols\+Outlined:FILL@0\.\.1&icon_names=account_circle,auto_awesome,check_circle,close,home,key,link,lock,logout,mail,movie,music_note,push_pin,queue_music,radio,settings,sports_esports,verified_user&display=block/);
   assert.match(wallpaperAccountSource, /material-symbols-outlined/);
   assert.match(wallpaperAccountSource, /Material Symbols Outlined/);
   assert.match(wallpaperAccountSource, /hsoMaterialSymbols === 'ready'/);
