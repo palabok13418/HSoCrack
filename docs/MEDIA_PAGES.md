@@ -6,25 +6,26 @@ The dashboard keeps its existing Home view and adds Music, Games, and Movies rou
 
 ## Music connections and playback
 
-Members do not enter developer keys or paste provider tokens into HSoCrack. Each provider's own sign-in flow authorizes the member's account and issues the user-scoped authorization HSoCrack needs. Each provider can be connected independently; there is no required sign-in order. Spotify uses OAuth Authorization Code with PKCE, Google uses OAuth for the member's YouTube account, and MusicKit obtains and manages the member's Apple Music User Token in the browser. The Apple Music API also requires an app-signed developer token; that is a HSoCrack application credential kept only on the backend, not a key the member supplies.
+Each provider can be connected independently. Spotify uses a member-supplied `sp_dc` session cookie only for read-only library data and personalized top-track recommendations. YouTube Music is the web playback provider: the member can connect a signed-in YouTube Music session for catalogue search and matching, while the playback adapter tries the configured BitChord add-on chain first and falls back to the official YouTube embedded player when no add-on stream is available. YouTube Google OAuth can also provide account-owned playlist data when configured. MusicKit authorizes the member's Apple Music account in the browser. The Apple Music API requires an app-signed developer token, which is a HSoCrack application credential kept only on the backend, not a key the member supplies.
 
-- **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads and writes, recent listening history, personalized top tracks, playlist-track loading and playlist renaming. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account. Spotify's general Recommendations endpoint is deprecated/restricted for many new applications, so HSoCrack uses the still-supported user's top items endpoint for its personalized shelf.
-- **YouTube:** Google OAuth with PKCE and the YouTube Data API read-only scope for account-owned playlists. Content playback can use the official YouTube embedded player when the content is playable there. YouTube Music does not expose an official public API for direct Music CDN playback.
+- **Spotify:** The member supplies their own `sp_dc` session cookie through the Account Center connection dialog. HSoCrack validates it server-side, stores it in that member's encrypted account record, and uses it only for saved tracks, saved albums, playlists, playlist contents, and the member's personalized top tracks. Spotify is read-only: no Spotify library or playlist edits, Spotify search, listening-history reads, Web Playback SDK, or Spotify playback are used.
+- **YouTube Music:** A member-owned signed-in YouTube Music session is used for catalogue search and for matching tracks from Spotify library/recommendations to YouTube Music items. Playback tries the backend-configured BitChord add-on chain first. If a matching add-on source cannot be found or streamed, HSoCrack falls back to the official YouTube IFrame player for playable video IDs. The Google OAuth path remains available for account-owned YouTube playlist data.
 - **Apple Music:** MusicKit on the Web authorizes the subscriber in the browser and manages its Music User Token. HSoCrack signs short-lived Apple Music developer tokens on the server. The Music User Token is not uploaded to HSoCrack. The Music page uses Apple Music's library, recently played and Heavy Rotation catalogue methods where the user has authorized the library.
 
-Spotify and Google refresh tokens are saved inside the member's encrypted web-account payload. Apple Music's Music User Token is also associated with that member's account after MusicKit authorization. The Supabase store seals the account payload with ML-KEM-768, HKDF-SHA-512, and AES-256-GCM before it leaves the backend. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect each provider from the Connections panel.
+The Spotify `sp_dc` session cookie and YouTube Music session cookie are saved only in the member's encrypted web-account payload. Spotify's short-lived access token is acquired on the backend and held only in a short-lived in-memory cache; it is never returned to the browser or persisted as a provider token. Google OAuth refresh tokens and Apple Music's Music User Token are also associated with the member's encrypted account payload. The Supabase store seals the account payload with ML-KEM-768, HKDF-SHA-512, and AES-256-GCM before it leaves the backend. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect each provider from the Connections panel.
 
 Configure these environment variables on the HSoCrack backend:
 
 | Provider | Environment variables | Callback / setup |
 | --- | --- | --- |
-| Spotify | `SPOTIFY_CLIENT_ID` | Register `https://hsocrack.vercel.app/auth/music/spotify/callback` as a redirect URI in the Spotify developer app. HSoCrack requests playlist read/edit, library read/write, recently played and Web Playback SDK scopes. |
-| YouTube / Google | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Register `https://hsocrack.vercel.app/auth/music/youtube/callback` as an authorized redirect URI in the Google OAuth client and enable YouTube Data API v3. |
+| Spotify | No app client ID. Each member supplies their own `sp_dc` value in Account Center → Connections. | No OAuth callback is used. Treat `sp_dc` as a highly sensitive active session credential; never paste it into chat or logs. |
+| YouTube / Google | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Register `https://hsocrack.vercel.app/auth/music/youtube/callback` as an authorized redirect URI in the Google OAuth client and enable YouTube Data API v3. YouTube Music session connection is separate from this OAuth flow. |
 | Apple Music | `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY` | Create a MusicKit key in the Apple Developer account. Store the complete private key on the backend; multiline PEM or literal `\\n` newlines are accepted. |
+| BitChord add-ons | `ADDON_MANIFEST_URL`; optional `ADDON_FALLBACK_1_MANIFEST_URL`, `ADDON_FALLBACK_2_MANIFEST_URL`, `JAMENDO_CLIENT_ID`, `AUDIUS_RESTREAM_AUTHORIZED` | Configure these on the web backend (including Vercel) to enable add-on search and stream resolution for the Music page. These settings are separate from the bot's Render environment. |
 
-Optional `SPOTIFY_REDIRECT_URI`, `YOUTUBE_REDIRECT_URI`, and `GOOGLE_REDIRECT_URI` values can override the defaults, but must match the provider-console callback exactly. No provider client secret or signing key belongs in browser code.
+Optional `YOUTUBE_REDIRECT_URI` and `GOOGLE_REDIRECT_URI` values can override the YouTube callback default, but must match the Google OAuth client. No provider client secret or signing key belongs in browser code.
 
-The implementation deliberately does not accept `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser cookies and does not extract private CDN stream URLs. Those cookies are browser sessions, not a supported authorization contract. Spotify Canvas availability is not promised because it is not exposed through the public playback API. Spotify artist pages list the artist profile and albums; the February 2026 platform update removed the former artist top-tracks endpoint, so HSoCrack does not call it.
+Spotify's `sp_dc` value is accepted only for the member's read-only Spotify library and personalized top-track shelf. It is never used for Spotify playback or account changes. The YouTube Music session cookie is used only for YouTube Music search and track matching; HSoCrack does not extract private Google video-CDN media URLs. The BitChord add-on stream adapter accepts only server-resolved HTTP(S) URLs, and the browser attempts secure HTTPS playback before using the official YouTube fallback. Spotify Canvas is not used.
 
 
 ## Audio preferences and AutoMix
@@ -51,26 +52,22 @@ The Mus-API origin can be overridden with `MUS_API_BASE_URL`; it must be HTTPS. 
 
 ## Remaining integration boundaries
 
-Provider authorization and the initial playback adapters are implemented, but the provider applications still need to be configured with the environment variables and exact callback URLs above. Until those credentials are present on the deployed backend, the Connections panel correctly reports that a provider is not configured.
+The Spotify library connection and YouTube Music + BitChord playback routing are implemented. Provider sessions and the playback add-ons still need their respective user connection and server-side configuration.
 
-The following items remain intentionally separate from this first integration:
-
-- **BitChord add-ons:** HSoCrack preserves its existing BitChord-compatible addon foundation. A user-managed, allowlisted add-on catalogue and enable/disable controls still need a dedicated integration step.
-- **Audio processing:** the selected quality label and five-band EQ are saved preferences. The current protected Spotify, Apple Music, and YouTube player SDKs do not expose their underlying audio streams for arbitrary HSoCrack DSP, so the UI does not claim that EQ, normalization, gapless playback, or lossless/Atmos forcing is already applied.
-- **Spotify Canvas:** Canvas is not exposed by the public Spotify Web Playback SDK/API used here.
+- **BitChord add-ons:** The web backend uses the configured primary and fallback manifests, plus optional permitted catalogue sources, through authenticated Music endpoints. These environment values must also be set on the Vercel web deployment; the Render bot environment is not automatically shared with Vercel. If no add-on manifest is configured or no stream can be resolved, the player falls back to the official YouTube embedded player.
+- **Audio processing:** the selected quality label and five-band EQ are saved preferences. The player does not claim that EQ, normalization, gapless playback, or lossless/Atmos forcing is applied to protected provider playback.
+- **Spotify playback and Canvas:** Spotify is not a playback provider in HSoCrack. Canvas and Spotify's playback SDK are not used.
 - **Additional lyric sources:** Spotify, YouTube Music, Genius, LastWave and KuGou remain in the user-visible priority list but are skipped until a supported lyric-text adapter is available. Apple Music itself still does not expose a general public lyric-text endpoint; the AMLL, Zarz and PaxSenix adapters are independent third-party TTML sources indexed by Apple Music catalog ID.
-- **Games:** the grid and secure same-origin launcher are ready, but `games/catalog.json` remains empty until game files and catalogue entries are added.
 
-All provider client secrets, Google refresh tokens, Spotify refresh tokens and Apple Music signing keys remain server-side. HSoCrack never requests or stores `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser-session cookies.
-
+All provider client secrets, Google refresh tokens, the Spotify short-lived access token, and Apple Music signing keys remain server-side. HSoCrack stores the member-supplied Spotify `sp_dc` value only in the encrypted account payload, never returns it to the browser after connection, and never logs it.
 
 ## Audio Player providers and local files
 
-The Music page is presented as Audio Player and uses each provider's own sign-in and browser playback integration:
+The Music page separates library/recommendation data from playback:
 
 - **Apple Music:** MusicKit authorization and playback remain in the browser. The Music User Token is saved to the signed-in HSoCrack member's encrypted account record. The Apple Account password is never collected by HSoCrack.
-- **Spotify:** OAuth Authorization Code with PKCE stores provider tokens in the member's encrypted account record. The Spotify Web Playback SDK runs as the player in the HSoCrack page.
-- **YouTube Music:** Google OAuth links the member's YouTube account data and playlists. Playback is handed to the in-page YouTube player for playable video IDs; no direct YouTube Music audio-only stream adapter is included in this implementation.
+- **Spotify:** A member's `sp_dc` session connection provides read-only saved tracks, albums, playlists, playlist contents, and personalized top tracks. Spotify is not used to play audio, alter saved music, edit playlists, search the full Spotify catalogue, or fetch listening history.
+- **YouTube Music + BitChord:** YouTube Music is the playback provider and resolves the matching track. HSoCrack attempts a configured BitChord add-on stream first, then falls back to the official YouTube IFrame player when the add-on path is unavailable.
 
 The three upstream projects are credited as references, but are not embedded as desktop windows or bundled as player source code:
 
