@@ -81,6 +81,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   });
   assert.equal(signedIn.status, 200);
   const dashboard = await signedIn.text();
+  const styles = fs.readFileSync(new URL('../src/web/theme-styles.js', import.meta.url), 'utf8');
   assert.doesNotMatch(dashboard, /liquid-glass-ui\.js\?/);
   assert.match(dashboard, /backgrounds\.bundle\.js\?v=liquid-glass-visible-refraction-20261228-r4/);
   assert.match(dashboard, /data-hso-theme="liquid-glass"/);
