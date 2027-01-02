@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHmac } from 'node:crypto';
 
 import { createWebServer, WebStore } from '../src/web/server.js';
 import { resolveYtmAudio, searchYtmMusic, validateYtmCookieHeader } from '../src/web/youtube-music-session.js';
+import { LastWaveAddonClient } from '../src/services/addon-client.js';
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -26,6 +28,23 @@ const MEMBER_ID = '78901234567890192';
 const SESSION = 'music-session-token-4iV5W9uYEdYUVa79Axb7Rh34';
 const COOKIE = '__Host-hso_session=' + SESSION;
 const FRONTEND_ORIGIN = 'https://palabok13418.github.io';
+
+test('LastWave addon signs each request using its timestamp, method, path, and token', () => {
+  const token = 'a1b2c3d4e5f60718293a4b5c';
+  const secret = 'lastwave-test-client-secret';
+  const client = new LastWaveAddonClient(
+    'https://lastwave.example/a/' + token + '/manifest.json',
+    secret,
+  );
+  const requestUrl = 'https://lastwave.example/a/' + token + '/stream/track-123?quality=lossless&atmos=none';
+  const headers = client.requestHeaders(requestUrl, 'GET');
+  const payload = headers['X-LW-TS'] + '\\nGET\\n/a/' + token + '/stream/track-123\\n' + token;
+  const expected = createHmac('sha256', secret).update(payload).digest('hex');
+  assert.equal(headers['X-LW-Sign'], expected);
+  assert.equal(headers['X-LW-Intent'], 'stream');
+  assert.equal(headers['user-agent'], 'LastWave-Player/1.0');
+  assert.equal(headers['X-LW-Sign'].length, 64);
+});
 
 test('YouTube Music session validation rejects incomplete or unsafe cookie values', () => {
   assert.equal(validateYtmCookieHeader('SAPISID=secret-value; __Secure-3PAPISID=another-secret'),
