@@ -1105,7 +1105,7 @@ if (root) {
       '<div class="hso-music-detail-actions"><button class="hso-media-button" type="button" data-expanded-prev>Previous</button>' +
       '<button class="hso-media-button primary" type="button" data-expanded-play>' + (state.isPlaying ? 'Pause' : 'Play') + '</button>' +
       '<button class="hso-media-button" type="button" data-expanded-next>Next</button></div>' +
-      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'audio-addon' ? 'YouTube Music + audio source add-ons' : track?.provider === 'youtube' ? 'YouTube Music audio file' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
+      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'audio-addon' ? 'YouTube Music + BitChord add-ons' : track?.provider === 'youtube' ? 'YouTube Music audio' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
       '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
   }
 
@@ -1304,11 +1304,11 @@ if (root) {
         if (requestSeq !== state.audioRequestSeq) return;
         state.isPlaying = true;
         updatePlayer();
-        showStatus('Playing through HSoCrack audio using a configured music source add-on.');
+        showStatus('Playing through HSoCrack audio using a configured BitChord add-on.');
         return;
       } catch (error) {
         if (requestSeq !== state.audioRequestSeq) return;
-        showStatus('Audio add-on playback was unavailable; trying the connected YouTube Music audio stream. ' +
+        showStatus('BitChord add-on playback was unavailable; trying the connected YouTube Music audio stream. ' +
           String(error?.message || ''), true);
       }
     } else {
@@ -1753,12 +1753,9 @@ if (root) {
         return;
       }
       if (target.matches('[data-expanded-play], [data-player-play]')) {
-        if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
+        if (state.currentTrack?.provider === 'youtube' && addonAudio) {
           if (state.isPlaying) addonAudio.pause();
-          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'BitChord audio could not resume.'), true));
-        } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
-          if (state.isPlaying) state.youtubePlayer.pauseVideo();
-          else state.youtubePlayer.playVideo();
+          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'YouTube Music audio could not resume.'), true));
         } else if (state.currentTrack?.provider === 'apple') {
           const privatePlayer = window.HSoApplePrivatePlayer;
           if (privatePlayer?.state && state.currentTrack?.provider === 'apple') {
@@ -1847,12 +1844,9 @@ if (root) {
     });
     mini?.addEventListener('change', () => {
       mini.classList.remove('is-seeking');
-      if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
+      if (state.currentTrack?.provider === 'youtube' && addonAudio) {
         try { addonAudio.currentTime = Math.max(0, state.seek); }
         catch { showStatus('The current audio stream cannot seek yet.', true); }
-      } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
-        try { state.youtubePlayer.seekTo(Math.max(0, state.seek), true); }
-        catch { showStatus('The YouTube player cannot seek this track yet.', true); }
       } else if (state.currentTrack?.provider === 'apple') {
         const privatePlayer = window.HSoApplePrivatePlayer;
         if (privatePlayer?.seek) privatePlayer.seek(state.seek);
@@ -1860,6 +1854,7 @@ if (root) {
           const player = window.MusicKit?.getInstance?.().player;
           if (player?.seekToTime) void player.seekToTime(state.seek);
         }
+      }
     });
   }
 
