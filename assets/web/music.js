@@ -1,9 +1,9 @@
 const root = document.getElementById('hso-music-page');
 if (root) {
-  const content = document.getElementById('hso-music-content');
-  const mini = document.getElementById('hso-music-mini-player');
-  const expanded = document.getElementById('hso-music-expanded-player');
-  const statusRoot = document.getElementById('hso-music-status');
+  let content = null;
+  let mini = null;
+  let expanded = null;
+  let statusRoot = null;
   const STORAGE_KEY = 'hsocrack:music-library:v1';
   const QUALITY_ASSETS = {
     lossless: '/assets/web/lossless.svg',
@@ -1970,6 +1970,12 @@ if (root) {
     '<section class="hso-music-player" id="hso-music-mini-player" aria-label="Music player"></section>' +
     '<section class="hso-music-expanded" id="hso-music-expanded-player" role="dialog" aria-modal="true" aria-label="Expanded music player" hidden aria-hidden="true"></section>' +
     '<section class="hso-music-lyrics-panel" id="hso-music-lyrics-panel" role="dialog" aria-modal="true" aria-label="Synchronized lyrics" hidden aria-hidden="true"></section>';
+
+  // These nodes are created by the shell above, so query them only after insertion.
+  content = root.querySelector('#hso-music-content');
+  mini = root.querySelector('#hso-music-mini-player');
+  expanded = root.querySelector('#hso-music-expanded-player');
+  statusRoot = root.querySelector('#hso-music-status');
 
   try {
     const savedAlgorithm = localStorage.getItem('hsocrack:music-algorithm:v1');
