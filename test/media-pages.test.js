@@ -66,7 +66,7 @@ test('top navigation shifts left on desktop and follows the active design langua
   assert.ok(account.includes("frutiger: 'Disc002.ico'"));
   assert.ok(account.includes("frutiger: 'App003.ico'"));
   assert.ok(account.includes("frutiger: 'Disc003.ico'"));
-  for (const icon of ['App001.ico', 'Disc001.ico', 'Game001.ico', 'Display001.ico', 'App002.ico', 'Disc002.ico', 'App003.ico', 'Disc003.ico']) {
+  for (const icon of ['App001.ico', 'Disc001.ico', 'Game001.ico', 'Display001.ico', 'App002.ico', 'Disc002.ico', 'App003.ico', 'Disc003.ico', 'Media009.ico']) {
     assert.ok(frutigerIcons.has(icon), 'missing Frutiger Aero icon asset: ' + icon);
   }
 });
