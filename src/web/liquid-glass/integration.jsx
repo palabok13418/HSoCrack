@@ -81,7 +81,9 @@ function resolveWebGLSpec(spec, target, settings = readGlassSettings()) {
 }
 function enabled() {
   return Boolean(document.body?.classList.contains('dashboard-page') &&
-    document.body.dataset.hsoTheme === 'liquid-glass') && !reducedTransparency.matches;
+    document.body.dataset.hsoTheme === 'liquid-glass') &&
+    !reducedTransparency.matches &&
+    document.body.dataset.hsoLgReducedTransparency !== 'true';
 }
 
 function rememberStyle(target, property) {
@@ -237,7 +239,8 @@ function render() {
   if (!enabled()) {
     reactRoot.render(null);
     clearSlots();
-    if (document.body.dataset.hsoTheme === 'liquid-glass' && reducedTransparency.matches) {
+    if (document.body.dataset.hsoTheme === 'liquid-glass' &&
+        (reducedTransparency.matches || document.body.dataset.hsoLgReducedTransparency === 'true')) {
       document.body.dataset.hsoGlassStatus = 'reduced-transparency';
     } else {
       delete document.body.dataset.hsoGlassStatus;
