@@ -303,3 +303,34 @@ test('animated album cover preference persists and respects reduced-motion style
   assert.match(styles, /body\[data-hso-animated-album-covers="true"\] \.hso-music-detail-cover/);
   assert.match(styles, /@media \(prefers-reduced-motion:reduce\)/);
 });
+test('Spotify is a read-only sp_dc library source and YouTube Music with BitChord handles playback', () => {
+  const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
+  const connections = fs.readFileSync(new URL('../assets/web/music-connections.js', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+
+  assert.ok(connections.includes('connectSpotifySession'));
+  assert.ok(connections.includes("endpoint: '/api/music/spotify/connection'"));
+  assert.ok(connections.includes("bodyKey: 'spDc'"));
+  assert.ok(connections.includes('sp_dc session cookie'));
+  assert.ok(connections.includes('library and recommendations'));
+  assert.doesNotMatch(connections, /startSpotifyDeviceFlow|spotify\/device\/start/);
+
+  assert.ok(music.includes("const searchSource = provider === 'spotify' ? 'youtube' : provider"));
+  assert.ok(music.includes('playYouTubeMusicWithAddons'));
+  assert.ok(music.includes("'/api/music/addons/search'"));
+  assert.ok(music.includes("'/api/music/addons/stream'"));
+  assert.ok(music.includes("playbackSource: 'bitchord-addon'"));
+  assert.ok(music.includes("sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube'"));
+  assert.ok(music.includes("'<audio id=\"hso-music-addon-audio\" preload=\"none\" hidden></audio>'"));
+  assert.doesNotMatch(music, /initializeSpotifyPlayer|SpotifyPlayer|playSpotifyTrack|setSpotifyPlaybackMode|api\/music\/spotify\/token|api\/music\/spotify\/search/);
+  assert.doesNotMatch(music, /method: 'PUT'[\s\S]{0,220}api\/music\/spotify\/library/);
+
+  assert.match(server, /Spotify.*library and recommendations only/s);
+  assert.match(server, /YouTube Music.*playback provider/s);
+  assert.ok(server.includes('normalizeSpotifySpDc'));
+  assert.ok(server.includes('requestSpotifySessionAccessToken'));
+  assert.ok(server.includes('SPOTIFY_LIBRARY_IS_READ_ONLY'));
+  assert.ok(server.includes('SPOTIFY_LIBRARY_ONLY'));
+  assert.ok(server.includes("pathname === '/api/music/addons/search'"));
+  assert.ok(server.includes('new AddonChain(manifestUrls'));
+});
