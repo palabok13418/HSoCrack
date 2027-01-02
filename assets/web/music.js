@@ -50,9 +50,7 @@ if (root) {
     lyricsRequestSeq: 0,
     searchResults: [],
     searchLoading: false,
-    youtubePlayer: null,
-    youtubeApiPromise: null,
-    youtubeProgressTimer: null,
+    audioRequestSeq: 0,
   };
 
   function readLibrary() {
@@ -377,7 +375,7 @@ if (root) {
       } else if (playlist.provider === 'youtube') {
         const payload = await apiJson('/api/music/youtube/playlist?id=' + encodeURIComponent(playlist.id));
         renderCollection(payload.collection);
-        showStatus('YouTube Music playlist loaded. Playback tries BitChord add-ons before the official YouTube player.');
+        showStatus('YouTube Music playlist loaded. Playback uses configured audio add-ons or a direct audio file in the HSoCrack player.');
       } else if (playlist.provider === 'apple') {
         const view = playlist.source === 'catalog' ? 'catalog-playlist' : 'playlist';
         const payload = await apiJson('/api/music/apple/library?view=' + view + '&id=' + encodeURIComponent(playlist.id));
@@ -1089,9 +1087,7 @@ if (root) {
     if (!expanded) return;
     const track = state.currentTrack;
     const cover = imageUrl(track?.artworkUrl || track?.cover || track?.albumArt);
-    const stageMarkup = track?.provider === 'youtube' && track.playbackSource !== 'bitchord-addon'
-      ? '<div class="hso-music-youtube-stage"><div id="hso-youtube-player" aria-label="' + esc(track.title || 'YouTube music video') + '"></div></div>'
-      : '<img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">';
+    const stageMarkup = '<img class="hso-music-expanded-art" src="' + esc(cover || '') + '" alt="Album artwork">';
     expanded.innerHTML = '<header class="hso-music-expanded-head"><span class="hso-music-eyebrow">Now Playing</span>' +
       '<button class="hso-media-button" type="button" data-close-expanded>Close</button></header>' +
       '<div class="hso-music-expanded-stage">' + stageMarkup +
@@ -1101,63 +1097,31 @@ if (root) {
       '<div class="hso-music-detail-actions"><button class="hso-media-button" type="button" data-expanded-prev>Previous</button>' +
       '<button class="hso-media-button primary" type="button" data-expanded-play>' + (state.isPlaying ? 'Pause' : 'Play') + '</button>' +
       '<button class="hso-media-button" type="button" data-expanded-next>Next</button></div>' +
-      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'bitchord-addon' ? 'YouTube Music + BitChord add-ons' : track?.provider === 'youtube' ? 'YouTube Music' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
+      '<p class="hso-status-line">Audio source: ' + (track?.playbackSource === 'audio-addon' ? 'YouTube Music + audio source add-ons' : track?.provider === 'youtube' ? 'YouTube Music audio file' : track?.provider ? esc(track.provider) : 'No provider connected') + '</p></div></div>' +
       '<footer class="hso-music-expanded-footer"><div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div></div></footer>';
   }
 
-  async function loadYouTubeIframeApi() {
-    if (window.YT?.Player) return window.YT;
-    if (!state.youtubeApiPromise) {
-      state.youtubeApiPromise = new Promise((resolve, reject) => {
-        const previous = window.onYouTubeIframeAPIReady;
-        window.onYouTubeIframeAPIReady = () => {
-          try { previous?.(); } catch {}
-          if (window.YT?.Player) resolve(window.YT);
-          else reject(new Error('YOUTUBE_PLAYER_API_UNAVAILABLE'));
-        };
-        let script = document.querySelector('script[data-hso-youtube-iframe-api]');
-        if (!script) {
-          script = document.createElement('script');
-          script.dataset.hsoYoutubeIframeApi = 'true';
-          script.src = 'https://www.youtube.com/iframe_api';
-          script.async = true;
-          script.onerror = () => reject(new Error('YOUTUBE_PLAYER_API_LOAD_FAILED'));
-          document.head.appendChild(script);
-        }
-      }).catch((error) => {
-        state.youtubeApiPromise = null;
-        throw error;
-      });
-    }
-    return state.youtubeApiPromise;
-  }
-
-  function clearYouTubeProgressTimer() {
-    if (state.youtubeProgressTimer) window.clearInterval(state.youtubeProgressTimer);
-    state.youtubeProgressTimer = null;
-  }
-
   function stopYouTubePlayer() {
-    clearYouTubeProgressTimer();
-    try { state.youtubePlayer?.destroy?.(); } catch {}
-    state.youtubePlayer = null;
-    if (addonAudio) {
-      try { addonAudio.pause(); } catch {}
-      addonAudio.removeAttribute('src');
-      try { addonAudio.load(); } catch {}
-    }
+    state.audioRequestSeq += 1;
+    if (!addonAudio) return;
+    try { addonAudio.pause(); } catch {}
+    addonAudio.removeAttribute('src');
+    try { addonAudio.load(); } catch {}
+    state.seek = 0;
+    state.isPlaying = false;
   }
 
   function advanceYouTubeQueue() {
-    if (!state.queue.length) return;
+    if (!state.queue.length) {
+      state.isPlaying = false;
+      updatePlayer();
+      return;
+    }
     if (state.repeat === 'one') {
-      if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
-        try { addonAudio.currentTime = 0; void addonAudio.play(); } catch {}
-      } else {
-        try {
-          state.youtubePlayer?.seekTo?.(0, true);
-          state.youtubePlayer?.playVideo?.();
-        } catch {}
+      if (addonAudio) {
+        try { addonAudio.currentTime = 0; } catch {}
+        void addonAudio.play().catch((error) =>
+          showStatus(String(error?.message || 'The current audio could not be repeated.'), true));
       }
       return;
     }
@@ -1178,73 +1142,43 @@ if (root) {
     window.HSoApplePrivatePlayer?.stop?.();
     const videoId = String(track?.videoId || track?.id || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
-      showStatus('This YouTube result does not have a valid video ID.', true);
+      showStatus('This YouTube Music result does not have a valid video ID.', true);
       return;
     }
     stopYouTubePlayer();
+    const requestSeq = state.audioRequestSeq;
+    state.currentTrack = { ...track, provider: 'youtube', videoId, playbackSource: 'youtube-music-audio' };
+    state.seek = 0;
+    state.isPlaying = false;
+    updatePlayer();
+    if (state.expanded) renderExpandedPlayer();
+
     try {
-      const YT = await loadYouTubeIframeApi();
-      state.expanded = true;
-      renderExpandedPlayer();
-      expanded.hidden = false;
-      expanded.setAttribute('aria-hidden', 'false');
-      const mount = expanded.querySelector('#hso-youtube-player');
-      if (!mount) throw new Error('YOUTUBE_PLAYER_CONTAINER_UNAVAILABLE');
-      state.youtubePlayer = new YT.Player(mount, {
-        width: '100%',
-        height: '100%',
-        videoId,
-        playerVars: {
-          autoplay: 1,
-          playsinline: 1,
-          rel: 0,
-          origin: window.location.origin,
-          enablejsapi: 1,
-        },
-        events: {
-          onReady: (event) => {
-            try { event.target.playVideo(); } catch {}
-            clearYouTubeProgressTimer();
-            state.youtubeProgressTimer = window.setInterval(() => {
-              if (!state.youtubePlayer || state.currentTrack?.provider !== 'youtube') return;
-              try {
-                state.seek = Math.max(0, Math.floor(state.youtubePlayer.getCurrentTime() || 0));
-                const duration = Math.max(0, Math.floor(state.youtubePlayer.getDuration() || 0));
-                if (duration > 0 && state.currentTrack?.provider === 'youtube') {
-                  state.currentTrack.durationSeconds = duration;
-                }
-                updatePlayer();
-              } catch {}
-            }, 750);
-          },
-          onStateChange: (event) => {
-            const playing = YT.PlayerState.PLAYING;
-            const paused = YT.PlayerState.PAUSED;
-            const ended = YT.PlayerState.ENDED;
-            if (event.data === playing) {
-              state.isPlaying = true;
-              showStatus('Playing through the official YouTube player.');
-            } else if (event.data === paused || event.data === ended) {
-              state.isPlaying = false;
-            }
-            updatePlayer();
-            if (event.data === ended) advanceYouTubeQueue();
-          },
-          onError: (event) => {
-            state.isPlaying = false;
-            updatePlayer();
-            showStatus(event.data === 101 || event.data === 150
-              ? 'This video owner does not allow playback in embedded players.'
-              : 'YouTube could not play this video (' + event.data + ').', true);
-          },
-        },
+      const payload = await apiJson('/api/music/youtube/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId }),
       });
-      state.currentTrack = { ...track, provider: 'youtube', videoId };
+      if (requestSeq !== state.audioRequestSeq) return;
+      const streamUrl = String(payload.audioUrl || '');
+      const mimeType = String(payload.mimeType || '');
+      if (!/^https:\/\//i.test(streamUrl) || !mimeType.toLowerCase().startsWith('audio/')) {
+        throw new Error('YouTube Music did not return a direct playable audio file.');
+      }
+      if (!addonAudio) throw new Error('The HSoCrack audio element is unavailable.');
+      addonAudio.src = streamUrl;
+      addonAudio.preload = 'auto';
+      addonAudio.load();
+      await addonAudio.play();
+      if (requestSeq !== state.audioRequestSeq) return;
       state.isPlaying = true;
       updatePlayer();
-      showStatus('Opening the official YouTube player. Direct Music CDN extraction is not used.');
+      showStatus('Playing a direct YouTube Music audio stream through HSoCrack.');
     } catch (error) {
-      showStatus(String(error?.message || 'YouTube playback could not start.'), true);
+      if (requestSeq !== state.audioRequestSeq) return;
+      state.isPlaying = false;
+      updatePlayer();
+      showStatus(String(error?.message || 'YouTube Music audio playback could not start.'), true);
     }
   }
 
@@ -1272,12 +1206,16 @@ if (root) {
   async function playYouTubeMusicWithAddons(sourceTrack) {
     window.HSoApplePrivatePlayer?.stop?.();
     stopYouTubePlayer();
+    const requestSeq = state.audioRequestSeq;
     let youtubeTrack = sourceTrack;
     const query = [cleanAlbumTitle(sourceTrack), mainArtist(sourceTrack)].filter(Boolean).join(' ');
+
     try {
-      const videoId = String(sourceTrack?.videoId || (sourceTrack?.provider === 'youtube' ? sourceTrack.id : '') || '');
+      const videoId = String(sourceTrack?.videoId ||
+        (sourceTrack?.provider === 'youtube' ? sourceTrack.id : '') || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
         const matches = await apiJson('/api/music/youtube/search?q=' + encodeURIComponent(query));
+        if (requestSeq !== state.audioRequestSeq) return;
         const candidates = Array.isArray(matches.results) ? matches.results : [];
         const wantedTitle = normalizeTrackLabel(sourceTrack.title);
         const wantedArtist = normalizeTrackLabel(mainArtist(sourceTrack));
@@ -1287,13 +1225,25 @@ if (root) {
           candidates.find((candidate) => normalizeTrackLabel(candidate.title) === wantedTitle) ||
           candidates[0];
         if (!best) throw new Error('YOUTUBE_MUSIC_MATCH_NOT_FOUND');
-        youtubeTrack = { ...best, ...sourceTrack, id: String(best.videoId || best.id), videoId: String(best.videoId || best.id),
-          provider: 'youtube', sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube' };
+        youtubeTrack = {
+          ...best,
+          ...sourceTrack,
+          id: String(best.videoId || best.id),
+          videoId: String(best.videoId || best.id),
+          provider: 'youtube',
+          sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube',
+        };
       } else {
-        youtubeTrack = { ...sourceTrack, provider: 'youtube', videoId, id: String(sourceTrack.id || videoId),
-          sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube' };
+        youtubeTrack = {
+          ...sourceTrack,
+          provider: 'youtube',
+          videoId,
+          id: String(sourceTrack.id || videoId),
+          sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube',
+        };
       }
     } catch (error) {
+      if (requestSeq !== state.audioRequestSeq) return;
       showStatus('Could not match this track in YouTube Music. Connect YouTube Music in Account Center → Connections. ' +
         String(error?.message || ''), true);
       return;
@@ -1305,7 +1255,9 @@ if (root) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query }),
     }).catch(() => null);
+    if (requestSeq !== state.audioRequestSeq) return;
     const addonTrack = chooseAddonTrack(searchPayload?.tracks, sourceTrack);
+
     if (addonTrack) {
       try {
         const stream = await apiJson('/api/music/addons/stream', {
@@ -1320,12 +1272,15 @@ if (root) {
             catalogProvider: addonTrack.catalogProvider,
           }),
         });
+        if (requestSeq !== state.audioRequestSeq) return;
         const streamUrl = String(stream.streamUrl || '');
-        if (!/^https:\/\//i.test(streamUrl)) throw new Error('BITCHORD_STREAM_URL_INVALID');
+        if (!/^https:\/\//i.test(streamUrl)) throw new Error('AUDIO_ADDON_STREAM_URL_INVALID');
+        if (!addonAudio) throw new Error('HSO_AUDIO_ELEMENT_UNAVAILABLE');
+
         state.currentTrack = {
           ...youtubeTrack,
           provider: 'youtube',
-          playbackSource: 'bitchord-addon',
+          playbackSource: 'audio-addon',
           durationSeconds: duration || toSeconds(addonTrack.duration),
           artworkUrl: youtubeTrack.artworkUrl || addonTrack.artwork || '',
         };
@@ -1334,21 +1289,24 @@ if (root) {
         renderExpandedPlayer();
         expanded.hidden = false;
         expanded.setAttribute('aria-hidden', 'false');
-        if (!addonAudio) throw new Error('BITCHORD_AUDIO_ELEMENT_UNAVAILABLE');
         addonAudio.src = streamUrl;
+        addonAudio.preload = 'auto';
         addonAudio.load();
         await addonAudio.play();
+        if (requestSeq !== state.audioRequestSeq) return;
         state.isPlaying = true;
         updatePlayer();
-        showStatus('Playing through YouTube Music with BitChord add-ons.');
+        showStatus('Playing through HSoCrack audio using a configured music source add-on.');
         return;
       } catch (error) {
-        showStatus('BitChord add-on playback was unavailable; switching to the official YouTube player. ' +
+        if (requestSeq !== state.audioRequestSeq) return;
+        showStatus('Audio add-on playback was unavailable; trying the connected YouTube Music audio stream. ' +
           String(error?.message || ''), true);
       }
     } else {
-      showStatus('No matching BitChord add-on stream is available; using the official YouTube player.');
+      showStatus('No matching add-on audio file was found; resolving the YouTube Music audio stream.');
     }
+    if (requestSeq !== state.audioRequestSeq) return;
     await playYouTubeTrack(youtubeTrack);
   }
 
@@ -1778,11 +1736,6 @@ if (root) {
       }
       if (target.matches('[data-expand-player]')) {
         state.expanded = true;
-        if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer && expanded.querySelector('#hso-youtube-player')) {
-          expanded.hidden = false;
-          expanded.setAttribute('aria-hidden', 'false');
-          return;
-        }
         renderExpandedPlayer();
         expanded.hidden = false;
         expanded.setAttribute('aria-hidden', 'false');
@@ -1795,9 +1748,9 @@ if (root) {
         return;
       }
       if (target.matches('[data-expanded-play], [data-player-play]')) {
-        if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
+        if (state.currentTrack?.provider === 'youtube' && addonAudio) {
           if (state.isPlaying) addonAudio.pause();
-          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'BitChord audio could not resume.'), true));
+          else void addonAudio.play().catch(error => showStatus(String(error?.message || 'Audio could not resume.'), true));
         } else if (state.currentTrack?.provider === 'apple') {
           const privatePlayer = window.HSoApplePrivatePlayer;
           if (privatePlayer?.state && state.currentTrack?.provider === 'apple') {
@@ -1808,9 +1761,6 @@ if (root) {
             if (state.isPlaying) void music?.player?.pause?.();
             else void music?.player?.play?.();
           }
-        } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
-          if (state.isPlaying) state.youtubePlayer.pauseVideo();
-          else state.youtubePlayer.playVideo();
         } else {
           showStatus('Choose a track from a connected playback provider first.', true);
         }
@@ -1889,8 +1839,9 @@ if (root) {
     });
     mini?.addEventListener('change', () => {
       mini.classList.remove('is-seeking');
-      if (state.currentTrack?.playbackSource === 'bitchord-addon' && addonAudio) {
-        addonAudio.currentTime = Math.max(0, state.seek);
+      if (state.currentTrack?.provider === 'youtube' && addonAudio) {
+        try { addonAudio.currentTime = Math.max(0, state.seek); }
+        catch { showStatus('The current audio stream cannot seek yet.', true); }
       } else if (state.currentTrack?.provider === 'apple') {
         const privatePlayer = window.HSoApplePrivatePlayer;
         if (privatePlayer?.seek) privatePlayer.seek(state.seek);
@@ -1898,9 +1849,6 @@ if (root) {
           const player = window.MusicKit?.getInstance?.().player;
           if (player?.seekToTime) void player.seekToTime(state.seek);
         }
-      } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
-        state.youtubePlayer.seekTo(state.seek, true);
-      }
     });
   }
 
@@ -1952,30 +1900,30 @@ if (root) {
   statusRoot = root.querySelector('#hso-music-status');
   addonAudio = root.querySelector('#hso-music-addon-audio');
   addonAudio?.addEventListener('timeupdate', () => {
-    if (state.currentTrack?.playbackSource !== 'bitchord-addon') return;
+    if (state.currentTrack?.provider !== 'youtube') return;
     state.seek = Math.max(0, Number(addonAudio.currentTime) || 0);
     const duration = Math.max(0, Number(addonAudio.duration) || 0);
     if (duration > 0) state.currentTrack.durationSeconds = Math.floor(duration);
     updatePlayer();
   });
   addonAudio?.addEventListener('play', () => {
-    if (state.currentTrack?.playbackSource !== 'bitchord-addon') return;
+    if (state.currentTrack?.provider !== 'youtube') return;
     state.isPlaying = true;
     updatePlayer();
   });
   addonAudio?.addEventListener('pause', () => {
-    if (state.currentTrack?.playbackSource !== 'bitchord-addon') return;
+    if (state.currentTrack?.provider !== 'youtube') return;
     state.isPlaying = false;
     updatePlayer();
   });
   addonAudio?.addEventListener('ended', () => {
-    if (state.currentTrack?.playbackSource === 'bitchord-addon') advanceYouTubeQueue();
+    if (state.currentTrack?.provider === 'youtube') advanceYouTubeQueue();
   });
   addonAudio?.addEventListener('error', () => {
-    if (state.currentTrack?.playbackSource !== 'bitchord-addon') return;
+    if (state.currentTrack?.provider !== 'youtube') return;
     state.isPlaying = false;
     updatePlayer();
-    showStatus('BitChord audio could not be decoded by this browser.', true);
+    showStatus('The audio file could not be decoded by this browser.', true);
   });
 
   try {
