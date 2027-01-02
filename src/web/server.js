@@ -1290,7 +1290,7 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
       '<script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>' +
       '<script type="module" src="/assets/web/apple-private-player.js?v=apple-private-eme-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/music-connections.js?v=music-token-connect-20270102-r1"></script>' +
-      '<script type="module" src="/assets/web/music.js?v=audio-player-web-playback-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/music.js?v=music-shell-dom-init-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/audio-settings.js?v=audio-crossfade-slider-20270102-r2"></script>' +
