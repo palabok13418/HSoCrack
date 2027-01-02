@@ -23,6 +23,7 @@ test('Liquid Glass customization is only available while the theme is equipped',
 test('Liquid Glass settings update mounted surfaces without replacing their backdrops', () => {
   const system = read('assets/web/liquid-glass-system.js');
   const surfaces = read('assets/web/liquid-glass-components.js');
+  const webgl = read('src/web/liquid-glass/integration.jsx');
   const css = read('assets/web/liquid-glass-system.css');
   assert.ok(system.includes('function readGlassSettings'));
   assert.ok(system.includes('function resolveSurfaceSpec'));
@@ -37,6 +38,10 @@ test('Liquid Glass settings update mounted surfaces without replacing their back
   assert.ok(system.includes('spring = createSpring(0'));
   assert.ok(system.includes('settings.spring'));
   assert.ok(surfaces.includes('originalBorderRadius'));
+  assert.ok(webgl.includes('function readGlassSettings'));
+  assert.ok(webgl.includes('function resolveWebGLSpec'));
+  assert.ok(webgl.includes('data-hso-liquid-glass-settings'));
+  assert.ok(webgl.includes('elasticity={elasticity}'));
   assert.ok(css.includes('2027 Liquid Glass design system'));
   assert.ok(css.includes('data-hso-lg-material="clear"'));
   assert.ok(css.includes('data-hso-lg-reduced-transparency="true"'));

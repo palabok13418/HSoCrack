@@ -12,6 +12,7 @@ const LIQUID_GLASS_SURFACE_TARGETS = [
   { selector: '#dashboard-account-trigger', kind: 'control', radius: 999, tintOpacity: 0.12, refraction: 1.1, depth: 18, zoom: 1.018, frost: 2.2, saturation: 1.12, brightness: 1, shine: 0.7, shadow: 0.28 },
   { selector: '#dashboard-account-details', kind: 'popover', radius: 24, tintOpacity: 0.24, refraction: 1.2, depth: 26, zoom: 1.024, frost: 4.2, saturation: 1.16, brightness: 1.01, shine: 0.84, shadow: 0.4 },
   { selector: '.account-modal', kind: 'account-center-shell', radius: 29, tintOpacity: 0.23, refraction: 1.26, depth: 28, zoom: 1.026, frost: 4.4, saturation: 1.18, brightness: 1.01, shine: 0.86, shadow: 0.44 },
+  { selector: '.liquid-glass-settings', kind: 'panel', radius: 24, tintOpacity: 0.22, refraction: 1.16, depth: 22, zoom: 1.02, frost: 3.8, saturation: 1.15, brightness: 1, shine: 0.8, shadow: 0.38 },
   { selector: '.wallpaper-modal', kind: 'modal', radius: 25, tintOpacity: 0.22, refraction: 1.2, depth: 25, zoom: 1.023, frost: 4, saturation: 1.16, brightness: 1, shine: 0.82, shadow: 0.4 },
   { selector: '.hso-select-menu', kind: 'menu', radius: 20, tintOpacity: 0.22, refraction: 1.16, depth: 22, zoom: 1.02, frost: 3.8, saturation: 1.15, brightness: 1, shine: 0.8, shadow: 0.38 },
 ];
@@ -27,6 +28,57 @@ let started = false;
 let raf = 0;
 let observers = [];
 
+const WEBGL_GLASS_DEFAULTS = Object.freeze({
+  material: 'regular', transparency: 65, refraction: 14, frost: 1.15,
+  dispersion: 0.018, specular: 46, lightAngle: -90, cornerRadius: 30, spring: 50,
+  reduceMotion: false, reduceTransparency: false, increaseContrast: false,
+});
+const WEBGL_MATERIALS = Object.freeze({
+  regular: { tint: 1, refraction: 1, frost: 1, specular: 1 },
+  clear: { tint: 0.38, refraction: 1.18, frost: 0.55, specular: 1.12 },
+  tinted: { tint: 1.5, refraction: 0.92, frost: 1.25, specular: 0.9 },
+  'clear-bar': { tint: 0.64, refraction: 1.08, frost: 0.6, specular: 1.08 },
+});
+function readGlassSettings() {
+  try {
+    const source = JSON.parse(document.body?.dataset.hsoLiquidGlassSettings || '{}');
+    const bounded = (key, min, max) => {
+      const value = Number(source[key]);
+      return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : WEBGL_GLASS_DEFAULTS[key];
+    };
+    return {
+      material: Object.hasOwn(WEBGL_MATERIALS, source.material) ? source.material : 'regular',
+      transparency: bounded('transparency', 0, 100),
+      refraction: bounded('refraction', 0, 24),
+      frost: bounded('frost', 0, 12),
+      dispersion: bounded('dispersion', 0, 0.08),
+      specular: bounded('specular', 0, 100),
+      lightAngle: bounded('lightAngle', -180, 180),
+      cornerRadius: bounded('cornerRadius', 12, 40),
+      spring: bounded('spring', 0, 100),
+      reduceMotion: source.reduceMotion === true,
+      reduceTransparency: source.reduceTransparency === true,
+      increaseContrast: source.increaseContrast === true,
+    };
+  } catch {
+    return { ...WEBGL_GLASS_DEFAULTS };
+  }
+}
+function resolveWebGLSpec(spec, target, settings = readGlassSettings()) {
+  const profile = WEBGL_MATERIALS[settings.material] || WEBGL_MATERIALS.regular;
+  const height = target.getBoundingClientRect().height;
+  return {
+    ...spec,
+    radius: spec.radius >= 90 ? Math.min(spec.radius, height / 2) : spec.radius * settings.cornerRadius / 30,
+    tintOpacity: spec.tintOpacity * settings.transparency / 65 * profile.tint,
+    refraction: spec.refraction * settings.refraction / 14 * profile.refraction,
+    frost: spec.frost * settings.frost / 1.15 * profile.frost,
+    dispersion: settings.dispersion,
+    shine: Math.min(1.4, spec.shine * settings.specular / 46 * profile.specular),
+    lightAngle: settings.lightAngle,
+    elasticity: settings.spring / 50,
+  };
+}
 function enabled() {
   return Boolean(document.body?.classList.contains('dashboard-page') &&
     document.body.dataset.hsoTheme === 'liquid-glass') && !reducedTransparency.matches;
@@ -115,7 +167,7 @@ function collectTargets() {
       if (seen.has(target) || !canHostSurface(target)) return;
       seen.add(target);
       found.push({
-        ...spec,
+        ...resolveWebGLSpec(spec, target),
         target,
         slot: getSlot(target),
         key: target.id || spec.selector + ':' + index,
@@ -212,6 +264,9 @@ function render() {
     kind,
     radius,
     tintOpacity,
+    dispersion = 0,
+    lightAngle = 0,
+    elasticity = 1,
     refraction = 1.1,
     depth = 24,
     zoom = 1.022,
@@ -236,15 +291,16 @@ function render() {
         refraction={refraction}
         depth={depth}
         zoom={zoom}
-        dispersion={0}
+        dispersion={dispersion}
         frost={frost}
         tint="auto"
         tintOpacity={tintOpacity}
         saturation={saturation}
         brightness={brightness}
         shine={shine}
-        lightAngle={0}
+        lightAngle={lightAngle}
         shadow={shadow}
+        elasticity={elasticity}
         interactive={false}
         followPointer={false}
         adaptive={false}
@@ -306,7 +362,7 @@ function start() {
     observers.push(observer);
   };
 
-  watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme', 'data-hso-glass-mode', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background'] });
+  watch(document.body, { attributes: true, attributeFilter: ['data-hso-theme', 'data-hso-glass-mode', 'data-hso-wallpaper', 'data-hso-wallpaper-overlay', 'data-hso-background', 'data-hso-liquid-glass-settings'] });
   watch(document.body, { subtree: true, childList: true });
   watch(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'aria-expanded'] });
   // The dropdown is hidden until the account pill opens; observe that state change so its glass surface mounts on demand.
