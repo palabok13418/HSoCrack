@@ -31,6 +31,8 @@ import {
   buildDashboardGreeting,
   describeStocktonWeather,
 } from './dashboard-greetings.js';
+import { applePrivatePlayback, searchAppleMusic } from './apple-private-playback.js';
+import { searchYtmMusic, validateYtmCookieHeader } from './youtube-music-session.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
 const DEVICE_COOKIE = '__Host-hso_device';
