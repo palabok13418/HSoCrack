@@ -33,7 +33,7 @@
     "@modelcontextprotocol/server": "2.6.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.0",
+    "esbuild": "0.28.2",
     "html-to-image": "1.11.13",
     "puppeteer-core": "26.3.0"
   },
