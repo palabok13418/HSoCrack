@@ -1566,7 +1566,6 @@ if (root) {
       if (target.matches('[data-play-collection], [data-play-artist]')) { playCollection(); return; }
       if (target.matches('[data-shuffle]')) {
         state.shuffle = !state.shuffle;
-        if (state.collection?.provider === 'spotify') void setSpotifyPlaybackMode('shuffle', state.shuffle);
         playCollection();
         showStatus(state.shuffle ? 'Shuffle is on.' : 'Shuffle is off.');
         return;
