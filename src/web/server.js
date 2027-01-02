@@ -2403,7 +2403,7 @@ export function createWebServer({
     if (pathname === '/auth/music/spotify/start' || pathname === '/auth/music/spotify/callback' ||
         pathname === '/api/music/spotify/device/start' || pathname === '/api/music/spotify/device/poll' ||
         pathname === '/api/music/spotify/token' || pathname === '/api/music/spotify/search' ||
-        pathname === '/api/music/spotify/recently-played') {
+        pathname === '/api/music/spotify/recently-played' || pathname === '/api/music/spotify/artist') {
       sendJson(response, 410, { ok: false, error: 'SPOTIFY_LIBRARY_ONLY' });
       return;
     }
@@ -4927,8 +4927,25 @@ export function createWebServer({
         return;
       }
       const token = await getSpotifySessionAccessToken(user);
-      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_SESSION_REQUIRED' }); return; }
       try {
+        const savedAlbumsResponse = await fetchImpl('https://api.spotify.com/v1/me/albums?limit=50&offset=0', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+        const savedAlbums = await savedAlbumsResponse.json().catch(() => ({}));
+        if (!savedAlbumsResponse.ok || !Array.isArray(savedAlbums.items)) {
+          sendJson(response, savedAlbumsResponse.status === 401 ? 409 : 502, {
+            ok: false,
+            error: savedAlbumsResponse.status === 401 ? 'SPOTIFY_SESSION_REQUIRED' : 'SPOTIFY_LIBRARY_UNAVAILABLE',
+          });
+          return;
+        }
+        if (!savedAlbums.items.some((entry) => String(entry?.album?.id || entry?.item?.id || '') === albumId)) {
+          sendJson(response, 403, { ok: false, error: 'SPOTIFY_ALBUM_NOT_IN_LIBRARY' });
+          return;
+        }
         const upstream = await fetchImpl('https://api.spotify.com/v1/albums/' + encodeURIComponent(albumId) + '?market=US', {
           headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
           signal: AbortSignal.timeout(12000),
@@ -5475,8 +5492,25 @@ export function createWebServer({
         return;
       }
       const token = await getSpotifySessionAccessToken(user);
-      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_REAUTHORIZE_REQUIRED' }); return; }
+      if (!token) { sendJson(response, 409, { ok: false, error: 'SPOTIFY_SESSION_REQUIRED' }); return; }
       try {
+        const memberPlaylistsResponse = await fetchImpl('https://api.spotify.com/v1/me/playlists?limit=50&offset=0', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+        const memberPlaylists = await memberPlaylistsResponse.json().catch(() => ({}));
+        if (!memberPlaylistsResponse.ok || !Array.isArray(memberPlaylists.items)) {
+          sendJson(response, memberPlaylistsResponse.status === 401 ? 409 : 502, {
+            ok: false,
+            error: memberPlaylistsResponse.status === 401 ? 'SPOTIFY_SESSION_REQUIRED' : 'SPOTIFY_PLAYLISTS_UNAVAILABLE',
+          });
+          return;
+        }
+        if (!memberPlaylists.items.some((item) => String(item?.id || '') === playlistId)) {
+          sendJson(response, 403, { ok: false, error: 'SPOTIFY_PLAYLIST_NOT_IN_LIBRARY' });
+          return;
+        }
         const [playlistResponse, itemsResponse] = await Promise.all([
           fetchImpl('https://api.spotify.com/v1/playlists/' + encodeURIComponent(playlistId), {
             headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
