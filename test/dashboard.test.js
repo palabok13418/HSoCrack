@@ -632,6 +632,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
   const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
   const styles = fs.readFileSync(new URL('../src/web/theme-styles.js', import.meta.url), 'utf8');
+  const liquidGlassStyles = fs.readFileSync(new URL('../assets/web/liquid-glass-system.css', import.meta.url), 'utf8');
   assert.match(bootstrap, /avatarDecorationUrl/);
   assert.match(bootstrap, /updateAvatarStack\('dashboard-account-avatar'/);
   assert.match(bootstrap, /updateAvatarStack\('hso-account-discord-avatar'/);
@@ -650,9 +651,11 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(security, /password\/passkey\/verify/);
   assert.match(security, /const name = 'This device'/);
   assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
-  assert.match(styles, /@media\(min-width:721px\) and \(max-width:900px\)[\s\S]*?account-modal-nav\{[^}]*flex-direction:row!important/);
-  assert.match(styles, /grid-template-rows:auto minmax\(0,1fr\)!important/);
-  assert.match(styles, /account-modal-content\{display:block!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important/);
+  assert.match(styles, /@media\(min-width:721px\) and \(max-width:900px\)[\s\S]*?grid-template-columns:minmax\(168px,\.95fr\) minmax\(0,3\.05fr\)!important/);
+  assert.match(styles, /account-modal-sidebar\{grid-column:1!important;grid-row:1!important[\s\S]*?border-bottom:0!important/);
+  assert.match(styles, /account-modal-content\{display:block!important;grid-column:2!important;grid-row:1!important[\s\S]*?overflow-y:auto!important/);
+  assert.match(liquidGlassStyles, /@media \(max-width: 680px\)/);
+  assert.doesNotMatch(liquidGlassStyles, /@media \(max-width: 900px\) \{\s*body\.dashboard-page\[data-hso-theme="liquid-glass"\] \.account-modal-body/);
   assert.match(styles, /bottom:calc\(10px \+ env\(safe-area-inset-bottom\)\)!important/);
   assert.ok(styles.includes('z-index:120!important;max-height:calc(100dvh - 112px - env(safe-area-inset-bottom))!important'));
   assert.doesNotMatch(styles, /\.dashboard-account-details\{\s*top:auto!important;bottom:calc\(100% \+ 12px\)/);
