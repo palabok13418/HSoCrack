@@ -178,7 +178,7 @@ test('Spotify device OAuth is disabled and BitChord web playback requires server
     body: JSON.stringify({ query: 'Example track' }),
   });
   assert.equal(unconfigured.status, 503);
-  assert.equal((await unconfigured.json()).error, 'BITCHORD_ADDONS_NOT_CONFIGURED');
+  assert.equal((await unconfigured.json()).error, 'MUSIC_AUDIO_SOURCES_NOT_CONFIGURED');
 });
 
 test('Apple Music media-user-token is saved per member and used for private catalogue and playback requests', async (context) => {
