@@ -401,7 +401,6 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(connectionsPanel, /data-provider-card="youtube"/);
   assert.match(connectionsPanel, /data-provider-card="spotify"/);
   assert.match(connectionsPanel, /data-provider-card="apple"/);
-  assert.match(account, /'music-note-2-linear\.svg': \{ material: 'graphic_eq', sf: 'waveform', frutiger: 'Media009\.ico' \}/);
   assert.match(dashboard, /Account Center/);
   assert.doesNotMatch(dashboard, /account-modal-nav-label|YOUR SETTINGS/);
   assert.ok(dashboard.includes('grid-template-columns:minmax(220px,.95fr) minmax(0,3.05fr)'));
@@ -696,7 +695,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   const appPagesStyles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
   const musicSource = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
   const gradesSource = fs.readFileSync(new URL('../assets/web/grades.js', import.meta.url), 'utf8');
-  assert.match(appPagesStyles, /#hso-music-mini-player\{\s*position:absolute!important;/);
+  assert.match(appPagesStyles, /#hso-music-mini-player\s*\{\s*position:absolute!important;/);
   assert.match(appPagesStyles, /left:calc\(var\(--hso-music-page-gutter\) \+ var\(--hso-music-sidebar-width\) \+ var\(--hso-music-column-gap\)\)/);
   assert.match(appPagesStyles, /right:var\(--hso-music-page-gutter\)/);
   assert.match(appPagesStyles, /padding:0 var\(--hso-music-page-gutter\)/);
@@ -712,6 +711,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(gradesSource, /Grades are temporarily unavailable/);
   assert.match(gradesSource, /hso:grades-connection-ready/);
   assert.match(gradesSource, /reloadAfterCurrentRequest/);
+  assert.match(account, /'music-note-2-linear\.svg': \{ material: 'graphic_eq', sf: 'waveform', frutiger: 'Media009\.ico' \}/);
   const selectSectionStart = account.indexOf('function selectAccountSection(name, moveFocus = false)');
   const selectSectionEnd = account.indexOf('\nfunction positionAvatarMenu()', selectSectionStart);
   const selectSectionSource = account.slice(selectSectionStart, selectSectionEnd);
