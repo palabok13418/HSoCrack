@@ -4735,22 +4735,32 @@ export function createWebServer({
         }
         const stream = await chain.stream(track);
         const streamUrl = String(stream?.url || '');
+        const details = stream?.details && typeof stream.details === 'object' ? stream.details : {};
         let parsedStreamUrl;
         try { parsedStreamUrl = new URL(streamUrl); } catch { parsedStreamUrl = null; }
+        const transport = String(stream?.transport || details.transport || details.protocol || '').toLowerCase();
+        const contentType = String(stream?.mimeType || details.mimeType || details.contentType || '').toLowerCase();
+        const format = String(stream?.format || details.format || details.container || details.codec || '');
+        const manifestPath = parsedStreamUrl ? /\.(?:m3u8|mpd)$/i.test(parsedStreamUrl.pathname) : true;
+        const protectedStream = Boolean(details.encrypted || details.isEncrypted || details.drm ||
+          details.drmProtected || details.licenseUrl || details.manifestXml || details.manifestUrl);
+        const manifestMime = /mpegurl|dash\+xml/.test(contentType);
         if (!parsedStreamUrl || parsedStreamUrl.protocol !== 'https:' ||
-            !parsedStreamUrl.hostname || parsedStreamUrl.username || parsedStreamUrl.password) {
-          sendJson(response, 502, { ok: false, error: 'ADDON_STREAM_UNAVAILABLE' });
+            !parsedStreamUrl.hostname || parsedStreamUrl.username || parsedStreamUrl.password ||
+            manifestPath || ['hls', 'dash'].includes(transport) || manifestMime || protectedStream) {
+          sendJson(response, 502, { ok: false, error: 'ADDON_DIRECT_AUDIO_UNAVAILABLE' });
           return;
         }
         sendJson(response, 200, {
           ok: true,
           streamUrl,
-          format: String(stream?.format || ''),
-          quality: String(stream?.audioQuality || stream?.quality || ''),
+          format,
+          mimeType: contentType.startsWith('audio/') ? contentType : '',
+          quality: String(stream?.audioQuality || stream?.quality || details.audioQuality || details.quality || ''),
         });
       } catch (error) {
         logger.warn?.('[music] Audio addon playback failed: ' + String(error?.message || error).slice(0, 120));
-        sendJson(response, 502, { ok: false, error: 'BITCHORD_ADDON_PLAYBACK_UNAVAILABLE' });
+        sendJson(response, 502, { ok: false, error: 'MUSIC_AUDIO_ADDON_PLAYBACK_UNAVAILABLE' });
       }
       return;
     }
