@@ -109,59 +109,184 @@ if (panel) {
     });
     setStatus('apple', appleAuthorized
       ? 'Authorized in this browser · saved to your HSoCrack account'
-      : appleSaved ? 'Connected to your HSoCrack account · authorize this browser to play'
+      : appleSaved ? 'Connected · HSoCrack protected playback is available in this browser'
         : apple.configured ? 'Not connected' : 'Apple Music sign-in is temporarily unavailable',
     appleAuthorized || appleSaved ? 'connected' : apple.configured ? 'info' : 'warning');
   }
 
+  function openProviderSessionInput({ provider, title, detail, label, placeholder, endpoint, bodyKey }) {
+    const overlay = document.createElement('div');
+    overlay.className = 'hso-provider-auth-overlay';
+    overlay.innerHTML =
+      '<section class="hso-provider-auth-dialog" role="dialog" aria-modal="true">' +
+      '<div class="hso-provider-auth-topline"><span>HSoCrack · Private account session</span><button type="button" class="hso-provider-auth-close" aria-label="Close">×</button></div>' +
+      '<h2>' + title + '</h2><p>' + detail + '</p>' +
+      '<label class="hso-provider-session-label">' + label + '<textarea class="hso-provider-session-value" rows="4" maxlength="24000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="' + placeholder + '"></textarea></label>' +
+      '<p class="hso-provider-auth-privacy">This session belongs to your account. HSoCrack stores it encrypted and never displays it again. Do not paste your provider password.</p>' +
+      '<div class="hso-provider-auth-actions"><button type="button" class="hso-media-button primary" data-session-save>Save connection</button><button type="button" class="hso-media-button" data-session-cancel>Cancel</button></div>' +
+      '<p class="hso-provider-session-error" role="status" aria-live="polite"></p></section>';
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKeyDown);
+    };
+    const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
+    overlay.addEventListener('click', async (event) => {
+      if (event.target === overlay || event.target.closest('[data-session-cancel], .hso-provider-auth-close')) {
+        close();
+        return;
+      }
+      if (!event.target.closest('[data-session-save]')) return;
+      const button = overlay.querySelector('[data-session-save]');
+      const error = overlay.querySelector('.hso-provider-session-error');
+      const value = String(overlay.querySelector('.hso-provider-session-value')?.value || '').trim();
+      if (!value) {
+        error.textContent = 'Paste your own ' + provider + ' session value to continue.';
+        return;
+      }
+      button.disabled = true;
+      error.textContent = 'Saving your encrypted account connection…';
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ [bodyKey]: value }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'CONNECTION_SAVE_FAILED');
+        close();
+        setStatus(provider, 'Connected to your account', 'connected');
+        window.dispatchEvent(new CustomEvent('hso:music-connections-changed', {
+          detail: { provider, connected: true },
+        }));
+        await refresh();
+      } catch (saveError) {
+        error.textContent = String(saveError?.message || 'The account session could not be saved.');
+        button.disabled = false;
+      }
+    });
+    document.addEventListener('keydown', onKeyDown);
+    document.body.appendChild(overlay);
+    overlay.querySelector('.hso-provider-session-value')?.focus();
+  }
+
   async function connectAppleMusic() {
-    const button = panel.querySelector('[data-provider-connect="apple"]');
-    if (button) button.disabled = true;
-    setStatus('apple', 'Preparing secure Apple Music authorization…');
+    openProviderSessionInput({
+      provider: 'apple',
+      title: 'Connect Apple Music',
+      detail: 'Paste the media-user-token cookie value from your own signed-in music.apple.com session. HSoCrack uses it to resolve your catalogue and requests protected playback licences for the browser CDM.',
+      label: 'Apple Music media-user-token',
+      placeholder: 'Paste the media-user-token value',
+      endpoint: '/api/music/apple/connection',
+      bodyKey: 'musicUserToken',
+    });
+  }
+
+  async function connectYouTubeMusicSession() {
+    openProviderSessionInput({
+      provider: 'youtube',
+      title: 'Connect YouTube Music',
+      detail: 'Paste the Cookie header from your own signed-in music.youtube.com session. It is used only for your Music search session; playback opens inside the HSoCrack player.',
+      label: 'YouTube Music session cookies',
+      placeholder: 'SAPISID=…; __Secure-3PAPISID=…; …',
+      endpoint: '/api/music/youtube/session',
+      bodyKey: 'cookieHeader',
+    });
+  }
+
+  async function startSpotifyDeviceFlow() {
+    setStatus('spotify', 'Starting Spotify device sign-in…');
+    let overlay;
+    let pollTimer = null;
+    let cancelled = false;
+    const stop = () => {
+      cancelled = true;
+      if (pollTimer) window.clearTimeout(pollTimer);
+      pollTimer = null;
+      overlay?.remove();
+      document.removeEventListener('keydown', onKeyDown);
+    };
+    const onKeyDown = (event) => { if (event.key === 'Escape') stop(); };
     try {
-      const response = await fetch('/api/music/apple/developer-token', {
+      const response = await fetch('/api/music/spotify/device/start', {
         credentials: 'same-origin',
-        headers: { accept: 'application/json' },
         cache: 'no-store',
+        headers: { accept: 'application/json' },
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.developerToken) throw new Error(payload.error || 'APPLE_MUSIC_NOT_CONFIGURED');
-      const MusicKit = await loadMusicKit();
-      MusicKit.configure({
-        developerToken: payload.developerToken,
-        app: { name: 'HSoCrack', build: '1.0.0' },
-        storefrontId: 'us',
-        suppressErrorDialog: false,
+      if (!response.ok || !payload.ok) throw new Error(payload.error || 'SPOTIFY_DEVICE_AUTH_UNAVAILABLE');
+      overlay = document.createElement('div');
+      overlay.className = 'hso-provider-auth-overlay';
+      const verificationUrl = String(payload.verificationUriComplete || payload.verificationUri || 'https://spotify.com/pair');
+      overlay.innerHTML =
+        '<section class="hso-provider-auth-dialog" role="dialog" aria-modal="true">' +
+        '<div class="hso-provider-auth-topline"><span>HSoCrack · Spotify connection</span><button type="button" class="hso-provider-auth-close" aria-label="Close">×</button></div>' +
+        '<h2>Approve Spotify sign-in</h2>' +
+        '<p>Open Spotify’s device page, sign in to your own account, and enter this one-time code. HSoCrack will finish connecting automatically.</p>' +
+        '<div class="hso-provider-device-code">' + String(payload.userCode || '') + '</div>' +
+        '<div class="hso-provider-auth-actions"><a class="hso-media-button primary" data-device-open href="' + verificationUrl + '" target="_blank" rel="noopener noreferrer">Open Spotify device page</a><button type="button" class="hso-media-button" data-device-copy>Copy code</button><button type="button" class="hso-media-button" data-device-cancel>Close</button></div>' +
+        '<p class="hso-provider-session-error" role="status" aria-live="polite">Waiting for approval…</p></section>';
+      overlay.addEventListener('click', async (event) => {
+        if (event.target === overlay || event.target.closest('[data-device-cancel], .hso-provider-auth-close')) {
+          stop();
+          return;
+        }
+        if (event.target.closest('[data-device-copy]')) {
+          try {
+            await navigator.clipboard.writeText(String(payload.userCode || ''));
+            overlay.querySelector('.hso-provider-session-error').textContent = 'Code copied. Finish approval in Spotify.';
+          } catch {
+            overlay.querySelector('.hso-provider-session-error').textContent = 'Copy was blocked by the browser. Select the code above instead.';
+          }
+        }
       });
-      const music = MusicKit.getInstance();
-      const authorizationResult = await music.authorize();
-      if (!music.isAuthorized) throw new Error('APPLE_MUSIC_AUTHORIZATION_NOT_CONFIRMED');
-      const musicUserToken = String(authorizationResult || music.musicUserToken || '').trim();
-      if (musicUserToken.length < 16 || musicUserToken.length > 4096) {
-        throw new Error('APPLE_MUSIC_USER_TOKEN_UNAVAILABLE');
-      }
-      const saveResponse = await fetch('/api/music/apple/connection', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ musicUserToken }),
-      });
-      const saved = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok || !saved.ok) throw new Error(saved.error || 'APPLE_MUSIC_ACCOUNT_SAVE_FAILED');
-      localStorage.setItem(APPLE_AUTH_KEY, 'true');
-      setStatus('apple', 'Authorized in this browser', 'connected');
-      setButtons('apple', { connected: true, configured: true });
-      window.dispatchEvent(new CustomEvent('hso:music-connections-changed', {
-        detail: { provider: 'apple', connected: true },
-      }));
+      document.addEventListener('keydown', onKeyDown);
+      document.body.appendChild(overlay);
+      const poll = async () => {
+        if (cancelled) return;
+        try {
+          const pollResponse = await fetch('/api/music/spotify/device/poll', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: '{}',
+          });
+          const result = await pollResponse.json().catch(() => ({}));
+          if (pollResponse.status === 202 && result.pending) {
+            if (!cancelled) pollTimer = window.setTimeout(poll, Math.max(3, Number(result.interval) || Number(payload.interval) || 5) * 1000);
+            return;
+          }
+          if (!pollResponse.ok || !result.ok || !result.connected) {
+            const error = String(result.error || 'SPOTIFY_DEVICE_AUTH_FAILED');
+            if (overlay?.isConnected) overlay.querySelector('.hso-provider-session-error').textContent =
+              error === 'SPOTIFY_DEVICE_CODE_EXPIRED' ? 'The code expired. Close this window and reconnect.' :
+              error === 'SPOTIFY_DEVICE_ACCESS_DENIED' ? 'Spotify sign-in was declined.' :
+              'Spotify could not finish sign-in (' + error + ').';
+            return;
+          }
+          if (cancelled) return;
+          setStatus('spotify', 'Connected' + (result.accountName ? ' as ' + escapeText(result.accountName) : ''), 'connected');
+          window.dispatchEvent(new CustomEvent('hso:music-connections-changed', {
+            detail: { provider: 'spotify', connected: true },
+          }));
+          if (overlay?.isConnected) {
+            overlay.querySelector('.hso-provider-session-error').textContent = 'Spotify is connected. Refreshing your music library…';
+            window.setTimeout(stop, 1000);
+          }
+          await refresh();
+        } catch (pollError) {
+          if (overlay?.isConnected) overlay.querySelector('.hso-provider-session-error').textContent =
+            'Connection check failed. Retrying…';
+          if (!cancelled) pollTimer = window.setTimeout(poll, 5000);
+        }
+      };
+      pollTimer = window.setTimeout(poll, Math.max(3, Number(payload.interval) || 5) * 1000);
     } catch (error) {
-      const message = String(error?.message || '');
-      setStatus('apple', message.includes('NOT_CONFIGURED')
-        ? 'Apple Music sign-in is temporarily unavailable'
-        : 'Apple Music authorization was not completed. You can try again.',
-      'error');
-    } finally {
-      if (button) button.disabled = false;
+      setStatus('spotify', 'Spotify sign-in could not start. Try again.', 'error');
+      if (overlay) stop();
+      else showStatus(String(error?.message || 'Spotify sign-in could not start.'), true);
     }
   }
 
@@ -217,9 +342,9 @@ if (panel) {
       event.preventDefault();
       const provider = connect.dataset.providerConnect;
       const copy = {
-        apple: { title: 'Connect Apple Music', detail: 'Continue to Apple Music authorization. Your Apple Account password stays with Apple; HSoCrack never asks you to type it here.', action: 'Continue to Apple Music' },
-        spotify: { title: 'Connect Spotify', detail: 'Continue to Spotify’s secure sign-in and approve the requested access. Your Spotify password stays with Spotify.', action: 'Continue to Spotify' },
-        youtube: { title: 'Connect YouTube Music', detail: 'Continue to Google’s secure sign-in to authorize your YouTube account and playlists. Playback uses the official YouTube player where supported.', action: 'Continue to Google' },
+        apple: { title: 'Connect Apple Music', detail: 'Link your own Apple Music browser session. Your Apple Account password is never requested by HSoCrack.', action: 'Continue to Apple Music' },
+        spotify: { title: 'Connect Spotify', detail: 'Approve a one-time device code from Spotify using your own account. Each HSoCrack member stores their own authorization.', action: 'Continue to Spotify' },
+        youtube: { title: 'Connect YouTube Music', detail: 'Link the session from your own signed-in YouTube Music browser. Your Google password is never requested by HSoCrack.', action: 'Continue to YouTube Music' },
       }[provider];
       if (!copy) return;
       const overlay = document.createElement('div');
@@ -248,6 +373,10 @@ if (panel) {
           close();
           if (provider === 'apple') {
             void connectAppleMusic();
+          } else if (provider === 'spotify') {
+            void startSpotifyDeviceFlow();
+          } else if (provider === 'youtube') {
+            void connectYouTubeMusicSession();
           } else if (connect.href && connect.getAttribute('aria-disabled') !== 'true') {
             window.location.assign(connect.href);
           } else {
