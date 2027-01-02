@@ -1733,3 +1733,22 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-background-co
 
 
 `;
+/* Compact background palette paired with the Background selector. */
+.customization-background-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.82fr);align-items:start;gap:12px;min-width:0}
+.customization-background-row>.customization-field{min-width:0}
+.customization-background-colors{min-width:0;display:grid;gap:9px;padding:11px;border:1px solid var(--hso-theme-border,rgba(231,242,255,.18));border-radius:var(--hso-theme-control-radius,14px);background:var(--hso-theme-control-bg,rgba(255,255,255,.055))}
+.customization-background-colors-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.customization-background-colors-heading h5{margin:0;font-size:12px;font-weight:700}
+.customization-background-colors-list{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.customization-background-color-item{position:relative;display:grid;justify-items:center;gap:3px}
+.customization-background-color-label{display:none}
+.customization-background-color-input{width:31px!important;height:31px!important;padding:2px!important;border:1px solid var(--hso-theme-border,rgba(255,255,255,.3))!important;border-radius:50%!important;background:transparent!important;overflow:hidden;cursor:pointer}
+.customization-background-color-input::-webkit-color-swatch-wrapper{padding:0}
+.customization-background-color-input::-webkit-color-swatch{border:0;border-radius:50%}
+.customization-background-color-remove{position:absolute;top:-6px;right:-7px;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--hso-theme-elevated,#26364d);color:var(--hso-theme-text,#fff);font-size:10px;line-height:16px;cursor:pointer}
+.customization-background-palette-actions{display:flex;gap:7px;flex-wrap:wrap}
+.customization-background-add,.customization-background-pick{min-height:30px;padding:0 10px;border:1px solid var(--hso-theme-border,rgba(255,255,255,.18));border-radius:var(--hso-theme-control-radius,9px);background:var(--hso-theme-elevated,rgba(255,255,255,.07));color:var(--hso-theme-text,#fff);font:inherit;font-size:11px;cursor:pointer}
+.customization-background-add:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:720px){.customization-background-row{grid-template-columns:minmax(0,1fr)}}
+body[data-hso-theme="frutiger-aero"] .customization-background-colors{border-color:rgba(196,244,255,.58);background:linear-gradient(145deg,rgba(224,251,255,.28),rgba(27,135,192,.2) 45%,rgba(4,57,98,.72));box-shadow:inset 1px 1px 2px rgba(255,255,255,.55),0 8px 18px rgba(0,72,119,.18)}
+body[data-hso-theme="material-3"],body[data-hso-theme="material-3-glass"]{--hso-m3-symbol-fallback:1}

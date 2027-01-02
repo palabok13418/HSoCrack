@@ -64,16 +64,16 @@ if (avatarMenu && avatarMenu.parentElement !== document.body) {
 
 const THEME_ICON_MAP = Object.freeze({
   // Each Frutiger icon is visually checked and matched to the action.
-  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'Settings.svg' },
-  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'LogOut.svg' },
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'App004.ico' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'Sign010.ico' },
   'close-circle-linear.svg': { material: 'close', sf: 'xmark-circle', frutiger: 'Sign006.ico' },
-  'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User007.ico' },
+  'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User013.ico' },
   'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
   'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
   'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Sign001.ico' },
-  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Password.svg' },
-  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Passkey.svg' },
-  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Authenticator.svg' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Sign008.ico' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'App005.ico' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Sign007.ico' },
 });
 
 const PAGE_NAV_THEME_ICON_MAP = Object.freeze({
@@ -95,7 +95,7 @@ let customDropdownObserver = null;
 let customDropdownId = 0;
 let sfSymbolsLoad = null;
 let materialSymbolsLoad = null;
-const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,auto_awesome,check_circle,close,home,key,link,lock,logout,mail,movie,music_note,push_pin,queue_music,radio,settings,sports_esports,verified_user&display=block';
+const MATERIAL_SYMBOLS_URL = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,-50..200&display=block';
 const SF_SYMBOLS_URL = 'https://cdn.jsdelivr.net/gh/technonyte00/sf-symbols@main/icons.js';
 
 function loadStyleOnce(id, href) {
@@ -916,6 +916,25 @@ function renderBackgroundColors() {
     addBackgroundColorButton.textContent = colors.length >= 8 ? 'Maximum of 8 colors' : 'Add color';
   }
 }
+
+const pickBackgroundColorButton = document.getElementById('hso-background-color-pick');
+pickBackgroundColorButton?.addEventListener('click', async () => {
+  if (!window.EyeDropper) {
+    setAppearanceStatus('Screen color picking is not supported in this browser.', 'error');
+    return;
+  }
+  try {
+    const result = await new EyeDropper().open();
+    const colors = [...appearance.backgroundColors].slice(0, 8);
+    if (colors.length >= 8) colors[colors.length - 1] = result.sRGBHex;
+    else colors.push(result.sRGBHex);
+    appearance = { ...appearance, backgroundColors: colors, backgroundColor: colors[0] };
+    applyAppearance();
+    saveAppearance();
+  } catch (error) {
+    if (error?.name !== 'AbortError') setAppearanceStatus('Could not pick a screen color.', 'error');
+  }
+});
 
 addBackgroundColorButton?.addEventListener('click', () => {
   const colors = Array.isArray(appearance.backgroundColors) ? appearance.backgroundColors : [appearance.backgroundColor];
