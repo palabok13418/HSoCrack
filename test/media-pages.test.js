@@ -58,15 +58,15 @@ test('top navigation shifts left on desktop and follows the active design langua
 
   assert.ok(styles.includes('@media(min-width:821px){.hso-page-nav{transform:translateX(-15%)}}'));
   assert.ok(styles.includes('.hso-page-nav{flex:1 1 auto;max-width:none;gap:clamp(2px,1vw,8px);padding:0;transform:none}'));
-  assert.ok(account.includes("material: 'home', sf: 'house', frutiger: 'App001.ico'"));
-  assert.ok(account.includes("material: 'music_note', sf: 'music-note', frutiger: 'Disc001.ico'"));
-  assert.ok(account.includes("material: 'sports_esports', sf: 'gamecontroller', frutiger: 'Game001.ico'"));
-  assert.ok(account.includes("material: 'movie', sf: 'film', frutiger: 'Display001.ico'"));
-  assert.ok(account.includes("frutiger: 'App002.ico'"));
-  assert.ok(account.includes("frutiger: 'Disc002.ico'"));
-  assert.ok(account.includes("frutiger: 'App003.ico'"));
-  assert.ok(account.includes("frutiger: 'Disc003.ico'"));
-  for (const icon of ['App001.ico', 'Disc001.ico', 'Game001.ico', 'Display001.ico', 'App002.ico', 'Disc002.ico', 'App003.ico', 'Disc003.ico', 'Media009.ico']) {
+  assert.ok(account.includes("material: 'home', sf: 'house', frutiger: 'Home.svg'"));
+  assert.ok(account.includes("material: 'music_note', sf: 'music-note', frutiger: 'Media006.ico'"));
+  assert.ok(account.includes("material: 'sports_esports', sf: 'gamecontroller', frutiger: 'vista-gamepad.webp'"));
+  assert.ok(account.includes("material: 'movie', sf: 'film', frutiger: 'vista-movie.webp'"));
+  assert.ok(account.includes("frutiger: 'New.svg'"));
+  assert.ok(account.includes("frutiger: 'Radio.svg'"));
+  assert.ok(account.includes("frutiger: 'Pin.svg'"));
+  assert.ok(account.includes("frutiger: 'Playlist.svg'"));
+  for (const icon of ['Home.svg', 'Media006.ico', 'vista-gamepad.webp', 'vista-movie.webp', 'New.svg', 'Radio.svg', 'Pin.svg', 'Playlist.svg', 'vista-book-3.webp']) {
     assert.ok(frutigerIcons.has(icon), 'missing Frutiger Aero icon asset: ' + icon);
   }
 });

@@ -78,6 +78,13 @@ if (root) {
     })[character]);
   }
 
+  function playerIconMarkup(name, fallbackMarkup) {
+    const src = '/assets/web/frutiger_aero_icons/' + name;
+    return '<span class="hso-music-control-icon" aria-hidden="true">' +
+      '<img class="hso-music-control-frutiger" src="' + src + '" alt="" draggable="false">' +
+      fallbackMarkup + '</span>';
+  }
+
   function imageUrl(value) {
     const raw = String(value || '').trim();
     if (!raw) return '';
@@ -819,9 +826,9 @@ if (root) {
       '<span class="hso-music-track-meta hso-track-audio-meta">' + esc(meta || '—') + '</span>' +
       '<span class="hso-music-track-meta">' + esc(formatDuration(track.durationSeconds ?? track.duration ?? track.length)) + '</span>' +
       '<div class="hso-music-track-tools"><button class="hso-music-icon-button" type="button" data-add-track="' + esc(id) +
-      '" aria-label="Add ' + esc(title) + ' to library" title="Add to library">＋</button>' +
+      '" aria-label="Add ' + esc(title) + ' to library" title="Add to library">' + playerIconMarkup('Add.svg', '<span>＋</span>') + '</button>' +
       '<button class="hso-music-icon-button" type="button" data-track-menu="' + esc(id) +
-      '" aria-label="More actions for ' + esc(title) + '" title="More actions">···</button></div>' +
+      '" aria-label="More actions for ' + esc(title) + '" title="More actions">' + playerIconMarkup('More.svg', '<span>···</span>') + '</button></div>' +
       (state.menuTrackId === id ? '<div class="hso-music-track-menu" role="menu">' +
         '<button type="button" data-add-track="' + esc(id) + '">Add to library</button>' +
         '<button type="button" data-pin-track="' + esc(id) + '">Pin track</button>' +
@@ -927,8 +934,8 @@ if (root) {
     const play = mini.querySelector('[data-player-play]');
     if (play) {
       play.innerHTML = state.isPlaying
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zm6 0h3v14h-3z"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>';
+        ? playerIconMarkup('Pause.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zm6 0h3v14h-3z"/></svg>')
+        : playerIconMarkup('Media012.ico', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>');
       play.setAttribute('aria-label', state.isPlaying ? 'Pause' : 'Play');
       play.setAttribute('title', state.isPlaying ? 'Pause' : 'Play');
     }
@@ -1079,12 +1086,12 @@ if (root) {
       '<span data-now-artist>Your connected music will appear here</span></div>' +
       '<span class="hso-music-quality" data-player-quality><span class="hso-music-quality-text">HIGH QUALITY</span></span></div>' +
       '<div class="hso-music-player-controls">' +
-      '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" title="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20l6-6m4-4 7-7M14 19h7v-5M4 4l5 5m6 6 3 3"/></svg></button>' +
-      '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6l-10 6 10 6V6Z"/></svg></button>' +
-      '<button class="hso-music-icon-button hso-music-player-control-main" data-player-play type="button" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></button>' +
-      '<button class="hso-music-icon-button" data-player-next type="button" aria-label="Next track" title="Next track"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l10 6-10 6V6Z"/></svg></button>' +
-      '<button class="hso-music-icon-button" data-player-repeat type="button" aria-label="Repeat" title="Repeat" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>' +
-      '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More player options" title="More options" aria-expanded="' + String(state.playerMenuOpen) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>' +
+      '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" title="Shuffle" aria-pressed="false">' + playerIconMarkup('Shuffle.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20l6-6m4-4 7-7M14 19h7v-5M4 4l5 5m6 6 3 3"/></svg>') + '</button>' +
+      '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track" title="Previous track">' + playerIconMarkup('Previous.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 6l-10 6 10 6V6Z"/></svg>') + '</button>' +
+      '<button class="hso-music-icon-button hso-music-player-control-main" data-player-play type="button" aria-label="Play" title="Play">' + playerIconMarkup('Media012.ico', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>') + '</button>' +
+      '<button class="hso-music-icon-button" data-player-next type="button" aria-label="Next track" title="Next track">' + playerIconMarkup('Next.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 6l10 6-10 6V6Z"/></svg>') + '</button>' +
+      '<button class="hso-music-icon-button" data-player-repeat type="button" aria-label="Repeat" title="Repeat" aria-pressed="false">' + playerIconMarkup('Repeat.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>') + '</button></div>' +
+      '<div class="hso-music-player-actions"><button class="hso-music-icon-button" data-player-more type="button" aria-label="More player options" title="More options" aria-expanded="' + String(state.playerMenuOpen) + '">' + playerIconMarkup('More.svg', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>') + '</button>' +
       '<div class="hso-music-track-menu" data-player-menu' + (state.playerMenuOpen ? '' : ' hidden') + '>' +
       '<button type="button" data-player-lyrics>Lyrics</button><button type="button" data-player-audio>Audio settings</button><button type="button" data-music-connect>Music connections</button></div></div>' +
       '<div class="hso-music-timeline"><div class="hso-music-timeline-fill"></div><input type="range" min="0" max="1" step="1" value="0" data-player-timeline aria-label="Track timeline"></div>';
@@ -1883,7 +1890,7 @@ if (root) {
   }
 
   root.innerHTML = '<div class="hso-music-layout"><aside class="hso-music-sidebar" aria-label="Music navigation">' +
-    '<form class="hso-music-search" data-music-search role="search"><span aria-hidden="true">⌕</span>' +
+    '<form class="hso-music-search" data-music-search role="search"><span class="hso-music-search-icon" aria-hidden="true"><img src="/assets/web/frutiger_aero_icons/Search.svg" alt="" draggable="false"><span>⌕</span></span>' +
     '<input name="q" type="search" placeholder="Search music" aria-label="Search music"></form>' +
     '<ul class="hso-music-nav-group"><li><button class="hso-music-nav-item" type="button" data-music-route="home" aria-current="page"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button></li>' +
     '<li><button class="hso-music-nav-item" type="button" data-music-route="new"><span class="hso-music-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 1.7 6.3L20 11l-6.3 1.7L12 19l-1.7-6.3L4 11l6.3-1.7L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></span><span>New</span></button></li>' +

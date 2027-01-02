@@ -1421,3 +1421,19 @@ body.dashboard-page.hso-music-page-active[data-hso-theme] .hso-music-player.is-s
     transition:none!important;
   }
 }
+
+/* Frutiger Aero artwork: use glossy assets for media actions while retaining other theme glyphs. */
+.hso-music-control-icon{width:18px;height:18px;display:grid;place-items:center;flex:0 0 18px}
+.hso-music-control-icon>svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hso-music-control-frutiger{display:none;width:100%;height:100%;object-fit:contain}
+.hso-music-control-icon>span{font:inherit;line-height:1}
+.hso-music-player-control-main .hso-music-control-icon{width:25px;height:25px;flex-basis:25px}
+.hso-music-search-icon{width:16px;height:16px;flex:0 0 16px;display:grid;place-items:center}
+.hso-music-search-icon>img{display:none;width:100%;height:100%;object-fit:contain}
+.hso-music-search-icon>span{display:block;font-size:18px;line-height:1}
+body[data-hso-theme="frutiger-aero"] .hso-music-control-icon>svg,
+body[data-hso-theme="frutiger-aero"] .hso-music-control-icon>span,
+body[data-hso-theme="frutiger-aero"] .hso-music-search-icon>span{display:none!important}
+body[data-hso-theme="frutiger-aero"] .hso-music-control-frutiger,
+body[data-hso-theme="frutiger-aero"] .hso-music-search-icon>img{display:block!important}
+body[data-hso-theme="frutiger-aero"] .hso-music-icon-button{filter:drop-shadow(0 1px 3px rgba(61,190,239,.22))}

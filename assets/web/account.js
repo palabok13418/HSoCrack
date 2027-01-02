@@ -83,37 +83,37 @@ if (avatarMenu && avatarMenu.parentElement !== document.body) {
 }
 
 const THEME_ICON_MAP = Object.freeze({
-  // Each Frutiger icon is visually checked and matched to the action.
-  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'App004.ico' },
-  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'Sign010.ico' },
+  // Match each action to a verified Vista/Aero symbol, not merely a glossy-looking file.
+  'settings-linear.svg': { material: 'settings', sf: 'gear', frutiger: 'Settings.svg' },
+  'logout-2-linear.svg': { material: 'logout', sf: 'rectangle-portrait-and-arrow-right', frutiger: 'LogOut.svg' },
   'close-circle-linear.svg': { material: 'close', sf: 'xmark-circle', frutiger: 'Sign006.ico' },
   'user-circle-linear.svg': { material: 'account_circle', sf: 'person-crop-circle', frutiger: 'User013.ico' },
-  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'Net003.ico' },
-  'music-note-2-linear.svg': { material: 'graphic_eq', sf: 'waveform', frutiger: 'Media009.ico' },
+  'link-linear.svg': { material: 'link', sf: 'link', frutiger: 'vista-netcenter.webp' },
+  'music-note-2-linear.svg': { material: 'graphic_eq', sf: 'waveform', frutiger: 'Media006.ico' },
   'letter-linear.svg': { material: 'mail', sf: 'envelope', frutiger: 'C&M008.ico' },
-  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Sign001.ico' },
-  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Sign008.ico' },
-  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'App005.ico' },
-  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Sign007.ico' },
+  'check-circle-linear.svg': { material: 'check_circle', sf: 'checkmark-circle', frutiger: 'Sign008.ico' },
+  'lock-password-linear.svg': { material: 'lock', sf: 'lock', frutiger: 'Password.svg' },
+  'key-linear.svg': { material: 'key', sf: 'key', frutiger: 'Passkey.svg' },
+  'shield-check-linear.svg': { material: 'verified_user', sf: 'checkmark-shield', frutiger: 'Authenticator.svg' },
 });
 
 const CUSTOMIZATION_THEME_ICON = Object.freeze({
-  material: 'palette', sf: 'paintpalette', frutiger: 'App006.ico',
+  material: 'palette', sf: 'paintpalette', frutiger: 'vista-personalization.webp',
 });
 
 const PAGE_NAV_THEME_ICON_MAP = Object.freeze({
-  home: Object.freeze({ material: 'home', sf: 'house', frutiger: 'App001.ico' }),
-  music: Object.freeze({ material: 'music_note', sf: 'music-note', frutiger: 'Disc001.ico' }),
-  games: Object.freeze({ material: 'sports_esports', sf: 'gamecontroller', frutiger: 'Game001.ico' }),
-  movies: Object.freeze({ material: 'movie', sf: 'film', frutiger: 'Display001.ico' }),
+  home: Object.freeze({ material: 'home', sf: 'house', frutiger: 'Home.svg' }),
+  music: Object.freeze({ material: 'music_note', sf: 'music-note', frutiger: 'Media006.ico' }),
+  games: Object.freeze({ material: 'sports_esports', sf: 'gamecontroller', frutiger: 'vista-gamepad.webp' }),
+  movies: Object.freeze({ material: 'movie', sf: 'film', frutiger: 'vista-movie.webp' }),
 });
 const MUSIC_NAV_THEME_ICON_MAP = Object.freeze({
   home: PAGE_NAV_THEME_ICON_MAP.home,
-  new: Object.freeze({ material: 'auto_awesome', sf: 'sparkles', frutiger: 'App002.ico' }),
-  radio: Object.freeze({ material: 'radio', sf: 'dot.radiowaves.left.and.right', frutiger: 'Disc002.ico' }),
-  pins: Object.freeze({ material: 'push_pin', sf: 'pin', frutiger: 'App003.ico' }),
-  playlists: Object.freeze({ material: 'queue_music', sf: 'music-note-list', frutiger: 'Disc003.ico' }),
-  library: Object.freeze({ material: 'library_music', sf: 'books.vertical', frutiger: 'Disc003.ico' }),
+  new: Object.freeze({ material: 'auto_awesome', sf: 'sparkles', frutiger: 'New.svg' }),
+  radio: Object.freeze({ material: 'radio', sf: 'dot.radiowaves.left.and.right', frutiger: 'Radio.svg' }),
+  pins: Object.freeze({ material: 'push_pin', sf: 'pin', frutiger: 'Pin.svg' }),
+  playlists: Object.freeze({ material: 'queue_music', sf: 'music-note-list', frutiger: 'Playlist.svg' }),
+  library: Object.freeze({ material: 'library_music', sf: 'books.vertical', frutiger: 'vista-book-3.webp' }),
 });
 
 const customDropdowns = new Map();

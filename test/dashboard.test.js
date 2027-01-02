@@ -527,19 +527,19 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(contentSecurityPolicy, /font-src[^;]*https:\/\/fonts\.gstatic\.com/);
   assert.match(moduleSource, /sf-symbols@main\/icons\.js/);
   assert.doesNotMatch(moduleSource, /sf-symbols@main\/script\.js/);
-  assert.match(moduleSource, /App004\.ico/);
-  assert.match(moduleSource, /App006\.ico/);
+  assert.match(moduleSource, /Settings\.svg/);
+  assert.match(moduleSource, /vista-personalization\.webp/);
   assert.match(moduleSource, /paintpalette/);
-  assert.match(moduleSource, /Sign010\.ico/);
+  assert.match(moduleSource, /LogOut\.svg/);
   assert.match(moduleSource, /Sign006\.ico/);
   assert.match(moduleSource, /User013\.ico/);
-  assert.match(moduleSource, /Net003\.ico/);
+  assert.match(moduleSource, /vista-netcenter\.webp/);
   assert.match(moduleSource, /C&M008\.ico/);
-  assert.match(moduleSource, /Sign001\.ico/);
   assert.match(moduleSource, /Sign008\.ico/);
-  assert.match(moduleSource, /App005\.ico/);
-  assert.match(moduleSource, /Sign007\.ico/);
-  assert.match(moduleSource, /frutiger: '[^']+\.(?:svg|ico)'/);
+  assert.match(moduleSource, /Sign008\.ico/);
+  assert.match(moduleSource, /Passkey\.svg/);
+  assert.match(moduleSource, /Authenticator\.svg/);
+  assert.match(moduleSource, /frutiger: '[^']+\.(?:svg|ico|webp)'/);
   assert.match(moduleSource, /manage-account-overlay/);
   assert.match(moduleSource, /APPEARANCE_STORAGE_KEY/);
   assert.match(moduleSource, /hso-theme-changing/);
@@ -573,11 +573,18 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.equal(iconHead.status, 200);
   assert.ok((iconHead.headers.get('content-type') || '').startsWith('image/x-icon'));
 
-  for (const filename of ['Settings.svg', 'LogOut.svg', 'Password.svg', 'Passkey.svg', 'Authenticator.svg']) {
+  for (const filename of ['Settings.svg', 'LogOut.svg', 'Password.svg', 'Passkey.svg', 'Authenticator.svg', 'Home.svg', 'New.svg', 'Radio.svg', 'Pin.svg', 'Playlist.svg', 'Search.svg', 'Shuffle.svg', 'Previous.svg', 'Pause.svg', 'Next.svg', 'Repeat.svg', 'More.svg', 'Add.svg']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger vector icon ' + filename + ' should be served locally');
     assert.match(frutigerIcon.headers.get('content-type') || '', /image\/svg\+xml/);
     assert.match(await frutigerIcon.text(), /<svg/);
+  }
+
+  for (const filename of ['vista-movie.webp', 'vista-personalization.webp', 'vista-book-3.webp', 'vista-gamepad.webp', 'vista-netcenter.webp']) {
+    const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
+    assert.equal(frutigerIcon.status, 200, 'Frutiger artwork ' + filename + ' should be served locally');
+    assert.equal(frutigerIcon.headers.get('content-type'), 'image/webp');
+    assert.ok(Number(frutigerIcon.headers.get('content-length')) > 0);
   }
 
   const invalidIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/..%2F..%2Fpackage.json');
