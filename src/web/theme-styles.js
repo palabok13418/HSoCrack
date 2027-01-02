@@ -1732,7 +1732,6 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-background-co
 
 
 
-`;
 /* Compact background palette paired with the Background selector. */
 .customization-background-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.82fr);align-items:start;gap:12px;min-width:0}
 .customization-background-row>.customization-field{min-width:0}
@@ -1762,3 +1761,4 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--background{gap:12px;paddin
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-preview-stage{width:calc(100% + 28px);height:152px;min-height:152px;margin:0 -14px;border:0;border-radius:var(--hso-theme-radius) var(--hso-theme-radius) 12px 12px}
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options{scrollbar-width:none;-ms-overflow-style:none}
 body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options::-webkit-scrollbar{display:none;width:0;height:0}
+`;
