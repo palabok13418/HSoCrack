@@ -1085,13 +1085,13 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     '<label>School city<input id="jupiter-city" name="city" type="text" maxlength="80" value="Stockton" autocomplete="address-level2" required></label>' +
     '<label class="jupiter-region-field">Jupiter region code<input id="jupiter-state" name="state" type="text" maxlength="20" value="us_ca" placeholder="us_ca" autocomplete="off" required></label>' +
     '<button class="grades-button primary" id="jupiter-save" type="submit">Save Jupiter connection</button></form></section>' +
-    '<section class="hso-provider-connections" aria-labelledby="hso-music-providers-title"><h3 id="hso-music-providers-title">Desktop Music Players</h3>' +
-    '<p>These are application wrappers, not new HSoCrack sign-in connections. HSoCrack opens the original player; provider authentication, account sessions, catalogues and playback stay inside that player. HSoCrack does not collect provider passwords, cookies or playback tokens.</p>' +
+    '<section class="hso-provider-connections" aria-labelledby="hso-music-providers-title"><h3 id="hso-music-providers-title">Music Services</h3>' +
+    '<p>Sign in to each service with your own account to connect its library. HSoCrack uses the access that you authorize for that account; you do not need to copy or enter any provider credentials here.</p>' +
     '<div class="hso-provider-grid">' +
-    '<article class="hso-provider-card" data-provider-card="apple"><div><strong>Apple Music Rust</strong><span>Apple Music wrapper</span></div><p>Open the native Apple Music player and sign in with your Apple Account there. The app handles its own playback and audio output.</p><span class="hso-provider-status" data-provider-status="apple" role="status">Native app launcher · not detected by the browser</span><div class="hso-provider-actions"><a class="grades-button primary" href="musics://music.apple.com/us/browse" data-provider-launch="apple">Open Apple Music Rust</a><a class="grades-button" href="https://github.com/cheditx/apple-music-rust/releases/latest" target="_blank" rel="noopener noreferrer">Get app</a></div></article>' +
-    '<article class="hso-provider-card" data-provider-card="spotify"><div><strong>Mystify</strong><span>Spotify wrapper</span></div><p>Open Mystify and sign in with Spotify inside the app. Its native player handles your library, queue and audio.</p><span class="hso-provider-status" data-provider-status="spotify" role="status">Native app launcher · set Mystify as your spotify: link handler</span><div class="hso-provider-actions"><a class="grades-button primary" href="spotify:user:spotify" data-provider-launch="spotify">Open Mystify</a><a class="grades-button" href="https://github.com/Angelydapeely56/Mystify/releases/latest" target="_blank" rel="noopener noreferrer">Get app</a></div></article>' +
-    '<article class="hso-provider-card" data-provider-card="youtube"><div><strong>LastWave</strong><span>YouTube Music wrapper</span></div><p>Open LastWave and sign in with Google inside the app. Its native player handles YouTube Music playback.</p><span class="hso-provider-status" data-provider-status="youtube" role="status">Native app launcher · run LastWave once to register lastwave:</span><div class="hso-provider-actions"><a class="grades-button primary" href="lastwave://open" data-provider-launch="youtube">Open LastWave</a><a class="grades-button" href="https://github.com/Clash-Projects/LastWave-Desktop/releases/latest" target="_blank" rel="noopener noreferrer">Get app</a></div></article>' +
-    '</div><div class="hso-provider-addon-note"><strong>BitChord add-ons</strong><p>BitChord-compatible add-ons remain supported as a separate catalogue/audio source. They are not used to replace the native player applications.</p></div></section>' +
+    '<article class="hso-provider-card" data-provider-card="youtube"><div><strong>YouTube Music</strong><span>Connect account</span></div><p>Authorize Google to connect your YouTube account and playlists. Playback uses the official YouTube player where content permits.</p><span class="hso-provider-status" data-provider-status="youtube" role="status">Checking connection…</span><div class="hso-provider-actions"><a class="grades-button primary" href="/auth/music/youtube/start" data-provider-connect="youtube">Connect YouTube Music</a><button class="grades-button" type="button" data-provider-disconnect="youtube" hidden>Disconnect</button></div></article>' +
+    '<article class="hso-provider-card" data-provider-card="spotify"><div><strong>Spotify</strong><span>Connect account</span></div><p>Authorize Spotify to connect playlists, saved tracks, and recent listening. In-browser playback uses Spotify’s official Web Playback SDK and requires Premium.</p><span class="hso-provider-status" data-provider-status="spotify" role="status">Checking connection…</span><div class="hso-provider-actions"><a class="grades-button primary" href="/auth/music/spotify/start" data-provider-connect="spotify">Connect Spotify</a><button class="grades-button" type="button" data-provider-disconnect="spotify" hidden>Disconnect</button></div></article>' +
+    '<article class="hso-provider-card" data-provider-card="apple"><div><strong>Apple Music</strong><span>Connect account</span></div><p>Authorize Apple Music with MusicKit. Your Apple Account sign-in is handled by Apple; HSoCrack signs the app developer token on the backend.</p><span class="hso-provider-status" data-provider-status="apple" role="status">Checking connection…</span><div class="hso-provider-actions"><button class="grades-button primary" type="button" data-provider-connect="apple">Connect Apple Music</button><button class="grades-button" type="button" data-provider-disconnect="apple" hidden>Disconnect</button></div></article>' +
+    '</div><div class="hso-provider-addon-note"><strong>BitChord add-ons</strong><p>BitChord-compatible add-ons remain supported as an additional music source. Manage trusted add-ons separately from provider account links.</p></div></section>' +
     '</section>';
   const appIconMarkup = appIconUrl
     ? '<img src="' + escapeHtml(appIconUrl) + '" alt="HSoCrack app icon">'
@@ -1272,9 +1272,8 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     (qrOnly ? '' :
       '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>' +
-      '<script type="module" src="/assets/web/music-connections.js?v=native-player-launchers-20270102-r1"></script>' +
-      '<script type="module" src="/assets/web/music.js?v=desktop-native-wrapper-home-20270102-r1"></script>' +
-      '<script type="module" src="/assets/web/music-wrappers.js?v=native-player-wrappers-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/music-connections.js?v=audio-player-auth-overlay-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/music.js?v=audio-player-web-playback-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/audio-settings.js?v=audio-settings-20261230-r1"></script>' +
@@ -2368,11 +2367,6 @@ export function createWebServer({
             : 'Music connections are available only to approved HSoCrack members.'));
         return;
       }
-      if (provider === 'spotify' && action === 'start' && !user.musicConnections?.youtube?.accessToken) {
-        sendHtml(response, 403, page(null, false,
-          'YouTube Music must be linked before you can add Spotify as an optional music source.'));
-        return;
-      }
       const oauth = musicOAuthConfig(provider);
       if (!oauth?.ready) {
         sendHtml(response, 503, page(null, false,
@@ -2456,11 +2450,6 @@ export function createWebServer({
         });
         response.end();
       };
-      if (provider === 'spotify' && !user.musicConnections?.youtube?.accessToken) {
-        await clearPending();
-        finish('primary_required');
-        return;
-      }
       if (!pendingValid || providerError || !code) {
         await clearPending();
         finish(providerError ? 'cancelled' : 'invalid');
@@ -4196,8 +4185,9 @@ export function createWebServer({
           },
           apple: {
             ...setup.apple,
-            connected: false,
-            authorization: 'MusicKit manages the Music User Token in the browser.',
+            connected: Boolean(connections.apple?.musicUserToken),
+            accountName: String(connections.apple?.displayName || ''),
+            authorization: 'MusicKit authorizes this browser; the account token is encrypted in HSoCrack.',
           },
         },
       });
@@ -4208,7 +4198,7 @@ export function createWebServer({
     const musicDisconnectMatch = musicDisconnectSegments.length === 5 &&
       musicDisconnectSegments[1] === 'api' && musicDisconnectSegments[2] === 'music' &&
       musicDisconnectSegments[3] === 'connections' &&
-      ['spotify', 'youtube'].includes(musicDisconnectSegments[4])
+      ['spotify', 'youtube', 'apple'].includes(musicDisconnectSegments[4])
       ? [null, musicDisconnectSegments[4]] : null;
     if (musicDisconnectMatch) {
       if (request.method !== 'DELETE') {
@@ -4235,6 +4225,49 @@ export function createWebServer({
       return;
     }
 
+    if (pathname === '/api/music/apple/connection') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 8192); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const musicUserToken = String(body.musicUserToken || '').trim();
+      if (musicUserToken.length < 16 || musicUserToken.length > 4096) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_APPLE_MUSIC_USER_TOKEN' });
+        return;
+      }
+      const connections = { ...(user.musicConnections || {}) };
+      const existing = connections.apple || {};
+      connections.apple = {
+        musicUserToken,
+        linkedAtMs: Number(existing.linkedAtMs) || Date.now(),
+        lastAuthorizedAtMs: Date.now(),
+        displayName: String(existing.displayName || '').slice(0, 120),
+      };
+      await store.saveUser({ discordId: user.discordId, musicConnections: connections });
+      sendJson(response, 200, { ok: true, connected: true });
+      return;
+    }
     if (pathname === '/api/music/apple/developer-token') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -4244,10 +4277,6 @@ export function createWebServer({
       if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
       if (isMoneyJarQrGenerator(user)) {
         sendJson(response, 403, { ok: false, error: 'FEATURE_NOT_AVAILABLE_FOR_QR_GENERATOR' });
-        return;
-      }
-      if (!user.musicConnections?.youtube?.accessToken) {
-        sendJson(response, 403, { ok: false, error: 'YOUTUBE_PRIMARY_REQUIRED' });
         return;
       }
       try {
@@ -5750,7 +5779,6 @@ export function createWebServer({
       ['/assets/web/app-pages.css', { file: 'app-pages.css', type: 'text/css; charset=utf-8', max: 512 * 1024 }],
       ['/assets/web/app-pages.js', { file: 'app-pages.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/music.js', { file: 'music.js', type: 'text/javascript; charset=utf-8', max: 256 * 1024 }],
-      ['/assets/web/music-wrappers.js', { file: 'music-wrappers.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/music-connections.js', { file: 'music-connections.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/games.js', { file: 'games.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/movies.js', { file: 'movies.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
@@ -5778,8 +5806,8 @@ export function createWebServer({
       return;
     }
     if (pathname.startsWith('/assets/web/app-pages.') || pathname.startsWith('/assets/web/music.') ||
-        pathname.startsWith('/assets/web/music-wrappers.') || pathname.startsWith('/assets/web/games.') ||
-        pathname.startsWith('/assets/web/movies.') || pathname.startsWith('/assets/web/audio-settings.')) {
+        pathname.startsWith('/assets/web/games.') || pathname.startsWith('/assets/web/movies.') ||
+        pathname.startsWith('/assets/web/audio-settings.')) {
       response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');
       return;

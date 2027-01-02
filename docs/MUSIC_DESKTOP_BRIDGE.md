@@ -1,44 +1,31 @@
-# Native desktop player wrappers
+# HSoCrack Audio Player
 
-HSoCrack's Music page is a private wrapper and launcher for three existing desktop applications. It does not copy their source code, bundle their player engines, recreate their authentication, proxy their protected streams, or store their provider credentials.
+The Audio Player is part of the HSoCrack website. Members choose Apple Music, Spotify, or YouTube Music and play from the Music page. There is no separate desktop-launcher screen.
 
-The dashboard's existing member-access gate controls who can see the wrapper controls. Each original player remains responsible for its own sign-in, account session, library, queue, audio output, and playback.
+## Provider authorization
 
-## Provider wrappers
+Each provider has its own independent Connect action. HSoCrack displays a themed pre-authorization overlay, then hands authentication to the provider:
 
-### Apple Music Rust
+- Apple Music uses MusicKit on the Web. After authorization, the Music User Token is associated with the signed-in HSoCrack account.
+- Spotify uses OAuth Authorization Code with PKCE. Access and refresh tokens are stored in the member's encrypted account record.
+- YouTube uses Google OAuth for the member's YouTube account and playlist data.
 
-Repository: https://github.com/cheditx/apple-music-rust
+The overlay is a branded transition screen, not a recreated provider password form. Provider passwords stay with Apple, Spotify, or Google.
 
-The application registers Windows URL schemes including music:, musics:, itms:, and itmss:. HSoCrack opens its Music browse route through musics://music.apple.com/us/browse. When an Apple Music track selected inside HSoCrack has a supported Apple Music share URL, the wrapper converts that URL to the application's musics: scheme.
+## Playback
 
-Sign in and playback remain inside Apple Music Rust. Its optional local-control socket/pipe is not used as an authentication replacement or as a new HSoCrack playback service.
+The in-page player uses MusicKit for Apple Music, Spotify Web Playback SDK for eligible Spotify accounts, and the YouTube IFrame player for playable YouTube items. The three native desktop projects are credited as references; HSoCrack does not embed their native windows or bundle their desktop source code:
 
-### Spotify — Mystify
+- [cheditx/apple-music-rust](https://github.com/cheditx/apple-music-rust)
+- [Angelydapeely56/Mystify](https://github.com/Angelydapeely56/Mystify)
+- [Clash-Projects/LastWave-Desktop](https://github.com/Clash-Projects/LastWave-Desktop)
 
-Repository: https://github.com/Angelydapeely56/Mystify
+## Account security
 
-Mystify registers the spotify: URL scheme and parses Spotify content URIs itself. HSoCrack opens a valid Spotify URI through spotify:user:spotify; for a currently selected Spotify track, it forwards the track's existing spotify:track: URI. Windows must have Mystify selected as the default handler for spotify: links for the URI to open in Mystify rather than another Spotify client.
+Spotify and Google OAuth tokens, plus the Apple Music User Token, are associated with the member's Discord account record. The Supabase web store encrypts the complete account payload with ML-KEM-768, HKDF-SHA-512, and AES-256-GCM before persisting it. Token endpoints return only the minimum required to initialize a browser provider SDK; connection-status responses never expose provider tokens.
 
-Sign in, playback and the queue remain inside Mystify.
+This is layered protection, not a guarantee that the system can never be compromised. Keep the Supabase server secret and WEB_POST_QUANTUM_ENCRYPTION_SEED private and backed up.
 
-### YouTube Music — LastWave
+## Offline files
 
-Repository: https://github.com/Clash-Projects/LastWave-Desktop
-
-LastWave registers lastwave: on first launch. HSoCrack opens the application through lastwave://open. The currently published deep-link handler only routes Jam invite links; it does not expose a general track, playlist, or search deep link. Therefore the wrapper launches LastWave and the member searches and plays inside the native app. HSoCrack does not pretend it can transfer a selected track to LastWave when the upstream app has no such route.
-
-## Website behavior
-
-- Account Center → Connections offers Open app and Get app links. These are launchers, not OAuth connection buttons.
-- Account Center → Audio selects a preferred desktop wrapper.
-- Music → Desktop players lists the three native apps, lets a member choose the preferred app, and opens it.
-- The Music page launches the selected native application. It does not claim to synchronize a live queue or transfer a track selection across applications.
-- No provider sign-in form, provider password, cookie, access token, refresh token, or Music User Token is added to HSoCrack by this wrapper implementation.
-- A normal browser cannot reliably inspect whether an arbitrary custom URL handler is installed. The interface therefore does not claim that an app is connected or installed merely because its launch link is present.
-
-## Limitations
-
-These wrappers open the native applications; they do not embed a native desktop window inside GitHub Pages. Browser security and the upstream projects' current URL-handler contracts prevent HSoCrack from remotely controlling every part of their native UI. Mystify supports content links, Apple Music Rust supports Apple Music URL schemes, and LastWave currently exposes only its Jam deep link. LastWave's generic launcher consequently opens the app without forwarding a track.
-
-A future upstream-supported track/search deep-link or browser-safe authenticated remote-control interface can expand those capabilities without replacing the applications' native authentication or playback.
+The .music format is intended for HSoCrack-managed audio files that a member owns or is licensed to store offline. This implementation does not export subscription streams into offline files. Client-side playback requires decryption on the member's device, so the file format protects stored bytes but is not unbreakable DRM.

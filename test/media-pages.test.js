@@ -42,10 +42,11 @@ test('dashboard includes the four media pages and the Audio account panel', asyn
   assert.match(markup, /hso-page-link-icon/);
   assert.match(markup, /id="account-tab-audio"[^>]*data-account-tab="audio"/);
   assert.match(markup, /id="account-panel-audio"[^>]*data-account-panel="audio"/);
-  assert.match(markup, /id="hso-music-providers-title">Desktop Music Players/);
-  assert.match(markup, /data-provider-launch="apple"/);
-  assert.match(markup, /data-provider-launch="spotify"/);
-  assert.match(markup, /data-provider-launch="youtube"/);
+  assert.match(markup, /id="hso-music-providers-title">Music Services/);
+  assert.match(markup, /data-provider-connect="youtube"/);
+  assert.match(markup, /data-provider-connect="spotify"/);
+  assert.match(markup, /data-provider-connect="apple"/);
+  assert.doesNotMatch(markup, /Primary source|Optional source|Link YouTube Music first/);
 });
 
 test('media page scripts and stylesheet are served by the dashboard backend', async (context) => {
@@ -67,7 +68,6 @@ test('media page scripts and stylesheet are served by the dashboard backend', as
     ['app-pages.css', /text\/css/],
     ['app-pages.js', /javascript/],
     ['music.js', /javascript/],
-    ['music-wrappers.js', /javascript/],
     ['music-connections.js', /javascript/],
     ['games.js', /javascript/],
     ['movies.js', /javascript/],

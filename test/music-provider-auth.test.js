@@ -179,24 +179,6 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
   });
   const cookie = '__Host-hso_session=' + session;
 
-  const blockedStart = await fetch(base + '/auth/music/spotify/start', {
-    headers: { Cookie: cookie },
-    redirect: 'manual',
-  });
-  assert.equal(blockedStart.status, 403);
-  assert.match(await blockedStart.text(), /YouTube Music must be linked before you can add Spotify/);
-
-  await store.saveUser({
-    discordId: user.discordId,
-    musicConnections: {
-      youtube: {
-        accessToken: 'youtube-primary-access',
-        refreshToken: 'youtube-primary-refresh',
-        expiresAtMs: Date.now() + 3600_000,
-      },
-    },
-  });
-
   const start = await fetch(base + '/auth/music/spotify/start', {
     headers: { Cookie: cookie },
     redirect: 'manual',
@@ -297,13 +279,13 @@ test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns 
 });
 
 
-test('Apple Music developer-token endpoint requires the YouTube primary connection', async (context) => {
+test('Apple Music developer-token endpoint is independent of other provider connections', async (context) => {
   const fs = await import('node:fs').then(({ default: value }) => value);
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  const directory = fs.mkdtempSync('/tmp/hsocrack-apple-primary-gate-');
+  const directory = fs.mkdtempSync('/tmp/hsocrack-apple-independent-');
   const store = new WebStore(directory + '/webapp.json');
-  const user = { discordId: '78901234567890193', username: 'apple-gated-member' };
-  const session = 'apple-primary-gate-session-token';
+  const user = { discordId: '78901234567890193', username: 'apple-independent-member' };
+  const session = 'apple-independent-session-token';
   store.saveUser(user);
   store.createSession(session, user.discordId);
   const env = {
@@ -321,6 +303,55 @@ test('Apple Music developer-token endpoint requires the YouTube primary connecti
   const response = await fetch(base + '/api/music/apple/developer-token', {
     headers: { Cookie: '__Host-hso_session=' + session },
   });
-  assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), { ok: false, error: 'YOUTUBE_PRIMARY_REQUIRED' });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.ok, true);
+  assert.equal(payload.expiresIn, 3600);
+  assert.equal(typeof payload.developerToken, 'string');
+  assert.equal(payload.developerToken.split('.').length, 3);
+});
+
+
+test('Apple Music user token is stored per member and connection APIs never reveal it', async (context) => {
+  const fs = await import('node:fs').then(({ default: value }) => value);
+  const directory = fs.mkdtempSync('/tmp/hsocrack-apple-user-token-');
+  const store = new WebStore(directory + '/webapp.json');
+  const user = { discordId: '78901234567890194', username: 'apple-token-member' };
+  const session = 'apple-user-token-session-example-1234567890';
+  store.saveUser(user);
+  store.createSession(session, user.discordId);
+  const server = createWebServer({ env: {}, store, logger: { info() {}, warn() {} } });
+  const base = await listen(server);
+  context.after(() => {
+    server.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const cookie = '__Host-hso_session=' + session;
+  const userToken = 'apple-music-user-token-test-value-1234567890';
+  const saved = await fetch(base + '/api/music/apple/connection', {
+    method: 'POST',
+    headers: {
+      Cookie: cookie,
+      Origin: base,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ musicUserToken: userToken }),
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), { ok: true, connected: true });
+  assert.equal(store.getUser(user.discordId).musicConnections.apple.musicUserToken, userToken);
+
+  const status = await fetch(base + '/api/music/connections', { headers: { Cookie: cookie } });
+  assert.equal(status.status, 200);
+  const statusText = await status.text();
+  assert.match(statusText, /"apple"\s*:/);
+  assert.match(statusText, /"connected":true/);
+  assert.doesNotMatch(statusText, /apple-music-user-token-test-value/);
+
+  const deleted = await fetch(base + '/api/music/connections/apple', {
+    method: 'DELETE',
+    headers: { Cookie: cookie, Origin: base },
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal(store.getUser(user.discordId).musicConnections.apple, undefined);
 });

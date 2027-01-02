@@ -6,13 +6,13 @@ The dashboard keeps its existing Home view and adds Music, Games, and Movies rou
 
 ## Music connections and playback
 
-Members do not enter developer keys or paste provider tokens into HSoCrack. Each provider's own sign-in flow authorizes the member's account and issues the user-scoped authorization HSoCrack needs. The Connections panel currently requires YouTube as the primary connection before Spotify or Apple Music can be added; this order is enforced both in the UI and on the backend. Spotify uses OAuth Authorization Code with PKCE, Google uses OAuth for the member's YouTube account, and MusicKit obtains and manages the member's Apple Music User Token in the browser. The Apple Music API also requires an app-signed developer token; that is a HSoCrack application credential kept only on the backend, not a key the member supplies.
+Members do not enter developer keys or paste provider tokens into HSoCrack. Each provider's own sign-in flow authorizes the member's account and issues the user-scoped authorization HSoCrack needs. Each provider can be connected independently; there is no required sign-in order. Spotify uses OAuth Authorization Code with PKCE, Google uses OAuth for the member's YouTube account, and MusicKit obtains and manages the member's Apple Music User Token in the browser. The Apple Music API also requires an app-signed developer token; that is a HSoCrack application credential kept only on the backend, not a key the member supplies.
 
 - **Spotify:** Authorization Code with PKCE, refresh-token renewal on the server, playlist/library reads and writes, recent listening history, personalized top tracks, playlist-track loading and playlist renaming. The Spotify Web Playback SDK is initialized in the browser; its playback capability requires an eligible Premium account. Spotify's general Recommendations endpoint is deprecated/restricted for many new applications, so HSoCrack uses the still-supported user's top items endpoint for its personalized shelf.
 - **YouTube:** Google OAuth with PKCE and the YouTube Data API read-only scope for account-owned playlists. Content playback can use the official YouTube embedded player when the content is playable there. YouTube Music does not expose an official public API for direct Music CDN playback.
 - **Apple Music:** MusicKit on the Web authorizes the subscriber in the browser and manages its Music User Token. HSoCrack signs short-lived Apple Music developer tokens on the server. The Music User Token is not uploaded to HSoCrack. The Music page uses Apple Music's library, recently played and Heavy Rotation catalogue methods where the user has authorized the library.
 
-Spotify and Google refresh tokens are saved in the encrypted per-account web store. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect Spotify or YouTube from the Connections panel. Apple Music authorization is managed by MusicKit in the current browser.
+Spotify and Google refresh tokens are saved inside the member's encrypted web-account payload. Apple Music's Music User Token is also associated with that member's account after MusicKit authorization. The Supabase store seals the account payload with ML-KEM-768, HKDF-SHA-512, and AES-256-GCM before it leaves the backend. OAuth state and PKCE verifier records expire after ten minutes and are removed after callback. Users can disconnect each provider from the Connections panel.
 
 Configure these environment variables on the HSoCrack backend:
 
@@ -62,3 +62,20 @@ The following items remain intentionally separate from this first integration:
 - **Games:** the grid and secure same-origin launcher are ready, but `games/catalog.json` remains empty until game files and catalogue entries are added.
 
 All provider client secrets, Google refresh tokens, Spotify refresh tokens and Apple Music signing keys remain server-side. HSoCrack never requests or stores `sp_dc`, `SAPISID`, or `__Secure-3PAPISID` browser-session cookies.
+
+
+## Audio Player providers and local files
+
+The Music page is presented as Audio Player and uses each provider's own sign-in and browser playback integration:
+
+- **Apple Music:** MusicKit authorization and playback remain in the browser. The Music User Token is saved to the signed-in HSoCrack member's encrypted account record. The Apple Account password is never collected by HSoCrack.
+- **Spotify:** OAuth Authorization Code with PKCE stores provider tokens in the member's encrypted account record. The Spotify Web Playback SDK runs as the player in the HSoCrack page.
+- **YouTube Music:** Google OAuth links the member's YouTube account data and playlists. Playback is handed to the in-page YouTube player for playable video IDs; no direct YouTube Music audio-only stream adapter is included in this implementation.
+
+The three upstream projects are credited as references, but are not embedded as desktop windows or bundled as player source code:
+
+- [apple-music-rust](https://github.com/cheditx/apple-music-rust)
+- [Mystify](https://github.com/Angelydapeely56/Mystify)
+- [LastWave Desktop](https://github.com/Clash-Projects/LastWave-Desktop)
+
+The .music format is reserved for HSoCrack-managed offline audio files. This implementation does not package protected subscription streams into downloadable files. The container can be used for member-owned or otherwise licensed audio imported into HSoCrack.

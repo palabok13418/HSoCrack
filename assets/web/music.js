@@ -181,7 +181,11 @@ if (root) {
   }
 
   function connectServices() {
-    window.dispatchEvent(new Event('hso:music-show-desktop-players'));
+    const trigger = document.getElementById('manage-account-trigger');
+    trigger?.click();
+    window.setTimeout(() => {
+      document.querySelector('[data-account-tab="connections"]')?.click();
+    }, 120);
   }
 
   async function apiJson(url, options = {}) {
@@ -373,16 +377,6 @@ if (root) {
   }
 
   async function loadProviderData(force = false) {
-    if (window.HSoMusicConnections?.wrapperMode) {
-      state.providerConnections = {};
-      state.providerPlaylists = [];
-      state.providerRecentlyPlayed = [];
-      state.providerRecommendations = [];
-      state.providerLoaded.all = true;
-      state.providerLoading = false;
-      showStatus('Choose a desktop player from the Music sidebar. Sign in and play music inside the selected native application.');
-      return;
-    }
     if (!force && state.providerLoaded.all) return;
     if (state.providerLoading) return;
     state.providerLoading = true;
@@ -406,15 +400,6 @@ if (root) {
         ...connected,
         apple: { ...(connected.apple || {}), connected: appleAuthorized },
       };
-
-      if (!connected.youtube?.connected) {
-        state.providerPlaylists = [];
-        state.providerRecentlyPlayed = [];
-        state.providerRecommendations = [];
-        state.providerLoaded.all = true;
-        showStatus('YouTube Music is the required primary source. Link it in Account Center → Connections before using optional providers.');
-        return;
-      }
 
       const playlistGroups = [];
       const selected = selectedProviderKey();
@@ -587,9 +572,6 @@ if (root) {
       const connectionStatus = await apiJson('/api/music/connections');
       const connectedProviders = connectionStatus.providers || {};
       state.providerConnections = { ...state.providerConnections, ...connectedProviders };
-      if (!connectedProviders.youtube?.connected) {
-        throw new Error('YouTube Music is the required primary source. Link it in Account Center → Connections first.');
-      }
       const provider = selectedProviderKey();
       let results = [];
       if (provider === 'spotify') {
@@ -849,10 +831,10 @@ if (root) {
     const featured = state.providerRecommendations[0] || selectedPlaylist || state.providerRecentlyPlayed[0] || null;
     const artwork = imageUrl(featured?.artworkUrl);
     const isPlaylist = featured?.type === 'playlist';
-    const title = featured?.title || (connected ? providerTitle + ' listening' : 'All your music. One place.');
+    const title = featured?.title || (connected ? providerTitle + ' listening' : 'Audio Player');
     const subtitle = featured
       ? (isPlaylist ? 'Featured playlist · ' : 'Featured track · ') + String(featured.artist || providerTitle)
-      : connected ? 'Your connected catalogue is ready to explore.' : 'Connect YouTube Music to get started. Spotify and Apple Music are optional.';
+      : connected ? 'Your connected catalogue is ready to explore.' : 'Connect Apple Music, Spotify, or YouTube Music to get started.';
     const art = artwork
       ? '<div class="hso-music-hero-art has-image" aria-hidden="true"><img src="' + esc(artwork) + '" alt="" loading="lazy"></div>'
       : '<div class="hso-music-hero-art" aria-hidden="true"></div>';
@@ -860,32 +842,31 @@ if (root) {
       ? '<button class="hso-media-button primary" type="button" data-play-featured>' + (isPlaylist ? 'Open playlist' : 'Play') + '</button>'
       : '<button class="hso-media-button primary" type="button" data-music-connect>' + (connected ? 'Manage connections' : 'Connect a music service') + '</button>';
     return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
-      '<span class="hso-music-eyebrow">Featured</span><h1>' + esc(title) + '</h1>' +
+      '<span class="hso-music-eyebrow">Audio Player</span><h1>' + esc(title) + '</h1>' +
       '<p>' + esc(subtitle) + '</p>' + action +
       '</div>' + art + '</div>';
   }
 
   function renderHome() {
-    let desktopPlayer = 'lastwave';
-    try { desktopPlayer = localStorage.getItem('hsocrack:music-desktop-player:v1') || desktopPlayer; } catch {}
-    if (!['apple-music', 'mystify', 'lastwave'].includes(desktopPlayer)) desktopPlayer = 'lastwave';
-    const options = [
-      ['apple-music', 'Apple Music Rust'],
-      ['mystify', 'Mystify · Spotify'],
-      ['lastwave', 'LastWave · YouTube Music'],
-    ];
-    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
-      '<span class="hso-music-eyebrow">Your desktop music</span><h1>Music, in your own apps.</h1>' +
-      '<p>HSoCrack wraps your native music players. Each app handles its own sign-in, account session, library and playback. Your provider credentials stay out of HSoCrack.</p>' +
-      '<button class="hso-media-button primary" type="button" data-hso-open-desktop-players>Choose a desktop player</button>' +
-      '</div><div class="hso-music-hero-art" aria-hidden="true"></div></div>' +
-      '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-home-desktop-player">Preferred desktop player</label>' +
-      '<select id="hso-home-desktop-player" data-hso-desktop-player>' +
-      options.map(([value, label]) => '<option value="' + value + '"' + (value === desktopPlayer ? ' selected' : '') + '>' + label + '</option>').join('') +
-      '</select><span>The native player opens separately and performs the actual playback.</span></section>' +
+    const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
+    const provider = selectedProviderKey();
+    const connected = Boolean(state.providerConnections[provider]?.connected) ||
+      (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true');
+    const providerTitle = chosen === 'spotify' ? 'Spotify' : chosen === 'apple-music' ? 'Apple Music' : 'YouTube Music';
+    return renderFeaturedHero(connected, providerTitle) +
+      '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-music-algorithm">Recommendation algorithm</label>' +
+      '<select id="hso-music-algorithm" data-music-algorithm><option value="youtube-music"' + (chosen === 'youtube-music' ? ' selected' : '') + '>YouTube Music</option>' +
+      '<option value="spotify"' + (chosen === 'spotify' ? ' selected' : '') + '>Spotify</option>' +
+      '<option value="apple-music"' + (chosen === 'apple-music' ? ' selected' : '') + '>Apple Music</option></select>' +
+      '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
+      renderRecentShelf() +
+      renderRecommendationShelf() +
+      section('New Releases', connected
+        ? 'New-release discovery is not provided by the selected public catalogue API yet.'
+        : 'New music will appear after a provider is connected.') +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
       '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
-      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Desktop players</button></div></section>';
+      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
   }
   function renderLanding(route) {
     const titles = {
@@ -1205,12 +1186,6 @@ if (root) {
 
   function renderMiniPlayer() {
     if (!mini) return;
-    if (window.HSoMusicConnections?.wrapperMode) {
-      mini.innerHTML = '<div class="hso-native-player-bar"><span>Playback runs in your selected desktop app.</span>' +
-        '<button class="hso-media-button primary" type="button" data-desktop-open-current>Open desktop player</button>' +
-        '<button class="hso-media-button" type="button" data-hso-open-desktop-players>Choose player</button></div>';
-      return;
-    }
     mini.innerHTML = '<div class="hso-music-player-controls">' +
       '<button class="hso-music-icon-button" data-player-shuffle type="button" aria-label="Shuffle" aria-pressed="false">⤨</button>' +
       '<button class="hso-music-icon-button" data-player-prev type="button" aria-label="Previous track">|◀</button>' +
@@ -1490,10 +1465,6 @@ if (root) {
       return;
     }
     const track = state.queue[index];
-    if (!state.providerConnections.youtube?.connected) {
-      showStatus('YouTube Music is the required primary source. Link it in Account Center → Connections first.', true);
-      return;
-    }
     setTrack(track);
     if (track.provider === 'spotify') void playSpotifyTrack(track);
     else if (track.provider === 'apple') void playAppleTrack(track);
@@ -2001,17 +1972,6 @@ if (root) {
 
   window.HSoMusic = Object.freeze({
     activate() { renderMiniPlayer(); },
-    getCurrentTrack() {
-      const track = state.currentTrack;
-      if (!track) return null;
-      return {
-        provider: String(track.provider || ''),
-        uri: String(track.uri || ''),
-        externalUrl: String(track.externalUrl || ''),
-        title: String(track.title || ''),
-        artist: String(track.artist || ''),
-      };
-    },
     setQuality(quality) {
       if (!['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(quality)) return;
       state.settings.quality = quality;
