@@ -437,23 +437,31 @@ if (root) {
 
       if (appleConnected) {
         tasks.push((async () => {
-          const loadApple = (view) => apiJson('/api/music/apple/library?view=' + encodeURIComponent(view))
-            .then((payload) => Array.isArray(payload.items) ? payload.items : []);
+          const loadApple = async (view) => {
+            try {
+              const payload = await apiJson('/api/music/apple/library?view=' + encodeURIComponent(view));
+              return Array.isArray(payload.items) ? payload.items : [];
+            } catch (error) {
+              showStatus('Apple Music ' + view.replace('-', ' ') + ' could not be loaded: ' +
+                String(error?.message || 'APPLE_MUSIC_LIBRARY_UNAVAILABLE'), true);
+              return [];
+            }
+          };
           try {
             playlistGroups.push(...await loadApple('playlists'));
           } catch (error) {
             showStatus('Apple Music is linked, but its playlist library could not be read: ' +
               String(error?.message || 'APPLE_MUSIC_LIBRARY_UNAVAILABLE'), true);
           }
-          if (selected !== 'apple') return;
+          if (selected !== 'apple' && state.route !== 'library') return;
 
           const [recent, rotation, recommendations, songs, albums, artists] = await Promise.all([
-            loadApple('recent').catch(() => []),
-            loadApple('heavy-rotation').catch(() => []),
-            loadApple('recommendations').catch(() => []),
-            loadApple('songs').catch(() => []),
-            loadApple('albums').catch(() => []),
-            loadApple('artists').catch(() => []),
+            loadApple('recent'),
+            loadApple('heavy-rotation'),
+            loadApple('recommendations'),
+            loadApple('songs'),
+            loadApple('albums'),
+            loadApple('artists'),
           ]);
           state.providerRecentlyPlayed = recent.filter((item) => item.type === 'track');
           state.providerLibraryTracks = songs.filter((item) => item.type === 'track');
