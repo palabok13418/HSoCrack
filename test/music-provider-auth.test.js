@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, verify } from 'node:crypto';
+import { generateKeyPairSync, verify } from 'node:crypto';
 
 import { createAppleMusicDeveloperToken, createWebServer, WebStore } from '../src/web/server.js';
 
@@ -69,215 +69,132 @@ test('Apple Music developer token is not returned when server credentials are ab
   assert.equal((await response.json()).error, 'APPLE_MUSIC_NOT_CONFIGURED');
 });
 
-test('Spotify OAuth uses state and PKCE, stores tokens server-side, and returns provider library data', async (context) => {
+test('Spotify sp_dc connects a member read-only library without exposing provider tokens', async (context) => {
   const fs = await import('node:fs').then(({ default: value }) => value);
-  const directory = fs.mkdtempSync('/tmp/hsocrack-spotify-oauth-');
+  const directory = fs.mkdtempSync('/tmp/hsocrack-spotify-spdc-');
   const store = new WebStore(directory + '/webapp.json');
   const user = { discordId: '78901234567890192', username: 'spotify-member' };
-  const session = 'spotify-oauth-session-token-4iV5W9uYEdYUVa79Axb7Rh34';
+  const session = 'spotify-spdc-session-token-4iV5W9uYEdYUVa79Axb7Rh34';
   store.saveUser(user);
   store.createSession(session, user.discordId);
 
   const calls = [];
-  let receivedVerifier = '';
-  let refreshed = false;
+  const providerToken = 'spotify-transient-server-only-token';
   const fetchImpl = async (input, options = {}) => {
     const url = new URL(String(input));
     calls.push({ url: url.toString(), options });
-    if (url.hostname === 'discord.com' && url.pathname.includes('/guilds/')) {
+    if (url.hostname === 'open.spotify.com' && url.pathname === '/get_access_token') {
+      assert.match(String(options.headers?.Cookie || ''), /^sp_dc=member-session-cookie-value$/);
       return new Response(JSON.stringify({
-        user: { id: user.discordId, username: user.username },
-        roles: ['1585749786731225138'],
-        pending: false,
+        accessToken: providerToken,
+        accessTokenExpirationTimestampMs: Date.now() + 3_600_000,
       }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    if (url.hostname === 'accounts.spotify.com' && url.pathname === '/api/token') {
-      const form = new URLSearchParams(options.body);
-      if (form.get('grant_type') === 'authorization_code') {
-        receivedVerifier = form.get('code_verifier') || '';
-        return new Response(JSON.stringify({
-          access_token: 'spotify-access-initial',
-          refresh_token: 'spotify-refresh-secret',
-          token_type: 'Bearer',
-          expires_in: 3600,
-          scope: 'user-read-private playlist-read-private user-read-recently-played',
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        refreshed = true;
-        assert.equal(form.get('refresh_token'), 'spotify-refresh-secret');
-        return new Response(JSON.stringify({
-          access_token: 'spotify-access-refreshed',
-          expires_in: 3600,
-          scope: 'user-read-private playlist-read-private user-read-recently-played',
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
     }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me') {
-      assert.equal(options.headers.Authorization, 'Bearer spotify-access-initial');
-      return new Response(JSON.stringify({
-        id: 'spotify-user-1',
-        display_name: 'Spotify Member',
-        email: 'spotify@example.invalid',
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      assert.equal(options.headers?.Authorization, 'Bearer ' + providerToken);
+      return new Response(JSON.stringify({ id: 'spotify-user-123', display_name: 'Spotify Member' }), {
+        status: 200, headers: { 'content-type': 'application/json' },
+      });
     }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/library' && options.method === 'PUT') {
-      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
-      assert.equal(url.searchParams.get('uris'), 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh');
-      return new Response(null, { status: 204 });
-    }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/playlists/3cEYpjA9oz9GiPac4AsH4n' && options.method === 'PUT') {
-      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
-      assert.deepEqual(JSON.parse(options.body), { name: 'Renamed from HSoCrack' });
-      return new Response(null, { status: 204 });
-    }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/top/tracks') {
-      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
-      assert.equal(url.searchParams.get('time_range'), 'medium_term');
-      return new Response(JSON.stringify({
-        items: [{
-          id: 'spotify-top-track-1',
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/tracks') {
+      assert.equal(options.headers?.Authorization, 'Bearer ' + providerToken);
+      return new Response(JSON.stringify({ items: [{
+        track: {
+          id: 'spotify-track-123',
           name: 'Favorite Track',
-          artists: [{ name: 'Favorite Artist' }],
-          album: { images: [{ url: 'https://i.scdn.co/image/top-track' }] },
-          duration_ms: 180000,
-          uri: 'spotify:track:spotify-top-track-1',
-          external_urls: { spotify: 'https://open.spotify.com/track/spotify-top-track-1' },
-        }],
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
+          artists: [{ id: 'artist-123', name: 'Favorite Artist' }],
+          album: { name: 'Favorite Album', images: [{ url: 'https://i.scdn.co/image/test' }] },
+          duration_ms: 201000,
+          uri: 'spotify:track:spotify-track-123',
+          external_urls: { spotify: 'https://open.spotify.com/track/spotify-track-123' },
+        },
+      }], next: null }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
-    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/playlists') {
-      assert.equal(options.headers.Authorization, 'Bearer spotify-access-refreshed');
-      return new Response(JSON.stringify({
-        items: [{
-          id: '3cEYpjA9oz9GiPac4AsH4n',
-          name: 'Test Playlist',
-          owner: { display_name: 'Spotify Member' },
-          images: [{ url: 'https://i.scdn.co/image/test' }],
-          tracks: { total: 1 },
-          external_urls: { spotify: 'https://open.spotify.com/playlist/3cEYpjA9oz9GiPac4AsH4n' },
-        }],
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/albums') {
+      return new Response(JSON.stringify({ items: [{
+        album: {
+          id: 'spotify-album-123',
+          name: 'Favorite Album',
+          artists: [{ id: 'artist-123', name: 'Favorite Artist' }],
+          images: [{ url: 'https://i.scdn.co/image/album-test' }],
+          release_date: '2025-05-01',
+          total_tracks: 10,
+          external_urls: { spotify: 'https://open.spotify.com/album/spotify-album-123' },
+        },
+      }], next: null }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
-    throw new Error('Unexpected test fetch: ' + url.toString());
+    return new Response(JSON.stringify({ error: 'UNEXPECTED_SPOTIFY_REQUEST', path: url.pathname }), {
+      status: 404, headers: { 'content-type': 'application/json' },
+    });
   };
 
-  const env = {
-    DISCORD_GUILD_ID: '12345678901234567',
-    DISCORD_TOKEN: 'test-bot-token',
-    WEB_ACCESS_ROLE_ID: '1585749786731225138',
-    SPOTIFY_CLIENT_ID: 'spotify-client-id',
-    SPOTIFY_REDIRECT_URI: 'https://hsocrack.vercel.app/auth/music/spotify/callback',
-    WEB_FRONTEND_URL: 'https://palabok13418.github.io/HSoCrack',
-    WEB_FRONTEND_ORIGINS: 'https://palabok13418.github.io',
-  };
-  const server = createWebServer({ env, store, fetchImpl, logger: { info() {}, warn() {} } });
+  const server = createWebServer({ env: {}, store, fetchImpl, logger: { info() {}, warn() {} } });
   const base = await listen(server);
   context.after(() => {
     server.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
   const cookie = '__Host-hso_session=' + session;
-
-  const start = await fetch(base + '/auth/music/spotify/start', {
-    headers: { Cookie: cookie },
-    redirect: 'manual',
-  });
-  assert.equal(start.status, 302);
-  const authorizeUrl = new URL(start.headers.get('location'));
-  assert.equal(authorizeUrl.origin, 'https://accounts.spotify.com');
-  assert.equal(authorizeUrl.pathname, '/authorize');
-  assert.equal(authorizeUrl.searchParams.get('client_id'), 'spotify-client-id');
-  assert.equal(authorizeUrl.searchParams.get('code_challenge_method'), 'S256');
-  assert.ok(authorizeUrl.searchParams.get('state'));
-  const verifierRecord = store.getUser(user.discordId).providerOAuthPending.spotify;
-  const expectedChallenge = createHash('sha256').update(verifierRecord.verifier).digest('base64url');
-  assert.equal(authorizeUrl.searchParams.get('code_challenge'), expectedChallenge);
-
-  const callbackUrl = base + '/auth/music/spotify/callback?code=spotify-code&state=' +
-    encodeURIComponent(authorizeUrl.searchParams.get('state'));
-  const callback = await fetch(callbackUrl, {
-    headers: { Cookie: cookie },
-    redirect: 'manual',
-  });
-  assert.equal(callback.status, 302);
-  const callbackDestination = new URL(callback.headers.get('location'));
-  assert.equal(callbackDestination.origin, 'https://palabok13418.github.io');
-  assert.equal(callbackDestination.pathname, '/HSoCrack/dashboard.html');
-  assert.equal(callbackDestination.searchParams.get('music_connection'), 'connected');
-  assert.equal(callbackDestination.searchParams.get('provider'), 'spotify');
-  assert.equal(callbackDestination.hash, '#music');
-  assert.ok(receivedVerifier.length >= 43);
-  const connected = store.getUser(user.discordId).musicConnections.spotify;
-  assert.equal(connected.accessToken, 'spotify-access-initial');
-  assert.equal(connected.refreshToken, 'spotify-refresh-secret');
-  assert.equal(connected.providerUserId, 'spotify-user-1');
-  assert.equal(store.getUser(user.discordId).providerOAuthPending.spotify, undefined);
-
-  const statusResponse = await fetch(base + '/api/music/connections', { headers: { Cookie: cookie } });
-  assert.equal(statusResponse.status, 200);
-  const statusBody = await statusResponse.text();
-  assert.match(statusBody, /"spotify"\s*:/);
-  assert.match(statusBody, /"connected":true/);
-  assert.doesNotMatch(statusBody, /spotify-access-initial|spotify-refresh-secret/);
-
-  await store.saveUser({
-    discordId: user.discordId,
-    musicConnections: {
-      ...store.getUser(user.discordId).musicConnections,
-      spotify: { ...connected, expiresAtMs: Date.now() - 1000 },
-    },
-  });
-  const playlistsResponse = await fetch(base + '/api/music/spotify/playlists', {
-    headers: { Cookie: cookie },
-  });
-  assert.equal(playlistsResponse.status, 200);
-  const playlistsBody = await playlistsResponse.json();
-  assert.equal(playlistsBody.playlists[0].title, 'Test Playlist');
-  assert.equal(playlistsBody.playlists[0].provider, 'spotify');
-  assert.equal(refreshed, true);
-  assert.equal(store.getUser(user.discordId).musicConnections.spotify.accessToken, 'spotify-access-refreshed');
-
-  const topTracks = await fetch(base + '/api/music/spotify/top-tracks', {
-    headers: { Cookie: cookie },
-  });
-  assert.equal(topTracks.status, 200);
-  const topPayload = await topTracks.json();
-  assert.equal(topPayload.tracks[0].title, 'Favorite Track');
-  assert.equal(topPayload.tracks[0].provider, 'spotify');
-
-  const librarySave = await fetch(base + '/api/music/spotify/library', {
-    method: 'PUT',
+  const connected = await fetch(base + '/api/music/spotify/connection', {
+    method: 'POST',
     headers: {
       Cookie: cookie,
       Origin: base,
-      'content-type': 'application/json',
+      'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ uri: 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh' }),
+    body: JSON.stringify({ spDc: 'member-session-cookie-value' }),
   });
-  assert.equal(librarySave.status, 200);
-  assert.deepEqual(await librarySave.json(), {
-    ok: true,
-    saved: 'spotify:track:4iV5W9uYEdYUVa79Axb7Rh',
-  });
+  assert.equal(connected.status, 200);
+  const connectionPayload = await connected.json();
+  assert.equal(connectionPayload.connected, true);
+  assert.equal(connectionPayload.accountName, 'Spotify Member');
+  assert.equal(JSON.stringify(connectionPayload).includes('member-session-cookie-value'), false);
+  assert.equal(JSON.stringify(connectionPayload).includes(providerToken), false);
 
-  const playlistUpdate = await fetch(base + '/api/music/spotify/playlist?id=3cEYpjA9oz9GiPac4AsH4n', {
+  const savedUser = store.getUser(user.discordId);
+  assert.equal(savedUser.musicConnections.spotify.spDc, 'member-session-cookie-value');
+  assert.equal(savedUser.musicConnections.spotify.displayName, 'Spotify Member');
+  assert.equal(savedUser.musicConnections.spotify.accessToken, undefined);
+
+  const status = await fetch(base + '/api/music/connections', { headers: { Cookie: cookie } });
+  const statusPayload = await status.json();
+  assert.equal(statusPayload.providers.spotify.connected, true);
+  assert.equal(statusPayload.providers.spotify.readOnly, true);
+  assert.equal(JSON.stringify(statusPayload).includes('member-session-cookie-value'), false);
+  assert.equal(JSON.stringify(statusPayload).includes(providerToken), false);
+
+  const library = await fetch(base + '/api/music/spotify/library?view=tracks', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(library.status, 200);
+  const libraryPayload = await library.json();
+  assert.equal(libraryPayload.items[0].title, 'Favorite Track');
+  assert.equal(libraryPayload.items[0].provider, 'spotify');
+  assert.equal(libraryPayload.items[0].type, 'track');
+
+  const albums = await fetch(base + '/api/music/spotify/library?view=albums', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(albums.status, 200);
+  assert.equal((await albums.json()).items[0].title, 'Favorite Album');
+
+  const writeAttempt = await fetch(base + '/api/music/spotify/library', {
     method: 'PUT',
-    headers: {
-      Cookie: cookie,
-      Origin: base,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ name: 'Renamed from HSoCrack' }),
+    headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uri: 'spotify:track:spotify-track-123' }),
   });
-  assert.equal(playlistUpdate.status, 200);
-  assert.deepEqual(await playlistUpdate.json(), {
-    ok: true,
-    id: '3cEYpjA9oz9GiPac4AsH4n',
-    name: 'Renamed from HSoCrack',
+  assert.equal(writeAttempt.status, 405);
+  assert.equal(writeAttempt.headers.get('allow'), 'GET, HEAD');
+  assert.equal((await writeAttempt.json()).error, 'SPOTIFY_LIBRARY_IS_READ_ONLY');
+
+  const oauthAttempt = await fetch(base + '/auth/music/spotify/start', {
+    headers: { Cookie: cookie },
   });
+  assert.equal(oauthAttempt.status, 410);
+  assert.equal((await oauthAttempt.json()).error, 'SPOTIFY_LIBRARY_ONLY');
+  assert.equal(calls.filter((call) => call.url.includes('/get_access_token')).length, 1);
+  assert.equal(calls.some((call) => call.url.includes('/v1/me/player/')), false);
 });
-
 
 test('Apple Music developer-token endpoint is independent of other provider connections', async (context) => {
   const fs = await import('node:fs').then(({ default: value }) => value);
