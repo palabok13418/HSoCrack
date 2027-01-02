@@ -325,8 +325,8 @@ test('Spotify is a read-only sp_dc library source and YouTube Music with BitChor
   assert.doesNotMatch(music, /initializeSpotifyPlayer|SpotifyPlayer|playSpotifyTrack|setSpotifyPlaybackMode|api\/music\/spotify\/token|api\/music\/spotify\/search/);
   assert.doesNotMatch(music, /method: 'PUT'[\s\S]{0,220}api\/music\/spotify\/library/);
 
-  assert.match(server, /Spotify.*library and recommendations only/s);
-  assert.match(server, /YouTube Music.*playback provider/s);
+  assert.match(server, /Spotify.*library and recommendations only/is);
+  assert.match(server, /YouTube Music.*Playback provider/is);
   assert.ok(server.includes('normalizeSpotifySpDc'));
   assert.ok(server.includes('requestSpotifySessionAccessToken'));
   assert.ok(server.includes('SPOTIFY_LIBRARY_IS_READ_ONLY'));
