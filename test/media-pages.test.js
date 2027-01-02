@@ -73,7 +73,7 @@ test('top navigation has no surrounding container and Music keeps the dashboard 
   const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
   const navStart = styles.indexOf('body.dashboard-page[data-hso-theme] .hso-page-nav {');
   assert.notEqual(navStart, -1, 'theme-aware top navigation rule is present');
-  const navEnd = styles.indexOf('\\n}', navStart);
+  const navEnd = styles.indexOf('}', navStart);
   const navRule = styles.slice(navStart, navEnd);
   for (const property of ['padding:0', 'border:0', 'border-radius:0', 'background:transparent', 'box-shadow:none']) {
     assert.ok(navRule.includes(property), 'top navigation container must not apply ' + property);
@@ -81,7 +81,7 @@ test('top navigation has no surrounding container and Music keeps the dashboard 
 
   const fixedStart = styles.indexOf('body.dashboard-page.hso-music-page-active[data-hso-theme] .dashboard-topbar {');
   assert.notEqual(fixedStart, -1, 'Music fixed-header rule is present');
-  const fixedEnd = styles.indexOf('\\n}', fixedStart);
+  const fixedEnd = styles.indexOf('}', fixedStart);
   const fixedRule = styles.slice(fixedStart, fixedEnd);
   for (const property of ['width:90.4762%', 'max-width:none', 'height:76px', 'min-height:76px', 'flex:0 0 76px']) {
     assert.ok(fixedRule.includes(property), 'Music header must preserve normal sizing: ' + property);
