@@ -66,36 +66,13 @@
     if (statusNode()) setStatus(PROVIDERS[selected].label + ' is your preferred desktop player.');
   }
 
-  function currentTrackUri(provider) {
-    const track = window.HSoMusic?.getCurrentTrack?.();
-    if (!track || typeof track !== 'object') return '';
-    if (provider === 'apple-music' && track.provider === 'apple' && typeof track.externalUrl === 'string') {
-      try {
-        const url = new URL(track.externalUrl);
-        if (url.protocol === 'https:' && url.hostname === 'music.apple.com') {
-          return 'musics://' + url.host + url.pathname + url.search;
-        }
-      } catch {}
-    }
-    if (provider === 'mystify' && track.provider === 'spotify' &&
-        /^spotify:(?:track|album|artist|playlist|show|episode):[A-Za-z0-9]{10,40}$/.test(String(track.uri || ''))) {
-      return track.uri;
-    }
-    return '';
-  }
-
-  function openSelectedPlayer(useCurrentTrack = false) {
+  function openSelectedPlayer() {
     const provider = PROVIDERS[selected];
-    const trackUri = useCurrentTrack ? currentTrackUri(selected) : '';
-    const uri = trackUri || provider.appUri;
-    if (useCurrentTrack && selected === 'lastwave') {
-      setStatus('LastWave is opening. Its current link handler does not accept track URLs; search for this track inside LastWave.');
-    } else if (useCurrentTrack && !trackUri) {
-      setStatus('Opening ' + provider.label + '. The current track does not have a supported ' + provider.label + ' deep link.');
-    } else {
-      setStatus('Opening ' + provider.label + '. Sign in and control playback in its own application.');
-    }
-    window.location.href = uri;
+    const detail = selected === 'lastwave'
+      ? ' LastWave currently accepts Jam invite links only; search for music inside the app.'
+      : '';
+    setStatus('Opening ' + provider.label + '. Sign in and control playback in its own application.' + detail);
+    window.location.href = provider.appUri;
   }
 
   function renderPlayerPage() {
@@ -120,8 +97,7 @@
       '<section class="hso-desktop-player-page">' +
         '<div class="hso-desktop-player-heading"><span class="hso-music-eyebrow">Native player wrappers</span>' +
           '<h1>Your music apps</h1><p>HSoCrack is the private launcher and control surface. Each original application handles its own provider sign-in, account session, library and audio playback. Provider passwords and playback tokens are not entered into HSoCrack.</p>' +
-          '<div class="hso-desktop-player-primary-actions"><button class="hso-media-button primary" type="button" data-desktop-open-current>Open selected player</button>' +
-          '<button class="hso-media-button" type="button" data-desktop-open-track>Open current track in selected player</button></div>' +
+          '<div class="hso-desktop-player-primary-actions"><button class="hso-media-button primary" type="button" data-desktop-open-current>Open selected player</button></div>' +
         '</div>' +
         '<div class="hso-desktop-player-grid">' + cards + '</div>' +
         '<p id="hso-desktop-player-status" class="hso-status-line" role="status" aria-live="polite">' +
@@ -175,7 +151,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     setStatus('Search for music inside ' + PROVIDERS[selected].label + '. Provider search and playback are handled by the native app.');
-    openSelectedPlayer(false);
+    openSelectedPlayer();
   }, true);
 
   root.addEventListener('click', (event) => {
@@ -196,12 +172,7 @@
     }
     if (target.matches('[data-desktop-open-current]')) {
       event.preventDefault();
-      openSelectedPlayer(false);
-      return;
-    }
-    if (target.matches('[data-desktop-open-track]')) {
-      event.preventDefault();
-      openSelectedPlayer(true);
+      openSelectedPlayer();
       return;
     }
     if (target.matches('[data-music-route]')) {

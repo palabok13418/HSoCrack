@@ -33,7 +33,7 @@ LastWave registers lastwave: on first launch. HSoCrack opens the application thr
 - Account Center → Connections offers Open app and Get app links. These are launchers, not OAuth connection buttons.
 - Account Center → Audio selects a preferred desktop wrapper.
 - Music → Desktop players lists the three native apps, lets a member choose the preferred app, and opens it.
-- The Music page can forward an existing Apple Music or Spotify track URL/URI only when it belongs to the chosen provider and the upstream app supports its scheme.
+- The Music page launches the selected native application. It does not claim to synchronize a live queue or transfer a track selection across applications.
 - No provider sign-in form, provider password, cookie, access token, refresh token, or Music User Token is added to HSoCrack by this wrapper implementation.
 - A normal browser cannot reliably inspect whether an arbitrary custom URL handler is installed. The interface therefore does not claim that an app is connected or installed merely because its launch link is present.
 
