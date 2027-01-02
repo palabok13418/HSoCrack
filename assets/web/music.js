@@ -581,48 +581,51 @@ if (root) {
         const payload = await apiJson('/api/music/youtube/search?q=' + encodeURIComponent(clean));
         results = Array.isArray(payload.results) ? payload.results : [];
       } else {
-        await window.HSoMusicConnections?.loadMusicKit?.();
         const music = window.MusicKit?.getInstance?.();
-        if (!music?.isAuthorized) throw new Error('Connect Apple Music in Account Center → Connections to search its catalogue.');
-        const payload = await music.api.search(clean, {
-          types: 'songs,albums,artists,playlists',
-          limit: 20,
-          offset: 0,
-        });
-        const rows = musicKitSearchGroups(payload);
-        for (const item of rows.songs?.data || []) results.push({
-          id: String(item.id), type: 'track', provider: 'apple',
-          title: String(item.attributes?.name || 'Untitled track'),
-          artist: String(item.attributes?.artistName || 'Unknown artist'),
-          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-          hasLyrics: item.attributes?.hasLyrics === true,
-          durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
-          externalUrl: String(item.attributes?.url || ''),
-        });
-        for (const item of rows.albums?.data || []) results.push({
-          id: String(item.id), type: 'album', provider: 'apple',
-          title: String(item.attributes?.name || 'Album'),
-          artist: String(item.attributes?.artistName || 'Unknown artist'),
-          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-          releaseDate: String(item.attributes?.releaseDate || ''),
-          trackCount: Number(item.attributes?.trackCount) || 0,
-          externalUrl: String(item.attributes?.url || ''),
-        });
-        for (const item of rows.artists?.data || []) results.push({
-          id: String(item.id), type: 'artist', provider: 'apple',
-          title: String(item.attributes?.name || 'Artist'),
-          artist: String(item.attributes?.name || 'Artist'),
-          externalUrl: String(item.attributes?.url || ''),
-        });
-        for (const item of rows.playlists?.data || []) results.push({
-          id: String(item.id), type: 'playlist', provider: 'apple',
-          title: String(item.attributes?.name || 'Playlist'),
-          artist: String(item.attributes?.curatorName || 'Apple Music'),
-          artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
-          trackCount: Number(item.attributes?.trackCount) || 0,
-          externalUrl: String(item.attributes?.url || ''),
-          source: 'catalog',
-        });
+        if (music?.isAuthorized) {
+          const payload = await music.api.search(clean, {
+            types: 'songs,albums,artists,playlists',
+            limit: 20,
+            offset: 0,
+          });
+          const rows = musicKitSearchGroups(payload);
+          for (const item of rows.songs?.data || []) results.push({
+            id: String(item.id), type: 'track', provider: 'apple',
+            title: String(item.attributes?.name || 'Untitled track'),
+            artist: String(item.attributes?.artistName || 'Unknown artist'),
+            artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+            hasLyrics: item.attributes?.hasLyrics === true,
+            durationSeconds: Math.max(0, Math.floor((Number(item.attributes?.durationInMillis) || 0) / 1000)),
+            externalUrl: String(item.attributes?.url || ''),
+          });
+          for (const item of rows.albums?.data || []) results.push({
+            id: String(item.id), type: 'album', provider: 'apple',
+            title: String(item.attributes?.name || 'Album'),
+            artist: String(item.attributes?.artistName || 'Unknown artist'),
+            artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+            releaseDate: String(item.attributes?.releaseDate || ''),
+            trackCount: Number(item.attributes?.trackCount) || 0,
+            externalUrl: String(item.attributes?.url || ''),
+          });
+          for (const item of rows.artists?.data || []) results.push({
+            id: String(item.id), type: 'artist', provider: 'apple',
+            title: String(item.attributes?.name || 'Artist'),
+            artist: String(item.attributes?.name || 'Artist'),
+            externalUrl: String(item.attributes?.url || ''),
+          });
+          for (const item of rows.playlists?.data || []) results.push({
+            id: String(item.id), type: 'playlist', provider: 'apple',
+            title: String(item.attributes?.name || 'Playlist'),
+            artist: String(item.attributes?.curatorName || 'Apple Music'),
+            artworkUrl: String(item.attributes?.artwork?.url || '').replace('{w}', '600').replace('{h}', '600'),
+            trackCount: Number(item.attributes?.trackCount) || 0,
+            externalUrl: String(item.attributes?.url || ''),
+            source: 'catalog',
+          });
+        } else {
+          const payload = await apiJson('/api/music/apple/search?q=' + encodeURIComponent(clean));
+          results = Array.isArray(payload.results) ? payload.results : [];
+        }
       }
       state.searchResults = results.map(normalizeSearchResult).filter((item) => item.id).slice(0, 60);
     } catch (error) {
@@ -1359,7 +1362,18 @@ if (root) {
     stopYouTubePlayer();
     try {
       const music = window.MusicKit?.getInstance?.();
-      if (!music?.isAuthorized) throw new Error('Reconnect Apple Music in Account Center → Connections.');
+      if (!music?.isAuthorized) {
+        const privatePlayer = window.HSoApplePrivatePlayer;
+        if (!privatePlayer?.play) throw new Error('Connect Apple Music in Account Center → Connections first.');
+        await privatePlayer.play(track, { startTime: 0, volume: 1 });
+        state.currentTrack = { ...track, provider: 'apple' };
+        state.isPlaying = true;
+        state.seek = 0;
+        updatePlayer();
+        if (state.expanded) renderExpandedPlayer();
+        showStatus('Playing Apple Music through the browser protected-media player.');
+        return;
+      }
       const collection = state.collection;
       const selectedTrackId = String(track.appleCatalogId || track.id || '');
       let descriptor;
@@ -1377,9 +1391,7 @@ if (root) {
         const targetIndex = Math.max(0, state.queue.findIndex((item) =>
           String(item.appleCatalogId || item.id || '') === selectedTrackId));
         const initialPosition = Math.max(0, Number(music.player.queue?.position) || 0);
-        for (let index = initialPosition; index < targetIndex; index += 1) {
-          await music.player.skipToNextItem();
-        }
+        for (let index = initialPosition; index < targetIndex; index += 1) await music.player.skipToNextItem();
       }
       await music.player.play();
       state.currentTrack = track;
@@ -1784,9 +1796,15 @@ if (root) {
         if (state.currentTrack?.provider === 'spotify') {
           void toggleSpotifyPlayback();
         } else if (state.currentTrack?.provider === 'apple') {
-          const music = window.MusicKit?.getInstance?.();
-          if (state.isPlaying) void music?.player?.pause?.();
-          else void music?.player?.play?.();
+          const privatePlayer = window.HSoApplePrivatePlayer;
+          if (privatePlayer?.state && state.currentTrack?.provider === 'apple') {
+            if (state.isPlaying) privatePlayer.pause();
+            else void privatePlayer.resume().catch(error => showStatus(String(error?.message || 'Apple playback could not resume.'), true));
+          } else {
+            const music = window.MusicKit?.getInstance?.();
+            if (state.isPlaying) void music?.player?.pause?.();
+            else void music?.player?.play?.();
+          }
         } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
           if (state.isPlaying) state.youtubePlayer.pauseVideo();
           else state.youtubePlayer.playVideo();
@@ -1888,8 +1906,12 @@ if (root) {
       if (state.currentTrack?.provider === 'spotify' && state.spotifyPlayer) {
         void state.spotifyPlayer.seek(Math.max(0, state.seek) * 1000);
       } else if (state.currentTrack?.provider === 'apple') {
-        const player = window.MusicKit?.getInstance?.().player;
-        if (player?.seekToTime) void player.seekToTime(state.seek);
+        const privatePlayer = window.HSoApplePrivatePlayer;
+        if (privatePlayer?.seek) privatePlayer.seek(state.seek);
+        else {
+          const player = window.MusicKit?.getInstance?.().player;
+          if (player?.seekToTime) void player.seekToTime(state.seek);
+        }
       } else if (state.currentTrack?.provider === 'youtube' && state.youtubePlayer) {
         state.youtubePlayer.seekTo(state.seek, true);
       }
@@ -1961,6 +1983,33 @@ if (root) {
   window.addEventListener('hso:music-connections-changed', () => {
     state.providerLoaded.all = false;
     void loadProviderData(true);
+  });
+
+  window.addEventListener('hso:apple-private-state', (event) => {
+    if (state.currentTrack?.provider !== 'apple') return;
+    const detail = event.detail || {};
+    state.seek = Math.max(0, Number(detail.currentTime) || 0);
+    const duration = Math.max(0, Number(detail.duration) || 0);
+    if (duration > 0) state.currentTrack.durationSeconds = duration;
+    state.isPlaying = !detail.paused && !detail.ended;
+    updatePlayer();
+  });
+
+  window.addEventListener('hso:apple-private-ended', () => {
+    if (state.currentTrack?.provider !== 'apple' || !state.queue.length) return;
+    if (state.repeat === 'one') {
+      void window.HSoApplePrivatePlayer?.play(state.currentTrack).catch(error =>
+        showStatus(String(error?.message || 'Apple Music could not repeat this track.'), true));
+      return;
+    }
+    let nextIndex = state.queueIndex + 1;
+    if (state.shuffle && state.queue.length > 1) {
+      const choices = state.queue.map((_, index) => index).filter(index => index !== state.queueIndex);
+      nextIndex = choices[Math.floor(Math.random() * choices.length)];
+    }
+    if (nextIndex >= state.queue.length && state.repeat === 'all') nextIndex = 0;
+    if (nextIndex >= 0 && nextIndex < state.queue.length) playQueue(nextIndex);
+    else { state.isPlaying = false; updatePlayer(); }
   });
 
   window.addEventListener('hso:audio-settings-changed', (event) => {
