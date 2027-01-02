@@ -174,7 +174,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /keeping the local SVG icons visible/);
   assert.match(wallpaperAccountSource, /Sign006\.ico/);
   assert.match(wallpaperAccountSource, /User013\.ico/);
-  assert.match(wallpaperAccountSource, /Sign001\.ico/);
+  assert.match(wallpaperAccountSource, /Sign008\.ico/);
   assert.match(wallpaperAccountSource, /fontFeatureSettings: '\"liga\"'/);
   assert.match(wallpaperAccountSource, /document\.fonts\.load/);
   assert.match(wallpaperAccountSource, /document\.body\.append\(avatarMenu\)/);
