@@ -157,7 +157,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /theme-aware-media-navigation-20270102-r1/);
+  assert.match(dashboard, /account-color-picker-material-icons-20270102-r3/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -174,7 +174,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(wallpaperAccountSource, /Settings\.svg/);
   assert.match(wallpaperAccountSource, /LogOut\.svg/);
   assert.match(wallpaperAccountSource, /Sign006\.ico/);
-  assert.match(wallpaperAccountSource, /User007\.ico/);
+  assert.match(wallpaperAccountSource, /User013\.ico/);
   assert.match(wallpaperAccountSource, /Sign001\.ico/);
   assert.match(wallpaperAccountSource, /Password\.svg/);
   assert.match(wallpaperAccountSource, /Passkey\.svg/);
@@ -522,7 +522,7 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(moduleSource, /paintpalette/);
   assert.match(moduleSource, /Sign010\.ico/);
   assert.match(moduleSource, /Sign006\.ico/);
-  assert.match(moduleSource, /User007\.ico/);
+  assert.match(moduleSource, /User013\.ico/);
   assert.match(moduleSource, /Net003\.ico/);
   assert.match(moduleSource, /C&M008\.ico/);
   assert.match(moduleSource, /Sign001\.ico/);
