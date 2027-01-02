@@ -1275,7 +1275,8 @@ export function dashboardPage(user, appIconUrl = '', approvedName = 'Member', ju
     (qrOnly ? '' :
       '<script type="module" src="/assets/web/grades.js?v=grades-auto-check-render-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/jupiter.js?v=jupiter-connections-20261224"></script>' +
-      '<script type="module" src="/assets/web/music-connections.js?v=audio-player-auth-overlay-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/apple-private-player.js?v=apple-private-eme-20270102-r1"></script>' +
+      '<script type="module" src="/assets/web/music-connections.js?v=music-token-connect-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/music.js?v=audio-player-web-playback-20270102-r1"></script>' +
       '<script type="module" src="/assets/web/games.js?v=games-page-20261230-r1"></script>' +
       '<script type="module" src="/assets/web/movies.js?v=movies-page-20261230-r1"></script>' +
@@ -4288,7 +4289,8 @@ export function createWebServer({
         providers: {
           youtube: {
             ...setup.youtube,
-            connected: Boolean(connections.youtube?.accessToken),
+            configured: setup.youtube.configured || Boolean(connections.youtube?.cookieHeader),
+            connected: Boolean(connections.youtube?.accessToken || connections.youtube?.cookieHeader),
             accountName: String(connections.youtube?.displayName || ''),
           },
           spotify: {
@@ -4364,7 +4366,7 @@ export function createWebServer({
         });
         return;
       }
-      const musicUserToken = String(body.musicUserToken || '').trim();
+      const musicUserToken = String(body.musicUserToken || body.mediaUserToken || '').trim();
       if (musicUserToken.length < 16 || musicUserToken.length > 4096) {
         sendJson(response, 400, { ok: false, error: 'INVALID_APPLE_MUSIC_USER_TOKEN' });
         return;
@@ -4381,6 +4383,66 @@ export function createWebServer({
       sendJson(response, 200, { ok: true, connected: true });
       return;
     }
+    if (pathname === '/api/music/apple/private-playback') {
+      const method = String(request.method || '').toUpperCase();
+      if (method !== 'GET' && method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, POST' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const musicUserToken = String(user.musicConnections?.apple?.musicUserToken || '');
+      if (!musicUserToken) {
+        sendJson(response, 409, { ok: false, error: 'APPLE_MUSIC_SESSION_REQUIRED' });
+        return;
+      }
+      let body = {};
+      let action = String(requestUrl.searchParams.get('action') || '').toLowerCase();
+      if (method === 'POST') {
+        if (!sameOriginRequest(request, config.frontendOrigins)) {
+          sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+          return;
+        }
+        if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+          sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+          return;
+        }
+        try { body = await readActivityJsonBody(request, 768 * 1024); } catch (error) {
+          sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+            ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+          });
+          return;
+        }
+        action = String(body.action || action).toLowerCase();
+      }
+      try {
+        const result = await applePrivatePlayback(fetchImpl, musicUserToken, action, body);
+        sendJson(response, result.status, result.body);
+      } catch (error) {
+        logger.warn?.('[music] Apple private playback request failed: ' + String(error?.message || error).slice(0, 120));
+        sendJson(response, 502, { ok: false, error: 'APPLE_PRIVATE_PLAYBACK_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/apple/search') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
+      try {
+        const result = await searchAppleMusic(fetchImpl, String(user.musicConnections?.apple?.musicUserToken || ''), query);
+        sendJson(response, result.status, result.body);
+      } catch (error) {
+        logger.warn?.('[music] Apple catalogue search failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'APPLE_MUSIC_SEARCH_UNAVAILABLE' });
+      }
+      return;
+    }
+
     if (pathname === '/api/music/apple/developer-token') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'GET, HEAD' });
@@ -4403,6 +4465,55 @@ export function createWebServer({
         logger.warn?.('[music] Apple Music developer token could not be signed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 503, { ok: false, error: 'APPLE_MUSIC_TOKEN_UNAVAILABLE' });
       }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/session') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'MUSIC_NOT_AVAILABLE' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 32 * 1024); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const cookieHeader = validateYtmCookieHeader(body.cookieHeader || body.cookies || '');
+      if (!cookieHeader) {
+        sendJson(response, 400, { ok: false, error: 'YOUTUBE_MUSIC_SESSION_COOKIE_REQUIRED' });
+        return;
+      }
+      const previous = user.musicConnections?.youtube || {};
+      await store.saveUser({
+        discordId: user.discordId,
+        musicConnections: {
+          ...(user.musicConnections || {}),
+          youtube: {
+            ...previous,
+            cookieHeader,
+            displayName: String(body.displayName || previous.displayName || 'YouTube Music account').slice(0, 120),
+            linkedAtMs: Number(previous.linkedAtMs) || Date.now(),
+            lastAuthorizedAtMs: Date.now(),
+          },
+        },
+      });
+      sendJson(response, 200, { ok: true, connected: true });
       return;
     }
 
@@ -4703,14 +4814,25 @@ export function createWebServer({
       if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
       const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 100);
       if (query.length < 2) { sendJson(response, 200, { ok: true, results: [] }); return; }
-      const token = await getMusicProviderAccessToken(user, 'youtube');
-      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
       const rateKey = 'music-search:youtube:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
       if (!consumeRateLimit(rateKey, 3, 60_000) ||
           !consumeRateLimit('music-search:youtube:daily:' + user.discordId + ':' + getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret), 20, 24 * 60 * 60_000)) {
         sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
         return;
       }
+      const savedCookieHeader = String(user.musicConnections?.youtube?.cookieHeader || '');
+      if (savedCookieHeader) {
+        try {
+          const result = await searchYtmMusic(query, savedCookieHeader, fetchImpl);
+          sendJson(response, result.status, result.body);
+        } catch (error) {
+          logger.warn?.('[music] YouTube Music session search failed: ' + String(error?.message || error).slice(0, 100));
+          sendJson(response, 502, { ok: false, error: 'YOUTUBE_MUSIC_SEARCH_UNAVAILABLE' });
+        }
+        return;
+      }
+      const token = await getMusicProviderAccessToken(user, 'youtube');
+      if (!token) { sendJson(response, 409, { ok: false, error: 'YOUTUBE_REAUTHORIZE_REQUIRED' }); return; }
       try {
         const url = new URL('https://www.googleapis.com/youtube/v3/search');
         url.searchParams.set('part', 'snippet');
@@ -5892,6 +6014,7 @@ export function createWebServer({
       ['/assets/web/app-pages.css', { file: 'app-pages.css', type: 'text/css; charset=utf-8', max: 512 * 1024 }],
       ['/assets/web/app-pages.js', { file: 'app-pages.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/music.js', { file: 'music.js', type: 'text/javascript; charset=utf-8', max: 256 * 1024 }],
+      ['/assets/web/apple-private-player.js', { file: 'apple-private-player.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/music-connections.js', { file: 'music-connections.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/games.js', { file: 'games.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/movies.js', { file: 'movies.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
