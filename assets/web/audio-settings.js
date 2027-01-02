@@ -75,7 +75,6 @@ if (panel) {
     let selected = '';
     try { selected = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
     if (!providers.some((provider) => provider.value === selected)) selected = providers[0].value;
-    try { localStorage.setItem('hsocrack:music-algorithm:v1', selected); } catch {}
     return '<section class="hso-audio-group hso-audio-source-group"><h4>Audio source</h4>' +
       '<p>Choose which of your linked music accounts supplies playback and catalogue results.</p>' +
       '<div class="hso-audio-setting-row"><span><strong>Listening source</strong><small>Only linked providers appear here.</small></span>' +
