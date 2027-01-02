@@ -33,7 +33,7 @@ import {
 } from './dashboard-greetings.js';
 import { applePrivatePlayback, searchAppleMusic } from './apple-private-playback.js';
 import { fetchAppleMusicLibrary } from './apple-library.js';
-import { searchYtmMusic, validateYtmCookieHeader } from './youtube-music-session.js';
+import { resolveYtmAudio, searchYtmMusic, validateYtmCookieHeader } from './youtube-music-session.js';
 import { AddonChain } from '../services/addon-client.js';
 
 const SESSION_COOKIE = '__Host-hso_session';
@@ -1775,8 +1775,15 @@ export function createWebServer({
       env.ADDON_FALLBACK_1_MANIFEST_URL,
       env.ADDON_FALLBACK_2_MANIFEST_URL,
     ].map((value) => String(value || '').trim()).filter(Boolean);
-    if (!manifestUrls.length) return null;
+    const lastWaveManifestUrls = [
+      env.LASTWAVE_ADDON_MANIFEST_URL,
+      env.LASTWAVE_ADDON_FALLBACK_1_MANIFEST_URL,
+      env.LASTWAVE_ADDON_FALLBACK_2_MANIFEST_URL,
+    ].map((value) => String(value || '').trim()).filter(Boolean);
+    if (!manifestUrls.length && !lastWaveManifestUrls.length) return null;
     musicAddonChain = new AddonChain(manifestUrls, {
+      lastWaveManifestUrls,
+      lastWaveClientSecret: String(env.LASTWAVE_ADDON_CLIENT_SECRET || '').trim(),
       jamendoClientId: String(env.JAMENDO_CLIENT_ID || '').trim(),
       audiusRestreamAuthorized: String(env.AUDIUS_RESTREAM_AUTHORIZED || '').trim().toLowerCase() === 'true',
     });
@@ -2333,7 +2340,7 @@ export function createWebServer({
     response.setHeader('Origin-Agent-Cluster', '?1');
     response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://js-cdn.music.apple.com https://www.youtube.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.net https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app https://api.music.apple.com https://www.googleapis.com https://oauth2.googleapis.com; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.net https://discord.com https://image.tmdb.org https://*.media-amazon.com https://images-na.ssl-images-amazon.com https://i.scdn.co https://*.mzstatic.com https://yt3.ggpht.com https://i.ytimg.com; font-src 'self' data: https://fonts.gstatic.com https://font-cdn-hoster-mus-api.vercel.app; frame-src https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com https://accounts.google.com");
+    response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://js-cdn.music.apple.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://cdn.discordapp.net https://tessdata.projectnaptha.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://font-cdn-hoster-mus-api.vercel.app https://api.music.apple.com https://www.googleapis.com https://oauth2.googleapis.com; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.net https://discord.com https://image.tmdb.org https://*.media-amazon.com https://images-na.ssl-images-amazon.com https://i.scdn.co https://*.mzstatic.com https://yt3.ggpht.com https://i.ytimg.com; font-src 'self' data: https://fonts.gstatic.com https://font-cdn-hoster-mus-api.vercel.app; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://discord.com https://accounts.google.com");
     const requestTarget = String(request.url || '/');
     if (Buffer.byteLength(requestTarget, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
       response.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -4680,11 +4687,11 @@ export function createWebServer({
       }
       let chain;
       try { chain = getMusicAddonChain(); } catch {
-        sendJson(response, 503, { ok: false, error: 'BITCHORD_ADDONS_UNAVAILABLE' });
+        sendJson(response, 503, { ok: false, error: 'MUSIC_AUDIO_SOURCES_UNAVAILABLE' });
         return;
       }
       if (!chain) {
-        sendJson(response, 503, { ok: false, error: 'BITCHORD_ADDONS_NOT_CONFIGURED' });
+        sendJson(response, 503, { ok: false, error: 'MUSIC_AUDIO_SOURCES_NOT_CONFIGURED' });
         return;
       }
       try {
@@ -4739,7 +4746,7 @@ export function createWebServer({
           quality: String(stream?.audioQuality || stream?.quality || ''),
         });
       } catch (error) {
-        logger.warn?.('[music] BitChord addon playback failed: ' + String(error?.message || error).slice(0, 120));
+        logger.warn?.('[music] Audio addon playback failed: ' + String(error?.message || error).slice(0, 120));
         sendJson(response, 502, { ok: false, error: 'BITCHORD_ADDON_PLAYBACK_UNAVAILABLE' });
       }
       return;
@@ -5078,6 +5085,57 @@ export function createWebServer({
       } catch (error) {
         logger.warn?.('[music] Spotify artist details failed: ' + String(error?.message || error).slice(0, 100));
         sendJson(response, 502, { ok: false, error: 'SPOTIFY_ARTIST_UNAVAILABLE' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/music/youtube/resolve') {
+      if (request.method !== 'POST') {
+        sendJson(response, 405, { ok: false, error: 'METHOD_NOT_ALLOWED' }, { Allow: 'POST' });
+        return;
+      }
+      if (!sameOriginRequest(request, config.frontendOrigins)) {
+        sendJson(response, 403, { ok: false, error: 'SAME_ORIGIN_REQUIRED' });
+        return;
+      }
+      const user = await currentUser(request);
+      if (!user) { sendJson(response, 401, { ok: false, error: 'UNAUTHORIZED' }); return; }
+      if (isMoneyJarQrGenerator(user)) {
+        sendJson(response, 403, { ok: false, error: 'MUSIC_NOT_AVAILABLE' });
+        return;
+      }
+      if (!String(request.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        sendJson(response, 415, { ok: false, error: 'JSON_REQUIRED' });
+        return;
+      }
+      let body;
+      try { body = await readActivityJsonBody(request, 4096); } catch (error) {
+        sendJson(response, error.message === 'REQUEST_BODY_TOO_LARGE' ? 413 : 400, {
+          ok: false, error: error.message === 'REQUEST_BODY_TOO_LARGE' ? 'REQUEST_BODY_TOO_LARGE' : 'INVALID_JSON',
+        });
+        return;
+      }
+      const videoId = String(body.videoId || '').trim();
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        sendJson(response, 400, { ok: false, error: 'INVALID_YOUTUBE_VIDEO_ID' });
+        return;
+      }
+      const clientIp = getRequestClientIp(request, config.trustProxy, config.cloudflareProxySecret);
+      if (!consumeRateLimit('music-playback:youtube:' + user.discordId + ':' + clientIp, 20, 60_000)) {
+        sendJson(response, 429, { ok: false, error: 'RATE_LIMITED' }, { 'Retry-After': '60' });
+        return;
+      }
+      const savedCookieHeader = String(user.musicConnections?.youtube?.cookieHeader || '');
+      if (!savedCookieHeader) {
+        sendJson(response, 409, { ok: false, error: 'YOUTUBE_MUSIC_SESSION_REQUIRED' });
+        return;
+      }
+      try {
+        const result = await resolveYtmAudio(videoId, savedCookieHeader, fetchImpl);
+        sendJson(response, result.status, result.body, { 'Cache-Control': 'no-store' });
+      } catch (error) {
+        logger.warn?.('[music] YouTube Music audio resolution failed: ' + String(error?.message || error).slice(0, 100));
+        sendJson(response, 502, { ok: false, error: 'YOUTUBE_MUSIC_PLAYBACK_UNAVAILABLE' }, { 'Cache-Control': 'no-store' });
       }
       return;
     }
