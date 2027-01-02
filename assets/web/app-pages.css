@@ -415,3 +415,5 @@ body[data-hso-theme="retro-terminal"] .hso-music-nav-icon{color:#8effba}
   .hso-movies-search{margin-top:0}
 }
 @media(max-width:420px){.hso-page-link{gap:3px;padding-inline:2px;font-size:9px}.hso-page-link-icon{width:13px;height:13px;flex-basis:13px}}
+
+@media(max-width:820px){.hso-page-link-icon,.hso-music-nav-icon{display:none}}
