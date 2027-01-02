@@ -5,7 +5,7 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedB
 import { formatDuration, trackLabel, parseTime, sanitizeText, formatQueueMessage, partyTrackForDisplay, partyQueueUpcomingTracks } from '../utils.js';
 import { stripWakePhrase, parseVoiceCommand } from '../services/voice-command-parser.js';
 import { partyCapacityForVoiceChannel } from '../services/party-client.js';
-import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from './manual.js';
+import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds, isObsoleteRolesManualMessage } from './manual.js';
 import { formatLiveLyricLines } from '../services/lyric-mixer.js';
 import { identifyPlaylistProvider, shufflePlaylistTail } from '../services/playlist-resolver.js';
 
@@ -147,6 +147,18 @@ export class CommandHandler {
     const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
     const messages = new Map();
     for (const message of [...(pinned?.values?.() || []), ...(recent?.values?.() || [])]) messages.set(message.id, message);
+
+    // Remove an old standalone Roles guide that was previously published as part of
+    // the Manual. Do not delete a combined manual post; editing it below replaces
+    // its embeds with the current command-only guide.
+    for (const message of messages.values()) {
+      if (!isObsoleteRolesManualMessage(message, this.client.user?.id)) continue;
+      await message.delete().catch((error) => {
+        console.warn('[manual] Could not remove the obsolete Roles guide: ' +
+          sanitizeText(error?.message || error, 160));
+      });
+    }
+
     const existing = [...messages.values()].find((message) => message.author?.id === this.client.user?.id &&
       message.embeds?.some((embed) => [BOT_MANUAL_TITLE, ...BOT_MANUAL_LEGACY_TITLES].includes(embed.title)));
     const payload = { embeds: buildBotManualEmbeds() };
