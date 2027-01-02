@@ -312,6 +312,7 @@ if (root) {
 
   async function playSpotifyTrack(track) {
     stopYouTubePlayer();
+    window.HSoApplePrivatePlayer?.stop?.();
     if (!track?.uri || !String(track.uri).startsWith('spotify:track:')) {
       showStatus('This playlist item cannot be played through Spotify Web Playback.', true);
       return;
@@ -1286,6 +1287,7 @@ if (root) {
   }
 
   async function playYouTubeTrack(track) {
+    window.HSoApplePrivatePlayer?.stop?.();
     const videoId = String(track?.videoId || track?.id || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
       showStatus('This YouTube result does not have a valid video ID.', true);
@@ -1363,6 +1365,7 @@ if (root) {
     try {
       const music = window.MusicKit?.getInstance?.();
       if (!music?.isAuthorized) {
+        if (!window.HSoApplePrivatePlayer?.play) await import('./apple-private-player.js');
         const privatePlayer = window.HSoApplePrivatePlayer;
         if (!privatePlayer?.play) throw new Error('Connect Apple Music in Account Center → Connections first.');
         await privatePlayer.play(track, { startTime: 0, volume: 1 });
