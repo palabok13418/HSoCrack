@@ -1771,4 +1771,83 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-opt
  body.dashboard-page[data-hso-theme] .account-modal-nav .account-tab{flex:0 0 auto!important;width:100%!important;min-width:0!important;min-height:44px!important;padding-inline:10px!important}
  body.dashboard-page[data-hso-theme] .account-modal-content{display:block!important;grid-column:2!important;grid-row:1!important;min-width:0!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;align-self:stretch!important;padding:20px 20px 24px!important}
 }
+
+/* Account Center viewport containment.
+   Give the modal body a definite flex allocation, then constrain its grid tracks.
+   This prevents tab panels from being laid out after the visible modal instead
+   of inside the content viewport. */
+body.dashboard-page[data-hso-theme] .account-modal{
+  display:flex!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-body{
+  display:grid!important;
+  flex:1 1 0%!important;
+  height:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  grid-template-columns:minmax(168px,1fr) minmax(0,4fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  grid-auto-rows:minmax(0,1fr)!important;
+  align-items:stretch!important;
+  overflow:hidden!important;
+  padding-top:0!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-sidebar{
+  grid-column:1!important;
+  grid-row:1!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+body.dashboard-page[data-hso-theme] .account-modal-content{
+  display:block!important;
+  grid-column:2!important;
+  grid-row:1!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  align-self:stretch!important;
+  justify-self:stretch!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  contain:layout paint;
+}
+body.dashboard-page[data-hso-theme] .account-panel{
+  position:relative!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+}
+body.dashboard-page[data-hso-theme] .account-panel[hidden]{
+  display:none!important;
+}
+@media(max-width:680px){
+  body.dashboard-page[data-hso-theme] .account-modal-body{
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(0,1fr)!important;
+    grid-auto-rows:auto!important;
+  }
+  body.dashboard-page[data-hso-theme] .account-modal-sidebar{
+    grid-column:1!important;
+    grid-row:1!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  body.dashboard-page[data-hso-theme] .account-modal-content{
+    grid-column:1!important;
+    grid-row:2!important;
+    height:100%!important;
+    max-height:100%!important;
+    padding-top:10px!important;
+  }
+}
+
 `;
