@@ -660,7 +660,16 @@ function selectAccountSection(name, moveFocus = false) {
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
-  for (const panel of panels) panel.hidden = panel.dataset.accountPanel !== name;
+  for (const panel of panels) {
+    const selected = panel.dataset.accountPanel === name;
+    panel.hidden = !selected;
+    if (selected) panel.scrollTop = 0;
+  }
+
+  // All four sections share one scroll container. Reset it on every tab
+  // change so a long previous section cannot hide the top of the next one.
+  const content = overlay?.querySelector('.account-modal-content');
+  if (content) content.scrollTop = 0;
 
   if (moveFocus) tabs.find((tab) => tab.dataset.accountTab === name)?.focus();
 }
