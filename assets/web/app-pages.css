@@ -1004,3 +1004,35 @@ body.dashboard-page.hso-music-page-active[data-hso-theme] .hso-music-content::-w
     transition:none!important;
   }
 }
+
+/* Optional animated album artwork; the account-level preference controls this globally. */
+@keyframes hso-animated-album-cover {
+  0% { transform:scale(1) rotate(0deg); filter:saturate(1); }
+  50% { transform:scale(1.035) rotate(.18deg); filter:saturate(1.07); }
+  100% { transform:scale(1.012) rotate(-.16deg); filter:saturate(1.025); }
+}
+body[data-hso-animated-album-covers="true"] .hso-music-placeholder-art img,
+body[data-hso-animated-album-covers="true"] .hso-music-track-cover,
+body[data-hso-animated-album-covers="true"] .hso-music-detail-cover,
+body[data-hso-animated-album-covers="true"] .hso-music-hero-art img,
+body[data-hso-animated-album-covers="true"] .hso-music-now-cover,
+body[data-hso-animated-album-covers="true"] .hso-music-expanded-art {
+  animation:hso-animated-album-cover 10s ease-in-out infinite alternate;
+  transform-origin:center;
+  will-change:transform;
+}
+body[data-hso-animated-album-covers="true"] .hso-music-placeholder:hover .hso-music-placeholder-art img,
+body[data-hso-animated-album-covers="true"] .hso-music-track:hover .hso-music-track-cover {
+  animation-duration:5s;
+}
+@media (prefers-reduced-motion:reduce) {
+  body[data-hso-animated-album-covers="true"] .hso-music-placeholder-art img,
+  body[data-hso-animated-album-covers="true"] .hso-music-track-cover,
+  body[data-hso-animated-album-covers="true"] .hso-music-detail-cover,
+  body[data-hso-animated-album-covers="true"] .hso-music-hero-art img,
+  body[data-hso-animated-album-covers="true"] .hso-music-now-cover,
+  body[data-hso-animated-album-covers="true"] .hso-music-expanded-art {
+    animation:none!important;
+    will-change:auto;
+  }
+}
