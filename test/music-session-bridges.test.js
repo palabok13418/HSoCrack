@@ -217,6 +217,101 @@ test('Apple Music media-user-token is saved per member and used for private cata
         status: 200, headers: { 'content-type': 'application/javascript' },
       });
     }
+    if (url.origin === 'https://amp-api.music.apple.com' && url.pathname.startsWith('/v1/me/')) {
+      assert.equal(options.headers['media-user-token'], 'apple-member-media-token-value');
+      assert.match(options.headers.authorization, /^Bearer /);
+      if (url.pathname === '/v1/me/library/playlists') {
+        return new Response(JSON.stringify({ data: [{
+          id: 'p.member-mix',
+          type: 'library-playlists',
+          attributes: {
+            name: 'Member Mix',
+            curatorName: 'You',
+            trackCount: 2,
+            artwork: { url: 'https://is1-ssl.mzstatic.com/image/{w}x{h}bb.jpg' },
+            url: 'https://music.apple.com/library/playlist/p.member-mix',
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/library/songs') {
+        return new Response(JSON.stringify({ data: [{
+          id: 'i.member-song',
+          type: 'library-songs',
+          attributes: {
+            name: 'Saved Apple Song',
+            artistName: 'Saved Artist',
+            durationInMillis: 201000,
+            playParams: { catalogId: '234567890' },
+            artwork: { url: 'https://is1-ssl.mzstatic.com/image/{w}x{h}bb.jpg' },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/library/albums') {
+        return new Response(JSON.stringify({ data: [{
+          id: 'l.member-album',
+          type: 'library-albums',
+          attributes: {
+            name: 'Saved Album',
+            artistName: 'Saved Artist',
+            trackCount: 10,
+            artwork: { url: 'https://is1-ssl.mzstatic.com/image/{w}x{h}bb.jpg' },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/library/artists') {
+        return new Response(JSON.stringify({ data: [{
+          id: 'l.member-artist',
+          type: 'library-artists',
+          attributes: {
+            name: 'Followed Artist',
+            artwork: { url: 'https://is1-ssl.mzstatic.com/image/{w}x{h}bb.jpg' },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/recent/played/tracks') {
+        return new Response(JSON.stringify({ data: [{
+          id: '234567890',
+          type: 'songs',
+          attributes: {
+            name: 'Recently Played Apple Song',
+            artistName: 'Recent Artist',
+            durationInMillis: 175000,
+            playParams: { id: '234567890' },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/history/heavy-rotation') {
+        return new Response(JSON.stringify({ data: [{
+          id: '234567891',
+          type: 'songs',
+          attributes: {
+            name: 'Heavy Rotation Song',
+            artistName: 'Rotation Artist',
+            durationInMillis: 185000,
+            playParams: { id: '234567891' },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.pathname === '/v1/me/recommendations') {
+        assert.equal(url.searchParams.get('include'), 'contents');
+        return new Response(JSON.stringify({ data: [{
+          id: 'recommendation.member',
+          type: 'personal-recommendation',
+          relationships: {
+            contents: { data: [{
+              id: '234567892',
+              type: 'songs',
+              attributes: {
+                name: 'Recommended Apple Song',
+                artistName: 'Recommended Artist',
+                durationInMillis: 196000,
+                playParams: { id: '234567892' },
+              },
+            }] },
+          },
+        }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+    }
     if (url.origin === 'https://amp-api.music.apple.com' && url.pathname === '/v1/catalog/us/search') {
       assert.equal(options.headers['media-user-token'], 'apple-member-media-token-value');
       assert.match(options.headers.authorization, /^Bearer /);
@@ -285,6 +380,48 @@ test('Apple Music media-user-token is saved per member and used for private cata
   const status = await connections.json();
   assert.equal(status.providers.apple.configured, true);
   assert.equal(status.providers.apple.connected, true);
+
+  const savedSongs = await fetch(base + '/api/music/apple/library?view=songs', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal(savedSongs.status, 200);
+  const savedSongItems = (await savedSongs.json()).items;
+  assert.equal(savedSongItems[0].title, 'Saved Apple Song');
+  assert.equal(savedSongItems[0].appleCatalogId, '234567890');
+  assert.equal(savedSongItems[0].libraryId, 'i.member-song');
+
+  const savedPlaylists = await fetch(base + '/api/music/apple/library?view=playlists', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal(savedPlaylists.status, 200);
+  const savedPlaylistItems = (await savedPlaylists.json()).items;
+  assert.equal(savedPlaylistItems[0].title, 'Member Mix');
+  assert.equal(savedPlaylistItems[0].source, 'library');
+
+  const savedAlbums = await fetch(base + '/api/music/apple/library?view=albums', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal((await savedAlbums.json()).items[0].source, 'library');
+
+  const savedArtists = await fetch(base + '/api/music/apple/library?view=artists', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal((await savedArtists.json()).items[0].source, 'library');
+
+  const recentTracks = await fetch(base + '/api/music/apple/library?view=recent', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal((await recentTracks.json()).items[0].title, 'Recently Played Apple Song');
+
+  const heavyRotation = await fetch(base + '/api/music/apple/library?view=heavy-rotation', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal((await heavyRotation.json()).items[0].title, 'Heavy Rotation Song');
+
+  const recommendations = await fetch(base + '/api/music/apple/library?view=recommendations', {
+    headers: { Cookie: COOKIE },
+  });
+  assert.equal((await recommendations.json()).items[0].title, 'Recommended Apple Song');
 
   const search = await fetch(base + '/api/music/apple/search?q=apple%20session', {
     headers: { Cookie: COOKIE },
