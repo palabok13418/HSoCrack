@@ -1216,7 +1216,7 @@ if (root) {
     stopYouTubePlayer();
     const requestSeq = state.audioRequestSeq;
     let youtubeTrack = sourceTrack;
-    const query = [cleanAlbumTitle(sourceTrack), mainArtist(sourceTrack)].filter(Boolean).join(' ');
+    const query = [sourceTrack.title || sourceTrack.name, mainArtist(sourceTrack)].filter(Boolean).join(' ');
 
     try {
       const videoId = String(sourceTrack?.videoId ||
