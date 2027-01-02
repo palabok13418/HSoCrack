@@ -25,13 +25,15 @@ The server-side `POST /api/music/youtube/resolve` route uses the connected membe
 
 The existing BitChord-compatible addon protocol is used for BitChord and BitChord PC. LastWave uses a dedicated adapter for its signed addon protocol. All sources enter the same server-side search/stream chain and must return a direct HTTPS audio URL before the browser player will accept the stream.
 
-Configure the primary BitChord addon and BitChord PC fallback in the private backend environment:
+Configure BitChord and the BitChord-PC-compatible source independently in the private backend environment. The existing `ADDON_*` names remain supported for older deployments:
 
 ```dotenv
-ADDON_MANIFEST_URL=
-ADDON_FALLBACK_1_MANIFEST_URL=
+BITCHORD_ADDON_MANIFEST_URL=
+BITCHORD_PC_ADDON_MANIFEST_URL=
 ADDON_FALLBACK_2_MANIFEST_URL=
 ```
+
+BitChord PC is a desktop client, not a hosted API. HSoCrack uses its compatible addon manifest/search/stream interface; the value must point to a reachable addon host, not a local desktop installation.
 
 Configure LastWave separately. Use the LastWave addon URL/token supplied by the LastWave addon host, and keep its shared signing secret private:
 
