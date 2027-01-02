@@ -1756,3 +1756,9 @@ body[data-hso-theme="material-3"],body[data-hso-theme="material-3-glass"]{--hso-
 .hso-audio-setting-row input[type="range"]{width:min(48%,240px);min-width:120px;accent-color:var(--hso-theme-accent,#9fc4ff);cursor:pointer}
 .hso-audio-setting-row output{color:var(--hso-theme-muted,#b8c2d2);font-size:11px;font-variant-numeric:tabular-nums}
 body[data-hso-theme="frutiger-aero"] .hso-audio-setting-row input[type="range"]{accent-color:#75dcff}
+
+/* Background selector: the live preview meets the menu's top and side edges. */
+body.dashboard-page[data-hso-theme] .hso-select-menu--background{gap:12px;padding:0 14px 14px}
+body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-preview-stage{width:calc(100% + 28px);height:152px;min-height:152px;margin:0 -14px;border:0;border-radius:var(--hso-theme-radius) var(--hso-theme-radius) 12px 12px}
+body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options{scrollbar-width:none;-ms-overflow-style:none}
+body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-options::-webkit-scrollbar{display:none;width:0;height:0}
