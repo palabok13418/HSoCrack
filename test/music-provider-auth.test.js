@@ -217,17 +217,26 @@ test('Spotify sp_dc connects a member read-only library without exposing provide
     assert.equal((await denied.json()).error, 'SPOTIFY_LIBRARY_ONLY');
   }
 
-  const arbitraryAlbum = await fetch(base + '/api/music/spotify/album?id=public-album-123', {
+  const arbitraryAlbum = await fetch(base + '/api/music/spotify/album?id=aaaaaaaaaaaaaaaaaaaaaa', {
     headers: { Cookie: cookie },
   });
   assert.equal(arbitraryAlbum.status, 403);
   assert.equal((await arbitraryAlbum.json()).error, 'SPOTIFY_ALBUM_NOT_IN_LIBRARY');
 
-  const arbitraryPlaylist = await fetch(base + '/api/music/spotify/playlist?id=public-playlist-123', {
+  const arbitraryPlaylist = await fetch(base + '/api/music/spotify/playlist?id=bbbbbbbbbbbbbbbbbbbbbb', {
     headers: { Cookie: cookie },
   });
   assert.equal(arbitraryPlaylist.status, 403);
   assert.equal((await arbitraryPlaylist.json()).error, 'SPOTIFY_PLAYLIST_NOT_IN_LIBRARY');
+
+  const playlistWriteAttempt = await fetch(base + '/api/music/spotify/playlist?id=bbbbbbbbbbbbbbbbbbbbbb', {
+    method: 'PUT',
+    headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Changed playlist' }),
+  });
+  assert.equal(playlistWriteAttempt.status, 405);
+  assert.equal(playlistWriteAttempt.headers.get('allow'), 'GET, HEAD');
+  assert.equal((await playlistWriteAttempt.json()).error, 'SPOTIFY_LIBRARY_IS_READ_ONLY');
 
   const writeAttempt = await fetch(base + '/api/music/spotify/library', {
     method: 'PUT',
