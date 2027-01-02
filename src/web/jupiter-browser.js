@@ -10,6 +10,28 @@ function isTrustedJupiterUrl(value) {
   }
 }
 
+async function installJupiterRequestGuard(page) {
+  if (typeof page.setRequestInterception !== 'function' || typeof page.on !== 'function') {
+    throw new Error('JUPITER_BROWSER_REQUEST_GUARD_UNAVAILABLE');
+  }
+  await page.setRequestInterception(true);
+  page.on('request', (request) => {
+    let allowed = false;
+    try {
+      allowed = isTrustedJupiterUrl(request.url());
+    } catch {
+      allowed = false;
+    }
+    const action = allowed ? 'continue' : 'abort';
+    try {
+      const pending = request[action]();
+      pending?.catch?.(() => {});
+    } catch {
+      // A request may already have been handled during page shutdown.
+    }
+  });
+}
+
 function normalizedText(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
@@ -187,6 +209,8 @@ export function createJupiterBrowserAdapter({ env = process.env, loadBrowserRunt
       context = await browser.createBrowserContext();
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
       page = await context.newPage();
+      if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
+      await installJupiterRequestGuard(page);
       if (signal?.aborted) throw new Error('JUPITER_JOB_ABORTED');
       page.setDefaultTimeout?.(10_000);
       page.setDefaultNavigationTimeout?.(15_000);
