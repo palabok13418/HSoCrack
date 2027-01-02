@@ -1764,7 +1764,7 @@ body.dashboard-page[data-hso-theme] .hso-select-menu--background .hso-select-opt
 
 /* Keep the two-pane Account Center intact on tablet-sized desktop viewports.
    Only compact phones switch to the stacked navigation/content layout. */
-@media(min-width:721px) and (max-width:900px){
+@media(min-width:681px) and (max-width:900px){
  body.dashboard-page[data-hso-theme] .account-modal-body{display:grid!important;grid-template-columns:minmax(168px,.95fr) minmax(0,3.05fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-auto-flow:row!important;min-height:0!important;overflow:hidden!important}
  body.dashboard-page[data-hso-theme] .account-modal-sidebar{grid-column:1!important;grid-row:1!important;min-width:0!important;min-height:0!important;padding:20px 12px 16px!important;border-right:1px solid rgba(237,246,255,.18)!important;border-bottom:0!important}
  body.dashboard-page[data-hso-theme] .account-modal-nav{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;margin:0!important;padding:0!important;transform:none!important}
