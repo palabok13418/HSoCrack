@@ -287,7 +287,7 @@ test('Music home removes the intro and uses an icon-only recommendation picker a
   assert.ok(music.includes('/assets/web/youtube_music.svg'));
   assert.ok(music.includes('/assets/web/spotify.svg'));
   assert.ok(music.includes('/assets/web/apple_music.svg'));
-  assert.ok(music.includes("renderRecommendationAlgorithmMenu() + '<h2>Recently Played</h2>'"));
+  assert.ok(music.includes("renderRecommendationAlgorithmMenu() + '<h2>Recently Played</h2></div>'"));
   assert.ok(styles.includes('.hso-music-algorithm-options[hidden]{display:none!important}'));
   assert.match(server, /Music Services/);
   assert.doesNotMatch(server, /hso-provider-addon-note|BitChord-compatible add-ons remain supported/);
