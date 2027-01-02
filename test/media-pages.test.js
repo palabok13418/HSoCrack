@@ -71,19 +71,22 @@ test('top navigation shifts left on desktop and follows the active design langua
 
 test('top navigation has no surrounding container and Music keeps the dashboard header at its normal size', () => {
   const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
-  const navThemeRule = styles.match(/body\\.dashboard-page\\[data-hso-theme\\] \\.hso-page-nav\\s*\\{([^}]*)\\}/);
-  assert.ok(navThemeRule, 'theme-aware top navigation rule is present');
-  assert.match(navThemeRule[1], /padding:0/);
-  assert.match(navThemeRule[1], /border:0/);
-  assert.match(navThemeRule[1], /background:transparent/);
-  assert.match(navThemeRule[1], /box-shadow:none/);
+  const navStart = styles.indexOf('body.dashboard-page[data-hso-theme] .hso-page-nav {');
+  assert.notEqual(navStart, -1, 'theme-aware top navigation rule is present');
+  const navEnd = styles.indexOf('\\n}', navStart);
+  const navRule = styles.slice(navStart, navEnd);
+  for (const property of ['padding:0', 'border:0', 'border-radius:0', 'background:transparent', 'box-shadow:none']) {
+    assert.ok(navRule.includes(property), 'top navigation container must not apply ' + property);
+  }
 
-  const fixedTopbar = styles.match(/body\\.dashboard-page\\.hso-music-page-active\\[data-hso-theme\\] \\.dashboard-topbar\\s*\\{([^}]*)\\}/);
-  assert.ok(fixedTopbar, 'Music fixed-header rule is present');
-  assert.match(fixedTopbar[1], /width:90\\.4762%/);
-  assert.match(fixedTopbar[1], /max-width:none/);
-  assert.match(fixedTopbar[1], /height:76px/);
-  assert.doesNotMatch(fixedTopbar[1], /1500px/);
+  const fixedStart = styles.indexOf('body.dashboard-page.hso-music-page-active[data-hso-theme] .dashboard-topbar {');
+  assert.notEqual(fixedStart, -1, 'Music fixed-header rule is present');
+  const fixedEnd = styles.indexOf('\\n}', fixedStart);
+  const fixedRule = styles.slice(fixedStart, fixedEnd);
+  for (const property of ['width:90.4762%', 'max-width:none', 'height:76px', 'min-height:76px', 'flex:0 0 76px']) {
+    assert.ok(fixedRule.includes(property), 'Music header must preserve normal sizing: ' + property);
+  }
+  assert.ok(!fixedRule.includes('1500px'), 'Music must not add a desktop width cap');
 });
 
 test('Music pins the dashboard header and library rail while only the main catalogue scrolls', () => {
