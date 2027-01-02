@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOT_MANUAL_TITLE, BOT_MANUAL_LEGACY_TITLES, buildBotManualEmbeds } from '../src/discord/manual.js';
 import { commandData } from '../src/discord/commands.js';
+import { OBSOLETE_ROLES_MANUAL_DESCRIPTION, isObsoleteRolesManualMessage } from '../src/discord/manual.js';
 
 const EXPECTED_COMMANDS = ['/play', '/end everything', '/stop', '/fwd', '/lyrics', '/start party', '/end party', '/status'];
 
@@ -32,4 +33,31 @@ test('keeps optional and internal commands out of the quick guide', () => {
 
 test('does not register the removed Minecraft connect slash command', () => {
   assert.equal(commandData.some((command) => command.name === 'minecraft'), false);
+});
+
+
+test('identifies and removes only the obsolete standalone Roles manual post', () => {
+  const oldPost = {
+    author: { id: 'bot-1' },
+    content: '',
+    embeds: [{ title: 'Roles', description: OBSOLETE_ROLES_MANUAL_DESCRIPTION }],
+    components: [],
+  };
+  assert.equal(isObsoleteRolesManualMessage(oldPost, 'bot-1'), true);
+  assert.equal(isObsoleteRolesManualMessage(oldPost, 'another-bot'), false);
+
+  const currentManualWithOldEmbed = {
+    ...oldPost,
+    embeds: [
+      { title: '/play', description: 'Play music.' },
+      { title: 'Roles', description: OBSOLETE_ROLES_MANUAL_DESCRIPTION },
+    ],
+  };
+  assert.equal(isObsoleteRolesManualMessage(currentManualWithOldEmbed, 'bot-1'), false);
+
+  const currentRolesPanel = {
+    ...oldPost,
+    embeds: [{ title: 'HSoCrack Roles', description: 'Self-service role buttons.' }],
+  };
+  assert.equal(isObsoleteRolesManualMessage(currentRolesPanel, 'bot-1'), false);
 });
