@@ -68,6 +68,7 @@ function normalizeResource(resource) {
     artist: clean(attrs.artistName || attrs.curatorName || attrs.name || 'Apple Music', 180),
     artworkUrl: artwork(attrs.artwork?.url || attrs.artworkUrl),
     externalUrl: clean(attrs.url || '', 2048),
+    source: type.startsWith('library-') ? 'library' : 'catalog',
     type: 'album',
   };
   if (!base.id || !base.title) return null;
@@ -191,7 +192,10 @@ async function readRelationship(fetchImpl, token, root, resource, relationship, 
   const id = safeResourceId(resource?.id);
   if (!id) return [];
   const prefix = catalog ? '/v1/catalog/us/' : '/v1/me/library/';
-  const kind = catalog ? (String(resource.type || '').replace(/^catalog-/, '') || 'albums') : 'playlists';
+  const resourceType = String(resource.type || '').replace(/^(?:library|catalog)-/, '');
+  const kind = resourceType.includes('artist') ? 'artists'
+    : resourceType.includes('playlist') ? 'playlists'
+      : 'albums';
   const response = await requestAppleApi(fetchImpl, token, prefix + kind + '/' + encodeURIComponent(id) + '/' + relationship, {
     query: { limit: 100, offset: 0 },
   });
@@ -239,7 +243,7 @@ export async function fetchAppleMusicLibrary(fetchImpl, musicUserToken, view, op
   if (views[selected]) {
     const [path, kind] = views[selected];
     const response = await requestAppleApi(fetchImpl, musicUserToken, path, {
-      query: { limit, offset, l: 'en-us' },
+      query: { limit, offset, l: 'en-us', ...(selected === 'recommendations' ? { include: 'contents' } : {}) },
     });
     if (!response.ok) return { status: response.status, body: { ok: false, error: response.error, providerCode: response.providerCode || '' } };
     const resources = resourceRows(response.data);
@@ -308,7 +312,7 @@ export async function fetchAppleMusicLibrary(fetchImpl, musicUserToken, view, op
     if (!detail.ok) return { status: detail.status, body: { ok: false, error: detail.error, providerCode: detail.providerCode || '' } };
     const artist = resourceRows(detail.data)[0];
     if (!artist) return { status: 404, body: { ok: false, error: 'APPLE_MUSIC_ARTIST_NOT_FOUND' } };
-    const albums = await readRelationship(fetchImpl, musicUserToken, base, artist, 'albums', true);
+    const albums = await readRelationship(fetchImpl, musicUserToken, base, artist, 'albums', catalog);
     const attrs = attributes(artist);
     return {
       status: 200,
