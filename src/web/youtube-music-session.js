@@ -196,7 +196,8 @@ export async function resolveYtmAudio(videoId, cookieHeader, fetchImpl = fetch) 
     let parsed;
     try { parsed = new URL(rawUrl); } catch { return []; }
     const host = parsed.hostname.toLowerCase();
-    if (parsed.protocol !== 'https:' || !(host === 'googlevideo.com' || host.endsWith('.googlevideo.com')) ||
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+        !(host === 'googlevideo.com' || host.endsWith('.googlevideo.com')) ||
         /\.(?:m3u8|mpd)$/i.test(parsed.pathname)) return [];
     return [{
       url: parsed.toString(),
