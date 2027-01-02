@@ -23,3 +23,16 @@ export function buildBotManualEmbeds() {
     .setColor(0xfd3f57).setTitle(name).setDescription(description));
   return commands;
 }
+export const OBSOLETE_ROLES_MANUAL_DESCRIPTION =
+  'Open roles and use the buttons to choose your pronouns and name color.';
+
+export function isObsoleteRolesManualMessage(message, botUserId) {
+  const embeds = Array.isArray(message?.embeds) ? message.embeds : [];
+  return Boolean(botUserId) &&
+    message.author?.id === botUserId &&
+    String(message.content || '').trim() === '' &&
+    embeds.length === 1 &&
+    embeds[0]?.title === 'Roles' &&
+    String(embeds[0]?.description || '').trim() === OBSOLETE_ROLES_MANUAL_DESCRIPTION &&
+    !(message.components?.length);
+}
