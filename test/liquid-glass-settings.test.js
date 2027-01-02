@@ -42,6 +42,9 @@ test('Liquid Glass settings update mounted surfaces without replacing their back
   assert.ok(webgl.includes('function resolveWebGLSpec'));
   assert.ok(webgl.includes('data-hso-liquid-glass-settings'));
   assert.ok(webgl.includes('elasticity={elasticity}'));
+  assert.ok(webgl.includes('lightAngle: settings.lightAngle + 90'));
+  assert.ok(webgl.includes('saved.appliedBorderRadius'));
+  assert.ok(css.includes('data-hso-lg-contrast="true"] .dashboard-card'));
   assert.ok(css.includes('2027 Liquid Glass design system'));
   assert.ok(css.includes('data-hso-lg-material="clear"'));
   assert.ok(css.includes('data-hso-lg-reduced-transparency="true"'));

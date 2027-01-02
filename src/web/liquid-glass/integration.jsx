@@ -75,8 +75,8 @@ function resolveWebGLSpec(spec, target, settings = readGlassSettings()) {
     frost: spec.frost * settings.frost / 1.15 * profile.frost,
     dispersion: settings.dispersion,
     shine: Math.min(1.4, spec.shine * settings.specular / 46 * profile.specular),
-    lightAngle: settings.lightAngle,
-    elasticity: settings.spring / 50,
+    lightAngle: settings.lightAngle + 90,
+    elasticity: settings.reduceMotion ? 0 : settings.spring / 50,
   };
 }
 function enabled() {
@@ -102,6 +102,7 @@ function prepareTarget(target) {
   const computed = getComputedStyle(target);
   const position = rememberStyle(target, 'position');
   const isolation = rememberStyle(target, 'isolation');
+  const borderRadius = rememberStyle(target, 'border-radius');
   const changedPosition = computed.position === 'static';
   const changedIsolation = computed.isolation === 'auto';
 
@@ -110,7 +111,7 @@ function prepareTarget(target) {
   if (changedPosition) target.style.setProperty('position', 'relative');
   if (changedIsolation) target.style.setProperty('isolation', 'isolate');
 
-  targetStyles.set(target, { position, isolation, changedPosition, changedIsolation });
+  targetStyles.set(target, { position, isolation, borderRadius, appliedBorderRadius: null, changedPosition, changedIsolation });
 }
 
 function restoreTarget(target) {
@@ -118,6 +119,9 @@ function restoreTarget(target) {
   if (!saved) return;
   if (saved.changedPosition) restoreStyle(target, 'position', saved.position);
   if (saved.changedIsolation) restoreStyle(target, 'isolation', saved.isolation);
+  if (saved.appliedBorderRadius && target.style.getPropertyValue('border-radius') === saved.appliedBorderRadius) {
+    restoreStyle(target, 'border-radius', saved.borderRadius);
+  }
   targetStyles.delete(target);
 }
 
@@ -166,10 +170,20 @@ function collectTargets() {
     matches.forEach((target, index) => {
       if (seen.has(target) || !canHostSurface(target)) return;
       seen.add(target);
+      const resolved = resolveWebGLSpec(spec, target);
+      const slot = getSlot(target);
+      const saved = targetStyles.get(target);
+      if (saved) {
+        const radius = resolved.radius + 'px';
+        if (target.style.getPropertyValue('border-radius') !== radius) {
+          target.style.setProperty('border-radius', radius);
+          saved.appliedBorderRadius = radius;
+        }
+      }
       found.push({
-        ...resolveWebGLSpec(spec, target),
+        ...resolved,
         target,
-        slot: getSlot(target),
+        slot,
         key: target.id || spec.selector + ':' + index,
       });
     });

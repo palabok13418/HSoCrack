@@ -1046,7 +1046,14 @@ body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-material="tinted"
 body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-material="clear-bar"] {
   --lg-fallback: blur(9px) saturate(1.5);
 }
-body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .hso-lg-host {
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .hso-lg-host,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .dashboard-topbar,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .dashboard-card,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] #dashboard-account-trigger,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] #dashboard-account-details,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .account-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .wallpaper-modal,
+body.dashboard-page[data-hso-theme="liquid-glass"][data-hso-lg-contrast="true"] .liquid-glass-settings {
   border-color: rgba(250,253,255,.72) !important;
   box-shadow: 0 0 0 1px rgba(250,253,255,.16), 0 14px 38px rgba(0,0,0,.3),
     inset 0 1px 0 rgba(255,255,255,.38) !important;
