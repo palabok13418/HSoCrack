@@ -113,7 +113,7 @@ test('Node CI builds and commits the ReactBits browser assets for static-serving
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'node-checks.yml'), 'utf8');
   assert.equal(ignore.split('\n').includes('/assets/web/backgrounds.bundle.js'), false);
   assert.equal(ignore.split('\n').includes('/assets/web/backgrounds.bundle.css'), false);
-  assert.match(workflow, /Build the standalone ReactBits background bundle/);
+  assert.match(workflow, /Build standalone browser bundles/);
   const pagesWorkflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'jekyll-gh-pages.yml'), 'utf8');
   assert.ok(pagesWorkflow.includes('@vgpu/wgsl@0.7.1'));
   assert.ok(workflow.includes('@vgpu/wgsl@0.7.1'));
