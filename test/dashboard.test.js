@@ -552,7 +552,7 @@ test('serves the Manage account module and icons-d2 SVG assets', async (context)
   assert.match(iconResponse.headers.get('content-type'), /image\/svg\+xml/);
   assert.match(await iconResponse.text(), /<svg/);
 
-  for (const filename of ['Sign006.ico', 'User007.ico', 'Net003.ico', 'C&M008.ico', 'Sign001.ico']) {
+  for (const filename of ['Sign006.ico', 'Sign010.ico', 'User013.ico', 'App004.ico', 'App006.ico', 'Sign008.ico', 'App005.ico', 'Sign007.ico', 'Net003.ico', 'C&M008.ico', 'Sign001.ico']) {
     const frutigerIcon = await fetch(baseUrl + '/assets/web/frutiger_aero_icons/' + filename);
     assert.equal(frutigerIcon.status, 200, 'Frutiger icon ' + filename + ' should be served from the local pack');
     assert.ok((frutigerIcon.headers.get('content-type') || '').startsWith('image/x-icon'));
