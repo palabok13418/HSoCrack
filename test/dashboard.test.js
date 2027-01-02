@@ -88,8 +88,11 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.equal((dashboard.match(/a_dashboard_frame_asset/g) || []).length, 2);
   assert.match(dashboard, /id="dashboard-account-avatar"/);
   assert.match(dashboard, /id="hso-account-discord-avatar"/);
-  assert.match(dashboard, /Sign in to each service with your own account/);
-  assert.match(dashboard, /MusicKit securely manages your Music User Token in this browser/);
+  assert.match(dashboard, /id="hso-music-providers-title">Desktop Music Players/);
+  assert.match(dashboard, /provider authentication, account sessions, catalogues and playback stay inside that player/);
+  assert.match(dashboard, /href="musics:\/\/music\.apple\.com\/us\/browse"/);
+  assert.match(dashboard, /href="spotify:user:spotify"/);
+  assert.match(dashboard, /href="lastwave:\/\/open"/);
   assert.doesNotMatch(dashboard, /Apple Music developer credentials|signs short-lived developer tokens|OAuth app credentials are not configured on the server/);
   assert.match(dashboard, /account-discord-profile/);
   const liquidGlassAssets = [

@@ -5750,6 +5750,7 @@ export function createWebServer({
       ['/assets/web/app-pages.css', { file: 'app-pages.css', type: 'text/css; charset=utf-8', max: 512 * 1024 }],
       ['/assets/web/app-pages.js', { file: 'app-pages.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/music.js', { file: 'music.js', type: 'text/javascript; charset=utf-8', max: 256 * 1024 }],
+      ['/assets/web/music-wrappers.js', { file: 'music-wrappers.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/music-connections.js', { file: 'music-connections.js', type: 'text/javascript; charset=utf-8', max: 64 * 1024 }],
       ['/assets/web/games.js', { file: 'games.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
       ['/assets/web/movies.js', { file: 'movies.js', type: 'text/javascript; charset=utf-8', max: 128 * 1024 }],
@@ -5777,8 +5778,8 @@ export function createWebServer({
       return;
     }
     if (pathname.startsWith('/assets/web/app-pages.') || pathname.startsWith('/assets/web/music.') ||
-        pathname.startsWith('/assets/web/games.') || pathname.startsWith('/assets/web/movies.') ||
-        pathname.startsWith('/assets/web/audio-settings.')) {
+        pathname.startsWith('/assets/web/music-wrappers.') || pathname.startsWith('/assets/web/games.') ||
+        pathname.startsWith('/assets/web/movies.') || pathname.startsWith('/assets/web/audio-settings.')) {
       response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Method not allowed');
       return;
