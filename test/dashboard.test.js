@@ -158,7 +158,7 @@ test('shows the single-greeting dashboard and morphing account pill only after s
   assert.match(dashboard, /wallpaper-grid\{[^}]*scrollbar-width:none/);
   assert.match(dashboard, /account-modal,\.account-modal \*\{scrollbar-width:none/);
   assert.match(dashboard, /\.account-modal\.is-wallpaper-open\{filter:blur\(9px\)/);
-  assert.match(dashboard, /account-color-picker-material-icons-20270102-r3/);
+  assert.match(dashboard, /frutiger-icon-map-redo-20270102-r1/);
   const wallpaperAsset = await fetch(baseUrl + '/assets/web/wallpaper/acer_1.jpg');
   assert.equal(wallpaperAsset.status, 200);
   assert.match(wallpaperAsset.headers.get('content-type') || '', /image\/jpeg/);
@@ -713,7 +713,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(appPagesStyles, /padding:0 var\(--hso-music-page-gutter\)/);
   assert.match(appPagesStyles, /\.hso-music-sidebar\s*\{[\s\S]*?height:100%;[\s\S]*?display:flex;/);
   assert.match(musicSource, /hso-music-now-kicker/);
-  assert.match(musicSource, /data-player-shuffle[^>]*><svg/);
+  assert.match(musicSource, /data-player-shuffle[\s\S]*?Shuffle\.svg/);
   assert.match(musicSource, /play\.innerHTML = state\.isPlaying/);
   assert.match(appPagesStyles, /\.dashboard-topbar\s*\{\s*position:fixed!important;[\s\S]*?width:auto;[\s\S]*?max-width:1440px/);
   assert.doesNotMatch(appPagesStyles, /\.dashboard-topbar\s*\{[^}]*width:90\.4762%/);
@@ -723,7 +723,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(gradesSource, /Grades are temporarily unavailable/);
   assert.match(gradesSource, /hso:grades-connection-ready/);
   assert.match(gradesSource, /reloadAfterCurrentRequest/);
-  assert.match(account, /'music-note-2-linear\.svg': \{ material: 'graphic_eq', sf: 'waveform', frutiger: 'Media009\.ico' \}/);
+  assert.match(account, /'music-note-2-linear\.svg': \{ material: 'graphic_eq', sf: 'waveform', frutiger: 'Media006\.ico' \}/);
   const selectSectionStart = account.indexOf('function selectAccountSection(name, moveFocus = false)');
   const selectSectionEnd = account.indexOf('\nfunction positionAvatarMenu()', selectSectionStart);
   const selectSectionSource = account.slice(selectSectionStart, selectSectionEnd);
