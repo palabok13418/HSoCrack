@@ -280,7 +280,7 @@ test('Music home removes the intro and uses an icon-only recommendation picker a
 
   assert.doesNotMatch(music, /renderFeaturedHero|Audio Player|Connect Apple Music, Spotify, or YouTube Music to get started/);
   assert.doesNotMatch(music, /Your listening history|Loading your listening history/);
-  assert.doesNotMatch(music, /BitChord add-ons|BitChord-compatible add-ons can supply/);
+  assert.doesNotMatch(music, /hso-music-connect-strip|hso-provider-addon-note|BitChord-compatible add-ons can supply/);
   assert.ok(music.includes('function renderRecommendationAlgorithmMenu'));
   assert.ok(music.includes('data-music-algorithm-toggle'));
   assert.ok(music.includes('data-music-algorithm-option'));
@@ -307,6 +307,7 @@ test('Spotify is a read-only sp_dc library source and YouTube Music with BitChor
   const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
   const connections = fs.readFileSync(new URL('../assets/web/music-connections.js', import.meta.url), 'utf8');
   const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+  const audioSettings = fs.readFileSync(new URL('../assets/web/audio-settings.js', import.meta.url), 'utf8');
 
   assert.ok(connections.includes('connectSpotifySession'));
   assert.ok(connections.includes("endpoint: '/api/music/spotify/connection'"));
@@ -319,7 +320,14 @@ test('Spotify is a read-only sp_dc library source and YouTube Music with BitChor
   assert.ok(music.includes('playYouTubeMusicWithAddons'));
   assert.ok(music.includes("'/api/music/addons/search'"));
   assert.ok(music.includes("'/api/music/addons/stream'"));
-  assert.ok(music.includes("playbackSource: 'bitchord-addon'"));
+  assert.ok(music.includes("playbackSource: 'audio-addon'"));
+  assert.ok(music.includes("playbackSource: 'youtube-music-audio'"));
+  assert.ok(music.includes("apiJson('/api/music/youtube/resolve'"));
+  assert.ok(music.includes("state.currentTrack?.provider === 'youtube' && addonAudio"));
+  assert.doesNotMatch(music, /youtubePlayer|pauseVideo\(\)|playVideo\(\)/);
+  assert.ok(audioSettings.includes('Spotify selections always play through YouTube Music with BitChord add-ons'));
+  assert.ok(audioSettings.includes('Recommendation source'));
+  assert.doesNotMatch(audioSettings, /supplies playback and catalogue results|Listening source/);
   assert.ok(music.includes("sourceProvider: sourceTrack.sourceProvider || sourceTrack.provider || 'youtube'"));
   assert.ok(music.includes("'<audio id=\"hso-music-addon-audio\" preload=\"none\" hidden></audio>'"));
   assert.doesNotMatch(music, /initializeSpotifyPlayer|SpotifyPlayer|playSpotifyTrack|setSpotifyPlaybackMode|api\/music\/spotify\/token|api\/music\/spotify\/search/);
