@@ -2,7 +2,6 @@
   <img src="assets/web/hsocrack_logo.png" alt="HSoCrack logo" width="160" />
 </p>
 
-<h1 align="center">HSoCrack</h1>
 <p align="center"><strong>Smart, Cracked at gaming, High Schoolers</strong></p>
 
 <p align="center">
