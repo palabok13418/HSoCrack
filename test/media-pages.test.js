@@ -85,10 +85,10 @@ test('top navigation has no surrounding container and Music keeps the dashboard 
   assert.notEqual(fixedStart, -1, 'Music fixed-header rule is present');
   const fixedEnd = styles.indexOf('}', fixedStart);
   const fixedRule = styles.slice(fixedStart, fixedEnd);
-  for (const property of ['width:90.4762%', 'max-width:none', 'height:76px', 'min-height:76px', 'flex:0 0 76px']) {
-    assert.ok(fixedRule.includes(property), 'Music header must preserve normal sizing: ' + property);
+  for (const property of ['width:auto', 'max-width:1440px', 'height:76px', 'min-height:76px', 'flex:0 0 76px']) {
+    assert.ok(fixedRule.includes(property), 'Music header must preserve responsive fixed sizing: ' + property);
   }
-  assert.ok(!fixedRule.includes('1500px'), 'Music must not add a desktop width cap');
+  assert.ok(!fixedRule.includes('1500px'), 'Music must not add a wider desktop width cap');
 });
 
 test('Music pins the dashboard header and library rail while only the main catalogue scrolls', () => {
