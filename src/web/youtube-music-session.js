@@ -144,3 +144,85 @@ export async function searchYtmMusic(query, cookieHeader, fetchImpl = fetch) {
   if (!response.ok) return { status: response.status === 401 || response.status === 403 ? 401 : 502, body: { ok: false, error: response.status === 401 || response.status === 403 ? 'YOUTUBE_MUSIC_SESSION_INVALID' : 'YOUTUBE_MUSIC_SEARCH_UNAVAILABLE' } };
   return { status: 200, body: { ok: true, provider: 'youtube', results: extractResults(data).slice(0, 60) } };
 }
+
+export async function resolveYtmAudio(videoId, cookieHeader, fetchImpl = fetch) {
+  const id = clean(videoId, 11);
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) {
+    return { status: 400, body: { ok: false, error: 'INVALID_YOUTUBE_VIDEO_ID' } };
+  }
+  const cookies = validateYtmCookieHeader(cookieHeader);
+  if (!cookies) return { status: 401, body: { ok: false, error: 'YOUTUBE_MUSIC_SESSION_REQUIRED' } };
+  const authorization = sapisidHash(cookies);
+  if (!authorization) return { status: 401, body: { ok: false, error: 'YOUTUBE_MUSIC_SESSION_INVALID' } };
+
+  const url = new URL(YTM_ORIGIN + '/youtubei/v1/player');
+  url.searchParams.set('key', API_KEY);
+  url.searchParams.set('prettyPrint', 'false');
+  const response = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json', 'content-type': 'application/json',
+      authorization, cookie: cookies, origin: YTM_ORIGIN, referer: YTM_ORIGIN + '/',
+      'user-agent': USER_AGENT, 'x-goog-authuser': '0',
+      'x-youtube-client-name': 'WEB_REMIX', 'x-youtube-client-version': CLIENT_VERSION,
+    },
+    body: JSON.stringify({
+      context: { client: { clientName: 'WEB_REMIX', clientVersion: CLIENT_VERSION, hl: 'en', gl: 'US' }, user: {} },
+      videoId: id,
+      contentCheckOk: true,
+      racyCheckOk: true,
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const unauthorized = response.status === 401 || response.status === 403;
+    return { status: unauthorized ? 401 : 502, body: { ok: false, error: unauthorized ? 'YOUTUBE_MUSIC_SESSION_INVALID' : 'YOUTUBE_MUSIC_PLAYBACK_UNAVAILABLE' } };
+  }
+  if (data?.playabilityStatus?.status && data.playabilityStatus.status !== 'OK') {
+    return { status: 409, body: { ok: false, error: 'YOUTUBE_MUSIC_TRACK_UNAVAILABLE' } };
+  }
+
+  // HSoCrack only accepts an already-resolved, direct audio file URL. It does
+  // not decode signatureCipher, DASH/HLS manifests, SABR responses or DRM.
+  const formats = Array.isArray(data?.streamingData?.adaptiveFormats) ? data.streamingData.adaptiveFormats : [];
+  const candidates = formats.flatMap((format) => {
+    const mimeType = clean(format?.mimeType, 160);
+    const rawUrl = clean(format?.url, 4096);
+    if (!mimeType.toLowerCase().startsWith('audio/') || !rawUrl ||
+        format?.signatureCipher || format?.cipher || format?.drmFamilies?.length ||
+        format?.isEncrypted === true || format?.hasDrm === true) return [];
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return []; }
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol !== 'https:' || !(host === 'googlevideo.com' || host.endsWith('.googlevideo.com')) ||
+        /\.(?:m3u8|mpd)$/i.test(parsed.pathname)) return [];
+    return [{
+      url: parsed.toString(),
+      mimeType,
+      bitrate: Math.max(0, Number(format.bitrate) || 0),
+      quality: clean(format.audioQuality || format.qualityLabel || '', 80),
+    }];
+  }).sort((a, b) => b.bitrate - a.bitrate);
+
+  const selected = candidates[0];
+  if (!selected) {
+    return { status: 409, body: { ok: false, error: 'YOUTUBE_MUSIC_DIRECT_AUDIO_UNAVAILABLE' } };
+  }
+  const details = data.videoDetails || {};
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: 'youtube',
+      audioUrl: selected.url,
+      mimeType: selected.mimeType,
+      bitrate: selected.bitrate || null,
+      quality: selected.quality,
+      title: clean(details.title, 200),
+      artist: clean(details.author, 160),
+      durationSeconds: Math.max(0, Number(details.lengthSeconds) || 0),
+    },
+  };
+}
