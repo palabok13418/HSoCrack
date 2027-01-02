@@ -181,11 +181,7 @@ if (root) {
   }
 
   function connectServices() {
-    const trigger = document.getElementById('manage-account-trigger');
-    trigger?.click();
-    window.setTimeout(() => {
-      document.querySelector('[data-account-tab="connections"]')?.click();
-    }, 120);
+    window.dispatchEvent(new Event('hso:music-show-desktop-players'));
   }
 
   async function apiJson(url, options = {}) {
@@ -377,6 +373,16 @@ if (root) {
   }
 
   async function loadProviderData(force = false) {
+    if (window.HSoMusicConnections?.wrapperMode) {
+      state.providerConnections = {};
+      state.providerPlaylists = [];
+      state.providerRecentlyPlayed = [];
+      state.providerRecommendations = [];
+      state.providerLoaded.all = true;
+      state.providerLoading = false;
+      showStatus('Choose a desktop player from the Music sidebar. Sign in and play music inside the selected native application.');
+      return;
+    }
     if (!force && state.providerLoaded.all) return;
     if (state.providerLoading) return;
     state.providerLoading = true;
@@ -860,25 +866,27 @@ if (root) {
   }
 
   function renderHome() {
-    const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
-    const provider = selectedProviderKey();
-    const connected = Boolean(state.providerConnections[provider]?.connected) ||
-      (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true');
-    const providerTitle = chosen === 'spotify' ? 'Spotify' : chosen === 'apple-music' ? 'Apple Music' : 'YouTube Music';
-    return renderFeaturedHero(connected, providerTitle) +
-      '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-music-algorithm">Recommendation algorithm</label>' +
-      '<select id="hso-music-algorithm" data-music-algorithm><option value="youtube-music"' + (chosen === 'youtube-music' ? ' selected' : '') + '>YouTube Music</option>' +
-      '<option value="spotify"' + (chosen === 'spotify' ? ' selected' : '') + '>Spotify</option>' +
-      '<option value="apple-music"' + (chosen === 'apple-music' ? ' selected' : '') + '>Apple Music</option></select>' +
-      '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
+    let desktopPlayer = 'lastwave';
+    try { desktopPlayer = localStorage.getItem('hsocrack:music-desktop-player:v1') || desktopPlayer; } catch {}
+    if (!['apple-music', 'mystify', 'lastwave'].includes(desktopPlayer)) desktopPlayer = 'lastwave';
+    const options = [
+      ['apple-music', 'Apple Music Rust'],
+      ['mystify', 'Mystify · Spotify'],
+      ['lastwave', 'LastWave · YouTube Music'],
+    ];
+    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
+      '<span class="hso-music-eyebrow">Your desktop music</span><h1>Music, in your own apps.</h1>' +
+      '<p>HSoCrack wraps your native music players. Each app handles its own sign-in, account session, library and playback. Your provider credentials stay out of HSoCrack.</p>' +
+      '<button class="hso-media-button primary" type="button" data-hso-open-desktop-players>Choose a desktop player</button>' +
+      '</div><div class="hso-music-hero-art" aria-hidden="true"></div></div>' +
+      '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-home-desktop-player">Preferred desktop player</label>' +
+      '<select id="hso-home-desktop-player" data-hso-desktop-player>' +
+      options.map(([value, label]) => '<option value="' + value + '"' + (value === desktopPlayer ? ' selected' : '') + '>' + label + '</option>').join('') +
+      '</select><span>The native player opens separately and performs the actual playback.</span></section>' +
       renderRecentShelf() +
-      renderRecommendationShelf() +
-      section('New Releases', connected
-        ? 'New-release discovery is not provided by the selected public catalogue API yet.'
-        : 'New music will appear after a provider is connected.') +
       '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
       '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
-      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
+      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Desktop players</button></div></section>';
   }
   function renderLanding(route) {
     const titles = {
@@ -1988,6 +1996,17 @@ if (root) {
 
   window.HSoMusic = Object.freeze({
     activate() { renderMiniPlayer(); },
+    getCurrentTrack() {
+      const track = state.currentTrack;
+      if (!track) return null;
+      return {
+        provider: String(track.provider || ''),
+        uri: String(track.uri || ''),
+        externalUrl: String(track.externalUrl || ''),
+        title: String(track.title || ''),
+        artist: String(track.artist || ''),
+      };
+    },
     setQuality(quality) {
       if (!['high-quality', 'lossless', 'hi-res-lossless', 'dolby-atmos'].includes(quality)) return;
       state.settings.quality = quality;

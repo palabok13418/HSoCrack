@@ -24,11 +24,10 @@ if (panel) {
     lyricProviders: [...defaultLyrics],
   };
   let settings = structuredClone(defaults);
-  let connectedMusicProviders = { youtube: false, spotify: false, apple: false };
-  const musicProviderOptions = [
-    { value: 'youtube-music', key: 'youtube', label: 'YouTube Music' },
-    { value: 'spotify', key: 'spotify', label: 'Spotify' },
-    { value: 'apple-music', key: 'apple', label: 'Apple Music' },
+  const desktopPlayerOptions = [
+    { value: 'apple-music', label: 'Apple Music Rust' },
+    { value: 'mystify', label: 'Mystify · Spotify' },
+    { value: 'lastwave', label: 'LastWave · YouTube Music' },
   ];
   let loading = false;
   let saving = false;
@@ -65,21 +64,15 @@ if (panel) {
     }
   }
 
-  function availableMusicProviders() {
-    return musicProviderOptions.filter((provider) => connectedMusicProviders[provider.key]);
-  }
-
   function renderMusicSourcePicker() {
-    const providers = availableMusicProviders();
-    if (!providers.length) return '';
-    let selected = '';
-    try { selected = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
-    if (!providers.some((provider) => provider.value === selected)) selected = providers[0].value;
-    return '<section class="hso-audio-group hso-audio-source-group"><h4>Audio source</h4>' +
-      '<p>Choose which of your linked music accounts supplies playback and catalogue results.</p>' +
-      '<div class="hso-audio-setting-row"><span><strong>Listening source</strong><small>Only linked providers appear here.</small></span>' +
+    let selected = 'lastwave';
+    try { selected = localStorage.getItem('hsocrack:music-desktop-player:v1') || selected; } catch {}
+    if (!desktopPlayerOptions.some((provider) => provider.value === selected)) selected = 'lastwave';
+    return '<section class="hso-audio-group hso-audio-source-group"><h4>Desktop player wrapper</h4>' +
+      '<p>Choose which native application HSoCrack should open. Sign-in, library access and playback remain inside that application.</p>' +
+      '<div class="hso-audio-setting-row"><span><strong>Preferred desktop player</strong><small>No provider password or playback token is stored by HSoCrack.</small></span>' +
       '<select id="hso-audio-provider-source" data-audio-provider>' +
-      providers.map((provider) => '<option value="' + esc(provider.value) + '"' +
+      desktopPlayerOptions.map((provider) => '<option value="' + esc(provider.value) + '"' +
         (provider.value === selected ? ' selected' : '') + '>' + esc(provider.label) + '</option>').join('') +
       '</select></div></section>';
   }
@@ -89,32 +82,13 @@ if (panel) {
     if (wrapper) wrapper.innerHTML = renderMusicSourcePicker();
   }
 
-  async function refreshMusicProviders() {
-    try {
-      const response = await fetch('/api/music/connections', {
-        credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' },
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.ok) throw new Error('MUSIC_CONNECTIONS_UNAVAILABLE');
-      const providers = payload.providers || {};
-      connectedMusicProviders = {
-        youtube: Boolean(providers.youtube?.connected),
-        spotify: Boolean(providers.spotify?.connected),
-        apple: false,
-      };
-    } catch {
-      connectedMusicProviders = { youtube: false, spotify: false, apple: false };
-    }
-    try { connectedMusicProviders.apple = localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true'; } catch {}
+  function refreshMusicProviders() {
     syncMusicSourcePicker();
     const select = panel.querySelector('[data-audio-provider]');
-    if (select && select.value) {
-      let stored = '';
-      try { stored = localStorage.getItem('hsocrack:music-algorithm:v1') || ''; } catch {}
-      if (stored !== select.value) {
-        try { localStorage.setItem('hsocrack:music-algorithm:v1', select.value); } catch {}
-        window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider: select.value } }));
-      }
+    if (select) {
+      let stored = 'lastwave';
+      try { stored = localStorage.getItem('hsocrack:music-desktop-player:v1') || stored; } catch {}
+      if (desktopPlayerOptions.some((provider) => provider.value === stored)) select.value = stored;
     }
   }
 
@@ -285,11 +259,11 @@ if (panel) {
   panel.addEventListener('change', (event) => {
     if (event.target?.matches('[data-audio-provider]')) {
       const provider = event.target.value;
-      if (!musicProviderOptions.some((item) => item.value === provider && connectedMusicProviders[item.key])) return;
-      const label = musicProviderOptions.find((item) => item.value === provider)?.label || 'Music provider';
-      try { localStorage.setItem('hsocrack:music-algorithm:v1', provider); } catch {}
-      setStatus('Music source set to ' + label + '.');
-      window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider } }));
+      const selected = desktopPlayerOptions.find((item) => item.value === provider);
+      if (!selected) return;
+      try { localStorage.setItem('hsocrack:music-desktop-player:v1', provider); } catch {}
+      setStatus('Preferred desktop player set to ' + selected.label + '.');
+      window.dispatchEvent(new CustomEvent('hso:desktop-player-selected', { detail: { provider } }));
       return;
     }
     if (!event.target?.matches('input, select')) return;
@@ -319,7 +293,7 @@ if (panel) {
   });
 
   window.addEventListener('hso:music-connections-changed', () => { void refreshMusicProviders(); });
-  window.addEventListener('hso:music-provider-changed', (event) => {
+  window.addEventListener('hso:desktop-player-selected', (event) => {
     const select = panel.querySelector('[data-audio-provider]');
     if (select && [...select.options].some((option) => option.value === event.detail?.provider)) {
       select.value = event.detail.provider;
