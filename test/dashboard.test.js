@@ -651,7 +651,7 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(security, /password\/passkey\/verify/);
   assert.match(security, /const name = 'This device'/);
   assert.match(styles, /#dashboard-topbar\.dashboard-topbar\{[\s\S]*?position:fixed!important/);
-  assert.match(styles, /@media\(min-width:721px\) and \(max-width:900px\)[\s\S]*?grid-template-columns:minmax\(168px,\.95fr\) minmax\(0,3\.05fr\)!important/);
+  assert.match(styles, /@media\(min-width:681px\) and \(max-width:900px\)[\s\S]*?grid-template-columns:minmax\(168px,\.95fr\) minmax\(0,3\.05fr\)!important/);
   assert.match(styles, /account-modal-sidebar\{grid-column:1!important;grid-row:1!important[\s\S]*?border-bottom:0!important/);
   assert.match(styles, /account-modal-content\{display:block!important;grid-column:2!important;grid-row:1!important[\s\S]*?overflow-y:auto!important/);
   assert.match(liquidGlassStyles, /@media \(max-width: 680px\)/);
@@ -682,4 +682,15 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.ok(!styles.includes('body.dashboard-page .account-modal-close,'));
   assert.ok(styles.includes('body.dashboard-page[data-hso-theme="frutiger-aero"] .account-modal-close,'));
   assert.ok(styles.includes('margin-top:3%!important'));
+  const appPagesStyles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const gradesSource = fs.readFileSync(new URL('../assets/web/grades.js', import.meta.url), 'utf8');
+  assert.match(appPagesStyles, /#hso-music-mini-player\{\s*position:absolute!important;/);
+  assert.match(appPagesStyles, /\.dashboard-topbar\s*\{\s*position:fixed!important;[\s\S]*?width:auto;[\s\S]*?max-width:1440px/);
+  assert.doesNotMatch(appPagesStyles, /\.dashboard-topbar\s*\{[^}]*width:90\.4762%/);
+  assert.match(appPagesStyles, /left:max\(10px,env\(safe-area-inset-left\)\);[\s\S]*?right:max\(10px,env\(safe-area-inset-right\)\)/);
+  assert.match(gradesSource, /Loading grades/);
+  assert.match(gradesSource, /No grades are available for this Jupiter account yet/);
+  assert.match(gradesSource, /Grades are temporarily unavailable/);
+  assert.match(gradesSource, /hso:grades-connection-ready/);
+  assert.match(gradesSource, /reloadAfterCurrentRequest/);
 });
