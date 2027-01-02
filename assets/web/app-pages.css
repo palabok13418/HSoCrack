@@ -1138,8 +1138,13 @@ body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player
   pointer-events:none;
   background:linear-gradient(112deg,rgba(255,255,255,.11),transparent 34%,rgba(137,197,255,.035) 72%,transparent);
 }
-body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player > * {
+body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player > .hso-music-now-playing,
+body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player > .hso-music-player-controls,
+body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player > .hso-music-player-actions {
   position:relative;
+  z-index:1;
+}
+body.dashboard-page.hso-music-page-active[data-hso-theme] #hso-music-mini-player > .hso-music-timeline {
   z-index:1;
 }
 body.dashboard-page.hso-music-page-active[data-hso-theme] .hso-music-now-playing {
