@@ -122,6 +122,13 @@ test('Spotify sp_dc connects a member read-only library without exposing provide
         external_urls: { spotify: 'https://open.spotify.com/track/spotify-top-track-123' },
       }] }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
+    if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/playlists') {
+      assert.equal(options.headers?.Authorization, 'Bearer ' + providerToken);
+      return new Response(JSON.stringify({ items: [{
+        id: 'member-playlist-123',
+        name: 'Member Playlist',
+      }], next: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (url.hostname === 'api.spotify.com' && url.pathname === '/v1/me/albums') {
       return new Response(JSON.stringify({ items: [{
         album: {
@@ -209,6 +216,18 @@ test('Spotify sp_dc connects a member read-only library without exposing provide
     assert.equal(denied.status, 410, endpoint + ' must remain disabled');
     assert.equal((await denied.json()).error, 'SPOTIFY_LIBRARY_ONLY');
   }
+
+  const arbitraryAlbum = await fetch(base + '/api/music/spotify/album?id=public-album-123', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(arbitraryAlbum.status, 403);
+  assert.equal((await arbitraryAlbum.json()).error, 'SPOTIFY_ALBUM_NOT_IN_LIBRARY');
+
+  const arbitraryPlaylist = await fetch(base + '/api/music/spotify/playlist?id=public-playlist-123', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(arbitraryPlaylist.status, 403);
+  assert.equal((await arbitraryPlaylist.json()).error, 'SPOTIFY_PLAYLIST_NOT_IN_LIBRARY');
 
   const writeAttempt = await fetch(base + '/api/music/spotify/library', {
     method: 'PUT',
