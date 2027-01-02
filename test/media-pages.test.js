@@ -258,6 +258,21 @@ test('Games catalogue is authenticated and serves the repository manifest', asyn
   assert.deepEqual(payload.games, []);
 });
 
+test('Music shell binds its dynamic content and player nodes after inserting the shell', () => {
+  const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
+  const shellIndex = music.indexOf("  root.innerHTML = '<div class=\\"hso-music-layout\\"");
+  const bindIndex = music.indexOf("  content = root.querySelector('#hso-music-content');", shellIndex);
+  const eventsIndex = music.indexOf('  bindEvents();', shellIndex);
+  assert.ok(shellIndex >= 0, 'Music shell must be created.');
+  assert.ok(bindIndex > shellIndex && bindIndex < eventsIndex,
+    'Music content must be queried after shell creation and before event binding.');
+  for (const selector of ['hso-music-mini-player', 'hso-music-expanded-player', 'hso-music-status']) {
+    const queryIndex = music.indexOf("root.querySelector('#" + selector + "')", shellIndex);
+    assert.ok(queryIndex > shellIndex && queryIndex < eventsIndex,
+      selector + ' must be queried after shell creation.');
+  }
+});
+
 test('animated album cover preference persists and respects reduced-motion styles', () => {
   const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
   const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
