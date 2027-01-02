@@ -1752,3 +1752,7 @@ body.dashboard-page[data-hso-theme="frutiger-aero"] .customization-background-co
 @media(max-width:720px){.customization-background-row{grid-template-columns:minmax(0,1fr)}}
 body[data-hso-theme="frutiger-aero"] .customization-background-colors{border-color:rgba(196,244,255,.58);background:linear-gradient(145deg,rgba(224,251,255,.28),rgba(27,135,192,.2) 45%,rgba(4,57,98,.72));box-shadow:inset 1px 1px 2px rgba(255,255,255,.55),0 8px 18px rgba(0,72,119,.18)}
 body[data-hso-theme="material-3"],body[data-hso-theme="material-3-glass"]{--hso-m3-symbol-fallback:1}
+
+.hso-audio-setting-row input[type="range"]{width:min(48%,240px);min-width:120px;accent-color:var(--hso-theme-accent,#9fc4ff);cursor:pointer}
+.hso-audio-setting-row output{color:var(--hso-theme-muted,#b8c2d2);font-size:11px;font-variant-numeric:tabular-nums}
+body[data-hso-theme="frutiger-aero"] .hso-audio-setting-row input[type="range"]{accent-color:#75dcff}
