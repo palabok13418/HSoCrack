@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createWebServer, WebStore } from '../src/web/server.js';
-import { searchYtmMusic, validateYtmCookieHeader } from '../src/web/youtube-music-session.js';
+import { resolveYtmAudio, searchYtmMusic, validateYtmCookieHeader } from '../src/web/youtube-music-session.js';
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -72,6 +72,57 @@ test('YouTube Music search uses the connected member session and returns normali
   assert.match(captured.url, /music\.youtube\.com\/youtubei\/v1\/search/);
   assert.match(captured.options.headers.authorization, /^SAPISIDHASH /);
   assert.match(captured.options.headers.cookie, /SAPISID=member-sapisid/);
+});
+
+test('YouTube Music playback returns only a direct, unencrypted Google audio file URL', async () => {
+  let captured;
+  const fetchImpl = async (input, options = {}) => {
+    captured = { url: String(input), options };
+    return new Response(JSON.stringify({
+      playabilityStatus: { status: 'OK' },
+      videoDetails: { title: 'Native Audio Song', author: 'Native Audio Artist', lengthSeconds: '211' },
+      streamingData: {
+        adaptiveFormats: [
+          { mimeType: 'audio/webm; codecs="opus"', bitrate: 160000, url: 'https://rr1---sn.googlevideo.com/videoplayback?itag=251' },
+          { mimeType: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 128000, url: 'https://rr2---sn.googlevideo.com/videoplayback?itag=140' },
+          { mimeType: 'video/mp4', bitrate: 900000, url: 'https://rr3---sn.googlevideo.com/videoplayback?itag=136' },
+          { mimeType: 'audio/webm', bitrate: 320000, signatureCipher: 's=not-decoded', url: 'https://rr4---sn.googlevideo.com/videoplayback?itag=251' },
+          { mimeType: 'audio/mp4', bitrate: 500000, url: 'https://untrusted.example/audio.mp4' },
+        ],
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const result = await resolveYtmAudio(
+    'AbCdEfGhIjK',
+    'SAPISID=member-sapisid; __Secure-3PAPISID=member-cookie',
+    fetchImpl,
+  );
+  assert.equal(result.status, 200);
+  assert.equal(result.body.audioUrl, 'https://rr1---sn.googlevideo.com/videoplayback?itag=251');
+  assert.equal(result.body.mimeType, 'audio/webm; codecs="opus"');
+  assert.equal(result.body.bitrate, 160000);
+  assert.equal(result.body.title, 'Native Audio Song');
+  assert.match(captured.url, /music\.youtube\.com\/youtubei\/v1\/player/);
+  assert.match(captured.options.headers.authorization, /^SAPISIDHASH /);
+  assert.match(captured.options.headers.cookie, /SAPISID=member-sapisid/);
+});
+
+test('YouTube Music playback rejects cipher-only or manifest-only audio responses', async () => {
+  const result = await resolveYtmAudio(
+    'AbCdEfGhIjK',
+    'SAPISID=member-sapisid; __Secure-3PAPISID=member-cookie',
+    async () => new Response(JSON.stringify({
+      playabilityStatus: { status: 'OK' },
+      streamingData: {
+        adaptiveFormats: [
+          { mimeType: 'audio/webm', signatureCipher: 's=encrypted', bitrate: 160000 },
+        ],
+        dashManifestUrl: 'https://rr1---sn.googlevideo.com/manifest.mpd',
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }),
+  );
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error, 'YOUTUBE_MUSIC_DIRECT_AUDIO_UNAVAILABLE');
 });
 
 test('Spotify device sign-in stores each member token without a HSoCrack client secret', async (context) => {
