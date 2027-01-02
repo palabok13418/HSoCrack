@@ -32,6 +32,11 @@ test('Liquid Glass settings update mounted surfaces without replacing their back
   assert.ok(surfaces.includes('setOptics(next = {})'));
   assert.ok(surfaces.includes('setRadius(radius)'));
   assert.ok(surfaces.includes('setTintOpacity(opacity)'));
+  assert.ok(system.includes('surface.setTintOpacity(spec.tintOpacity)'));
+  assert.ok(system.includes('state.surface.setOptics(optics.optics)'));
+  assert.ok(system.includes('spring = createSpring(0'));
+  assert.ok(system.includes('settings.spring'));
+  assert.ok(surfaces.includes('originalBorderRadius'));
   assert.ok(css.includes('2027 Liquid Glass design system'));
   assert.ok(css.includes('data-hso-lg-material="clear"'));
   assert.ok(css.includes('data-hso-lg-reduced-transparency="true"'));

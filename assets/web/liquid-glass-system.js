@@ -204,6 +204,7 @@ function attachSurface(target, spec, key, wallpaperActive) {
   try {
     surface = new Surface(target, { owner: target, radius: spec.radius, bleed: spec.bleed, optics: spec.optics });
     surface.attach();
+    surface.setTintOpacity(spec.tintOpacity);
   } catch (error) {
     restoreHost(target, previous);
     console.warn('[HSoCrack] Liquid Glass surface could not attach:', key, error);
@@ -229,12 +230,17 @@ function attachPressFeedback(target) {
   const state = hosts.get(target);
   if (!state || state.pressBound) return;
   state.pressBound = true;
-  const settings = readGlassSettings();
-  const spring = createSpring(0, (value) => {
-    state.surface.setDelta({ x: 2.2 * value, y: 1.2 * value, w: -4.4 * value, h: -2.4 * value });
-  }, { stiffness: 650 + (100 - settings.spring) * 1.5, damping: 52 - settings.spring * 0.2 });
-  const press = () => { if (!readGlassSettings().reduceMotion && !reducedMotion.matches) spring.set(1); };
-  const release = () => spring.set(0);
+  let spring = null;
+  const press = () => {
+    const settings = readGlassSettings();
+    if (settings.reduceMotion || reducedMotion.matches) return;
+    spring?.stop();
+    spring = createSpring(0, (value) => {
+      state.surface.setDelta({ x: 2.2 * value, y: 1.2 * value, w: -4.4 * value, h: -2.4 * value });
+    }, { stiffness: 650 + (100 - settings.spring) * 1.5, damping: 52 - settings.spring * 0.2 });
+    spring.set(1);
+  };
+  const release = () => spring?.set(0);
   target.addEventListener('pointerdown', press, { passive: true });
   target.addEventListener('pointerup', release, { passive: true });
   target.addEventListener('pointercancel', release, { passive: true });
@@ -399,7 +405,17 @@ function syncSurfaces() {
     const existing = navStates.get(nav);
     if (existing && existing.wallpaperActive !== wallpaperActive) detachNavigationLens(nav);
     if (!navStates.has(nav)) attachNavigationLens(nav, wallpaperActive);
-    else moveNavigationLens(nav, false);
+    else {
+      const settings = readGlassSettings();
+      const profile = MATERIAL_PROFILES[settings.material] || MATERIAL_PROFILES.regular;
+      const optics = resolveSurfaceSpec({ kind: 'navigation', radius: 15, bleed: 8, optics: LENS_OPTICS }, nav, settings);
+      const state = navStates.get(nav);
+      state.surface.setOptics(optics.optics);
+      state.surface.setRadius(Math.min(15 * settings.cornerRadius / 30,
+        nav.querySelector(':scope > .account-tab[aria-selected="true"]')?.getBoundingClientRect().height || 30));
+      state.surface.setTintOpacity(settings.transparency / 65 * profile.tint);
+      moveNavigationLens(nav, false);
+    }
   } else {
     for (const target of [...navStates.keys()]) detachNavigationLens(target);
   }

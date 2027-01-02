@@ -370,6 +370,8 @@ class Surface {
     this.host = host;
     this.owner = owner; // element carrying the backdrop attribute
     this.radius = radius;
+    this.originalBorderRadius = host.style.borderRadius;
+    this.appliedBorderRadius = null;
     this.bleed = bleed;
     this.optics = o;
     this.delta = { x: 0, y: 0, w: 0, h: 0 };
@@ -413,6 +415,11 @@ class Surface {
     this.layer.classList.remove('lg-surface__glass--fallback');
     this.layer.removeAttribute('style');
     this.layer.replaceChildren();
+    if (this.appliedBorderRadius && this.host.style.borderRadius === this.appliedBorderRadius) {
+      if (this.originalBorderRadius) this.host.style.borderRadius = this.originalBorderRadius;
+      else this.host.style.removeProperty('border-radius');
+    }
+    this.appliedBorderRadius = null;
     this.copy = null;
     this.mode = null;
     this.lastKey = this.alignKey = null;
@@ -435,6 +442,8 @@ class Surface {
     const next = Math.max(0, Number(radius) || 0);
     if (Math.abs(next - this.radius) < 0.01) return;
     this.radius = next;
+    this.appliedBorderRadius = next + 'px';
+    this.host.style.borderRadius = this.appliedBorderRadius;
     this.lastKey = '';
     this.update();
   }
