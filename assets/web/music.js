@@ -721,15 +721,48 @@ if (root) {
       '<p>' + esc(description || 'This provider has not returned this section.') + '</p></div></section>';
   }
 
+  function recommendationAlgorithmOption(value, label, icon) {
+    const selected = state.algorithm === value;
+    return '<button class="hso-music-algorithm-option" type="button" data-music-algorithm-option="' + value +
+      '" aria-label="' + label + '" title="' + label + '" aria-pressed="' + String(selected) + '">' +
+      '<img src="' + icon + '" alt="" loading="lazy"></button>';
+  }
+
+  function renderRecommendationAlgorithmMenu() {
+    const options = [
+      { value: 'youtube-music', label: 'YouTube Music', icon: '/assets/web/youtube_music.svg' },
+      { value: 'spotify', label: 'Spotify', icon: '/assets/web/spotify.svg' },
+      { value: 'apple-music', label: 'Apple Music', icon: '/assets/web/apple_music.svg' },
+    ];
+    const chosen = options.find((option) => option.value === state.algorithm) || options[0];
+    return '<div class="hso-music-algorithm-menu" data-music-algorithm-menu>' +
+      '<button class="hso-music-algorithm-toggle" type="button" data-music-algorithm-toggle ' +
+      'aria-label="Recommendation algorithm: ' + chosen.label + '" title="Recommendation algorithm: ' + chosen.label +
+      '" aria-haspopup="true" aria-expanded="false"><img src="' + chosen.icon + '" alt="" loading="lazy">' +
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4"/></svg></button>' +
+      '<div class="hso-music-algorithm-options" data-music-algorithm-options role="group" aria-label="Recommendation algorithm" hidden>' +
+      options.map((option) => recommendationAlgorithmOption(option.value, option.label, option.icon)).join('') +
+      '</div></div>';
+  }
+
   function renderRecentShelf() {
     const remote = state.providerRecentlyPlayed.slice(0, 8);
     const recent = remote.length ? remote : state.library.recentlyPlayed.slice(0, 8);
+    const providerLabel = remote.length
+      ? '<span>From ' + esc(state.providerConnections[selectedProviderKey()]?.accountName ||
+        (selectedProviderKey() === 'apple' ? 'Apple Music' : selectedProviderKey() === 'youtube' ? 'YouTube' : 'Spotify')) + '</span>'
+      : '';
+    const heading = '<div class="hso-music-section-head hso-music-recent-head">' +
+      '<div class="hso-music-recent-heading">' + renderRecommendationAlgorithmMenu() + '<h2>Recently Played</h2></div>' +
+      providerLabel + '</div>';
     if (!recent.length) {
-      return section('Recently Played', state.providerLoading ? 'Loading your listening history…' : 'Your listening history');
+      const message = state.providerLoading
+        ? 'Loading recently played tracks…'
+        : 'No recently played tracks are available yet.';
+      return '<section class="hso-music-section">' + heading +
+        '<div class="hso-empty-state"><strong>Recently Played is not available yet</strong><p>' + esc(message) + '</p></div></section>';
     }
-    return '<section class="hso-music-section"><div class="hso-music-section-head"><h2>Recently Played</h2>' +
-      (remote.length ? '<span>From ' + esc(state.providerConnections[selectedProviderKey()]?.accountName ||
-        (selectedProviderKey() === 'apple' ? 'Apple Music' : selectedProviderKey() === 'youtube' ? 'YouTube' : 'Spotify')) + '</span>' : '') + '</div>' +
+    return '<section class="hso-music-section">' + heading +
       '<div class="hso-music-shelf">' + recent.map((track, index) => {
         const item = typeof track === 'object' ? track : { id: track, title: 'Previously played track', artist: 'Unknown artist' };
         const art = imageUrl(item.artworkUrl);
@@ -769,47 +802,15 @@ if (root) {
       '<div class="hso-music-shelf">' + cards + '</div></section>';
   }
 
-  function renderFeaturedHero(connected, providerTitle) {
-    const selectedPlaylist = state.providerPlaylists.find((playlist) => playlist.provider === selectedProviderKey());
-    const featured = state.providerRecommendations[0] || selectedPlaylist || state.providerRecentlyPlayed[0] || null;
-    const artwork = imageUrl(featured?.artworkUrl);
-    const isPlaylist = featured?.type === 'playlist';
-    const title = featured?.title || (connected ? providerTitle + ' listening' : 'Audio Player');
-    const subtitle = featured
-      ? (isPlaylist ? 'Featured playlist · ' : 'Featured track · ') + String(featured.artist || providerTitle)
-      : connected ? 'Your connected catalogue is ready to explore.' : 'Connect Apple Music, Spotify, or YouTube Music to get started.';
-    const art = artwork
-      ? '<div class="hso-music-hero-art has-image" aria-hidden="true"><img src="' + esc(artwork) + '" alt="" loading="lazy"></div>'
-      : '<div class="hso-music-hero-art" aria-hidden="true"></div>';
-    const action = featured
-      ? '<button class="hso-media-button primary" type="button" data-play-featured>' + (isPlaylist ? 'Open playlist' : 'Play') + '</button>'
-      : '<button class="hso-media-button primary" type="button" data-music-connect>' + (connected ? 'Manage connections' : 'Connect a music service') + '</button>';
-    return '<div class="hso-music-hero"><div class="hso-music-hero-copy">' +
-      '<span class="hso-music-eyebrow">Audio Player</span><h1>' + esc(title) + '</h1>' +
-      '<p>' + esc(subtitle) + '</p>' + action +
-      '</div>' + art + '</div>';
-  }
-
   function renderHome() {
-    const chosen = ['youtube-music', 'spotify', 'apple-music'].includes(state.algorithm) ? state.algorithm : 'youtube-music';
     const provider = selectedProviderKey();
     const connected = Boolean(state.providerConnections[provider]?.connected) ||
       (provider === 'apple' && localStorage.getItem('hsocrack:apple-music-authorized:v1') === 'true');
-    const providerTitle = chosen === 'spotify' ? 'Spotify' : chosen === 'apple-music' ? 'Apple Music' : 'YouTube Music';
-    return renderFeaturedHero(connected, providerTitle) +
-      '<section class="hso-music-algorithm hso-glass-panel"><label for="hso-music-algorithm">Recommendation algorithm</label>' +
-      '<select id="hso-music-algorithm" data-music-algorithm><option value="youtube-music"' + (chosen === 'youtube-music' ? ' selected' : '') + '>YouTube Music</option>' +
-      '<option value="spotify"' + (chosen === 'spotify' ? ' selected' : '') + '>Spotify</option>' +
-      '<option value="apple-music"' + (chosen === 'apple-music' ? ' selected' : '') + '>Apple Music</option></select>' +
-      '<span>' + (connected ? 'Using ' + esc(providerTitle) + ' as your current catalogue source.' : 'Choose a provider and link its account in Account Center → Connections.') + '</span></section>' +
-      renderRecentShelf() +
+    return renderRecentShelf() +
       renderRecommendationShelf() +
       section('New Releases', connected
         ? 'New-release discovery is not provided by the selected public catalogue API yet.'
-        : 'New music will appear after a provider is connected.') +
-      '<section class="hso-music-connect-strip hso-glass-panel"><div><strong>BitChord add-ons</strong>' +
-      '<p>BitChord-compatible add-ons can supply additional catalogues and playback sources after they are installed and trusted.</p></div>' +
-      '<div class="hso-music-connect-strip-actions"><button class="hso-media-button" type="button" data-music-connect>Connections</button></div></section>';
+        : 'New music will appear after a provider is connected.');
   }
   function renderLanding(route) {
     const titles = {
@@ -1540,6 +1541,33 @@ if (root) {
       const target = event.target?.closest?.('button');
       if (!target) return;
       if (target.matches('[data-music-connect]')) { connectServices(); return; }
+      if (target.matches('[data-music-algorithm-toggle]')) {
+        const options = root.querySelector('[data-music-algorithm-options]');
+        const open = target.getAttribute('aria-expanded') !== 'true';
+        if (options) options.hidden = !open;
+        target.setAttribute('aria-expanded', String(open));
+        return;
+      }
+      if (target.matches('[data-music-algorithm-option]')) {
+        const next = ['youtube-music', 'spotify', 'apple-music'].includes(target.dataset.musicAlgorithmOption)
+          ? target.dataset.musicAlgorithmOption : 'youtube-music';
+        const options = root.querySelector('[data-music-algorithm-options]');
+        const toggle = root.querySelector('[data-music-algorithm-toggle]');
+        if (options) options.hidden = true;
+        toggle?.setAttribute('aria-expanded', 'false');
+        if (state.algorithm === next) return;
+        state.algorithm = next;
+        state.providerLoaded.all = false;
+        state.appleLibraryLoaded = false;
+        try { localStorage.setItem('hsocrack:music-algorithm:v1', next); } catch {}
+        window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider: next } }));
+        const label = next === 'spotify' ? 'Spotify' : next === 'apple-music' ? 'Apple Music' : 'YouTube Music';
+        showStatus('Recommendation source set to ' + label + '.');
+        void loadProviderData(true);
+        if (state.route === 'search' && state.query) void searchProvider(state.query);
+        render();
+        return;
+      }
       if (target.matches('[data-music-route]')) {
         state.route = target.dataset.musicRoute;
         state.collection = null;
@@ -1885,17 +1913,6 @@ if (root) {
       }
     });
 
-    root.addEventListener('change', (event) => {
-      if (!event.target?.matches('[data-music-algorithm]')) return;
-      state.algorithm = ['youtube-music', 'spotify', 'apple-music'].includes(event.target.value)
-        ? event.target.value : 'youtube-music';
-      try { localStorage.setItem('hsocrack:music-algorithm:v1', state.algorithm); } catch {}
-      window.dispatchEvent(new CustomEvent('hso:music-provider-changed', { detail: { provider: state.algorithm } }));
-      state.providerLoaded.all = false;
-      showStatus('Recommendation source set to ' + event.target.options[event.target.selectedIndex].text + '.');
-      void loadProviderData(true);
-      if (state.route === 'search' && state.query) void searchProvider(state.query);
-    });
 
     const search = root.querySelector('[data-music-search]');
     search?.addEventListener('submit', (event) => {
