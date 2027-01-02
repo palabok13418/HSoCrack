@@ -581,7 +581,7 @@ body.dashboard-page[data-hso-theme="liquid-glass"] .wallpaper-overlay-backdrop {
 }
 
 /* Responsive layout keeps the same material hierarchy without clipping the lens. */
-@media (max-width: 900px) {
+@media (max-width: 680px) {
   body.dashboard-page[data-hso-theme="liquid-glass"] .account-modal-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
