@@ -273,6 +273,27 @@ test('Music shell binds its dynamic content and player nodes after inserting the
   }
 });
 
+test('Music home removes the intro and uses an icon-only recommendation picker above Recently Played', () => {
+  const music = fs.readFileSync(new URL('../assets/web/music.js', import.meta.url), 'utf8');
+  const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
+  const server = fs.readFileSync(new URL('../src/web/server.js', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(music, /renderFeaturedHero|Audio Player|Connect Apple Music, Spotify, or YouTube Music to get started/);
+  assert.doesNotMatch(music, /Your listening history|Loading your listening history/);
+  assert.doesNotMatch(music, /BitChord add-ons|BitChord-compatible add-ons can supply/);
+  assert.match(music, /function renderRecommendationAlgorithmMenu/);
+  assert.match(music, /data-music-algorithm-toggle/);
+  assert.match(music, /data-music-algorithm-option/);
+  assert.match(music, /youtube_music\\.svg/);
+  assert.match(music, /spotify\\.svg/);
+  assert.match(music, /apple_music\\.svg/);
+  assert.match(music, /renderRecommendationAlgorithmMenu\\(\\).*?Recently Played/s);
+  assert.match(music, /data-music-algorithm-option/);
+  assert.match(styles, /\\.hso-music-algorithm-options\\[hidden\\]\\{display:none!important\\}/);
+  assert.match(server, /Music Services/);
+  assert.doesNotMatch(server, /hso-provider-addon-note|BitChord-compatible add-ons remain supported/);
+});
+
 test('animated album cover preference persists and respects reduced-motion styles', () => {
   const account = fs.readFileSync(new URL('../assets/web/account.js', import.meta.url), 'utf8');
   const styles = fs.readFileSync(new URL('../assets/web/app-pages.css', import.meta.url), 'utf8');
