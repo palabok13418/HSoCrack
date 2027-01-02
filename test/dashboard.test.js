@@ -693,4 +693,9 @@ test('Pages identity, mobile navigation, and account security controls stay in s
   assert.match(gradesSource, /Grades are temporarily unavailable/);
   assert.match(gradesSource, /hso:grades-connection-ready/);
   assert.match(gradesSource, /reloadAfterCurrentRequest/);
+  const selectSectionStart = account.indexOf('function selectAccountSection(name, moveFocus = false)');
+  const selectSectionEnd = account.indexOf('\nfunction positionAvatarMenu()', selectSectionStart);
+  const selectSectionSource = account.slice(selectSectionStart, selectSectionEnd);
+  assert.match(selectSectionSource, /panel\.scrollTop = 0/);
+  assert.match(selectSectionSource, /content\.scrollTop = 0/);
 });
