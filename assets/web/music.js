@@ -36,6 +36,7 @@ if (root) {
     providerLibraryTracks: [],
     providerLibraryAlbums: [],
     providerLibraryArtists: [],
+    appleLibraryLoaded: false,
     providerConnections: {},
     providerLoaded: {},
     providerLoading: false,
@@ -381,7 +382,7 @@ if (root) {
   }
 
   async function loadProviderData(force = false) {
-    if (!force && state.providerLoaded.all) return;
+    if (!force && state.providerLoaded.all && (state.route !== 'library' || state.appleLibraryLoaded)) return;
     if (state.providerLoading) return;
     state.providerLoading = true;
     state.providerPlaylists = [];
@@ -474,7 +475,10 @@ if (root) {
           if (!state.providerRecommendations.length && state.providerRecentlyPlayed.length) {
             state.providerRecommendations = state.providerRecentlyPlayed.slice(0, 12);
           }
+          state.appleLibraryLoaded = true;
         })());
+      } else {
+        state.appleLibraryLoaded = true;
       }
 
       await Promise.all(tasks);
@@ -1930,8 +1934,9 @@ if (root) {
   function render() {
     if (!content) return;
     const route = state.route;
-    if (['home', 'new', 'library', 'playlists'].includes(route) && !state.providerLoaded.all) {
-      void loadProviderData();
+    if (['home', 'new', 'library', 'playlists'].includes(route) &&
+        (!state.providerLoaded.all || (route === 'library' && !state.appleLibraryLoaded))) {
+      void loadProviderData(state.providerLoaded.all);
     }
     if (state.collection) {
       renderCollection(state.collection);
@@ -1985,6 +1990,7 @@ if (root) {
     if (selector) selector.value = next;
     if (changed) {
       state.providerLoaded.all = false;
+      state.appleLibraryLoaded = false;
       void loadProviderData(true);
       if (state.route === 'search' && state.query) void searchProvider(state.query);
     }
@@ -1992,6 +1998,7 @@ if (root) {
 
   window.addEventListener('hso:music-connections-changed', () => {
     state.providerLoaded.all = false;
+    state.appleLibraryLoaded = false;
     void loadProviderData(true);
   });
 
